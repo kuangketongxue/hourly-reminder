@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-09-11
+
+### Added — 30 复选框 + 休息日 + 结束提醒
+
+- 英语一轮复习书：每小时 1 篇，09:00–21:00，12 个复选框（黄铜金 `#c9a227`）
+- 英语听说训练：每小时 1 段，09:00–21:00，12 个复选框（旧黄铜 `#a0863e`）
+- 休息日逻辑：周三/周六自动休眠，不提醒不工作（`OFF_DAYS=[3,6]`，`body.is-rest` 类）
+- 写一科开始+结束弹窗提醒：09:00 语文开始 / 13:00 语文结束+英语开始 / 17:00 英语结束+政治开始 / 21:00 政治结束
+- `WRITE_ENDS` 数组：结束提醒不需复选框，只弹窗
+- `restbar` 休息日横幅 + `is-rest` CSS（restbar 显示 / ledger 灰化 / 表盘去饱和）
+
+### Changed — 1h+4h 混合触发
+
+- 触发频率从纯 4h 改为 1h+4h 混合：英语一轮+听说每小时触发（`interval:1`），科目写作+眼操每 4h（`interval:4`）
+- `SLOTS` 从 6 条扩展为 30 条：12 eng + 12 lsn + 3 write + 3 eye
+- `ROWS` 从 2 组扩展为 4 组：eng / lsn / write / eye
+- `slotBoundary(slotIdx)` → `slotBoundary(hourOff)`：接受小时偏移量
+- `nextSlotBoundary(now)` → `nextBoundary(now, intervalHours)`：支持不同间隔
+- `slotKey(slotIdx, id)` → `slotKey(slot)`：使用 slot 对象
+- `fmtNext(now)` → `fmtNext(now, intervalHours)`：每行独立 NEXT 计算
+- 修复 `checkFire` 提前触发 bug：添加 `now>=b` 条件
+- 表盘 stat 从 0/6 改为 0/30
+- 新增 `ENG_COLOR`（黄铜金）+ `LSN_COLOR`（旧黄铜）配色
+
 ## [2.0.0] - 2026-09-11
 
 ### Changed — 任务结构重构
