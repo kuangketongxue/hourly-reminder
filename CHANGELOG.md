@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-09-11
+
+### Fixed — 稍后提醒误触可撤销
+
+- 点击「稍后提醒」后 toast 显示「15 分钟后重新提醒」+「改为知道了」按钮（8 秒窗口）
+- 误触后点击「改为知道了」取消 snooze 并按「知道了」处理（停止 snoozeTimer，标记 prog，刷 ledger/stat）
+- 8 秒内不点击则 toast 自动消失，snooze 保持生效
+- 新增 `flashUndo()` 函数：toast 内嵌可点击按钮，替代纯文本 flash()
+- 新增 `.undo-btn` CSS 样式（黄铜金边框按钮）
+
 ## [2.1.0] - 2026-09-11
 
 ### Added — 30 复选框 + 休息日 + 结束提醒
