@@ -1,44 +1,45 @@
 # 复习提醒 · CLAUDE.md
 
-> 考试内容工作空间：本地是工具 + 索引/草稿，实质内容开源到 GitHub + 小红书文章。
-> 目标用户：高三学生，配合高考/公考/考研复习节奏。
+> 部署上线的复习提醒工具仓库。**本地工作文件夹 `OneDrive\Desktop\复习提醒\` 已于 2026-09-11 删除**，本仓 + 线上 `hourly-reminder.pages.dev` 是唯一现役副本。
+> 考试内容 / 错题学习工作流已迁至 `kuangketongxue/gaokao-to-tsinghua` 的 `projects/gaokao-learn/`。
 
-## 工作空间定位（核心）
+## 仓库定位
 
-这个文件夹是**考试复习内容的工作空间**，不是内容仓库本身：
+这个仓库**只放工具**，不是考试内容工作空间：
 
-- **本地只存**：工具（`复习提醒.html`）、索引、草稿、待发布素材
-- **实质内容开源到**：
-  - **GitHub**：主仓 `kuangketongxue/gaokao-to-tsinghua`（私有），已集中高考+公考+考研全部考试项目，`projects/` 子目录收纳各项目源仓内容
-  - **小红书**：@狂客同学 发布成文章，发布后链接回填到主仓 README 索引
-- **本地 = 索引**：指向 GitHub 开源副本 + 小红书文章，不重复存实质内容
+- **工具源码**：`index.html`（单文件 HTML 提醒工具，零依赖、离线可用）+ `背景图片.jpg`（表盘背景）
+- **部署**：GitHub Actions `.github/workflows/deploy.yml` → Cloudflare Pages `hourly-reminder.pages.dev`
+- **私有仓**：源码不公开，但 pages.dev CDN 始终公开（2026-09-11 用户确认不处理背景图版权）
+- **考试内容另处**：主仓 `kuangketongxue/gaokao-to-tsinghua`（私有），根 = 内容站 `crazy-gaokao-tsinghua.pages.dev`，`projects/` = 各考试项目子目录
 
-## 文件结构
+### 文件结构
 
-| 文件 | 用途 | 去向 |
-|---|---|---|
-| `复习提醒.html` | 黄铜座钟提醒工具（单文件应用）| 待开源到 GitHub 公开仓 + Cloudflare Pages |
-| `背景图片.jpg` | 表盘背景图 | 随工具开源（上线前确认无版权问题）|
-| `CLAUDE.md` | 本工作空间规范 | 随工具开源 |
-| `错题本.md` | 错题学习工作流的草稿索引（🔴🟡🟢 状态跟踪）| 本地草稿，成熟后归档主仓 `projects/` |
-| `资料/如何高效构建知识体系.md` | 知识体系方法论存档（树成林《高三突围》全文 + 一页操作卡）| 本地参考，错题工作流的方法论基座 |
+| 文件 | 用途 |
+|---|---|
+| `index.html` | 黄铜座钟提醒工具（单文件应用）|
+| `背景图片.jpg` | 表盘背景图 |
+| `CLAUDE.md` | 本仓库开发规范（即本文件）|
+| `README.md` / `README_zh.md` | 中英文文档（badge-wall 版 / 纯中文版）|
+| `CHANGELOG.md` | Keep a Changelog 格式 |
+| `LICENSE` | MIT |
+| `.pagesignore` | 排除 CLAUDE.md / README / LICENSE / .gitignore / .github / .pagesignore |
+| `.github/workflows/deploy.yml` | CI：push main → wrangler pages deploy |
 
-**约定**：新考试内容先写进 GitHub 主仓 `gaokao-to-tsinghua` 的 `projects/<项目>/` 对应子目录；小红书文章发布后链接回填主仓 README。本地只留工具 + 草稿索引，不堆积实质内容（避免本地/云端双份失同步）。
+**约定**：改完代码 → push → Actions 自动部署 → 1-2 分钟上线。本机不装 wrangler。改文案后 grep `Test Run|TODO|FIXME` 确认无残留开发者话术。
 
 ## 开源渠道
 
-### GitHub（代码/内容仓库）
-- 主仓：`kuangketongxue/gaokao-to-tsinghua`（私有）
-- 结构：根 = gaokao-learn 内容站（线上 `crazy-gaokao-tsinghua.pages.dev`），`projects/` = 各考试项目子目录（gaokao-planner / gaokao-shortcuts / gaokao-video / gaokao-games / gaokao-map + crazy-gongkao / crazy-kaoyan / crazy-journey）
+### GitHub（代码仓库）
+- 本仓：`kuangketongxue/hourly-reminder`（私有）
+- 考试内容主仓：`kuangketongxue/gaokao-to-tsinghua`（私有）
 - 推送：Git Data API（中国 `git push` 不通 `github.com:443`，走 `gh api`，见 `~/.claude/github-playbook.md` §1.7）；云端优先，不克隆本地
-- 删除纪律：内容并入主仓后，重复的源仓删除（红线，删前必须列清单让用户确认）
+- 删除纪律：删除操作前必须做对抗性审查（逐文件「本地有 vs 云端有」对照表）
 
 ### 小红书（文章发布）
 - 账号：狂客同学
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-
 ## 工具：复习提醒.html（黄铜座钟）
 
 单文件 HTML 提醒工具：黄铜座钟表盘 + 到点全屏弹窗 + 提示音 + **零授权后台提醒**。浏览器常开一个 tab 当复习节奏钟。
@@ -118,27 +119,16 @@ var TASKS = [
 
 ---
 
-## 错题学习工作流（2026-09-09 启动）
+## 错题学习工作流
 
-用户发错题，AI 陪练直到满分。方法论基座：`资料/如何高效构建知识体系.md`（费曼学习法 / 十字路口提问法 / 双导图），记录在 `错题本.md`。
-
-**五步循环**：
-
-1. **交底**：用户发题目 + 自己的答案/错解/卡壳点（照片、截图、纯文字均可，AI 能读图）
-2. **诊断错因**：先不给正确答案，定位三类错因——概念不清 / 方法没想到 / 计算粗心；概念不清 → 回炉费曼四步（选概念→教小学生→返工→精简）
-3. **第一性原理推导**：费曼式互讲，从考察的底层概念出发一步步走通，让用户自己说出"原来这里该这样"
-4. **归纳套路**：用十字路口四问补全考点——上（由什么推导来，能独自推导吗）/ 下（推导出什么）/ 左（相似知识点与异同）/ 右（应用场景与题型）；提炼触发信号、易错点、出题人挖坑点
-5. **变式检验**：AI 出同类变形题，**独立做对才算消灭**；状态 🔴 没通 → 🟡 能跟着做 → 🟢 独立做对
-
-**约定**：
-- 每道题实时记入 `错题本.md` 索引（错因分类统计攒够 10 道回看分布）
-- 🟢 的考点，其十字路口四问答案记入 `错题本.md`，作为周末章节导图的素材；章节导图动态更新 + 必须回看
-- 全部 🟢 = 满分达成；成体系的内容可归档进主仓 `gaokao-to-tsinghua` 的 `projects/` 对应子目录
+⚠️ **本节已迁出**：错题学习工作流（五步循环：交底 → 诊断错因 → 第一性原理推导 → 归纳套路 → 变式检验）及方法论基座（费曼学习法 / 十字路口提问法 / 双导图）、错题本索引，均迁至 `kuangketongxue/gaokao-to-tsinghua` 的 `projects/gaokao-learn/`（`CLAUDE.md`「错题学习工作流」段 + `错题本.md` + `资料/如何高效构建知识体系.md`）。本仓不再承载考试内容。
 
 ---
 
-- [ ] 复习提醒.html 部署到 GitHub 私有仓库 `kuangketongxue/hourly-reminder`（含 `index.html` + `背景图片.jpg` + `CLAUDE.md` + README + LICENSE + .pagesignore；私有仓不公开源码）
-- [ ] 部署到 Cloudflare Pages `hourly-reminder.pages.dev`（GitHub Actions + `CLOUDFLARE_API_TOKEN` repo secret，参考 outdoor-checklist 的 deploy.yml；wrangler 在 runner 上跑，本机不装）
-- [ ] 线上验证 pages.dev 能开后，删本地文件夹 `OneDrive\Desktop\复习提醒\`，改云端使用
-- [ ] ⚠️ 隐私：私有仓源码不公开，但 pages.dev 线上 CDN 仍公开——`背景图片.jpg` 需确认无隐私问题（必要时换免费图）
+## 已完成事项（2026-09-11 收尾）
+
+- [x] 部署到 GitHub 私有仓库 `kuangketongxue/hourly-reminder`（含 `index.html` + `背景图片.jpg` + `CLAUDE.md` + README + README_zh + LICENSE + .pagesignore + CHANGELOG + deploy.yml；私有仓不公开源码）
+- [x] 部署到 Cloudflare Pages `hourly-reminder.pages.dev`（GitHub Actions + `CLOUDFLARE_API_TOKEN` repo secret；wrangler 在 runner 上跑，本机不装）
+- [x] 线上验证 + 删本地文件夹 `OneDrive\Desktop\复习提醒\`（2026-09-11；对抗性审查确认云端严格 ≥ 本地，本地是过期副本）
+- [x] ~~背景图片版权确认~~ — 用户取消：「背景图片不需要管」（2026-09-11）
 - [ ] 小红书文章发布后，链接回填到 README「已发布文章」索引
