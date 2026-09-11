@@ -227,6 +227,10 @@ body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
   box-shadow:0 14px 34px rgba(0,0,0,.6);
   transition:transform .35s cubic-bezier(.65,.05,.36,1);max-width:90vw;text-align:center}
 .toast.show{transform:translateX(-50%) translateY(0)}
+.toast .undo-btn{background:rgba(201,162,39,.18);border:1px solid rgba(201,162,39,.42);
+  color:var(--brass-lt);padding:3px 12px;border-radius:7px;cursor:pointer;
+  font-size:11px;margin-left:10px;transition:background .15s}
+.toast .undo-btn:hover{background:rgba(201,162,39,.30)}
 
 @media (prefers-reduced-motion:reduce){
   .card>*{animation:none;opacity:1}
@@ -759,7 +763,14 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
     if(!alertOpen){ fireAlert(currentItems); }
   }, SNOOZE_MS);
   dismissAlert();
-  flash('15 分钟后重新提醒');
+  flashUndo('15 分钟后重新提醒', '改为知道了', function(){
+    clearTimeout(snoozeTimer); snoozeTimer=null;
+    currentItems.forEach(function(it){ prog[it.key]=true; });
+    saveProg();
+    updateLedger(new Date());
+    updateStat();
+    flash('已改为知道了 · 写到完成后再打勾 ✓');
+  });
 });
 alertEl.addEventListener('click', function(e){ if(e.target===alertEl) dismissAlert(); });
 function startTitleFlash(txt){
@@ -775,6 +786,17 @@ function flash(msg){
   toastEl.textContent=msg; toastEl.classList.add('show');
   clearTimeout(toastT);
   toastT=setTimeout(function(){ toastEl.classList.remove('show'); },2800);
+}
+function flashUndo(msg, btnText, onUndo){
+  toastEl.innerHTML='<span>'+msg+'</span><button class="undo-btn">'+btnText+'</button>';
+  toastEl.classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(function(){ toastEl.classList.remove('show'); },8000);
+  var btn=toastEl.querySelector('.undo-btn');
+  if(btn) btn.addEventListener('click', function(){
+    toastEl.classList.remove('show');
+    onUndo();
+  });
 }
 
 /* ══════════ Favicon 变色 ══════════ */
