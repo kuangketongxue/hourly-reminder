@@ -40,39 +40,63 @@
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-## 工具：复习提醒.html（黄铜座钟 v2.0）
+## 工具：复习提醒.html（黄铜座钟 v2.1）
 
 单文件 HTML 提醒工具：黄铜座钟表盘 + 到点全屏弹窗 + 提示音 + **零授权后台提醒**。浏览器常开一个 tab 当复习节奏钟。
 
 ### 提醒节奏（改 `SLOTS` + `SUBJECTS` 数组即可，UI/弹窗/通知自动同步）
 
 ```js
+var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
 var SUBJECTS = [
   { id:'cn',  name:'语文', ico:'语', color:'#c14438' },  // 朱砂红
   { id:'en',  name:'英语', ico:'英', color:'#7c8fb0' },  // 靛青
   { id:'pol', name:'政治', ico:'政', color:'#6f9c8f' }   // 铜绿
 ];
 var EYE_COLOR = '#c48a3e';  // 暖琥珀
+var ENG_COLOR = '#c9a227';  // 英语一轮 · 黄铜金
+var LSN_COLOR = '#a0863e';  // 英语听说 · 旧黄铜
 
-var SLOTS = [
-  { id:'cn',   slot:0, task:'write', name:'语文',  ico:'语', color:'#c14438', a1:'写语文',     a2:'09:00 – 13:00' },
-  { id:'en',   slot:1, task:'write', name:'英语',  ico:'英', color:'#7c8fb0', a1:'写英语',     a2:'13:00 – 17:00' },
-  { id:'pol',  slot:2, task:'write', name:'政治',  ico:'政', color:'#6f9c8f', a1:'写政治',     a2:'17:00 – 21:00' },
-  { id:'eye0', slot:0, task:'eye',   name:'第1组', ico:'1', color:'#c48a3e', a1:'做眼保健操', a2:'闭目 · 转睛 · 远眺' },
-  { id:'eye1', slot:1, task:'eye',   name:'第2组', ico:'2', color:'#c48a3e', a1:'做眼保健操', a2:'闭目 · 转睛 · 远眺' },
-  { id:'eye2', slot:2, task:'eye',   name:'第3组', ico:'3', color:'#c48a3e', a1:'做眼保健操', a2:'闭目 · 转睛 · 远眺' }
+/* 30 个时段：英语一轮×12 + 英语听说×12 + 科目写作×3 + 眼操×3 */
+var SLOTS = [];
+var _i, _h, _s;
+for(_i=0;_i<12;_i++){ _h=WIN_START+_i;
+  SLOTS.push({ id:'eng'+_i, type:'eng', hourOff:_i, name:'英语一轮', ico:'读', color:ENG_COLOR, a1:'英语一轮 #'+(_i+1), a2:pad(_h)+':00' });
+}
+for(_i=0;_i<12;_i++){ _h=WIN_START+_i;
+  SLOTS.push({ id:'lsn'+_i, type:'lsn', hourOff:_i, name:'英语听说', ico:'听', color:LSN_COLOR, a1:'英语听说 #'+(_i+1), a2:pad(_h)+':00' });
+}
+for(_i=0;_i<3;_i++){ _s=SUBJECTS[_i];
+  SLOTS.push({ id:'write'+_i, type:'write', hourOff:_i*4, name:_s.name, ico:_s.ico, color:_s.color, a1:'写'+_s.name, a2:pad(WIN_START+_i*4)+':00 – '+pad(WIN_START+(_i+1)*4)+':00' });
+}
+for(_i=0;_i<3;_i++){
+  SLOTS.push({ id:'eye'+_i, type:'eye', hourOff:_i*4, name:'第'+(_i+1)+'组', ico:String(_i+1), color:EYE_COLOR, a1:'做眼保健操 第'+(_i+1)+'组', a2:'闭目 · 转睛 · 远眺' });
+}
+
+/* 写一科结束提醒（开始+结束都弹窗，结束不需要复选框） */
+var WRITE_ENDS = [
+  { hourOff:4,  name:'语文', ico:'语', color:'#c14438', a1:'语文时间结束', a2:'下一科：英语 13:00 开始' },
+  { hourOff:8,  name:'英语', ico:'英', color:'#7c8fb0', a1:'英语时间结束', a2:'下一科：政治 17:00 开始' },
+  { hourOff:12, name:'政治', ico:'政', color:'#6f9c8f', a1:'政治时间结束', a2:'今日科目写作完成 ✓' }
+];
+
+var ROWS = [
+  { id:'eng',   name:'英语一轮复习书', d:'每小时 · 完成一篇',  ico:'📖', cls:'eng',   interval:1, slots:SLOTS.filter(function(s){return s.type==='eng';}) },
+  { id:'lsn',   name:'英语听说训练',   d:'每小时 · 训练一段',  ico:'🎧', cls:'lsn',   interval:1, slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
+  { id:'write', name:'科目写作',       d:'每 4 小时 · 写一科', ico:'📝', cls:'write', interval:4, slots:SLOTS.filter(function(s){return s.type==='write';}) },
+  { id:'eye',   name:'眼保健操',       d:'每 4 小时 · 做一组',  ico:'👀', cls:'eye',   interval:4, slots:SLOTS.filter(function(s){return s.type==='eye';}) }
 ];
 ```
 
-- **活跃窗口**：`WIN_START=9, WIN_END=21`，锚点 = **每日 09:00**（不是午夜）。4h 边界 = 09:00 / 13:00 / 17:00，共 3 个时段。窗口外不响。
-  - 每个时段一个科目（slot 0=语文 / slot 1=英语 / slot 2=政治）+ 一组眼保健操，共 **6 个复选框**（3 科目 + 3 眼操）。
+- **活跃窗口**：`WIN_START=9, WIN_END=21`，锚点 = **每日 09:00**（不是午夜）。1h+4h 混合触发：英语一轮+听说每小时（`interval:1`），科目写作+眼操每 4h（`interval:4`）。窗口外不响。休息日（周三/周六 `isOffDay()`）不响。
+  - 每个时段一个科目（slot 0=语文 / slot 1=英语 / slot 2=政治）+ 一组眼保健操，共 **30 个复选框**（12 英语一轮 + 12 英语听说 + 3 科目 + 3 眼操）。
   - 17:00–21:00 是最后一个时段，21:00 窗口结束不触发。
-- **触发模型**：`slotBoundary(slotIdx)` 取当前时段的 09:00 + slotIdx×4h 边界；`now-b <= GRACE(10min)` 且 `fired` 无记录 → 触发（补齐休眠/重载错过的一响）。`nextSlotBoundary()` 供卡面 NEXT 显示，跨天显示「明日 09:00」。
+- **触发模型**：`slotBoundary(hourOff)` 取 09:00 + hourOff×1h 边界；`now>=b && now-b<=GRACE(10min)` 且 `fired` 无记录 → 触发。`nextBoundary(now, intervalHours)` 供每行 NEXT 显示，跨天显示「明日 09:00」。`isOffDay(now)` 检查休息日。`WRITE_ENDS` 独立检查写一科结束提醒（含 21:00，不受 inWindow 限制）。
 - **三态复选框**（`pend`→`prog`→`done`）：
   - `pend`（待办）：默认状态，空心方框 + 科目色边框
   - `prog`（进行中）：弹窗「知道了」标记 → 边框变科目色 + 脉冲动画
   - `done`（完成）：主页打勾 → 实心填充科目色渐变 + 阴影
-  - `toggleDone(slot)` 切换 `done[slotKey]`，打勾时同时设 `prog[slotKey]=true`。`getSlotState(slot)` 返回三态。键 = `slot.id+'@'+slotBoundary(slot.slot)`。
+  - `toggleDone(slot)` 切换 `done[slotKey]`，打勾时同时设 `prog[slotKey]=true`。`getSlotState(slot)` 返回三态。键 = `slot.id+'@'+slotBoundary(slot.hourOff)`。
 - **弹窗设计**（v2.0 核心改进）：
   - 「知道了」主按钮：停止铃声 + 标记所有当前项为 `prog`（进行中），**不标记完成** → 解决"刚开始写无法打勾"困境
   - 「稍后提醒」按钮：15 分钟后（`SNOOZE_MS`）重新弹窗
@@ -116,7 +140,7 @@ var SLOTS = [
 
 深夜自习室·黄铜座钟：`--ink #100c08` 墨黑 + `--brass #c9a227` 黄铜金 + `--parch #f4ecd9` 羊皮纸 + `--cinnabar #b03a2b` 朱砂红。**三科各有专色**：语文 `--c-cn #c14438`（朱砂红）/ 英语 `--c-en #7c8fb0`（靛青）/ 政治 `--c-pol #6f9c8f`（铜绿）/ 眼操 `--c-eye #c48a3e`（暖琥珀）。字体系统回退（PingFang SC / Songti SC / Georgia / Courier New）。详见记忆 `review-reminder-visual-system`。
 
-**不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 SLOTS + SUBJECTS）。
+**不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 SLOTS + SUBJECTS + WRITE_ENDS）。
 
 ### 验证（确定性，不靠看图）
 
