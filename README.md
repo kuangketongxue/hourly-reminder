@@ -22,13 +22,13 @@
 
 ## About
 
-**Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: reminders fire at fixed hour-boundaries (every 1h for English review, every 4h for eye exercises), not after elapsed time.
+**Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: reminders fire at fixed 4-hour boundaries — one subject per slot (Chinese / English / Politics), plus eye exercises — not after elapsed time.
 
-The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, with task markers at their respective positions. Built as a single HTML file with zero dependencies, it works fully offline.
+The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, with color-coded sectors showing which subject is active. Built as a single HTML file with zero dependencies, it works fully offline.
 
 | Status | Notes |
 |---|---|
-| Version | v1.0.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.0.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,30 +60,32 @@ Then open `index.html` in your browser. Or visit the [live site](https://hourly-
 
 ## Usage
 
-The clock runs from 09:00 to 21:00. At each boundary, a reminder popup appears with a sound chime:
+The clock runs from 09:00 to 21:00, divided into three 4-hour slots. At each boundary, a reminder popup appears with a sound chime:
 
-| Task | Frequency | Daily Count |
-|------|-----------|-------------|
-| English review (reading + listening) | Every 1h | 12 |
-| Eye exercises | Every 4h | 3 |
+| Slot | Time | Subject |
+|------|------|---------|
+| 1 | 09:00 – 13:00 | Chinese (语文) |
+| 2 | 13:00 – 17:00 | English (英语) |
+| 3 | 17:00 – 21:00 | Politics (政治) |
+
+Eye exercises (3 groups) share the same 4-hour boundaries.
 
 **Features:**
-- 🔔 Boundary-triggered reminders (not countdown) with 2-min grace window
-- 🕰️ 12-hour brass clock face with task markers and progress arcs
-- ✅ Completion checkboxes with daily statistics
+- 🔔 Boundary-triggered reminders (not countdown) with 10-min grace window
+- 🕰️ 12-hour brass clock with color-coded subject sectors (cinnabar / indigo / verdigris)
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done
+- 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze)
 - 🔇 Quiet hours (23:00–07:00, no reminders)
-- 👁️ 20-20-20 eye rest (every 20 min, 20 sec, look 20 ft away)
-- 💾 localStorage persistence (auto-resets daily)
-- 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 18s up to 5×
-- ⌨️ Keyboard shortcuts: Space (pause), Esc (close), T (preview), N (notifications)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done` keys, 3-day rolling cleanup)
+- 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
+- ⌨️ Keyboard shortcuts: Space (pause), Esc (close)
 
 <p align="right">(<a href="#usage">back to top</a>)</p>
 
 ## Roadmap
 
-- [ ] Background image privacy review
 - [ ] PWA support for true offline use
-- [ ] Customizable task schedules
+- [ ] Customizable subject schedule
 
 See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 
