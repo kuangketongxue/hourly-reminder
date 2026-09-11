@@ -99,7 +99,7 @@ var ROWS = [
   - `toggleDone(slot)` 切换 `done[slotKey]`，打勾时同时设 `prog[slotKey]=true`。`getSlotState(slot)` 返回三态。键 = `slot.id+'@'+slotBoundary(slot.hourOff)`。
 - **弹窗设计**（v2.0 核心改进）：
   - 「知道了」主按钮：停止铃声 + 标记所有当前项为 `prog`（进行中），**不标记完成** → 解决"刚开始写无法打勾"困境
-  - 「稍后提醒」按钮：15 分钟后（`SNOOZE_MS`）重新弹窗
+  - 「稍后提醒」按钮：15 分钟后（`SNOOZE_MS`）重新弹窗；**v2.1.1 误触可撤销**：toast 显示「15 分钟后重新提醒」+「改为知道了」按钮（8 秒窗口），点击即取消 snooze 并按「知道了」处理
   - 弹窗**无 ✓ 按钮**（完成打勾只在主页）
   - 提示音每 25s 重响、最多 2 次（`CHIME_EVERY=25000, CHIME_MAX=2`）
 - **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态。
