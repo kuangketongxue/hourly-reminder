@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v2.1.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.1.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -96,7 +96,7 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 - 🔔 1h+4h hybrid boundary-triggered reminders with 10-min grace window
 - 🕰️ 12-hour brass clock with color-coded subject sectors (cinnabar / indigo / verdigris)
 - ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (30 total)
-- 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze)
+- 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
 - 📢 Write-subject start/end alerts (no checkbox, popup only)
 - 🛌 Rest days (Wed/Sat auto-sleep, no reminders)
 - 🔇 Quiet hours (23:00–07:00, no reminders)
