@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-09-11
+
+### Changed — 任务结构重构
+
+- 「每周必刷」→「每 4 小时写一科」：语文(09:00–13:00)、英语(13:00–17:00)、政治(17:00–21:00)
+- 眼保健操改为 3 组可点击复选框（第1组/第2组/第3组），与科目共享 4h 时段边界
+- 表盘扇区按科目色编码：朱砂红(语文)·靛青(英语)·铜绿(政治)，当前时段高亮
+- `TASKS` 数组重构为 `SLOTS` + `SUBJECTS` 配置
+
+### Changed — 提示音规则重构
+
+- 弹窗删除 ✓ 完成按钮（完成打勾移到主页）
+- 新增「知道了」主按钮：停止铃声 + 标记进行中状态，不标记完成
+- 新增「稍后提醒」按钮：15 分钟后重新弹窗
+- 提示音重复次数 5→2，间隔 18s→25s
+- 三态复选框：待办(pend)→进行中(prog，脉冲动画)→完成(done)
+
+### Removed
+
+- 删除「预览提醒」「后台测试」按钮
+- 删除 T/N 键盘快捷键
+- 移除旧 `rr_done` 单状态存储，新增 `rr_prog` 进行中状态存储
+
+### Added
+
+- 科目配色系统：`--c-cn` `--c-en` `--c-pol` `--c-eye` CSS 变量
+- `SNOOZE_MS`（15 分钟）稍后提醒定时器
+- 眼保健操暖琥珀色 `#c48a3e`
+
 ## [1.0.0] - 2026-09-11
 
 ### Added
