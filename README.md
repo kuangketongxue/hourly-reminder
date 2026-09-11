@@ -22,13 +22,13 @@
 
 ## About
 
-**Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: reminders fire at fixed 4-hour boundaries — one subject per slot (Chinese / English / Politics), plus eye exercises — not after elapsed time.
+**Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: reminders fire at fixed hourly boundaries — English review and listening every hour, subject writing and eye exercises every 4 hours — not after elapsed time.
 
 The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, with color-coded sectors showing which subject is active. Built as a single HTML file with zero dependencies, it works fully offline.
 
 | Status | Notes |
 |---|---|
-| Version | v2.0.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.1.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,21 +60,45 @@ Then open `index.html` in your browser. Or visit the [live site](https://hourly-
 
 ## Usage
 
-The clock runs from 09:00 to 21:00, divided into three 4-hour slots. At each boundary, a reminder popup appears with a sound chime:
+The clock runs from 09:00 to 21:00. Reminders fire on a **1h + 4h hybrid schedule**:
 
-| Slot | Time | Subject |
-|------|------|---------|
-| 1 | 09:00 – 13:00 | Chinese (语文) |
-| 2 | 13:00 – 17:00 | English (英语) |
-| 3 | 17:00 – 21:00 | Politics (政治) |
+### Hourly tasks (every 1h, 12 checkboxes each)
 
-Eye exercises (3 groups) share the same 4-hour boundaries.
+| Task | Frequency | Checkboxes | Color |
+|------|-----------|------------|-------|
+| English Review (英语一轮) | Every 1h, 09:00–21:00 | 12 | Brass gold `#c9a227` |
+| English Listening (英语听说) | Every 1h, 09:00–21:00 | 12 | Antique brass `#a0863e` |
+
+### 4-hour tasks (every 4h, 3 checkboxes each)
+
+| Task | Time | Subject | Color |
+|------|------|---------|-------|
+| Subject Writing — Chinese | 09:00 – 13:00 | 语文 | Cinnabar `#c14438` |
+| Subject Writing — English | 13:00 – 17:00 | 英语 | Indigo `#7c8fb0` |
+| Subject Writing — Politics | 17:00 – 21:00 | 政治 | Verdigris `#6f9c8f` |
+| Eye Exercises (3 groups) | 09:00 / 13:00 / 17:00 | — | Amber `#c48a3e` |
+
+**Total: 30 checkboxes** (12 + 12 + 3 + 3).
+
+### Write-subject start/end alerts
+
+At each subject boundary, a popup reminds you what's starting and what's ending:
+- 09:00 — Chinese starts
+- 13:00 — Chinese ends, English starts
+- 17:00 — English ends, Politics starts
+- 21:00 — Politics ends (daily writing complete)
+
+### Rest days
+
+Wednesdays and Saturdays are automatic rest days — no reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated.
 
 **Features:**
-- 🔔 Boundary-triggered reminders (not countdown) with 10-min grace window
+- 🔔 1h+4h hybrid boundary-triggered reminders with 10-min grace window
 - 🕰️ 12-hour brass clock with color-coded subject sectors (cinnabar / indigo / verdigris)
-- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (30 total)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze)
+- 📢 Write-subject start/end alerts (no checkbox, popup only)
+- 🛌 Rest days (Wed/Sat auto-sleep, no reminders)
 - 🔇 Quiet hours (23:00–07:00, no reminders)
 - 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done` keys, 3-day rolling cleanup)
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
