@@ -19,6 +19,7 @@
   --c-en:#7c8fb0;   /* 靛青 · 英语 */
   --c-pol:#6f9c8f;  /* 铜绿 · 政治 */
   --c-eye:#c48a3e;  /* 暖琥珀 · 眼保健操 */
+  --brass-dim:#a0863e; /* 旧黄铜 · 英语听说 */
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
   --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,"Courier New",monospace;
@@ -63,6 +64,8 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
 .card>*:nth-child(5){animation-delay:.40s}
 .card>*:nth-child(6){animation-delay:.48s}
 .card>*:nth-child(7){animation-delay:.56s}
+.card>*:nth-child(8){animation-delay:.64s}
+.card>*:nth-child(9){animation-delay:.72s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 .eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:5.5px;
@@ -87,6 +90,11 @@ body.is-paused .dial-wrap{filter:saturate(.55) brightness(.82)}
   opacity:.85;text-align:center}
 body.is-off .offbar{display:block}
 body.is-off .readout .t{opacity:.72}
+.restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--c-eye);
+  opacity:.85;text-align:center}
+body.is-rest .restbar{display:block}
+body.is-rest .ledger{opacity:.35;pointer-events:none}
+body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
 
 /* ============ 今日进度账本 ============ */
 .ledger{margin-top:13px;display:flex;flex-direction:column;gap:9px}
@@ -94,6 +102,8 @@ body.is-off .readout .t{opacity:.72}
   background:linear-gradient(180deg,rgba(244,236,217,.055),rgba(244,236,217,.018));
   border:1px solid rgba(244,236,217,.08);
   box-shadow:inset 3px 0 0 var(--row-c,rgba(201,162,39,.55))}
+.lrow.eng{--row-c:rgba(201,162,39,.55);--row-ic:var(--brass)}
+.lrow.lsn{--row-c:rgba(160,134,62,.55);--row-ic:var(--brass-dim)}
 .lrow.write{--row-c:rgba(201,162,39,.55);--row-ic:var(--brass)}
 .lrow.eye{--row-c:rgba(196,138,62,.55);--row-ic:var(--c-eye)}
 .lhead{display:flex;align-items:center;gap:9px}
@@ -112,9 +122,9 @@ body.is-off .readout .t{opacity:.72}
 .lhead .nx .tm.tom{font-size:10px;letter-spacing:1px}
 
 /* 带标签三态复选框 */
-.lgrid{display:flex;gap:10px;margin-top:10px;justify-content:center}
+.lgrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:center}
 .sbox{display:flex;flex-direction:column;align-items:center;gap:4px;--box-c:var(--row-ic)}
-.sbtn{width:44px;height:44px;border-radius:11px;cursor:pointer;position:relative;
+.sbtn{width:40px;height:40px;border-radius:10px;cursor:pointer;position:relative;
   border:1.5px solid color-mix(in srgb,var(--box-c) 38%,rgba(201,162,39,.22));
   background:linear-gradient(180deg,rgba(244,236,217,.07),rgba(244,236,217,.02));
   display:grid;place-items:center;
@@ -230,7 +240,7 @@ body.is-off .readout .t{opacity:.72}
 @media (max-width:380px){
   .lrow{padding:8px 10px}
   .lhead .ico{width:25px;height:25px;flex-basis:25px}
-  .sbtn{width:40px;height:40px}
+  .sbtn{width:36px;height:36px}
   .btn{padding:7px 11px;font-size:11.5px}
 }
 </style>
@@ -250,7 +260,7 @@ body.is-off .readout .t{opacity:.72}
     <header>
       <div class="eyebrow">深夜自习室 · 墙钟</div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 – 21:00 · 每 4 小时一科 · 到点即响</p>
+      <p class="sub">09:00 – 21:00 · 每小时英语 · 每4h一科 · 周三六休</p>
     </header>
 
     <div class="dial-wrap">
@@ -314,6 +324,7 @@ body.is-off .readout .t{opacity:.72}
       <span class="d" id="clockDay">--</span>
     </div>
     <div class="offbar" id="offbar">🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃</div>
+    <div class="restbar" id="restbar">📅 今日休息日 · 周三/周六不工作</div>
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
 
@@ -328,7 +339,7 @@ body.is-off .readout .t{opacity:.72}
     </div>
 
     <footer class="credit">
-      <span id="stat">今日 0/6 · 0 进行中</span><span class="dot">·</span>
+      <span id="stat">今日 0/30 · 0 进行中</span><span class="dot">·</span>
       <span class="k">空格</span> 暂停<span class="dot">·</span>
       <span class="k">Esc</span> 关闭
     </footer>
@@ -362,6 +373,8 @@ var GRACE     = 600000;               // 睡醒/重载后 10 分钟补响窗口
 var CHIME_EVERY = 25000;              // 弹窗未关时的重响间隔（25s）
 var CHIME_MAX   = 2;                  // 最多响几次（含首次共 2 次）
 var SNOOZE_MS   = 15 * 60 * 1000;     // 稍后提醒 = 15 分钟后重弹
+var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
+function pad(n){ return n<10?'0'+n:''+n; }
 
 /* 3 科目（语文→英语→政治，每 4 小时轮替一天） */
 var SUBJECTS = [
@@ -370,21 +383,38 @@ var SUBJECTS = [
   { id:'pol', name:'政治', ico:'政', halo:'📗', color:'#6f9c8f' }
 ];
 var EYE_COLOR = '#c48a3e';
+var ENG_COLOR = '#c9a227';            // 英语一轮 · 黄铜金
+var LSN_COLOR = '#a0863e';            // 英语听说 · 旧黄铜
 
-/* 6 个时段：每 4 小时 1 科 + 1 组眼操，同边界双触发 */
-var SLOTS = [
-  { id:'cn',   slot:0, task:'write', name:'语文',  ico:'语', halo:'📕', color:'#c14438', a1:'写语文',     a2:'09:00 – 13:00' },
-  { id:'en',   slot:1, task:'write', name:'英语',  ico:'英', halo:'📘', color:'#7c8fb0', a1:'写英语',     a2:'13:00 – 17:00' },
-  { id:'pol',  slot:2, task:'write', name:'政治',  ico:'政', halo:'📗', color:'#6f9c8f', a1:'写政治',     a2:'17:00 – 21:00' },
-  { id:'eye0', slot:0, task:'eye',   name:'第1组', ico:'1', halo:'👀', color:EYE_COLOR,  a1:'做眼保健操', a2:'闭目 · 转睛 · 远眺' },
-  { id:'eye1', slot:1, task:'eye',   name:'第2组', ico:'2', halo:'👀', color:EYE_COLOR,  a1:'做眼保健操', a2:'闭目 · 转睛 · 远眺' },
-  { id:'eye2', slot:2, task:'eye',   name:'第3组', ico:'3', halo:'👀', color:EYE_COLOR,  a1:'做眼保健操', a2:'闭目 · 转睛 · 远眺' }
+/* 30 个时段：英语一轮×12 + 英语听说×12 + 科目写作×3 + 眼操×3 */
+var SLOTS = [];
+var _i, _h, _s;
+for(_i=0;_i<12;_i++){ _h=WIN_START+_i;
+  SLOTS.push({ id:'eng'+_i, type:'eng', hourOff:_i, name:'英语一轮', ico:'读', halo:'📖', color:ENG_COLOR, a1:'英语一轮 #'+(_i+1), a2:pad(_h)+':00' });
+}
+for(_i=0;_i<12;_i++){ _h=WIN_START+_i;
+  SLOTS.push({ id:'lsn'+_i, type:'lsn', hourOff:_i, name:'英语听说', ico:'听', halo:'🎧', color:LSN_COLOR, a1:'英语听说 #'+(_i+1), a2:pad(_h)+':00' });
+}
+for(_i=0;_i<3;_i++){ _s=SUBJECTS[_i];
+  SLOTS.push({ id:'write'+_i, type:'write', hourOff:_i*4, name:_s.name, ico:_s.ico, halo:_s.halo, color:_s.color, a1:'写'+_s.name, a2:pad(WIN_START+_i*4)+':00 – '+pad(WIN_START+(_i+1)*4)+':00' });
+}
+for(_i=0;_i<3;_i++){
+  SLOTS.push({ id:'eye'+_i, type:'eye', hourOff:_i*4, name:'第'+(_i+1)+'组', ico:String(_i+1), halo:'👀', color:EYE_COLOR, a1:'做眼保健操 第'+(_i+1)+'组', a2:'闭目 · 转睛 · 远眺' });
+}
+
+/* 写一科结束提醒（开始+结束都弹窗，结束不需要复选框） */
+var WRITE_ENDS = [
+  { hourOff:4,  name:'语文', ico:'语', color:'#c14438', a1:'语文时间结束', a2:'下一科：英语 13:00 开始' },
+  { hourOff:8,  name:'英语', ico:'英', color:'#7c8fb0', a1:'英语时间结束', a2:'下一科：政治 17:00 开始' },
+  { hourOff:12, name:'政治', ico:'政', color:'#6f9c8f', a1:'政治时间结束', a2:'今日科目写作完成 ✓' }
 ];
 
-/* 账本行：科目写作 + 眼保健操 */
+/* 账本行：4 组任务 */
 var ROWS = [
-  { id:'write', name:'科目写作', d:'每 4 小时 · 写一科', ico:'📝', cls:'write', slots:SLOTS.filter(function(s){ return s.task==='write'; }) },
-  { id:'eye',   name:'眼保健操', d:'每 4 小时 · 做一组',  ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){ return s.task==='eye'; }) }
+  { id:'eng',   name:'英语一轮复习书', d:'每小时 · 完成一篇',  ico:'📖', cls:'eng',   interval:1, slots:SLOTS.filter(function(s){return s.type==='eng';}) },
+  { id:'lsn',   name:'英语听说训练',   d:'每小时 · 训练一段',  ico:'🎧', cls:'lsn',   interval:1, slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
+  { id:'write', name:'科目写作',       d:'每 4 小时 · 写一科', ico:'📝', cls:'write', interval:4, slots:SLOTS.filter(function(s){return s.type==='write';}) },
+  { id:'eye',   name:'眼保健操',       d:'每 4 小时 · 做一组',  ico:'👀', cls:'eye',   interval:4, slots:SLOTS.filter(function(s){return s.type==='eye';}) }
 ];
 
 /* ══════════ 本地存储（file:// 下兜底） ══════════ */
@@ -411,31 +441,31 @@ function saveDone(){  saveKeys(done, 'rr_done'); }
 function saveProg(){  saveKeys(prog, 'rr_prog'); }
 
 /* ══════════ 时间与边界 ══════════ */
-function pad(n){ return n<10?'0'+n:''+n; }
 function hhmm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
 function hhmmss(d){ return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); }
 var WEEK=['周日','周一','周二','周三','周四','周五','周六'];
 function todayAnchor(){ var d=new Date(); d.setHours(WIN_START,0,0,0); return d; }
 function winEnd(){ var d=new Date(); d.setHours(WIN_END,0,0,0); return d; }
 function inWindow(now){ var a=todayAnchor().getTime(), e=winEnd().getTime(); return now>=a && now<e; }
-function slotBoundary(slotIdx){ return todayAnchor().getTime()+slotIdx*4*3600000; }
-function nextSlotBoundary(now){
+function slotBoundary(hourOff){ return todayAnchor().getTime()+hourOff*3600000; }
+function nextBoundary(now, intervalHours){
   var a=todayAnchor().getTime(), e=winEnd().getTime(), t=now.getTime();
   if(t<a) return a;
-  var iv=4*3600000, k=Math.floor((t-a)/iv)+1, b=a+k*iv;
+  var iv=intervalHours*3600000, k=Math.floor((t-a)/iv)+1, b=a+k*iv;
   return b<e ? b : a+86400000;
 }
+function isOffDay(now){ return OFF_DAYS.indexOf(now.getDay())>=0; }
 
 /* ══════════ 状态机：pend → prog → done ══════════ */
-function slotKey(slotIdx, id){ return id+'@'+slotBoundary(slotIdx); }
+function slotKey(slot){ return slot.id+'@'+slotBoundary(slot.hourOff); }
 function getSlotState(slot){
-  var k=slotKey(slot.slot, slot.id);
+  var k=slotKey(slot);
   if(done[k]) return 'done';
   if(prog[k]) return 'prog';
   return 'pend';
 }
 function toggleDone(slot){
-  var k=slotKey(slot.slot, slot.id);
+  var k=slotKey(slot);
   if(done[k]){ delete done[k]; }
   else { done[k]=true; prog[k]=true; }
   saveDone(); saveProg();
@@ -443,7 +473,7 @@ function toggleDone(slot){
 function todayStats(){
   var a=todayAnchor().getTime(), d=0, p=0;
   for(var i=0;i<SLOTS.length;i++){
-    var s=SLOTS[i], k=slotKey(s.slot, s.id), ts=+k.split('@')[1];
+    var s=SLOTS[i], k=slotKey(s), ts=+k.split('@')[1];
     if(ts>=a && ts<a+86400000){
       if(done[k]) d++;
       else if(prog[k]) p++;
@@ -564,7 +594,7 @@ ROWS.forEach(function(row){
     var box=document.createElement('div');
     box.className='sbox pend';
     box.setAttribute('style','--box-c:'+slot.color);
-    var tm=hhmm(new Date(slotBoundary(slot.slot)));
+    var tm=hhmm(new Date(slotBoundary(slot.hourOff)));
     box.innerHTML=
       '<button class="sbtn" type="button" aria-label="'+slot.name+' '+tm+'">'+
         '<span class="sic">'+slot.ico+'</span>'+
@@ -583,15 +613,16 @@ ROWS.forEach(function(row){
   row.nxEl=document.getElementById('nx-'+row.id);
 });
 
-function fmtNext(now){
-  var b=nextSlotBoundary(now), nx=new Date(b);
+function fmtNext(now, intervalHours){
+  if(isOffDay(now)){ return {text:'休息日', tom:true}; }
+  var b=nextBoundary(now, intervalHours), nx=new Date(b);
   var sameDay=nx.getDate()===now.getDate() && nx.getMonth()===now.getMonth() && nx.getFullYear()===now.getFullYear();
   return sameDay ? {text:hhmm(nx), tom:false} : {text:'明日 '+hhmm(nx), tom:true};
 }
 function updateLedger(now){
   ROWS.forEach(function(row){
     if(row.nxEl){
-      var f=fmtNext(now);
+      var f=fmtNext(now, row.interval);
       row.nxEl.textContent=f.text;
       row.nxEl.classList.toggle('tom', f.tom);
     }
@@ -814,13 +845,28 @@ document.addEventListener('keydown', function(e){
 /* ══════════ 触发判定 ══════════ */
 function checkFire(now){
   if(state.paused) return;
-  if(!inWindow(now)) return;
+  if(isOffDay(now)) return;
   var items=[];
-  for(var i=0;i<SLOTS.length;i++){
-    var s=SLOTS[i], b=slotBoundary(s.slot), key=s.id+'@'+b;
-    if(now.getTime()-b<=GRACE && !fired[key]){
-      fired[key]=true;
-      items.push({slot:s, key:key});
+  var anchor=todayAnchor().getTime(), t=now.getTime();
+  /* 常规任务（09:00–21:00 窗口内） */
+  if(inWindow(now)){
+    for(var i=0;i<SLOTS.length;i++){
+      var s=SLOTS[i], b=slotBoundary(s.hourOff), key=s.id+'@'+b;
+      if(t>=b && t-b<=GRACE && !fired[key]){
+        fired[key]=true;
+        items.push({slot:s, key:key});
+      }
+    }
+  }
+  /* 写一科结束提醒（含 21:00，不受 inWindow 限制） */
+  if(t>=anchor && t<=anchor+12*3600000+GRACE){
+    for(var j=0;j<WRITE_ENDS.length;j++){
+      var r=WRITE_ENDS[j], eb=anchor+r.hourOff*3600000, ek='wEnd'+j+'@'+eb;
+      if(t>=eb && t-eb<=GRACE && !fired[ek]){
+        fired[ek]=true;
+        items.push({slot:{id:'wEnd'+j,name:r.name,ico:r.ico,halo:'🔔',color:r.color,
+          a1:r.a1,a2:r.a2,type:'wEnd'}, key:ek});
+      }
     }
   }
   if(items.length){ saveFired(); fireAlert(items); }
@@ -841,7 +887,7 @@ function renderHands(now){
   setHand(hSec, 186,34, sFrac/60*360);
 }
 function renderArcs(now){
-  if(!inWindow(now)){ arcHour.setAttribute('d',''); arcDay.setAttribute('d',''); return; }
+  if(!inWindow(now)||isOffDay(now)){ arcHour.setAttribute('d',''); arcDay.setAttribute('d',''); return; }
   var a=todayAnchor().getTime();
   var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600;
   var segIdx=Math.floor((now.getTime()-a)/(4*3600000));
@@ -852,7 +898,7 @@ function renderArcs(now){
 }
 function renderSector(now){
   var a=todayAnchor().getTime(), e=winEnd().getTime(), t=now.getTime();
-  var cur=(t>=a && t<e) ? Math.floor((t-a)/(4*3600000)) : -1;
+  var cur=(t>=a && t<e && !isOffDay(now)) ? Math.floor((t-a)/(4*3600000)) : -1;
   if(cur===lastSector) return;
   lastSector=cur;
   for(var i=0;i<3;i++){
@@ -866,6 +912,7 @@ function renderText(now){
   elClock.textContent=hhmmss(now);
   elDay.textContent=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
   document.body.classList.toggle('is-off', !inWindow(now));
+  document.body.classList.toggle('is-rest', isOffDay(now));
 }
 function updateStat(){
   var s=todayStats();
