@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.2] - 2026-09-12
+
+### Fixed — 秒针平滑扫动（rAF + 毫秒精度）
+
+- 秒针从每秒跳一格改为 rAF 驱动平滑扫动（`requestAnimationFrame` 可见时持续渲染）
+- `renderHands` 加入 `getMilliseconds()` 实现 sub-second 精度（时针/分针/秒针均含毫秒分量）
+- `renderArcs` 的 h12 计算同步加入毫秒精度
+- `renderText` 加 textContent 防护，避免 60fps 冗余 DOM 写入
+- 主循环拆分：`setInterval(tick, 1000)` 驱动逻辑（checkFire/renderSector/updateLedger/updateStat），rAF 驱动视觉（renderHands/renderArcs/renderText）——后台标签页 rAF 暂停不影响提醒触发
+- 删除死变量 `lastTick`（已设但从未读）
+- `visibilitychange`/`focus` 事件恢复 rAF 循环（从隐藏切回可见时重启 `requestAnimationFrame`）
+
 ## [2.1.1] - 2026-09-11
 
 ### Fixed — 稍后提醒误触可撤销

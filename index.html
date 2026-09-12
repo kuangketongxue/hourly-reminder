@@ -901,9 +901,10 @@ var elClock=document.getElementById('clock'),
 var lastSector=-1;
 
 function renderHands(now){
-  var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600;
-  var mFrac=now.getMinutes()+now.getSeconds()/60;
-  var sFrac=now.getSeconds();
+  var ms=now.getMilliseconds();
+  var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
+  var mFrac=now.getMinutes()+now.getSeconds()/60+ms/60000;
+  var sFrac=now.getSeconds()+ms/1000;
   setHand(hHour,104,0, h12/12*360);
   setHand(hMin, 152,0, mFrac/60*360);
   setHand(hSec, 186,34, sFrac/60*360);
@@ -911,7 +912,8 @@ function renderHands(now){
 function renderArcs(now){
   if(!inWindow(now)||isOffDay(now)){ arcHour.setAttribute('d',''); arcDay.setAttribute('d',''); return; }
   var a=todayAnchor().getTime();
-  var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600;
+  var ms=now.getMilliseconds();
+  var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
   var segIdx=Math.floor((now.getTime()-a)/(4*3600000));
   var segStart=(WIN_START%12+segIdx*4)%12;
   arcHour.setAttribute('d', arcPath(120, segStart, h12));
@@ -931,8 +933,9 @@ function renderSector(now){
   }
 }
 function renderText(now){
-  elClock.textContent=hhmmss(now);
-  elDay.textContent=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
+  var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
+  if(elClock.textContent!==s) elClock.textContent=s;
+  if(elDay.textContent!==d) elDay.textContent=d;
   document.body.classList.toggle('is-off', !inWindow(now));
   document.body.classList.toggle('is-rest', isOffDay(now));
 }
@@ -942,17 +945,21 @@ function updateStat(){
 }
 
 /* ══════════ 主循环 ══════════ */
-var lastTick=Date.now();
+/* setInterval 驱动逻辑（后台安全），rAF 驱动可见时的平滑渲染 */
+var rafId=null;
 function tick(){
-  var now=new Date(), t=Date.now();
-  lastTick=t;
+  var now=new Date();
   checkFire(now);
-  renderHands(now);
-  renderArcs(now);
   renderSector(now);
-  renderText(now);
   updateLedger(now);
   updateStat();
+}
+function frame(){
+  var now=new Date();
+  renderHands(now);
+  renderArcs(now);
+  renderText(now);
+  rafId=requestAnimationFrame(frame);
 }
 
 /* ══════════ 启动 ══════════ */
@@ -960,10 +967,11 @@ syncPermBtn(); syncPause(); syncSound(); syncGate();
 renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderSector(new Date());
 updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
+rafId=requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', function(){
-  if(!document.hidden){ lastTick=Date.now(); checkFire(new Date()); }
+  if(!document.hidden){ checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); }
 });
-window.addEventListener('focus', function(){ lastTick=Date.now(); checkFire(new Date()); });
+window.addEventListener('focus', function(){ checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); });
 
 })();
 </script>
