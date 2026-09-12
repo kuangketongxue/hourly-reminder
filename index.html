@@ -96,6 +96,50 @@ body.is-rest .restbar{display:block}
 body.is-rest .ledger{opacity:.35;pointer-events:none}
 body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
 
+/* ============ 今日 3 科点选 ============ */
+.picks{margin-top:11px;padding:7px 9px 8px;border-radius:13px;
+  background:linear-gradient(180deg,rgba(244,236,217,.055),rgba(244,236,217,.02));
+  border:1px solid rgba(201,162,39,.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.picks-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.plab{font-family:var(--mono);font-size:8.5px;letter-spacing:2.1px;color:var(--brass);
+  opacity:.88;text-transform:uppercase;white-space:nowrap}
+.pct{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--parch);
+  opacity:.68;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pbtn{padding:3px 9px;border-radius:8px;cursor:pointer;
+  font-family:var(--cjk);font-size:9.5px;font-weight:700;letter-spacing:.6px;
+  background:rgba(244,236,217,.06);color:#cfc3aa;
+  border:1px solid rgba(201,162,39,.32);
+  transition:background .16s,border-color .16s,color .16s,transform .1s;white-space:nowrap}
+.pbtn:hover{background:rgba(244,236,217,.13);border-color:rgba(201,162,39,.55);color:var(--parch)}
+.pbtn:active{transform:translateY(1px)}
+.pbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.picks-grid{display:flex;gap:4px;justify-content:space-between;align-items:stretch}
+.pchip{flex:1 1 0;min-width:0;padding:4px 1px 5px;border-radius:9px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:1px;
+  font-family:var(--cjk);line-height:1.15;
+  border:1px solid rgba(201,162,39,.3);
+  background:linear-gradient(180deg,rgba(244,236,217,.09),rgba(244,236,217,.028));
+  transition:background .16s,border-color .16s,box-shadow .16s,transform .1s}
+.pchip .ph{font-size:11px;opacity:.9;line-height:1}
+.pchip .pn{font-size:11px;font-weight:700;color:#dcd0b4;letter-spacing:.5px}
+.pchip .por{font-family:var(--mono);font-size:7.5px;letter-spacing:.2px;
+  color:var(--pc);opacity:.96;font-variant-numeric:tabular-nums;
+  white-space:nowrap;max-width:100%;overflow:hidden}
+.pchip:hover{border-color:var(--pc);
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--pc) 17%,rgba(244,236,217,.09)),
+    rgba(244,236,217,.03))}
+.pchip:active{transform:scale(.94)}
+.pchip:focus-visible{outline:2px solid var(--pc);outline-offset:1px}
+.pchip.on{border-color:var(--pc);
+  box-shadow:inset 3px 0 0 var(--pc),0 3px 11px -6px color-mix(in srgb,var(--pc) 62%,transparent);
+  background:linear-gradient(180deg,
+    color-mix(in srgb,var(--pc) 27%,rgba(244,236,217,.09)),
+    color-mix(in srgb,var(--pc) 11%,rgba(244,236,217,.028)))}
+.pchip.on .pn{color:#fff8e6}
+body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opacity:.72}
+
 /* ============ 今日进度账本 ============ */
 .ledger{margin-top:13px;display:flex;flex-direction:column;gap:9px}
 .lrow{padding:10px 12px 12px;border-radius:12px;
@@ -264,7 +308,7 @@ body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
     <header>
       <div class="eyebrow">深夜自习室 · 墙钟</div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 – 21:00 · 每小时英语 · 每4h一科·一天3科 · 周三六休</p>
+      <p class="sub">09:00 – 21:00 · 每小时英语 · 每4h一科·你选3科 · 周三六休</p>
     </header>
 
     <div class="dial-wrap">
@@ -310,7 +354,7 @@ body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
         <text x="230" y="170" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="12"
               fill="#8a6d1f" font-weight="700" letter-spacing="6">复习节奏</text>
         <text x="230" y="294" text-anchor="middle" font-family="ui-monospace, Courier New, monospace" font-size="9"
-              fill="#8a7a5e" letter-spacing="2.4">6科轮转 · 每日3科 · 12H</text>
+              fill="#8a7a5e" letter-spacing="2.4">6科自选 · 每日3科 · 12H</text>
 
         <g filter="url(#handSh)">
           <line id="hHour" x1="230" y1="230" x2="230" y2="126" stroke="url(#gHour)" stroke-width="11" stroke-linecap="round"/>
@@ -329,6 +373,15 @@ body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
     </div>
     <div class="offbar" id="offbar">🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃</div>
     <div class="restbar" id="restbar">📅 今日休息日 · 周三/周六不工作</div>
+
+    <section class="picks" id="picks" aria-label="今日三科">
+      <div class="picks-head">
+        <span class="plab">今日 3 科 · 点一下换</span>
+        <span class="pct" id="pickCount">3/3</span>
+        <button class="pbtn" id="btnRot" type="button">用轮转建议</button>
+      </div>
+      <div class="picks-grid" id="picksGrid"></div>
+    </section>
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
 
@@ -393,12 +446,29 @@ var EYE_COLOR = '#c48a3e';
 var ENG_COLOR = '#c9a227';            // 英语一轮 · 黄铜金
 var LSN_COLOR = '#a0863e';            // 英语听说 · 旧黄铜
 
-/* 6 天轮转：每日 3 科，每科在 6 天里恰好出现 3 次 */
+/* 6 天轮转建议：仅用作今日 3 科的默认值，不再自动决定（用户可点选覆盖） */
 var ROT_EPOCH = Date.UTC(2026,8,12); /* 轮转基准：本地 2026-09-13 = d=0 = 语文/数学/英语 */
-function todaySubjects(now){
+function rotationSubjects(now){
   var d = Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate()) - ROT_EPOCH)/86400000);
   var i0=((d%6)+6)%6, i1=(((d+1)%6)+6)%6, i2=(((d+2)%6)+6)%6;
   return [SUBJECTS[i0], SUBJECTS[i1], SUBJECTS[i2]];
+}
+function subjectById(id){
+  for(var i=0;i<SUBJECTS.length;i++){ if(SUBJECTS[i].id===id) return SUBJECTS[i]; }
+  return null;
+}
+/* 今日 3 科：用户点选优先，空槽由轮转建议补齐 —— 任何时刻都恰好返回 3 科 */
+function todaySubjects(now){
+  var out=[], i, s, dup, rot=rotationSubjects(now);
+  var sel=picks[dayKey(now)]||[];
+  for(i=0;i<sel.length && out.length<3;i++){
+    s=subjectById(sel[i]);
+    if(s){ dup=false; for(var j=0;j<out.length;j++){ if(out[j].id===s.id){ dup=true; break; } } if(!dup) out.push(s); }
+  }
+  for(i=0;i<rot.length && out.length<3;i++){
+    s=rot[i]; dup=false; for(var j=0;j<out.length;j++){ if(out[j].id===s.id){ dup=true; break; } } if(!dup) out.push(s);
+  }
+  return out;
 }
 function todayWriteEnds(now){
   var ts = todaySubjects(now);
@@ -462,6 +532,20 @@ function saveKeys(obj,lsKey){
 function saveFired(){ saveKeys(fired,'rr_fired'); }
 function saveDone(){  saveKeys(done, 'rr_done'); }
 function saveProg(){  saveKeys(prog, 'rr_prog'); }
+
+/* 今日 3 科点选：{ 'YYYY-MM-DD': ['cn','ma','en'] }，按日期存，长度 0-3 */
+var picks = {};
+try{ var _pk=LS.get('rr_pick',''); if(_pk){ var _p=JSON.parse(_pk); if(_p && typeof _p==='object') picks=_p; } }catch(e){ picks={}; }
+function dayKey(now){ return now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()); }
+function savePicks(){
+  var cut=Date.now()-3*86400000, keep={};
+  Object.keys(picks).forEach(function(k){
+    var parts=k.split('-');
+    var ts=new Date(+parts[0], +parts[1]-1, +parts[2]).getTime();
+    if(!isNaN(ts) && ts>cut) keep[k]=picks[k];
+  });
+  LS.set('rr_pick', JSON.stringify(keep));
+}
 
 /* ══════════ 时间与边界 ══════════ */
 function hhmm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
@@ -897,6 +981,66 @@ document.addEventListener('keydown', function(e){
   if(e.code==='Space' || e.key===' '){ e.preventDefault(); btnPause.click(); }
 });
 
+/* ══════════ 今日 3 科点选 ══════════ */
+var picksGrid=document.getElementById('picksGrid'),
+    pickCount=document.getElementById('pickCount'),
+    btnRot=document.getElementById('btnRot');
+var PICK_ORDS=['①','②','③'],
+    PICK_HOURS=[[9,13],[13,17],[17,21]];
+function renderPicks(now){
+  var subs=todaySubjects(now), order={}, k;
+  for(k=0;k<subs.length;k++){ order[subs[k].id]=k; }
+  pickCount.textContent=subs.length+'/3';
+  picksGrid.innerHTML='';
+  SUBJECTS.forEach(function(s){
+    var idx=order[s.id], on=(idx!==undefined);
+    var chip=document.createElement('button');
+    chip.type='button';
+    chip.className='pchip'+(on?' on':'');
+    chip.setAttribute('data-id', s.id);
+    chip.setAttribute('style','--pc:'+s.color);
+    chip.setAttribute('aria-pressed', on?'true':'false');
+    chip.innerHTML='<span class="ph">'+s.halo+'</span><span class="pn">'+s.name+'</span>'+
+      (on?'<span class="por">'+PICK_ORDS[idx]+' '+pad(PICK_HOURS[idx][0])+':00</span>':'');
+    if(isOffDay(now)){ chip.disabled=true; }
+    picksGrid.appendChild(chip);
+  });
+}
+function togglePick(id, now){
+  if(isOffDay(now)){ return; }          /* 休息日：与 ledger 灰化不可点同口径 */
+  var key=dayKey(now), sel=picks[key]||[];
+  var pos=-1, i;
+  for(i=0;i<sel.length;i++){ if(sel[i]===id){ pos=i; break; } }
+  if(pos>=0){
+    sel.splice(pos,1);
+  } else {
+    if(sel.length>=3){ flash('今日 3 科已满 · 点掉一科再换'); return; }
+    sel.push(id);
+  }
+  picks[key]=sel;
+  savePicks();
+  refreshToday();
+}
+picksGrid.addEventListener('click', function(e){
+  var chip=e.target.closest('.pchip');
+  if(chip && !chip.disabled){ togglePick(chip.getAttribute('data-id'), new Date()); }
+});
+btnRot.addEventListener('click', function(){
+  if(isOffDay(new Date())){ return; }
+  delete picks[dayKey(new Date())];
+  savePicks();
+  refreshToday();
+  flash('已换回今日轮转建议');
+});
+/* 统一刷新：renderSector 有 lastSector 早退，改科目后必须先复位 */
+function refreshToday(){
+  var now=new Date();
+  renderPicks(now);
+  lastSector=-1;
+  renderSector(now); renderArcs(now);
+  updateLedger(now); updateStat();
+}
+
 /* ══════════ 触发判定 ══════════ */
 function checkFire(now){
   if(state.paused) return;
@@ -933,6 +1077,7 @@ var elClock=document.getElementById('clock'),
     elDay=document.getElementById('clockDay'),
     elStat=document.getElementById('stat');
 var lastSector=-1;
+var lastDayKey=dayKey(new Date());
 
 function renderHands(now){
   var ms=now.getMilliseconds();
@@ -984,6 +1129,8 @@ var rafId=null;
 function tick(){
   var now=new Date();
   checkFire(now);
+  var dk=dayKey(now);
+  if(dk!==lastDayKey){ lastDayKey=dk; renderPicks(now); }  /* 跨午夜：3 科点选卡随日期刷新 */
   renderSector(now);
   updateLedger(now);
   updateStat();
@@ -999,6 +1146,7 @@ function frame(){
 /* ══════════ 启动 ══════════ */
 syncPermBtn(); syncPause(); syncSound(); syncGate();
 renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderSector(new Date());
+renderPicks(new Date());
 updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
 rafId=requestAnimationFrame(frame);

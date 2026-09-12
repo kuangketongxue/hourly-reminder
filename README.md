@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v2.2.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.3.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -78,7 +78,7 @@ The clock runs from 09:00 to 21:00. Reminders fire on a **1h + 4h hybrid schedul
 | Subject Writing #3 | 17:00 – 21:00 | today's 3rd subject | today's 3rd subject color |
 | Eye Exercises (3 groups) | 09:00 / 13:00 / 17:00 | — | Amber `#c48a3e` |
 
-**6-subject rotation:** Chinese / Math / English / Politics / Physics / Chemistry rotate on a **6-day cycle** — 3 subjects per day, and each subject appears **exactly 3 times per cycle**. The writing slots' names and colors are resolved dynamically from today's 3 subjects, so they roll over cleanly at midnight:
+**6 subjects, you pick 3:** All six — Chinese / Math / English / Politics / Physics / Chemistry — are always shown as tappable chips. **You choose the 3 subjects for today** (max 3: one per writing slot); the tool no longer decides for you. The 6-day rotation (`rotationSubjects`, each subject appearing exactly 3 times per cycle) is kept only as a **default suggestion** — it fills the remaining slots when you haven't picked yet, and the "use rotation suggestion" button restores it. Picking a 4th subject is refused. Writing slots' names and colors resolve dynamically from today's 3 subjects, so they roll over cleanly at midnight (`rr_pick` is stored per date, so an open tab lands on the new day's rotation default automatically):
 
 | Subject | Color |
 |---------|-------|
@@ -105,13 +105,14 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 
 **Features:**
 - 🔔 1h+4h hybrid boundary-triggered reminders with 10-min grace window
-- 🕰️ 12-hour brass clock with today's 3-subject rotation-colored sectors (6 subjects: cinnabar / violet / indigo / verdigris / rose / olive)
+- 🕰️ 12-hour brass clock with sectors colored by the 3 subjects you picked (6 subjects always shown, you pick 3: cinnabar / violet / indigo / verdigris / rose / olive)
+- 🎯 Pick your own 3 subjects for the day (6 always visible, max 3; the 6-day rotation is kept only as a default suggestion)
 - ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (30 total)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
 - 📢 Write-subject start/end alerts (no checkbox, popup only)
 - 🛌 Rest days (Wed/Sat auto-sleep, no reminders)
 - 🔇 Quiet hours (23:00–07:00, no reminders)
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done` keys, 3-day rolling cleanup)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_pick` keys, 3-day rolling cleanup)
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
 - ⌨️ Keyboard shortcuts: Space (pause), Esc (close)
 
@@ -120,7 +121,7 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 ## Roadmap
 
 - [ ] PWA support for true offline use
-- [ ] Customizable subject schedule
+- [ ] Customizable rest days / active window / rotation phase (per-day subject choice already shipped in v2.3.0)
 
 See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 

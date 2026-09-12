@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-09-12
+
+### Changed — 今日 3 科的决定权交还用户
+
+- 6 科（语文/数学/英语/政治/物理/化学）**全部常驻显示为可点选卡片**，用户自己圈 3 个当今日计划——不再由 6 天日历自动决定
+- 轮转降级为「今日建议」默认值：原轮转逻辑改名为 `rotationSubjects(now)`，**只在当天用户未手动选过时生效**（空槽由它补齐），不再替用户做决定
+- 新 `todaySubjects(now)` = 用户点选（`picks[dayKey]`）**优先** + 空槽由轮转建议**补齐**，任何时刻恰好返回 3 科——所以 `todayWriteEnds` / `slotDisplay` / `renderSector` / `renderArcs` 调用点零改动
+- 文案：页头 sub →「每4h一科·你选3科」；表盘中央 →「6科自选 · 每日3科 · 12H」
+
+### Added — 点选区 + 按日期持久化
+
+- `#picks` 点选区：`#picksGrid` 6 个 `.pchip` chip + `#pickCount` 计数（n/3）+ `#btnRot`「用轮转建议」按钮，插在 restbar 与 ledger 之间
+- 点选规则：点未选中的第 4 科 → 拒绝 + toast「今日 3 科已满」；点已选中的 → 移除（空槽自动由轮转补齐）；「用轮转建议」→ 清掉当天选择回到轮转默认
+- `rr_pick` localStorage 键：`{ 'YYYY-MM-DD': ['cn','ma','en'] }`，3 天滚动清理同口径。**按日期键存** → 开着的旧标签页跨午夜自动落到新日期的轮转默认值，零额外代码
+- 完成上限仍是 3 科：结构里 3 个写作时段 = 3 科各写一次，上限本来就是 3，无需新增机制
+
+### Unchanged
+
+- 30 复选框、1h+4h 混合触发、去重键（`slotId@boundaryTs` / `'wEnd'+j+'@'+eb`）、3 天滚动清理、表盘几何、弹窗、提示音全部不动
+
+> 注：v2.2.0 的「6 天自动轮转替用户决定今日科目」**当天即被取代**（用户明确否定自动决定，要求自己选）；轮转公式本身保留为默认建议生成器，未删除。
+
 ## [2.2.0] - 2026-09-12
 
 ### Added — 6 科 + 日历轮转

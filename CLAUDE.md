@@ -40,13 +40,13 @@
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-## 工具：复习提醒.html（黄铜座钟 v2.2）
+## 工具：复习提醒.html（黄铜座钟 v2.3）
 
 单文件 HTML 提醒工具：黄铜座钟表盘 + 到点全屏弹窗 + 提示音 + **零授权后台提醒**。浏览器常开一个 tab 当复习节奏钟。
 
 ### 提醒节奏（改 `SLOTS` + `SUBJECTS` 数组即可，UI/弹窗/通知自动同步）
 
-科目名单改 `SUBJECTS`（现为 6 科），但**当日实际写哪 3 科**由 `todaySubjects(now)` 按 6 天日历轮转派生，不是固定取前 3 条——所以改轮转相位调 `ROT_EPOCH`，不是改数组顺序硬编码。
+科目名单改 `SUBJECTS`（**6 科全部常驻显示为可点选卡片**，用户自己圈 3 个当今日计划）；**当日实际写哪 3 科由用户点选决定**，轮转只作「今日建议」默认值——用户未手动选过时用 `rotationSubjects(now)` 的 3 科补齐空槽。改轮转相位（即默认建议生成器）调 `ROT_EPOCH`，不是改数组顺序硬编码。
 
 ```js
 var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
@@ -62,12 +62,24 @@ var EYE_COLOR = '#c48a3e';  // 暖琥珀
 var ENG_COLOR = '#c9a227';  // 英语一轮 · 黄铜金
 var LSN_COLOR = '#a0863e';  // 英语听说 · 旧黄铜
 
-/* 6 天轮转：每日 3 科，每科在 6 天里恰好出现 3 次 */
+/* 6 天轮转（v2.3.0 起只作「今日建议」默认值生成器，不再替用户决定）：每日 3 科，每科在 6 天里恰好出现 3 次 */
 var ROT_EPOCH = Date.UTC(2026,8,12); /* 本地 2026-09-13 = d=0 = 语文/数学/英语 */
-function todaySubjects(now){
+function rotationSubjects(now){
   var d = Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate()) - ROT_EPOCH)/86400000);
   var i0=((d%6)+6)%6, i1=(((d+1)%6)+6)%6, i2=(((d+2)%6)+6)%6;
   return [SUBJECTS[i0], SUBJECTS[i1], SUBJECTS[i2]];
+}
+/* v2.3.0：今日 3 科 = 用户点选（picks[dayKey]，localStorage rr_pick 按 'YYYY-MM-DD' 存）优先 + 空槽由轮转建议补齐，
+   任何时刻恰好返回 3 科 → todayWriteEnds / slotDisplay / renderSector / renderArcs 调用点零改动 */
+function todaySubjects(now){
+  var k = dayKey(now);
+  var picked = (picks[k]||[]).map(function(id){ return SUBJECTS_BY_ID[id]; }).filter(Boolean).slice(0,3);
+  var out = picked.slice();
+  rotationSubjects(now).forEach(function(s){
+    if(out.length>=3) return;
+    if(!picked.some(function(p){ return p.id===s.id; })) out.push(s);
+  });
+  return out;
 }
 function todayWriteEnds(now){
   var ts = todaySubjects(now);
@@ -112,7 +124,7 @@ var ROWS = [
 ```
 
 - **活跃窗口**：`WIN_START=9, WIN_END=21`，锚点 = **每日 09:00**（不是午夜）。1h+4h 混合触发：英语一轮+听说每小时（`interval:1`），科目写作+眼操每 4h（`interval:4`）。窗口外不响。休息日（周三/周六 `isOffDay()`）不响。
-  - 每个时段一科（今日 3 科由 `todaySubjects(now)` 从 6 科轮转出，slot 0/1/2 = 今日第 1/2/3 科）+ 一组眼保健操，共 **30 个复选框**（12 英语一轮 + 12 英语听说 + 3 科目 + 3 眼操）。
+  - 每个时段一科（今日 3 科 = 用户在 `#picks` 区点选的 3 科，slot 0/1/2 = 所选第 1/2/3 科；未选满时由轮转建议补齐）+ 一组眼保健操，共 **30 个复选框**（12 英语一轮 + 12 英语听说 + 3 科目 + 3 眼操）。
   - 17:00–21:00 是最后一个时段，21:00 窗口结束不触发。
 - **触发模型**：`slotBoundary(hourOff)` 取 09:00 + hourOff×1h 边界；`now>=b && now-b<=GRACE(10min)` 且 `fired` 无记录 → 触发。`nextBoundary(now, intervalHours)` 供每行 NEXT 显示，跨天显示「明日 09:00」。`isOffDay(now)` 检查休息日。`todayWriteEnds(now)` 从今日科目派生写一科结束提醒，独立检查（含 21:00，不受 inWindow 限制），去重键 `'wEnd'+j+'@'+eb`。
 - **三态复选框**（`pend`→`prog`→`done`）：
@@ -125,7 +137,7 @@ var ROWS = [
   - 「稍后提醒」按钮：15 分钟后（`SNOOZE_MS`）重新弹窗；**v2.1.1 误触可撤销**：toast 显示「15 分钟后重新提醒」+「改为知道了」按钮（8 秒窗口），点击即取消 snooze 并按「知道了」处理
   - 弹窗**无 ✓ 按钮**（完成打勾只在主页）
   - 提示音每 25s 重响、最多 2 次（`CHIME_EVERY=25000, CHIME_MAX=2`）
-- **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态。
+- **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态。`rr_pick` 存今日科目点选 `{ 'YYYY-MM-DD': ['cn','ma','en'] }`（v2.3.0，同口径 3 天滚动清理；按日期键存 → 跨午夜旧标签页自动落到新日期轮转默认值，零额外代码）。
 - **暂停**：`state.paused` 表盘继续走但不响铃（`is-paused` 类降饱和度）。
 
 ### 后台提醒（核心能力，**零授权**）
@@ -146,13 +158,14 @@ var ROWS = [
 - 12 在上(北) / 3 在右(东) / 6 在下(南) / 9 在左(西)，时针一天转两圈。`rad(h) = h/12 * 360°`，`h ∈ [0,12)`，0 = 正上方。
 - **09:00 锚点的映射**：09:00 ↔ 位置 9，13:00 ↔ 1，17:00 ↔ 5，21:00 ↔ 9（12h 表盘一天两轮）。
 - 眼保健操每 4h（9/13/17）→ 菱形标记落在 **9 / 1 / 5** 三个位置（暖琥珀色 `#c48a3e`，不再用朱砂红）。
-- 3 个扇区（9-13 / 13-17 / 17-21）按**当日 3 科轮转色**编码（每 6 天换一轮，色随 `todaySubjects(now)` 取）。当前时段扇区 25% 不透明度高亮，其余 10%。`renderSector(now)` 每 tick 动态切换（跨午夜底色自动更新）。
+- 3 个扇区（9-13 / 13-17 / 17-21）按**用户所选 3 科色**编码（色随 `todaySubjects(now)` 取，即用户点选 3 科 + 轮转补齐的结果）。当前时段扇区 25% 不透明度高亮，其余 10%。`renderSector(now)` 每 tick 动态重设 fill（跨午夜底色自动更新）。**改科目后必须先把 `lastSector` 复位（置 -1）再调 `renderSector`**——否则 `if(cur===lastSector) return` 早退，扇区色不更新。
 - 进度弧：外圈 `arcDay`（黄铜，当日总进度）+ 内圈 `arcHour`（科目色，当前时段进度）。
 - 指针：时 104 / 分 152 / 秒 186（秒针带 34 尾），`setHand(len, tail, deg)`。
 - 数字：12/3/6/9 大号 17px 700，其余 12px 400。60 个分钟刻度，整点加粗。
 
 ### 交互
 
+- **今日科目点选**（v2.3.0，插在 restbar 与 ledger 之间）：`#picks` 区 = `#picksGrid` 6 个 `.pchip` chip + `#pickCount` 计数（n/3）+ `#btnRot`「用轮转建议」。点未选中的第 4 科 → 拒绝 + toast「今日 3 科已满」；点已选中的 → 移除（空槽自动由轮转补齐）；「用轮转建议」→ 清掉当天选择回到轮转默认。**改完必须 `lastSector=-1` 复位再 `renderSector`**，否则扇区色不更新。
 - 按钮：`暂停提醒` / `🔔 提示音` / `开通知权限`（v2.0 删除了 `预览提醒` / `后台测试` 按钮 + T/N 快捷键）
 - 快捷键：`空格`=暂停，`Esc`=关弹窗
 - 弹窗：「知道了」（停铃+标记进行中）/「稍后提醒」（15min 后重弹，toast 内 8s 窗口可撤销改为知道了），无 ✓ 按钮
@@ -161,9 +174,9 @@ var ROWS = [
 
 ### 视觉系统
 
-深夜自习室·黄铜座钟：`--ink #100c08` 墨黑 + `--brass #c9a227` 黄铜金 + `--parch #f4ecd9` 羊皮纸 + `--cinnabar #b03a2b` 朱砂红。**六科各有专色，真身在 JS `SUBJECTS[].color`**（经 `slotDisplay()` 派生后动态应用到扇区 / 进度弧 / 账本格子 / 弹窗项，不靠 CSS 变量）：语文 `#c14438`（朱砂红）/ 数学 `#8b7ab8`（紫罗兰）/ 英语 `#7c8fb0`（靛青）/ 政治 `#6f9c8f`（铜绿）/ 物理 `#b86a85`（玫瑰红）/ 化学 `#8a9a3c`（橄榄黄绿）；眼操 `EYE_COLOR #c48a3e`（暖琥珀）。扇区色随 6 天轮转每日变化（`todaySubjects(now)` 取当日 3 科）。⚠️ CSS 里的 `--c-cn/--c-en/--c-pol` 是遗留定义、实测**未被 `var()` 消费**（只有 `--c-eye` 被用 2 次）——**加新科目只改 `SUBJECTS` 数组，不要新建 `--c-xx` 变量**。字体系统回退（PingFang SC / Songti SC / Georgia / Courier New）。详见记忆 `review-reminder-visual-system`。
+深夜自习室·黄铜座钟：`--ink #100c08` 墨黑 + `--brass #c9a227` 黄铜金 + `--parch #f4ecd9` 羊皮纸 + `--cinnabar #b03a2b` 朱砂红。**六科各有专色，真身在 JS `SUBJECTS[].color`**（经 `slotDisplay()` 派生后动态应用到扇区 / 进度弧 / 账本格子 / 弹窗项，不靠 CSS 变量）：语文 `#c14438`（朱砂红）/ 数学 `#8b7ab8`（紫罗兰）/ 英语 `#7c8fb0`（靛青）/ 政治 `#6f9c8f`（铜绿）/ 物理 `#b86a85`（玫瑰红）/ 化学 `#8a9a3c`（橄榄黄绿）；眼操 `EYE_COLOR #c48a3e`（暖琥珀）。扇区色随**用户所选 3 科**变化（`todaySubjects(now)` 取用户点选 3 科 + 轮转补齐）。⚠️ CSS 里的 `--c-cn/--c-en/--c-pol` 是遗留定义、实测**未被 `var()` 消费**（只有 `--c-eye` 被用 2 次）——**加新科目只改 `SUBJECTS` 数组，不要新建 `--c-xx` 变量**。字体系统回退（PingFang SC / Songti SC / Georgia / Courier New）。详见记忆 `review-reminder-visual-system`。
 
-**不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 SLOTS + SUBJECTS + `todaySubjects()`/`todayWriteEnds()` 派生）。
+**不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 SLOTS + SUBJECTS + `todaySubjects()`/`todayWriteEnds()` 派生）；⑦ **自动轮转替用户决定今日科目**（v2.2.0 那版被用户明确否定：6 科全显示，科目由用户自己点选 3 个，轮转只作「今日建议」默认值）；⑧ 给新科目新建 `--c-xx` CSS 变量（真身在 JS `SUBJECTS[].color`）。
 
 ### 验证（确定性，不靠看图）
 
@@ -174,6 +187,9 @@ var ROWS = [
 - 毫秒精度必查：`renderHands` 和 `renderArcs` 均含 `getMilliseconds()`；`renderText` 有 `elClock.textContent!==s` 防护（避免 60fps 冗余 DOM 写入）。
 - 三态必查：`getSlotState()` 返回 `pend`/`prog`/`done`；`rr_prog` localStorage 键存在且可读写。
 - 弹窗必查：弹窗有「知道了」和「稍后提醒」两个按钮，无 ✓ 按钮；稍后提醒 toast 有「改为知道了」撤销按钮（`undo-btn` 类，8s 自动消失）。
+- **点选区必查**（v2.3.0）：grep `#picks`、`#picksGrid`、`.pchip`（6 个）、`#pickCount`、`#btnRot` 全部命中；`rr_pick` localStorage 键存在且形如 `{ 'YYYY-MM-DD': ['cn','ma','en'] }`。
+- **3 科上限必查**：点未选中的第 4 科被拒绝 + toast「今日 3 科已满」；`todaySubjects(now)` 在任何点选状态下都恰好返回 3 科（少于 3 时由轮转补齐）。
+- **扇区色更新必查**：改科目后代码里 `lastSector` 被复位（置 -1）再调 `renderSector`，否则 `if(cur===lastSector) return` 早退导致色不更新。
 - 页脚 / 按钮文案改完 grep 一遍 `Test Run|TODO|FIXME|预览提醒|后台测试|每周必刷` 确认无残留旧话术。
 
 ---
@@ -184,7 +200,7 @@ var ROWS = [
 
 ---
 
-## 已完成事项（2026-09-11 收尾）
+## 已完成事项
 
 - [x] 部署到 GitHub 私有仓库 `kuangketongxue/hourly-reminder`（含 `index.html` + `背景图片.jpg` + `CLAUDE.md` + README + README_zh + LICENSE + .pagesignore + CHANGELOG + deploy.yml；私有仓不公开源码）
 - [x] 部署到 Cloudflare Pages `hourly-reminder.pages.dev`（GitHub Actions + `CLOUDFLARE_API_TOKEN` repo secret；wrangler 在 runner 上跑，本机不装）
@@ -194,4 +210,5 @@ var ROWS = [
 - [x] v2.1.1 稍后提醒误触可撤销：toast「改为知道了」8s 撤销窗口（2026-09-11）
 - [x] v2.1.2 秒针平滑扫动：rAF 驱动视觉 + getMilliseconds 毫秒精度 + 主循环拆分 setInterval/rAF + 删死变量 lastTick（2026-09-12；commit e772324046b0）
 - [x] v2.2.0 6 科轮转 + 钟表裁顶修复：科目 3→6（语文/数学/英语/政治/物理/化学）+ 日历轮转（6 天一周期，每日 3 科，每科出现 3 次）+ 写作 slot 改存 subIdx 由 slotDisplay 动态解析（修跨午夜科目名陈旧）+ WRITE_ENDS 硬编码改 todayWriteEnds 派生 + .stage justify-content:safe center 修钟表裁顶（2026-09-12）
+- [x] v2.3.0 今日科目点选（决定权交还用户）：6 科全部常驻可点选（`#picks` + `#picksGrid` 6 个 `.pchip` + `#pickCount` n/3 + `#btnRot`「用轮转建议」）、用户自选 3 科、轮转降级为「今日建议」默认值（`rotationSubjects` 生成 / `todaySubjects` 点选优先 + 轮转补齐）、`rr_pick` 按 `YYYY-MM-DD` 持久化（3 天滚动清理、跨午夜自动回落轮转默认）、点第 4 科拒绝「今日 3 科已满」、改科目后 `lastSector` 复位再 `renderSector`、页头 sub「每4h一科·你选3科」+ 表盘中央「6科自选 · 每日3科 · 12H」（2026-09-12；commit 待回填）
 - [ ] 小红书文章发布后，链接回填到 README「已发布文章」索引
