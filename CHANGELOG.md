@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-09-12
+
+### Added — 6 科 + 日历轮转
+
+- 科目 3→6：语文 / 数学 / 英语 / 政治 / 物理 / 化学（顺序即此，原 3 科 id/name/color 未动）
+- 日历轮转：6 天一周期，**每日 3 科，每科在 6 天里恰好出现 3 次**（均衡已验证）
+- 新科目配色：数学 `#8b7ab8` 紫罗兰 / 物理 `#b86a85` 玫瑰红 / 化学 `#8a9a3c` 橄榄黄绿；halo 数学📐 / 物理🧲 / 化学🧪
+
+### Changed — 写作 slot 属性动态派生
+
+- 写作 slot 不再烘焙科目属性，只存 `subIdx`，name/ico/color/a1 由 `slotDisplay(slot,now)` 在渲染/提醒时解析——**跨午夜后科目名与颜色不再陈旧**（修掉昨天科目名贴在今天账本上的隐患）；`updateLedger` 每 tick 动态刷新 write 格子的色与图标
+- `WRITE_ENDS` 硬编码 3 条数组删除，改 `todayWriteEnds(now)` 从今日科目派生；去重键 `'wEnd'+j+'@'+eb` 形态不变，已 fired 记录不失效
+- 扇区/弧色改 `todaySubjects(now)` 动态取色，跨午夜底色与弧色自动更新
+
+### Fixed — 钟表裁顶
+
+- `.stage` 的 `justify-content:center` → `justify-content:safe center`：内容超视口时把顶部顶到滚动区之上不可达（30 个复选框让卡片高于笔记本视口，flex 居中把顶部顶到不可达处）；改后放得下居中、放不下退回顶对齐
+
+### Changed — 文案
+
+- 副标题加「一天3科」：`09:00 – 21:00 · 每小时英语 · 每4h一科·一天3科 · 周三六休`
+- SVG 页脚 `3科·12H` → `6科轮转 · 每日3科 · 12H`
+
 ## [2.1.2] - 2026-09-12
 
 ### Fixed — 秒针平滑扫动（rAF + 毫秒精度）

@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v2.1.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.2.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -73,20 +73,31 @@ The clock runs from 09:00 to 21:00. Reminders fire on a **1h + 4h hybrid schedul
 
 | Task | Time | Subject | Color |
 |------|------|---------|-------|
-| Subject Writing — Chinese | 09:00 – 13:00 | 语文 | Cinnabar `#c14438` |
-| Subject Writing — English | 13:00 – 17:00 | 英语 | Indigo `#7c8fb0` |
-| Subject Writing — Politics | 17:00 – 21:00 | 政治 | Verdigris `#6f9c8f` |
+| Subject Writing #1 | 09:00 – 13:00 | today's 1st subject | today's 1st subject color |
+| Subject Writing #2 | 13:00 – 17:00 | today's 2nd subject | today's 2nd subject color |
+| Subject Writing #3 | 17:00 – 21:00 | today's 3rd subject | today's 3rd subject color |
 | Eye Exercises (3 groups) | 09:00 / 13:00 / 17:00 | — | Amber `#c48a3e` |
+
+**6-subject rotation:** Chinese / Math / English / Politics / Physics / Chemistry rotate on a **6-day cycle** — 3 subjects per day, and each subject appears **exactly 3 times per cycle**. The writing slots' names and colors are resolved dynamically from today's 3 subjects, so they roll over cleanly at midnight:
+
+| Subject | Color |
+|---------|-------|
+| 语文 Chinese | Cinnabar `#c14438` |
+| 数学 Math | Violet `#8b7ab8` |
+| 英语 English | Indigo `#7c8fb0` |
+| 政治 Politics | Verdigris `#6f9c8f` |
+| 物理 Physics | Rose `#b86a85` |
+| 化学 Chemistry | Olive `#8a9a3c` |
 
 **Total: 30 checkboxes** (12 + 12 + 3 + 3).
 
 ### Write-subject start/end alerts
 
-At each subject boundary, a popup reminds you what's starting and what's ending:
-- 09:00 — Chinese starts
-- 13:00 — Chinese ends, English starts
-- 17:00 — English ends, Politics starts
-- 21:00 — Politics ends (daily writing complete)
+At each subject boundary, a popup reminds you what's starting and what's ending (names are today's 1st/2nd/3rd subject):
+- 09:00 — 1st subject starts
+- 13:00 — 1st subject ends, 2nd subject starts
+- 17:00 — 2nd subject ends, 3rd subject starts
+- 21:00 — 3rd subject ends (daily writing complete)
 
 ### Rest days
 
@@ -94,7 +105,7 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 
 **Features:**
 - 🔔 1h+4h hybrid boundary-triggered reminders with 10-min grace window
-- 🕰️ 12-hour brass clock with color-coded subject sectors (cinnabar / indigo / verdigris)
+- 🕰️ 12-hour brass clock with today's 3-subject rotation-colored sectors (6 subjects: cinnabar / violet / indigo / verdigris / rose / olive)
 - ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (30 total)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
 - 📢 Write-subject start/end alerts (no checkbox, popup only)
