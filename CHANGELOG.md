@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-09-13
+
+### Added — 3D 座钟（可 360° 旋转）
+
+- 表盘从平面图改成**有厚度的 3D 黄铜实体**，纯 CSS 3D 实现，**不引入任何外部库**（继续保持零依赖 + 完全离线）：
+  - `.dial-wrap` 提供 `perspective:1100px`
+  - `.dial3d` 是 `transform-style:preserve-3d` 的旋转容器
+  - `.d3-face` = 正面，承载**原封不动的 SVG 表盘**（指针 / 活动环 / 进度弧全部照旧）
+  - `.d3-side` = 侧面，48 片黄铜板拼成圆柱壁（每片 `rotate(θ) translateY(-R) rotateX(90deg)`）
+  - `.d3-back` = 背面黄铜板，带**数字时间 + 当前活动**读数（转到 180° 也能看时间）
+- **拖拽旋转**：横向绕 Y 轴无限转，纵向俯仰夹在 ±72°；**双击复位**；`touch-action:pan-y` 保证触屏竖划仍能滚页面
+- 表盘直径随容器宽度自适应（`--r` 由 `layoutDial3d()` 按 `clientWidth × 224/460` 写入，resize 重算）
+
+### Changed — 节奏修正（09:00 空档 + 眼操改点）
+
+- **09:00–10:00 改为空档**：只显示「空档 · 刚到 · 安顿 · 准备」，**不排任务、没有复选框**。原因：9 点刚到，眼睛还没用，不该先做眼保健操。表盘活动环为此新增第 4 色「空档灰」`#8a7d66`，图例同步
+- **眼保健操** 09:00 / 13:00 / 17:00 → **13:00 / 17:00 / 21:00**（都在用过眼睛之后；21:00 那组是收工前最后一组）
+- **21:00 可触发**：`checkFire` 的闸门从 `inWindow(now)`（`[09:00,21:00)` 半开区间，会排除 21:00）改为 `hourBucket(now)<0`；新增 `hourBucket()` 返回 0–12
+- 眼保健操**菱形标记回归**表盘（13/17/21 → 表盘位 1/5/9，画在活动环外沿），当前到点的那枚会放大点亮
+- 写作（10/12/14/16/18/20）与听说（11/15/19）**不变**
+
+### Fixed
+
+- `.dial-wrap` 上的 `filter`（暂停/休息日降饱和）**必须撤掉**——`filter`/`opacity` 是 grouping 属性，会强制 `transform-style: flat`，3D 会直接塌成平面。改为 `--clock-dim` 变量由叶子节点（`.d3-face` / `.d3-back` / `.d3-side i`）消费
+
+### Docs
+
+- `CLAUDE.md`：新增「3D 实体」几何章节（含 grouping 属性禁忌）、节奏表改为「整点桶」制、验证清单加 3D 与运行时错误检查项
+- README / README_zh 同步节奏表、3D 说明与版本号
+
 ## [2.4.0] - 2026-09-13
 
 ### Removed — 英语一轮复习书全部内容

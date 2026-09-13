@@ -24,11 +24,11 @@
 
 **Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: 09:00–21:00 is split into **12 hourly slots**, one activity per slot — not triggered after elapsed time.
 
-The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, with a **12-segment activity ring** using **red / yellow / green** for subject writing / English listening / eye exercises. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
+The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, as a **3D brass body you can drag to spin 360°**, with a **12-segment activity ring** using **red / yellow / green** for subject writing / English listening / eye exercises. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
 
 | Status | Notes |
 |---|---|
-| Version | v2.4.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.5.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,22 +60,23 @@ Then open `index.html` in your browser. Or visit the [live site](https://hourly-
 
 ## Usage
 
-The clock runs from 09:00 to 21:00 as **12 hourly slots** — seamless, one activity per slot. The three activity types are colour-coded **red / yellow / green** across the dial's activity ring, the ledger rows, the alert modal and the "now" bar:
+The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. The three activity types are colour-coded **red / yellow / green**, plus a grey **idle** colour for "nothing scheduled". The same palette drives the dial's activity ring, the ledger rows, the alert modal, and the "now" bar:
 
 | Time | Activity | Color |
 |------|----------|-------|
-| 09:00 | Eye exercises, set 1 | Green `#5f9e5a` |
-| 10:00 | Subject writing #1 · Chinese | Red `#c14438` |
-| 11:00 | English listening #1 | Yellow `#d9a520` |
-| 12:00 | Subject writing #2 · Math | Red |
-| 13:00 | Eye exercises, set 2 | Green |
-| 14:00 | Subject writing #3 · English | Red |
-| 15:00 | English listening #2 | Yellow |
-| 16:00 | Subject writing #4 · Politics | Red |
-| 17:00 | Eye exercises, set 3 | Green |
-| 18:00 | Subject writing #5 · Physics | Red |
-| 19:00 | English listening #3 | Yellow |
-| 20:00 | Subject writing #6 · Chemistry | Red |
+| 09:00 – 10:00 | **Idle** · just arrived / settle in / prep | Grey `#8a7d66` |
+| 10:00 – 11:00 | Subject writing #1 · Chinese | Red `#c14438` |
+| 11:00 – 12:00 | English listening #1 | Yellow `#d9a520` |
+| 12:00 – 13:00 | Subject writing #2 · Math | Red |
+| 13:00 – 14:00 | Eye exercises, set 1 | Green `#5f9e5a` |
+| 14:00 – 15:00 | Subject writing #3 · English | Red |
+| 15:00 – 16:00 | English listening #2 | Yellow |
+| 16:00 – 17:00 | Subject writing #4 · Politics | Red |
+| 17:00 – 18:00 | Eye exercises, set 2 | Green |
+| 18:00 – 19:00 | Subject writing #5 · Physics | Red |
+| 19:00 – 20:00 | English listening #3 | Yellow |
+| 20:00 – 21:00 | Subject writing #6 · Chemistry | Red |
+| **21:00** | Eye exercises, set 3 (wrapping up) | Green |
 
 By task:
 
@@ -83,16 +84,17 @@ By task:
 |------|-----------|------------|
 | Subject writing | One every 2 hours, 6 per day | 6 (Chinese / Math / English / Politics / Physics / Chemistry, one each) |
 | English listening | One every 4 hours (11:00 / 15:00 / 19:00) | 3 |
-| Eye exercises | One every 4 hours (09:00 / 13:00 / 17:00, fixed) | 3 |
+| Eye exercises | 13:00 / 17:00 / 21:00 (always after your eyes have worked) | 3 |
 
-**Total: 12 checkboxes.**
+**Total: 12 checkboxes** (09:00–10:00 is idle and has none).
 
-### Reading the clock
+### Rotating the clock
 
-- **Activity ring**: 12 arcs on the outer dial, one per hour, coloured by activity (red writing / yellow listening / green eye exercises). The **current segment is thickened and highlighted**, the rest are dimmed.
-- **Now bar**: directly under the dial — the current activity, its time range, and a live `MM:SS` countdown, tinted with the current segment's color.
-- **Legend**: a three-colour key under the dial.
-- **Progress arcs**: outer brass arc = today's overall progress; inner arc = current slot progress (colored by the current activity).
+- **Drag to rotate**: drag horizontally for a full **360°** spin, vertically to tilt (up to ±72°); **double-click to reset** to the front. Spin it around and the brass back plate shows the digital time and current activity.
+- **Activity ring**: 12 arcs on the outer dial, one per hourly bucket, coloured by activity (red writing / yellow listening / green eye exercises / grey idle). The **current bucket is thickened and highlighted**, the rest are dimmed.
+- **Eye-exercise markers**: green diamonds sit just outside the ring at 13:00 / 17:00 / 21:00; the one that is due scales up and lights up.
+- **Now bar**: directly under the dial — what this hour is for, its time range, and a live `MM:SS` countdown, tinted with the current bucket's color.
+- **Progress arcs**: outer brass arc = today's overall progress; inner arc = current bucket progress (colored by the current activity).
 - The dial is **12-hour** (the hour hand wraps twice a day); the digital readout below uses 24-hour time to disambiguate.
 
 ### Rest days
@@ -100,8 +102,9 @@ By task:
 Wednesdays and Saturdays are automatic rest days — no reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated.
 
 **Features:**
-- 🔔 Hourly boundary-triggered reminders with a 10-min grace window — exactly one slot per hour
-- 🕰️ 12-hour brass clock with a 12-segment three-colour activity ring, current segment highlighted
+- 🔮 **3D clock**: a brass body with real thickness you can drag to spin 360° (pure CSS 3D — no dependencies, works offline)
+- 🔔 Hourly boundary-triggered reminders with a 10-min grace window — exactly one per hour
+- 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
 - ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (12 total)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
@@ -109,8 +112,6 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 - 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done` keys, 3-day rolling cleanup)
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
 - ⌨️ Keyboard shortcuts: Space (pause), Esc (close)
-
-<p align="right">(<a href="#usage">back to top</a>)</p>
 
 ## Roadmap
 

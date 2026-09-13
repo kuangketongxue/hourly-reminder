@@ -78,9 +78,46 @@ h1{font-family:var(--display);font-size:clamp(24px,5vw,31px);font-weight:900;
 .sub{font-size:11px;color:var(--muted);letter-spacing:1.6px;margin-bottom:2px}
 
 /* ============ 表盘 ============ */
-.dial-wrap{width:min(70vw,336px);aspect-ratio:1;margin:2px auto 0;position:relative}
+/* 3D 座钟（v2.5.0）：.dial-wrap 给透视，.dial3d 是 preserve-3d 实体，
+   正面 .d3-face 承载原 SVG 表盘，侧面 .d3-side 用 48 片黄铜板拼圆柱，背面 .d3-back 是黄铜背板。
+   ⚠️ .dial-wrap / .dial3d / .d3-side 上不能挂 filter/opacity（grouping 属性会强制 flat，3D 塌掉），
+   降饱和度走 --clock-dim，只由叶子节点消费。 */
+.dial-wrap{width:min(70vw,336px);aspect-ratio:1;margin:2px auto 0;position:relative;
+  perspective:1100px;perspective-origin:50% 46%;
+  touch-action:pan-y;cursor:grab;
+  -webkit-user-select:none;user-select:none}
+.dial-wrap.dragging{cursor:grabbing}
+.dial3d{position:absolute;inset:0;transform-style:preserve-3d;
+  transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+  transition:transform .5s cubic-bezier(.22,.9,.3,1)}
+.dial-wrap.dragging .dial3d{transition:none}
+.d3-face{position:absolute;inset:0;transform:translateZ(var(--dz,9px))}
 svg.dial{width:100%;height:100%;display:block;overflow:visible}
-body.is-paused .dial-wrap{filter:saturate(.55) brightness(.82)}
+.d3-side{position:absolute;inset:0;transform-style:preserve-3d}
+.d3-side i{position:absolute;left:50%;top:50%;display:block;
+  width:var(--pw,10px);height:var(--pt,18px);
+  margin-left:calc(var(--pw,10px) / -2);margin-top:calc(var(--pt,18px) / -2);
+  transform:rotate(var(--a,0deg)) translateY(calc(-1 * var(--r,160px))) rotateX(90deg);
+  backface-visibility:hidden;
+  background:linear-gradient(90deg,#5c4712,#a8842a 22%,#e8c95f 48%,#c9a227 64%,#6b5216)}
+.d3-back{position:absolute;left:50%;top:50%;border-radius:50%;overflow:hidden;
+  width:calc(2 * var(--r,160px));height:calc(2 * var(--r,160px));
+  margin-left:calc(-1 * var(--r,160px));margin-top:calc(-1 * var(--r,160px));
+  transform:translateZ(calc(-1 * var(--dz,9px))) rotateY(180deg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  background:radial-gradient(circle at 42% 32%,#b18f2e,#6b5216 60%,#3a2d0c);
+  box-shadow:inset 0 0 0 3px rgba(232,201,95,.45),inset 0 0 44px rgba(0,0,0,.5)}
+.d3-back .b-k{font-family:var(--mono);font-size:8.5px;letter-spacing:2.6px;color:#c8ab6a}
+.d3-back .b-t{font-family:var(--mono);font-size:clamp(15px,3.2vw,21px);font-weight:600;
+  letter-spacing:2px;color:#f9f0d2;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 0 rgba(0,0,0,.55)}
+.d3-back .b-a{font-family:var(--cjk);font-size:11px;letter-spacing:.6px;color:#eadfbc;
+  line-height:1.35;max-width:76%;text-align:center}
+.d3-face,.d3-back,.d3-side i{filter:var(--clock-dim,none)}
+body.is-paused .dial3d{--clock-dim:saturate(.55) brightness(.82)}
+body.is-rest .dial3d{--clock-dim:saturate(.5) brightness(.7)}
+.dial-hint{margin-top:7px;text-align:center;font-family:var(--mono);font-size:9px;
+  letter-spacing:1.5px;color:var(--muted);opacity:.85}
 .readout{display:flex;align-items:baseline;justify-content:center;gap:11px;margin-top:7px}
 .readout .t{font-family:var(--mono);font-size:clamp(19px,3.6vw,25px);font-weight:600;
   letter-spacing:2.5px;font-variant-numeric:tabular-nums;color:var(--parch);
@@ -94,7 +131,7 @@ body.is-off .readout .t{opacity:.72}
   opacity:.85;text-align:center}
 body.is-rest .restbar{display:block}
 body.is-rest .ledger{opacity:.35;pointer-events:none}
-body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
+/* v2.5.0：休息日的降饱和度已移到 .dial3d 的 --clock-dim（在 .dial-wrap 上加 filter 会塌掉 3D） */
 
 /* ============ 现在做什么（v2.4.0） ============ */
 .nowbar{margin-top:9px;padding:7px 11px;border-radius:12px;
@@ -287,10 +324,18 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     <header>
       <div class="eyebrow">深夜自习室 · 墙钟</div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 – 21:00 · 12 段 · 写作每2h · 听说/眼操每4h · 周三六休</p>
+      <p class="sub">09:00 – 21:00 · 每整点一段 · 写作每2h · 眼操 13/17/21 · 周三六休</p>
     </header>
 
-    <div class="dial-wrap">
+    <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
+      <div class="dial3d" id="dial3d">
+        <div class="d3-side" id="d3side"></div>
+        <div class="d3-back" aria-hidden="true">
+          <span class="b-k">背 面 · 数 字 读 数</span>
+          <span class="b-t" id="backClock">--:--:--</span>
+          <span class="b-a" id="backNow">—</span>
+        </div>
+        <div class="d3-face">
       <svg class="dial" viewBox="0 0 460 460" aria-hidden="true">
         <defs>
           <linearGradient id="bezel" x1="0" y1="0" x2="1" y2="1">
@@ -324,7 +369,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
         <g id="band"></g>
         <g id="ticks"></g>
         <g id="nums"></g>
-
+        <g id="eyes"></g>
         <path id="arcDay"  d="" fill="none" stroke="#c9a227" stroke-width="5"   stroke-linecap="round" opacity=".55"/>
         <path id="arcHour" d="" fill="none" stroke="#c14438" stroke-width="6"   stroke-linecap="round" opacity=".88"/>
 
@@ -342,7 +387,10 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
         <circle cx="230" cy="230" r="12" fill="url(#bezel)" stroke="rgba(0,0,0,.4)" stroke-width="1"/>
         <circle cx="230" cy="230" r="3.4" fill="#14100b"/>
       </svg>
+        </div>
+      </div>
     </div>
+    <div class="dial-hint">拖动表盘 360° 旋转 · 双击复位</div>
 
     <div class="readout">
       <span class="t" id="clock">--:--:--</span>
@@ -361,6 +409,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <span class="lg"><i style="background:#c14438"></i>科目写作</span>
       <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
       <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
+      <span class="lg"><i style="background:#8a7d66"></i>空档 · 刚到</span>
     </div>
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
@@ -423,16 +472,19 @@ var SUBJECTS = [
   { id:'chem', name:'化学', ico:'化', halo:'🧪' }
 ];
 
-/* 三类活动色：表盘活动环 / 账本行 / 弹窗项 / 现在条共用同一取值。
+/* 三类活动色 + 空档色：表盘活动环 / 账本行 / 弹窗项 / 现在条共用同一取值。
    CSS 里同值镜像为 --c-write / --c-lsn / --c-eye。 */
 var ACT = {
   write: { label:'科目写作', color:'#c14438' },   // 红 · 朱砂
   lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
-  eye:   { label:'眼保健操', color:'#5f9e5a' }    // 绿 · 竹青
+  eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
+  idle:  { label:'空档',     color:'#8a7d66' }    // 灰 · 刚到／安顿（不排任务）
 };
 var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
 
-/* 12 段（09:00–21:00 每整点一段，无缝铺满）：写作×6 + 听说×3 + 眼操×3 */
+/* 时段桶：09:00 起每整点一桶（09–10 / 10–11 / … / 20–21），共 12 桶。
+   桶 0（09:00–10:00）= 空档：刚到、安顿、准备，不排任务（没有复选框）。
+   21:00 是收工时刻，单独排第 3 组眼保健操，不占桶。 */
 var SLOTS = [];
 /* 科目写作：hourOff 1,3,5,7,9,11 → 10:00 / 12:00 / 14:00 / 16:00 / 18:00 / 20:00 */
 SUBJECTS.forEach(function(s, i){
@@ -453,26 +505,33 @@ SUBJECTS.forEach(function(s, i){
     a2:pad(h)+':00 – '+pad(h+1)+':00'
   });
 });
-/* 眼保健操：hourOff 0,4,8 → 09:00 / 13:00 / 17:00（时间固定不变，每 4 小时一组） */
-[0,4,8].forEach(function(off, i){
+/* 眼保健操：hourOff 4,8,12 → 13:00 / 17:00 / 21:00。
+   都在「已经用过眼睛」之后；21:00 那组是收工前最后一组（点事件，不占整点桶）。 */
+var EYE_HOURS = [4,8,12];
+EYE_HOURS.forEach(function(off, i){
   var h = WIN_START + off;
   SLOTS.push({
     id:'eye'+i, type:'eye', hourOff:off, name:'第'+(i+1)+'组', ico:String(i+1), halo:'👀', color:ACT.eye.color,
     a1:'做眼保健操 第'+(i+1)+'组',
-    a2:pad(h)+':00 – '+pad(h+1)+':00 · 闭目 · 转睛 · 远眺'
+    a2:pad(h)+':00'+(off<12 ? ' – '+pad(h+1)+':00' : ' · 今日收工')+' · 闭目 · 转睛 · 远眺'
   });
 });
 SLOTS.sort(function(a,b){ return a.hourOff - b.hourOff; });
 /* hourOff → slot：表盘活动环、进度弧、现在条都按整点取段 */
 var SLOTS_BY_HOUR = {};
+/* 桶 0 是空档：不是任务、没有复选框，只在表盘/现在条上显示「刚到 · 安顿」 */
+var IDLE_SLOT = { id:'idle0', type:'idle', hourOff:0, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
+  a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排任务' };
+SLOTS_BY_HOUR[0] = IDLE_SLOT;
 SLOTS.forEach(function(s){ SLOTS_BY_HOUR[s.hourOff] = s; });
 
 /* 账本行：3 组任务（顺序 = 表盘色序 红 / 黄 / 绿） */
 var ROWS = [
-  { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科', ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
-  { id:'lsn',   name:'英语听说训练', d:'每 4 小时 · 一段',   ico:'🎧', cls:'lsn',   slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
-  { id:'eye',   name:'眼保健操',     d:'每 4 小时 · 一组',   ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) }
+  { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科',    ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
+  { id:'lsn',   name:'英语听说训练', d:'每 4 小时 · 一段',      ico:'🎧', cls:'lsn',   slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
+  { id:'eye',   name:'眼保健操',     d:'13:00 / 17:00 / 21:00', ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) }
 ];
+
 /* slot → 展示字段。v2.4.0 起科目已烘焙进 slot 本身（写作槽固定绑一科），
    不再有「按今日 3 科动态解析」的步骤 —— 跨午夜也不会陈旧。 */
 function slotDisplay(slot){
@@ -524,14 +583,21 @@ function nextSlotBoundary(now, row){
   if(best===null){ best=a+86400000+row.slots[0].hourOff*3600000; }  /* 今日已过完 → 明日第一段 */
   return best;
 }
-/* 当前是第几段（= hourOff）；不在窗口 / 休息日 → -1 */
-function currentHourOff(now){
+/* 时段桶序号：09:00 起每整点一桶，0..12（桶 12 = 21:00 收工时刻）。
+   不在 09:00–22:00 内返回 -1。
+   ⚠️ 不能用 inWindow() 当闸门——它是 [09:00, 21:00) 半开区间，21:00 收工那组眼操会被排除。 */
+function hourBucket(now){
   var a=todayAnchor().getTime(), t=now.getTime();
-  if(t<a || t>=winEnd().getTime() || isOffDay(now)) return -1;
-  return Math.floor((t-a)/3600000);
+  if(t<a) return -1;
+  var off=Math.floor((t-a)/3600000);
+  return off<=12 ? off : -1;
+}
+/* 当前桶号；休息日 → -1 */
+function currentHourOff(now){
+  if(isOffDay(now)) return -1;
+  return hourBucket(now);
 }
 function isOffDay(now){ return OFF_DAYS.indexOf(now.getDay())>=0; }
-
 /* ══════════ 状态机：pend → prog → done ══════════ */
 function slotKey(slot){ return slot.id+'@'+slotBoundary(slot.hourOff); }
 function getSlotState(slot){
@@ -583,18 +649,20 @@ function setHand(e,len,tail,deg){
 var gBand=document.getElementById('band'),
     gTicks=document.getElementById('ticks'),
     gNums=document.getElementById('nums'),
+    gEyes=document.getElementById('eyes'),
     arcHour=document.getElementById('arcHour'),
     arcDay=document.getElementById('arcDay'),
     hHour=document.getElementById('hHour'),
     hMin=document.getElementById('hMin'),
     hSec=document.getElementById('hSec');
 
-/* 活动环：12 段等宽圆弧（每段 1 小时），按该段活动色着色（红写作 / 黄听说 / 绿眼操）。
-   当前段由 renderBand() 加粗高亮。段两端各留 BAND_GAP（小时单位）间隙，视觉上分得开。 */
+/* 活动环：12 段等宽圆弧（每段 = 一个整点桶 09–10 … 20–21），按该桶活动色着色
+   （红写作 / 黄听说 / 绿眼操 / 灰空档）。当前段由 renderBand() 加粗高亮。
+   段两端各留 BAND_GAP（小时单位）间隙，视觉上分得开。 */
 var BAND_R=156, BAND_W=20, BAND_GAP=0.02;
 var bandEls=[], i;
 for(i=0;i<12;i++){
-  var bs=(WIN_START+i)%12;                    /* 第 i 段（hourOff=i）在表盘的起始位 */
+  var bs=(WIN_START+i)%12;                    /* 第 i 桶（hourOff=i）在表盘的起始位 */
   var bsl=SLOTS_BY_HOUR[i];
   var bp=el('path',{
     d:arcPath(BAND_R, bs+BAND_GAP, bs+1-BAND_GAP),
@@ -603,6 +671,19 @@ for(i=0;i<12;i++){
   });
   bandEls.push(bp); gBand.appendChild(bp);
 }
+/* 眼保健操菱形标记：13:00 / 17:00 / 21:00 → 表盘位 1 / 5 / 9（与活动环错开半径，点在环外沿）。
+   21:00 落在位 9，与 09:00 同位（12h 表盘一天两圈）——环上那个位是「空档」，菱形单独代表收工那组。 */
+var EYE_MARK_R=176;
+var eyeEls=[];
+EYE_HOURS.forEach(function(off){
+  var pos=(WIN_START+off)%12;
+  var g=el('g',{transform:'translate('+px(EYE_MARK_R,pos).toFixed(2)+','+py(EYE_MARK_R,pos).toFixed(2)+') rotate('+(pos/12*360)+')'});
+  var p=el('path',{d:'M0 -6.6 L5.2 0 L0 6.6 L-5.2 0 Z',
+    fill:ACT.eye.color, stroke:'rgba(253,248,236,.85)','stroke-width':1.1});
+  g.appendChild(p);
+  eyeEls.push(p); gEyes.appendChild(g);
+});
+
 /* 60 个分钟刻度（整点加粗） */
 for(i=0;i<60;i++){
   var hh=i/5, isHour=(i%5===0);
@@ -624,6 +705,71 @@ for(i=1;i<=12;i++){
   });
   tx.textContent=i; gNums.appendChild(tx);
 }
+
+/* ══════════ 3D 座钟：侧面拼接 + 拖拽旋转（v2.5.0） ══════════ */
+var dialWrap=document.getElementById('dialWrap'),
+    dial3dEl=document.getElementById('dial3d'),
+    d3side=document.getElementById('d3side'),
+    elBackClock=document.getElementById('backClock'),
+    elBackNow=document.getElementById('backNow');
+var SIDE_N=48;                 /* 侧面片数：48 片刚好无缝（片宽 = 2πR/48 ≈ 该半径下的弦长） */
+var DIAL_R_RATIO=224/460;      /* 表盘可见圆在 460 viewBox 里是 r=224 */
+var DIAL_T=18;                 /* 表盘厚度（px） */
+
+(function buildSide(){
+  var frag=document.createDocumentFragment();
+  for(var k=0;k<SIDE_N;k++){
+    var p=document.createElement('i');
+    p.style.setProperty('--a',(k*360/SIDE_N)+'deg');
+    frag.appendChild(p);
+  }
+  d3side.appendChild(frag);
+})();
+
+/* 半径随容器宽度走（响应式），别写死 px */
+function layoutDial3d(){
+  var w=dialWrap.clientWidth;
+  if(!w) return;
+  var r=w*DIAL_R_RATIO, pw=2*Math.PI*r/SIDE_N;
+  dialWrap.style.setProperty('--r', r.toFixed(2)+'px');
+  dialWrap.style.setProperty('--pw', pw.toFixed(2)+'px');
+  dialWrap.style.setProperty('--pt', DIAL_T+'px');
+  dialWrap.style.setProperty('--dz', (DIAL_T/2)+'px');
+}
+layoutDial3d();
+window.addEventListener('resize', layoutDial3d);
+
+/* 拖拽旋转：横向绕 Y 轴无限转，纵向俯仰夹在 ±72°；双击复位 */
+var spin={x:0,y:0}, spinDrag=false, spinLastX=0, spinLastY=0;
+var SPIN_TILT_MAX=72;
+function applySpin(){
+  dial3dEl.style.setProperty('--rx', spin.x.toFixed(2)+'deg');
+  dial3dEl.style.setProperty('--ry', spin.y.toFixed(2)+'deg');
+}
+dialWrap.addEventListener('pointerdown', function(e){
+  if(e.button) return;
+  spinDrag=true; spinLastX=e.clientX; spinLastY=e.clientY;
+  dialWrap.classList.add('dragging');
+  try{ dialWrap.setPointerCapture(e.pointerId); }catch(err){}
+});
+dialWrap.addEventListener('pointermove', function(e){
+  if(!spinDrag) return;
+  var dx=e.clientX-spinLastX, dy=e.clientY-spinLastY;
+  spinLastX=e.clientX; spinLastY=e.clientY;
+  spin.y=((spin.y+dx*0.6)%360+360)%360;
+  if(e.pointerType==='mouse'){   /* 触屏竖划留给页面滚动（touch-action:pan-y） */
+    spin.x=Math.max(-SPIN_TILT_MAX, Math.min(SPIN_TILT_MAX, spin.x-dy*0.5));
+  }
+  applySpin();
+});
+function endSpin(e){
+  if(!spinDrag) return;
+  spinDrag=false; dialWrap.classList.remove('dragging');
+  try{ dialWrap.releasePointerCapture(e.pointerId); }catch(err){}
+}
+dialWrap.addEventListener('pointerup', endSpin);
+dialWrap.addEventListener('pointercancel', endSpin);
+dialWrap.addEventListener('dblclick', function(){ spin.x=0; spin.y=0; applySpin(); });
 
 /* ══════════ 账本生成（带标签三态复选框） ══════════ */
 var tasksEl=document.getElementById('tasks');
@@ -923,7 +1069,7 @@ document.addEventListener('keydown', function(e){
 function checkFire(now){
   if(state.paused) return;
   if(isOffDay(now)) return;
-  if(!inWindow(now)) return;
+  if(hourBucket(now)<0) return;   /* 09:00–22:00 之外不响；含 21:00 收工那组眼操 */
   var items=[], t=now.getTime();
   for(var i=0;i<SLOTS.length;i++){
     var s=SLOTS[i], b=slotBoundary(s.hourOff), key=s.id+'@'+b;
@@ -961,38 +1107,48 @@ function renderArcs(now){
   var a=todayAnchor().getTime();
   var ms=now.getMilliseconds();
   var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
-  var off=Math.floor((now.getTime()-a)/3600000);
+  var off=Math.floor((now.getTime()-a)/3600000);   /* inWindow 保证 0..11 */
   var segStart=(WIN_START+off)%12;
   var s=SLOTS_BY_HOUR[off];
   arcHour.setAttribute('d', arcPath(120, segStart, h12));
-  arcHour.setAttribute('stroke', s ? s.color : '#c9a227');   /* 内圈弧色 = 当前段活动色 */
+  arcHour.setAttribute('stroke', s ? s.color : '#c9a227');   /* 内圈弧色 = 当前桶活动色 */
   arcDay.setAttribute('d', arcPath(138, WIN_START%12, h12));
 }
-/* 活动环：当前段加粗高亮 + 全不透明，其余压暗。只在跨段 / 进出窗口时重绘。 */
+/* 活动环 + 眼操菱形：当前桶加粗高亮，其余压暗。只在跨桶时才重绘。 */
 function renderBand(now){
-  var cur=currentHourOff(now);
-  if(cur===lastSector) return;
-  lastSector=cur;
+  var off=currentHourOff(now);
+  if(off===lastSector) return;
+  lastSector=off;
+  var bandCur=(off>=0 && off<=11) ? off : -2;   /* 桶 12（21:00 收工）不在环上，只点亮菱形 */
   for(var i=0;i<12;i++){
-    var on=(i===cur);
+    var on=(i===bandCur);
     bandEls[i].setAttribute('stroke-width', on ? BAND_W+6 : BAND_W);
-    bandEls[i].setAttribute('opacity', cur<0 ? .30 : (on ? 1 : .42));
+    bandEls[i].setAttribute('opacity', off<0 ? .30 : (on ? 1 : .42));
+  }
+  for(var k=0;k<eyeEls.length;k++){
+    var hit=(off===EYE_HOURS[k]);
+    eyeEls[k].setAttribute('transform', hit ? 'scale(1.5)' : 'scale(1)');
+    eyeEls[k].setAttribute('opacity', hit ? 1 : .82);
   }
 }
-/* 现在条：说清「这一小时该干什么」+ 还剩多久 */
+/* 现在条：说清「这一小时该干什么」+ 还剩多久（背面同步同一条读数） */
 function renderNow(now){
-  var a=todayAnchor().getTime(), t=now.getTime();
   var name, col, tm='', left='';
+  var off=currentHourOff(now);
   if(isOffDay(now)){
     name='今日休息日 · 周三/周六不工作'; col=REST_COLOR;
-  } else if(t<a || t>=winEnd().getTime()){
+  } else if(off<0){
     name='非提醒时段 · 表盘照走，不响铃'; col=REST_COLOR;
   } else {
-    var off=Math.floor((t-a)/3600000), s=SLOTS_BY_HOUR[off];
+    var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
-    tm=pad(WIN_START+off)+':00 – '+pad(WIN_START+off+1)+':00';
-    var lm=a+(off+1)*3600000-t;
-    left='还剩 '+pad(Math.floor(lm/60000))+':'+pad(Math.floor((lm%60000)/1000));
+    if(off<=11){
+      tm=pad(WIN_START+off)+':00 – '+pad(WIN_START+off+1)+':00';
+      var lm=todayAnchor().getTime()+(off+1)*3600000-now.getTime();
+      left='还剩 '+pad(Math.floor(lm/60000))+':'+pad(Math.floor((lm%60000)/1000));
+    } else {
+      tm='21:00 · 今日收工';
+    }
   }
   var key=name+'|'+col+'|'+tm+'|'+left;
   if(key===lastNowKey) return;
@@ -1001,10 +1157,12 @@ function renderNow(now){
   elNowName.textContent=name;
   elNowTime.textContent=tm;
   elNowLeft.textContent=left;
+  elBackNow.textContent=name;
 }
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
   if(elClock.textContent!==s) elClock.textContent=s;
+  if(elBackClock.textContent!==s) elBackClock.textContent=s;
   if(elDay.textContent!==d) elDay.textContent=d;
   document.body.classList.toggle('is-off', !inWindow(now));
   document.body.classList.toggle('is-rest', isOffDay(now));
@@ -1037,6 +1195,7 @@ function frame(){
 
 /* ══════════ 启动 ══════════ */
 syncPermBtn(); syncPause(); syncSound(); syncGate();
+layoutDial3d(); applySpin();
 renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderBand(new Date());
 renderNow(new Date()); updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
