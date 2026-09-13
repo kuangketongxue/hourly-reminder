@@ -4,3 +4,12 @@ LICENSE
 .gitignore
 .github/
 .pagesignore
+# 调试/部署残留防护（v2.6.0 加固：本地开发留的脚本、wrangler 缓存、抽出来的 JS
+# 等都不应传到 pages.dev CDN——防止私有工具脚本意外公开）
+.wrangler/
+extracted*.js
+live*.html
+sim*.js
+push_*.py
+deploy*.yml
+*.tmp
