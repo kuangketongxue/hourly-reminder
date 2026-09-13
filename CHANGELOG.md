@@ -5,45 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.7.0] - 2026-09-14
+## [2.7.1] - 2026-09-14
 
-### Added — 错题精炼：每 20 分钟一档（第 4 层提醒）
+### Fixed — 私有文件随站点一起发布（CDN 暴露）
 
-- 09:00 起**每 20 分钟一格**，共 **36 格**（09:00 … 20:40，最后一格 20:40–21:00），每格一个复选框，青色（`#4b93a8`）与红/黄/绿三类活动色区分。
-- **与整点桶平行、不占桶**：独立数组 `ERS`（`offMin` = 相对 09:00 锚点的分钟数 0…700），**不进 `SLOTS`**——所以 `SLOTS.length` 仍是 12、表盘活动环仍是 12 段、`todayStats().total` 仍是 12，v2.4.0 以来的全部既有校验不变。
-- **「不限数量」= 不设上限**：36 格全勾也可以；格子用满还能按「＋ 补记一次」继续累加，补记次数按日期存（localStorage `rr_errextra`，只留最近 3 天）。账本行显示 `今日 n/36`，有补记时追加「· 补记 m 次」。
-- **到点提醒并入同一个弹窗**：`checkFire` 里对 `ERS` 复用同一套 `fired` 去重 + `GRACE` 10 分钟补响；与整点任务（如 10:00 写作第 1 篇）同一分钟到点时**不弹两次**，复用既有「N 件事都到点了」列表。
-- **独立开关**：控件区新增「🔁 错题提醒」按钮（localStorage `rr_err_on`），36 次/天可单独关掉，不影响其他提醒；关掉后复选框仍可打勾。
-- 图例新增「错题精炼」，表盘底注改「红写作 · 黄听说 · 绿眼操 · 青错题」，副标题加「错题每20min」，页脚统计加「错题 n」。
-
-### Changed — 布局收紧
-
-- 错题网格用 `display:grid;grid-template-columns:repeat(12,1fr)` 固定 **12 列 × 3 行**，格子 26px、标签 7.5px——卡片高度只增加约 235px（对比基线 1162px → 1397px）。
-
-### Fixed — 开发期自捉两个 bug
-
-- **错题格子时间标签 `NaN:NaN`**：账本生成处仍用 `slotBoundary(slot.hourOff)`，错题槽没有 `hourOff`，取到 `undefined`。改用统一的 `slotStartTs(slot)`。
-- **`offMin` 基准算错**：初版把 `offMin` 写成「距午夜分钟数」（540…1240），导致格子标签整体偏 9 小时（首格显示 18:00）。已改为「距 09:00 锚点分钟数」（0…700），并由 `WIN_START/WIN_END` 派生，改窗口时自动跟随。
-
-## [2.7.0] - 2026-09-14
-
-### Added — 错题精炼：每 20 分钟一档（第 4 层提醒）
-
-- 09:00 起**每 20 分钟一格**，共 **36 格**（09:00 … 20:40，最后一格 20:40–21:00），每格一个复选框，青色（`#4b93a8`）与红/黄/绿三类活动色区分。
-- **与整点桶平行、不占桶**：独立数组 `ERS`（`offMin` = 相对 09:00 锚点的分钟数 0…700），**不进 `SLOTS`**——所以 `SLOTS.length` 仍是 12、表盘活动环仍是 12 段、`todayStats().total` 仍是 12，v2.4.0 以来的全部既有校验不变。
-- **「不限数量」= 不设上限**：36 格全勾也可以；格子用满还能按「＋ 补记一次」继续累加，补记次数按日期存（localStorage `rr_errextra`，只留最近 3 天）。账本行显示 `今日 n/36`，有补记时追加「· 补记 m 次」。
-- **到点提醒并入同一个弹窗**：`checkFire` 里对 `ERS` 复用同一套 `fired` 去重 + `GRACE` 10 分钟补响；与整点任务（如 10:00 写作第 1 篇）同一分钟到点时**不弹两次**，复用既有「N 件事都到点了」列表。
-- **独立开关**：控件区新增「🔁 错题提醒」按钮（localStorage `rr_err_on`），36 次/天可单独关掉，不影响其他提醒；关掉后复选框仍可打勾。
-- 图例新增「错题精炼」，表盘底注改「红写作 · 黄听说 · 绿眼操 · 青错题」，副标题加「错题每20min」，页脚统计加「错题 n」。
-
-### Changed — 布局收紧
-
-- 错题网格用 `display:grid;grid-template-columns:repeat(12,1fr)` 固定 **12 列 × 3 行**，格子 26px、标签 7.5px——卡片高度只增加约 235px（对比基线 1162px → 1397px）。
-
-### Fixed — 开发期自捉两个 bug
-
-- **错题格子时间标签 `NaN:NaN`**：账本生成处仍用 `slotBoundary(slot.hourOff)`，错题槽没有 `hourOff`，取到 `undefined`。改用统一的 `slotStartTs(slot)`。
-- **`offMin` 基准算错**：初版把 `offMin` 写成「距午夜分钟数」（540…1240），导致格子标签整体偏 9 小时（首格显示 18:00）。已改为「距 09:00 锚点分钟数」（0…700），并由 `WIN_START/WIN_END` 派生，改窗口时自动跟随。
+- **问题**：CI 跑 `wrangler pages deploy .`，把**仓库根所有文件**上传到 Cloudflare Pages。`.pagesignore` 只对 Pages「Git 集成」生效，**对 wrangler CLI 无效**——线上可直接读取 `/CLAUDE.md`（31KB 私有开发规范）、`/CHANGELOG.md`、`/README.md`、`/README_zh.md`、`/LICENSE`、`/.gitignore`、`/.pagesignore`、`/.github/workflows/deploy.yml`。
+- **修复**：
+  1. 公开产物收进 `public/`（`public/index.html` + `public/背景图片.jpg`）
+  2. CI 与本地兜底部署命令改为 `pages deploy public`
+  3. 用 Cloudflare API 删除改造前的旧 deployment（`<hash>.hourly-reminder.pages.dev` 快照 URL 永不过期，不删则泄漏仍在）
+  4. `.pagesignore` 加醒目说明，避免再被误当成防线
+- **审计提示**：未知路径会 SPA 回退到 `index.html`（200 + index 内容），审计必须**比对响应体**，只看状态码会误判。
 
 ## [2.7.0] - 2026-09-14
 

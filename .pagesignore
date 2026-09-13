@@ -1,3 +1,7 @@
+# ⚠️ 本文件只对 Cloudflare Pages「Git 集成」部署方式生效；
+#    本仓走 `wrangler pages deploy public`，.pagesignore **不生效**。
+#    真正的防线是「只部署 public/ 目录」——私有文件留在 public/ 之外即可。
+#    （2026-09-14 实测：曾因部署仓库根导致 /CLAUDE.md 等线上可公开读取）
 CLAUDE.md
 README.md
 LICENSE

@@ -8,21 +8,30 @@
 这个仓库**只放工具**，不是考试内容工作空间：
 
 - **工具源码**：`index.html`（单文件 HTML 提醒工具，零依赖、离线可用）+ `背景图片.jpg`（表盘背景）
-- **部署**：GitHub Actions `.github/workflows/deploy.yml` → Cloudflare Pages `hourly-reminder.pages.dev`
+- **部署**：GitHub Actions `.github/workflows/deploy.yml` → `wrangler pages deploy public` → Cloudflare Pages `hourly-reminder.pages.dev`
 - **私有仓**：源码不公开，但 pages.dev CDN 始终公开（2026-09-11 用户确认不处理背景图版权）
 - **考试内容另处**：主仓 `kuangketongxue/gaokao-to-tsinghua`（私有），根 = 内容站 `crazy-gaokao-tsinghua.pages.dev`，`projects/` = 各考试项目子目录
+
+### 部署产物目录（v2.7.1，重要）
+
+**只有 `public/` 会被上传到 CDN**（CI 与本地兜底都 `pages deploy public`）。
+
+- ⚠️ **`.pagesignore` 对 `wrangler pages deploy` 不生效**——它只对 Cloudflare Pages 的「Git 集成」部署方式有意义。曾经 CI 跑 `pages deploy .`，把仓库根**全部**文件传上 CDN，导致 `https://hourly-reminder.pages.dev/CLAUDE.md`（31KB 私有规范）、`/CHANGELOG.md`、`/README.md`、`/LICENSE`、`/.gitignore`、`/.github/workflows/deploy.yml` 全部公开可读（2026-09-14 实测确认）。
+- **规矩**：任何新增的公开产物（图片、字体、额外页面）放 `public/`；任何私有文件（规范、文档、脚本、配置）**留在仓库根**即可，不会被上传。
+- 未知路径会 SPA 回退到 `index.html`（200 + index 内容），所以「路径能打开」不等于「文件泄漏」——审计时要**比对响应体**，不要只看状态码。
+- 旧 deployment 的快照 URL（`<hash>.hourly-reminder.pages.dev/...`）**永不过期**，改造前的泄漏需用 Cloudflare API `DELETE` 掉旧 deployment 才彻底消失。
 
 ### 文件结构
 
 | 文件 | 用途 |
 |---|---|
-| `index.html` | 黄铜座钟提醒工具（单文件应用）|
-| `背景图片.jpg` | 表盘背景图 |
+| `public/index.html` | 黄铜座钟提醒工具（单文件应用）|
+| `public/背景图片.jpg` | 表盘背景图 |
 | `CLAUDE.md` | 本仓库开发规范（即本文件）|
 | `README.md` / `README_zh.md` | 中英文文档（badge-wall 版 / 纯中文版）|
 | `CHANGELOG.md` | Keep a Changelog 格式 |
 | `LICENSE` | MIT |
-| `.pagesignore` | 排除 CLAUDE.md / README / LICENSE / .gitignore / .github / .pagesignore |
+| `.pagesignore` | 仅对 Pages **Git 集成**生效；本仓走 wrangler CLI，**它不生效**（真正的防线是只部署 `public/`） |
 | `.github/workflows/deploy.yml` | CI：push main → wrangler pages deploy |
 
 **约定**：改完代码 → push → Actions 自动部署 → 1-2 分钟上线（Actions 排队卡住时走本地兜底，见「开发规则」第 4 条）。改文案后 grep `Test Run|TODO|FIXME|每周必刷|英语一轮|3科` 确认无残留开发者话术 / 旧话术。
@@ -42,7 +51,7 @@
      ```bash
      export CLOUDFLARE_API_TOKEN="$(grep '^CLOUDFLARE_API_TOKEN=' ~/.claude/.secrets/tokens.env | cut -d= -f2- | tr -d '\r')"
      export CLOUDFLARE_ACCOUNT_ID="7a84c953d97a586db1eaa6e0c13445fc"
-     node "<npx缓存>/node_modules/wrangler/bin/wrangler.js" pages deploy . --project-name=hourly-reminder --branch=main
+     node "<npx缓存>/node_modules/wrangler/bin/wrangler.js" pages deploy public --project-name=hourly-reminder --branch=main
      ```
      wrangler 可直接复用 `~/AppData/Local/npm-cache/_npx/*/node_modules/wrangler`（无需联网下载）；**node 的脚本路径必须写 `C:/...` 而不是 `/c/...`**（MSYS 路径会被解析成 `C:\c\...` → `MODULE_NOT_FOUND`）。本地兜底与 CI 部署同一份产物，CI 恢复后再跑一次无副作用。
 5. **线上验证** — 部署后必须 `curl` 线上核对**具体内容特征**（不要只看版本号），再用 headless Chrome `--dump-dom` + 断言脚本做渲染层校验，确认更新到位
@@ -247,7 +256,7 @@ var ROWS = [
 
 ### 验证（确定性，不靠看图）
 
-- `chrome --headless --dump-dom --virtual-time-budget=2000 http://127.0.0.1:PORT/index.html` → grep `#nums` 里 text 内容应为 `1 2 3 4 5 6 7 8 9 10 11 12`。
+- `chrome --headless --dump-dom --virtual-time-budget=2000 http://127.0.0.1:PORT/public/index.html` → grep `#nums` 里 text 内容应为 `1 2 3 4 5 6 7 8 9 10 11 12`。
 - 12 桶必查：`SLOTS.length === 12`；`SLOTS_BY_HOUR` 覆盖 hourOff **0–12**（0 = 空档 `IDLE_SLOT`）；**写作 6 段落在 10/12/14/16/18/20，眼操 3 段落在 13/17/21，听说 3 段落在 11/15/19**；账本三行格子数分别为 6 / 3 / 3。
 - **21:00 必查**：`hourBucket()` 在 21:00–21:59 返回 **12**（不是 -1）；`checkFire` 的闸门是 `hourBucket(now)<0` 而**不是** `inWindow(now)`；表盘活动环只有 12 段（桶 12 不在环上，由眼操菱形点亮）。
 - **运行时错误必查（本次踩过）**：headless 渲染时加 `--enable-logging=stderr --log-level=0`，grep `CONSOLE` 里有无 `Uncaught / ReferenceError / TypeError`。**纯语法检查 `node --check` 抓不到函数被整块删掉**——本次 `isOffDay` 被误删，语法照样通过，只在浏览器里炸。改完几何/渲染区块后必须跑这一步。
@@ -289,4 +298,5 @@ var ROWS = [
 - [x] 2026-09-13 部署通道实测：GitHub Actions 出现长时间 `queued`（25 分钟未分配 runner），改用本机 `~/.claude/.secrets/tokens.env` 的 `CLOUDFLARE_API_TOKEN` + npx 缓存里的 wrangler 直接 `pages deploy` 成功（线上已验证）。CLAUDE.md 原文「不能本地 deploy」已修正。
 - [x] v2.6.0 UX 打磨 + 边缘 bug 修复（2026-09-13）：① 修周三/周六 00:00-08:59 + 21:00-23:59 同时显示「今日休息日」+「非提醒时段」两条横幅的语义冲突（CSS `body.is-rest .offbar{display:none}` 休息日压倒非提醒时段）；② 小屏副标题不再消失（`@media (max-height:720px){.sub{display:none}}` → 字号缩小一行收尾）；③ 可访问性——`.restbar/.offbar` 加 `role="status"` + `aria-live="polite"`、`.legend` 加 `aria-hidden="true"`、`.sbtn` 加 `role="checkbox"` + `aria-checked`；④ 渲染性能微优化——`updateStat` 加 `lastStatKey` 缓存、`renderHands` 时/分针加 `lastH12Deg/lastMFracDeg` 缓存（60fps 下角度 < 0.005° 不重写属性）；⑤ 页脚加 `v2.6` 版本号标识
 - [x] v2.7.0 错题精炼层（2026-09-14）：新增 09:00 起每 20 分钟一格 × 36 的错题精炼复选框层（青 `#4b93a8`），与整点桶平行（独立 `ERS` + `offMin`，不进 `SLOTS`，既有 12 桶校验全部不变）；到点并入同一个弹窗（复用 `fired`/`GRACE`）；「不限数量」= 36 格全勾 + 「＋ 补记一次」按天累加（`rr_errextra`）；新增「🔁 错题提醒」独立开关（`rr_err_on`）；图例/副标题/页脚/表盘底注同步；开发期自捉 2 个 bug（标签 `NaN:NaN`、`offMin` 基准偏 9 小时）后 25+11 条断言全绿
+- [x] v2.7.1 打包修复（2026-09-14）：公开产物收进 `public/`，CI 与本地兜底改 `pages deploy public`，仓库根私有文件不再上传 CDN；用 Cloudflare API 删除改造前的旧 deployment（旧快照 URL 永不过期）；`.pagesignore` 加醒目说明（它对 wrangler CLI 不生效）
 - [ ] 小红书文章发布后，链接回填到 README「已发布文章」索引
