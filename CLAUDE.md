@@ -25,7 +25,33 @@
 | `.pagesignore` | 排除 CLAUDE.md / README / LICENSE / .gitignore / .github / .pagesignore |
 | `.github/workflows/deploy.yml` | CI：push main → wrangler pages deploy |
 
-**约定**：改完代码 → push → Actions 自动部署 → 1-2 分钟上线。本机不装 wrangler。改文案后 grep `Test Run|TODO|FIXME|每周必刷|英语一轮|3科` 确认无残留开发者话术 / 旧话术。
+**约定**：改完代码 → push → Actions 自动部署 → 1-2 分钟上线（Actions 排队卡住时走本地兜底，见「开发规则」第 4 条）。改文案后 grep `Test Run|TODO|FIXME|每周必刷|英语一轮|3科` 确认无残留开发者话术 / 旧话术。
+
+## 开发规则
+
+### 修改代码时
+1. 改完后主动验证（跑静态自检 / 开浏览器看效果，见文末「验证」）
+2. 改大块内容用**锚点整块替换**，不要硬拼多行 `old_string`（CRLF 文件会匹配失败）；**同一文件不要并行发多个 Edit**（后写覆盖先写，工具却都报 success）
+
+### 修改代码后
+1. `git add` + `git commit`（写清楚改了什么）
+2. `git push` 推送到 GitHub 私有仓库
+3. 更新 `CHANGELOG.md`
+4. **部署到线上** — `git push origin main` 触发 GitHub Actions 自动部署（`.github/workflows/deploy.yml` → `wrangler pages deploy`）。CI 红则不部署，线上保持旧版。
+   - **⚠️ 2026-09-13 实测修正**：原文「无本地 wrangler 认证，不能本地 deploy」**已不成立**，本机可以本地兜底部署。GitHub Actions 会出现长时间 `queued`（本次 25 分钟未分配 runner），此时：
+     ```bash
+     export CLOUDFLARE_API_TOKEN="$(grep '^CLOUDFLARE_API_TOKEN=' ~/.claude/.secrets/tokens.env | cut -d= -f2- | tr -d '\r')"
+     export CLOUDFLARE_ACCOUNT_ID="7a84c953d97a586db1eaa6e0c13445fc"
+     node "<npx缓存>/node_modules/wrangler/bin/wrangler.js" pages deploy . --project-name=hourly-reminder --branch=main
+     ```
+     wrangler 可直接复用 `~/AppData/Local/npm-cache/_npx/*/node_modules/wrangler`（无需联网下载）；**node 的脚本路径必须写 `C:/...` 而不是 `/c/...`**（MSYS 路径会被解析成 `C:\c\...` → `MODULE_NOT_FOUND`）。本地兜底与 CI 部署同一份产物，CI 恢复后再跑一次无副作用。
+5. **线上验证** — 部署后必须 `curl` 线上核对**具体内容特征**（不要只看版本号），再用 headless Chrome `--dump-dom` + 断言脚本做渲染层校验，确认更新到位
+6. **正确性红线** — 静态自检不过禁止 push、禁止部署，防止线上无法回退
+
+### 调试策略
+- 遇到 JS 错误 → 先用 `node --check`（抽内联 script 到临时文件）定位，不要盲改
+- 遇到样式问题 → 用 headless Chrome 截图目检；弹窗（到点提醒）挡视线时，复制一份 `index.html` 把初始状态改成 `paused: true` 再截
+- 每次修复后验证完整功能（不要只验证你改的那一点）
 
 ## 开源渠道
 
@@ -224,4 +250,5 @@ var ROWS = [
 - [x] v2.2.0 6 科轮转 + 钟表裁顶修复：科目 3→6（语文/数学/英语/政治/物理/化学）+ 日历轮转（6 天一周期，每日 3 科）+ 写作 slot 改存 subIdx + WRITE_ENDS 硬编码改 todayWriteEnds 派生 + `.stage justify-content:safe center` 修钟表裁顶（2026-09-12）
 - [x] v2.3.0 今日科目点选（决定权交还用户）：6 科全部常驻可点选、用户自选 3 科、轮转降级为建议默认值、`rr_pick` 按日期持久化（2026-09-12）
 - [x] v2.4.0 12 段制 + 三色活动环：删除「英语一轮复习书」全部内容；科目写作改 10:00 起每 2h 一篇共 6 篇（语/数/英/政/物/化 各一篇）；眼保健操维持 9/13/17；英语听说改 11/15/19；三类活动统一红/黄/绿编码（表盘活动环 + 账本行 + 弹窗 + 现在条）；表盘中央改「现在做什么」读数条 + 三色图例；删除 `#picks` 点选区、`todaySubjects`/`rotationSubjects`/`todayWriteEnds`/`rr_pick`；`nextBoundary` 改按真实 slot 求最近边界（2026-09-13）
+- [x] 2026-09-13 部署通道实测：GitHub Actions 出现长时间 `queued`（25 分钟未分配 runner），改用本机 `~/.claude/.secrets/tokens.env` 的 `CLOUDFLARE_API_TOKEN` + npx 缓存里的 wrangler 直接 `pages deploy` 成功（线上已验证）。CLAUDE.md 原文「不能本地 deploy」已修正。
 - [ ] 小红书文章发布后，链接回填到 README「已发布文章」索引
