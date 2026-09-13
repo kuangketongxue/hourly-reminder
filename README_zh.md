@@ -28,7 +28,7 @@
 
 | 状态 | 说明 |
 |---|---|
-| 当前版本 | v2.5.0（见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
+| 当前版本 | v2.6.0（见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
 | 开源协议 | MIT |
 | 部署方式 | Cloudflare Pages（GitHub Actions 自动部署） |
 

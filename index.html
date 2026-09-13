@@ -126,6 +126,9 @@ body.is-rest .dial3d{--clock-dim:saturate(.5) brightness(.7)}
 .offbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--brass);
   opacity:.85;text-align:center}
 body.is-off .offbar{display:block}
+/* v2.6.0：休息日压倒非提醒时段——周三/周六整日只看「今日休息日」一条横幅，
+   不再叠「非提醒时段」造成语义冲突（场景：周三 08:00、周三 21:00–24:00、周六同样） */
+body.is-rest .offbar{display:none}
 body.is-off .readout .t{opacity:.72}
 .restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--c-rest);
   opacity:.85;text-align:center}
@@ -299,7 +302,9 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 }
 @media (max-height:720px){
   .dial-wrap{width:min(56vh,300px)}
-  .sub{display:none}
+  /* 节奏速记（09:00-21:00 / 写作每2h / 眼操 13·17·21 / 周三六休）是工具核心信息，
+     不能因屏幕矮就消失——改成字号缩小一行收尾，绝不消失 */
+  .sub{font-size:10px;letter-spacing:1.2px;line-height:1.45}
 }
 @media (max-width:380px){
   .lrow{padding:8px 10px}
@@ -396,8 +401,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <span class="t" id="clock">--:--:--</span>
       <span class="d" id="clockDay">--</span>
     </div>
-    <div class="offbar" id="offbar">🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃</div>
-    <div class="restbar" id="restbar">📅 今日休息日 · 周三/周六不工作</div>
+    <div class="offbar" id="offbar" role="status" aria-live="polite">🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃</div>
+    <div class="restbar" id="restbar" role="status" aria-live="polite">📅 今日休息日 · 周三/周六不工作</div>
 
     <div class="nowbar" id="nowbar" role="status" aria-live="polite">
       <i class="nd" id="nowDot"></i>
@@ -405,7 +410,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft"></span>
     </div>
-    <div class="legend">
+    <div class="legend" aria-hidden="true">
       <span class="lg"><i style="background:#c14438"></i>科目写作</span>
       <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
       <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
@@ -427,7 +432,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     <footer class="credit">
       <span id="stat">今日 0/12 · 0 进行中</span><span class="dot">·</span>
       <span class="k">空格</span> 暂停<span class="dot">·</span>
-      <span class="k">Esc</span> 关闭
+      <span class="k">Esc</span> 关闭<span class="dot">·</span>
+      <span class="k">v2.6</span>
     </footer>
 
   </div>
@@ -794,7 +800,7 @@ ROWS.forEach(function(row){
     box.setAttribute('style','--box-c:'+disp.color);
     var tm=hhmm(new Date(slotBoundary(slot.hourOff)));
     box.innerHTML=
-      '<button class="sbtn" type="button" aria-label="'+disp.name+' '+tm+'">'+
+      '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+disp.name+' '+tm+'">'+
         '<span class="sic">'+disp.ico+'</span>'+
         '<span class="smk">✓</span>'+
       '</button>'+
@@ -830,6 +836,12 @@ function updateLedger(now){
       se.el.classList.toggle('pend', st==='pend');
       se.el.classList.toggle('prog', st==='prog');
       se.el.classList.toggle('done', st==='done');
+      /* v2.6.0：屏幕阅读器同步三态——done=true，其余=false（prog 进行中用视觉脉冲表达） */
+      var btn=se.el.querySelector('.sbtn');
+      if(btn){
+        var ac=st==='done'?'true':'false';
+        if(btn.getAttribute('aria-checked')!==ac) btn.setAttribute('aria-checked', ac);
+      }
       if(st==='done') c++;
     });
     document.getElementById('lc-'+row.id).textContent=c;
@@ -1093,13 +1105,15 @@ var lastSector=-1;          /* 活动环「当前段」缓存 */
 var lastNowKey='';          /* 现在条内容缓存 */
 var lastDayKey=dayKey(new Date());
 
+var lastH12Deg=-1, lastMFracDeg=-1;     /* v2.6.0：时/分针缓存——60fps 下角度变化 < 0.005° 不重写属性 */
 function renderHands(now){
   var ms=now.getMilliseconds();
   var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
   var mFrac=now.getMinutes()+now.getSeconds()/60+ms/60000;
   var sFrac=now.getSeconds()+ms/1000;
-  setHand(hHour,104,0, h12/12*360);
-  setHand(hMin, 152,0, mFrac/60*360);
+  var hDeg=h12/12*360, mDeg=mFrac/60*360;
+  if(Math.abs(hDeg-lastH12Deg)>=0.005){ setHand(hHour,104,0, hDeg); lastH12Deg=hDeg; }
+  if(Math.abs(mDeg-lastMFracDeg)>=0.005){ setHand(hMin, 152,0, mDeg); lastMFracDeg=mDeg; }
   setHand(hSec, 186,34, sFrac/60*360);
 }
 function renderArcs(now){
@@ -1167,8 +1181,12 @@ function renderText(now){
   document.body.classList.toggle('is-off', !inWindow(now));
   document.body.classList.toggle('is-rest', isOffDay(now));
 }
+var lastStatKey='';          /* v2.6.0：每秒跑 tick 时，状态不变就不再重写 innerHTML */
 function updateStat(){
   var s=todayStats();
+  var key=s.done+'/'+s.total+'|'+s.prog;
+  if(key===lastStatKey) return;
+  lastStatKey=key;
   elStat.innerHTML='今日 <b>'+s.done+'</b>/'+s.total+' · '+s.prog+' 进行中';
 }
 

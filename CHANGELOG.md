@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-09-13
+
+### Fixed — 休息日边缘时点横幅冲突
+
+- **Bug**：周三/周六的 00:00-08:59 + 21:00-23:59 同时加 `is-rest` 和 `is-off` 类，导致「📅 今日休息日」+「🌙 非提醒时段」两条横幅**同时显示**——语义冲突。
+- **第一性修复**：休息日压倒非提醒时段。CSS 加 `body.is-rest .offbar{display:none}`，周三/周六整日只看「今日休息日」一条横幅，不再叠加非提醒时段提示。
+
+### Changed — 小屏副标题不再消失
+
+- `@media (max-height:720px){ .sub{display:none} }` → `font-size:10px;letter-spacing:1.2px;line-height:1.45`
+- **理由**：副标题包含工具核心信息（09:00-21:00 / 写作每2h / 眼操 13·17·21 / 周三六休），屏幕矮就消失 = 小屏用户看不到节奏速记。改成字号缩小一行收尾，绝不消失。
+
+### Added — 可访问性（A11y）强化
+
+- `.restbar` / `.offbar` 加 `role="status"` + `aria-live="polite"`——屏幕阅读器能听到「今日休息日 / 非提醒时段」状态切换
+- `.legend` 加 `aria-hidden="true"`——图例只是 `nowbar` 信息的视觉冗余，对屏幕阅读器是噪音
+- `.sbtn` 加 `role="checkbox"` + `aria-checked`（done=true，其余=false）——`updateLedger` 每 tick 同步状态；进行中用视觉脉冲表达（不污染 aria 语义）
+
+### Changed — 渲染性能微优化
+
+- `updateStat`：加 `lastStatKey` 缓存——tick 每秒跑一次，done/prog 不变就不再 `innerHTML` 重写
+- `renderHands`：时/分针加 `lastH12Deg` / `lastMFracDeg` 缓存——60fps 下角度变化 < 0.005°（对应 `setHand` 的 `toFixed(2)` 精度）不重写属性；秒针保持每帧重写（每帧位置都变）
+
+### Added — 页脚版本号
+
+- 页脚新增 `v2.6` 标识（与 `空格暂停 · Esc关闭` 同列），方便用户确认部署版本
+
 ## [2.5.0] - 2026-09-13
 
 ### Added — 3D 座钟（可 360° 旋转）
