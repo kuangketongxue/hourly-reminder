@@ -22,13 +22,13 @@
 
 ## About
 
-**Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: reminders fire at fixed hourly boundaries — English review and listening every hour, subject writing and eye exercises every 4 hours — not after elapsed time.
+**Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: 09:00–21:00 is split into **12 hourly slots**, one activity per slot — not triggered after elapsed time.
 
-The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, with color-coded sectors showing which subject is active. Built as a single HTML file with zero dependencies, it works fully offline.
+The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, with a **12-segment activity ring** using **red / yellow / green** for subject writing / English listening / eye exercises. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
 
 | Status | Notes |
 |---|---|
-| Version | v2.3.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.4.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,59 +60,53 @@ Then open `index.html` in your browser. Or visit the [live site](https://hourly-
 
 ## Usage
 
-The clock runs from 09:00 to 21:00. Reminders fire on a **1h + 4h hybrid schedule**:
+The clock runs from 09:00 to 21:00 as **12 hourly slots** — seamless, one activity per slot. The three activity types are colour-coded **red / yellow / green** across the dial's activity ring, the ledger rows, the alert modal and the "now" bar:
 
-### Hourly tasks (every 1h, 12 checkboxes each)
+| Time | Activity | Color |
+|------|----------|-------|
+| 09:00 | Eye exercises, set 1 | Green `#5f9e5a` |
+| 10:00 | Subject writing #1 · Chinese | Red `#c14438` |
+| 11:00 | English listening #1 | Yellow `#d9a520` |
+| 12:00 | Subject writing #2 · Math | Red |
+| 13:00 | Eye exercises, set 2 | Green |
+| 14:00 | Subject writing #3 · English | Red |
+| 15:00 | English listening #2 | Yellow |
+| 16:00 | Subject writing #4 · Politics | Red |
+| 17:00 | Eye exercises, set 3 | Green |
+| 18:00 | Subject writing #5 · Physics | Red |
+| 19:00 | English listening #3 | Yellow |
+| 20:00 | Subject writing #6 · Chemistry | Red |
 
-| Task | Frequency | Checkboxes | Color |
-|------|-----------|------------|-------|
-| English Review (英语一轮) | Every 1h, 09:00–21:00 | 12 | Brass gold `#c9a227` |
-| English Listening (英语听说) | Every 1h, 09:00–21:00 | 12 | Antique brass `#a0863e` |
+By task:
 
-### 4-hour tasks (every 4h, 3 checkboxes each)
+| Task | Frequency | Checkboxes |
+|------|-----------|------------|
+| Subject writing | One every 2 hours, 6 per day | 6 (Chinese / Math / English / Politics / Physics / Chemistry, one each) |
+| English listening | One every 4 hours (11:00 / 15:00 / 19:00) | 3 |
+| Eye exercises | One every 4 hours (09:00 / 13:00 / 17:00, fixed) | 3 |
 
-| Task | Time | Subject | Color |
-|------|------|---------|-------|
-| Subject Writing #1 | 09:00 – 13:00 | today's 1st subject | today's 1st subject color |
-| Subject Writing #2 | 13:00 – 17:00 | today's 2nd subject | today's 2nd subject color |
-| Subject Writing #3 | 17:00 – 21:00 | today's 3rd subject | today's 3rd subject color |
-| Eye Exercises (3 groups) | 09:00 / 13:00 / 17:00 | — | Amber `#c48a3e` |
+**Total: 12 checkboxes.**
 
-**6 subjects, you pick 3:** All six — Chinese / Math / English / Politics / Physics / Chemistry — are always shown as tappable chips. **You choose the 3 subjects for today** (max 3: one per writing slot); the tool no longer decides for you. The 6-day rotation (`rotationSubjects`, each subject appearing exactly 3 times per cycle) is kept only as a **default suggestion** — it fills the remaining slots when you haven't picked yet, and the "use rotation suggestion" button restores it. Picking a 4th subject is refused. Writing slots' names and colors resolve dynamically from today's 3 subjects, so they roll over cleanly at midnight (`rr_pick` is stored per date, so an open tab lands on the new day's rotation default automatically):
+### Reading the clock
 
-| Subject | Color |
-|---------|-------|
-| 语文 Chinese | Cinnabar `#c14438` |
-| 数学 Math | Violet `#8b7ab8` |
-| 英语 English | Indigo `#7c8fb0` |
-| 政治 Politics | Verdigris `#6f9c8f` |
-| 物理 Physics | Rose `#b86a85` |
-| 化学 Chemistry | Olive `#8a9a3c` |
-
-**Total: 30 checkboxes** (12 + 12 + 3 + 3).
-
-### Write-subject start/end alerts
-
-At each subject boundary, a popup reminds you what's starting and what's ending (names are today's 1st/2nd/3rd subject):
-- 09:00 — 1st subject starts
-- 13:00 — 1st subject ends, 2nd subject starts
-- 17:00 — 2nd subject ends, 3rd subject starts
-- 21:00 — 3rd subject ends (daily writing complete)
+- **Activity ring**: 12 arcs on the outer dial, one per hour, coloured by activity (red writing / yellow listening / green eye exercises). The **current segment is thickened and highlighted**, the rest are dimmed.
+- **Now bar**: directly under the dial — the current activity, its time range, and a live `MM:SS` countdown, tinted with the current segment's color.
+- **Legend**: a three-colour key under the dial.
+- **Progress arcs**: outer brass arc = today's overall progress; inner arc = current slot progress (colored by the current activity).
+- The dial is **12-hour** (the hour hand wraps twice a day); the digital readout below uses 24-hour time to disambiguate.
 
 ### Rest days
 
 Wednesdays and Saturdays are automatic rest days — no reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated.
 
 **Features:**
-- 🔔 1h+4h hybrid boundary-triggered reminders with 10-min grace window
-- 🕰️ 12-hour brass clock with sectors colored by the 3 subjects you picked (6 subjects always shown, you pick 3: cinnabar / violet / indigo / verdigris / rose / olive)
-- 🎯 Pick your own 3 subjects for the day (6 always visible, max 3; the 6-day rotation is kept only as a default suggestion)
-- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (30 total)
+- 🔔 Hourly boundary-triggered reminders with a 10-min grace window — exactly one slot per hour
+- 🕰️ 12-hour brass clock with a 12-segment three-colour activity ring, current segment highlighted
+- 🎯 "Now" bar: tells you what this hour is for and how much of it is left
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (12 total)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
-- 📢 Write-subject start/end alerts (no checkbox, popup only)
 - 🛌 Rest days (Wed/Sat auto-sleep, no reminders)
-- 🔇 Quiet hours (23:00–07:00, no reminders)
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_pick` keys, 3-day rolling cleanup)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done` keys, 3-day rolling cleanup)
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
 - ⌨️ Keyboard shortcuts: Space (pause), Esc (close)
 
@@ -121,7 +115,7 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 ## Roadmap
 
 - [ ] PWA support for true offline use
-- [ ] Customizable rest days / active window / rotation phase (per-day subject choice already shipped in v2.3.0)
+- [ ] Customizable rest days / active window / slot length
 
 See [CHANGELOG.md](CHANGELOG.md) for what has shipped.
 

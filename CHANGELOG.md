@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-09-13
+
+### Removed — 英语一轮复习书全部内容
+
+- 删除 `ROWS` 的 `eng` 行、12 个 `eng` SLOT、`ENG_COLOR` 常量、CSS `.lrow.eng`
+- 复选框总数 30 → 12
+
+### Changed — 12 段制节奏 + 三色活动编码
+
+- **科目写作**：每 4h 一科（3 篇，用户自选 3 科）→ **10:00 起每 2 小时一篇、共 6 篇 = 语/数/英/政/物/化 六科每天各写一篇**（顺序 = `SUBJECTS` 数组顺序）
+- **眼保健操**：维持 **09:00 / 13:00 / 17:00 不变**（每 4 小时一组，共 3 组）
+- **英语听说训练**：12 段/小时制 → **11:00 / 15:00 / 19:00**（填满写作与眼操之外的空档，每 4 小时一段，共 3 段）
+- 结果：09:00–21:00 **每个整点恰好一段、无缝铺满**，每段只做一件事
+- **三色活动编码**：红 `#c14438` 科目写作 / 黄 `#d9a520` 英语听说 / 绿 `#5f9e5a` 眼保健操——同一套色贯穿表盘活动环、账本行、弹窗项、现在条；新增 `ACT` 常量与 CSS `--c-write/--c-lsn/--c-eye/--c-rest`
+- **删除 `todayWriteEnds` 写一科结束提醒**：逐段提醒已覆盖每个整点，保留会与整点提醒重复弹两次
+
+### Added — 时钟优化（能看出这个时间段要做什么）
+
+- **表盘活动环 `#band`**：12 段等宽圆弧（半径 156），每段 1 小时、按活动色着色，当前段加粗高亮——取代原先「3 个 4h 科目色扇区 + 眼操菱形标记」
+- **现在条 `.nowbar`**：表盘下方显示 `当前活动 · 起止时间 · 还剩 MM:SS`，颜色随当前段活动色变化
+- **三色图例 `.legend`**：红 科目写作 / 黄 英语听说 / 绿 眼保健操
+- 进度弧 `arcHour` 改按**当前段活动色**着色（原按科目色）
+
+### Removed — 今日 3 科点选（v2.3.0 功能下线）
+
+- 六科每天全写、无选择余地，`#picks` 点选区整体移除：`#picksGrid` / `#pickCount` / `#btnRot` / `togglePick` / `renderPicks` / `PICK_ORDS` / `PICK_HOURS` / `todaySubjects` / `rotationSubjects` / `ROT_EPOCH` / `rr_pick` 持久化
+- 六科专色一并移除（`SUBJECTS[].color`、CSS `--c-cn/--c-en/--c-pol`）——颜色只按活动类型编码
+- `nextBoundary(now, intervalHours)` → `nextSlotBoundary(now, row)`：按该行真实 slot 求最近边界（写作槽在 10/12/…/20，不是 9/11/…，原算法会算错 NEXT 显示）
+
+### Docs
+
+- `CLAUDE.md` 工具章节整体重写为 v2.4 规范（12 段表、三色表、活动环几何、验证清单、删除项 grep 清单）
+- README / README_zh 节奏表与版本号同步
+
 ## [2.3.0] - 2026-09-12
 
 ### Changed — 今日 3 科的决定权交还用户

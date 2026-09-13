@@ -15,11 +15,11 @@
   --parch:#f4ecd9; --parch-2:#e3d5b8; --parch-line:#c9ba9c;
   --cinnabar:#b03a2b;
   --muted:#8f8271; --muted-2:#6f6455;
-  --c-cn:#c14438;   /* 朱砂 · 语文 */
-  --c-en:#7c8fb0;   /* 靛青 · 英语 */
-  --c-pol:#6f9c8f;  /* 铜绿 · 政治 */
-  --c-eye:#c48a3e;  /* 暖琥珀 · 眼保健操 */
-  --brass-dim:#a0863e; /* 旧黄铜 · 英语听说 */
+  /* 三类活动色（真身在 JS ACT，这里只是同值镜像）：红写作 / 黄听说 / 绿眼操 */
+  --c-write:#c14438;  /* 红 · 科目写作 */
+  --c-lsn:#d9a520;    /* 黄 · 英语听说 */
+  --c-eye:#5f9e5a;    /* 绿 · 眼保健操 */
+  --c-rest:#c48a3e;   /* 暖琥珀 · 休息日 / 非提醒时段提示 */
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
   --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,"Courier New",monospace;
@@ -90,55 +90,35 @@ body.is-paused .dial-wrap{filter:saturate(.55) brightness(.82)}
   opacity:.85;text-align:center}
 body.is-off .offbar{display:block}
 body.is-off .readout .t{opacity:.72}
-.restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--c-eye);
+.restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--c-rest);
   opacity:.85;text-align:center}
 body.is-rest .restbar{display:block}
 body.is-rest .ledger{opacity:.35;pointer-events:none}
 body.is-rest .dial-wrap{filter:saturate(.5) brightness(.7)}
 
-/* ============ 今日 3 科点选 ============ */
-.picks{margin-top:11px;padding:7px 9px 8px;border-radius:13px;
-  background:linear-gradient(180deg,rgba(244,236,217,.055),rgba(244,236,217,.02));
-  border:1px solid rgba(201,162,39,.2);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-.picks-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
-.plab{font-family:var(--mono);font-size:8.5px;letter-spacing:2.1px;color:var(--brass);
-  opacity:.88;text-transform:uppercase;white-space:nowrap}
-.pct{font-family:var(--mono);font-size:10px;letter-spacing:.6px;color:var(--parch);
-  opacity:.68;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pbtn{padding:3px 9px;border-radius:8px;cursor:pointer;
-  font-family:var(--cjk);font-size:9.5px;font-weight:700;letter-spacing:.6px;
-  background:rgba(244,236,217,.06);color:#cfc3aa;
-  border:1px solid rgba(201,162,39,.32);
-  transition:background .16s,border-color .16s,color .16s,transform .1s;white-space:nowrap}
-.pbtn:hover{background:rgba(244,236,217,.13);border-color:rgba(201,162,39,.55);color:var(--parch)}
-.pbtn:active{transform:translateY(1px)}
-.pbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.picks-grid{display:flex;gap:4px;justify-content:space-between;align-items:stretch}
-.pchip{flex:1 1 0;min-width:0;padding:4px 1px 5px;border-radius:9px;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;gap:1px;
-  font-family:var(--cjk);line-height:1.15;
-  border:1px solid rgba(201,162,39,.3);
-  background:linear-gradient(180deg,rgba(244,236,217,.09),rgba(244,236,217,.028));
-  transition:background .16s,border-color .16s,box-shadow .16s,transform .1s}
-.pchip .ph{font-size:11px;opacity:.9;line-height:1}
-.pchip .pn{font-size:11px;font-weight:700;color:#dcd0b4;letter-spacing:.5px}
-.pchip .por{font-family:var(--mono);font-size:7.5px;letter-spacing:.2px;
-  color:var(--pc);opacity:.96;font-variant-numeric:tabular-nums;
-  white-space:nowrap;max-width:100%;overflow:hidden}
-.pchip:hover{border-color:var(--pc);
+/* ============ 现在做什么（v2.4.0） ============ */
+.nowbar{margin-top:9px;padding:7px 11px;border-radius:12px;
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--cjk);line-height:1.2;
   background:linear-gradient(180deg,
-    color-mix(in srgb,var(--pc) 17%,rgba(244,236,217,.09)),
-    rgba(244,236,217,.03))}
-.pchip:active{transform:scale(.94)}
-.pchip:focus-visible{outline:2px solid var(--pc);outline-offset:1px}
-.pchip.on{border-color:var(--pc);
-  box-shadow:inset 3px 0 0 var(--pc),0 3px 11px -6px color-mix(in srgb,var(--pc) 62%,transparent);
-  background:linear-gradient(180deg,
-    color-mix(in srgb,var(--pc) 27%,rgba(244,236,217,.09)),
-    color-mix(in srgb,var(--pc) 11%,rgba(244,236,217,.028)))}
-.pchip.on .pn{color:#fff8e6}
-body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opacity:.72}
+    color-mix(in srgb,var(--nc) 16%,rgba(244,236,217,.05)),
+    rgba(244,236,217,.02));
+  border:1px solid color-mix(in srgb,var(--nc) 48%,transparent);
+  box-shadow:inset 3px 0 0 var(--nc),0 4px 14px -9px color-mix(in srgb,var(--nc) 70%,transparent)}
+.nowbar .nd{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:var(--nc);
+  box-shadow:0 0 9px color-mix(in srgb,var(--nc) 75%,transparent)}
+.nowbar .nn{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;
+  color:#fff6e2;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nowbar .nt{font-family:var(--mono);font-size:10px;letter-spacing:.3px;
+  color:var(--nc);font-variant-numeric:tabular-nums;white-space:nowrap}
+.nowbar .nl{font-family:var(--mono);font-size:10.5px;letter-spacing:.3px;
+  color:#cfc3aa;font-variant-numeric:tabular-nums;white-space:nowrap}
+body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
+.legend{margin-top:8px;display:flex;align-items:center;justify-content:center;
+  gap:12px;flex-wrap:wrap}
+.legend .lg{display:inline-flex;align-items:center;gap:5px;
+  font-family:var(--cjk);font-size:10px;letter-spacing:.8px;color:#cfc3aa}
+.legend .lg i{width:11px;height:5px;border-radius:3px;display:block}
 
 /* ============ 今日进度账本 ============ */
 .ledger{margin-top:13px;display:flex;flex-direction:column;gap:9px}
@@ -146,10 +126,9 @@ body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opac
   background:linear-gradient(180deg,rgba(244,236,217,.055),rgba(244,236,217,.018));
   border:1px solid rgba(244,236,217,.08);
   box-shadow:inset 3px 0 0 var(--row-c,rgba(201,162,39,.55))}
-.lrow.eng{--row-c:rgba(201,162,39,.55);--row-ic:var(--brass)}
-.lrow.lsn{--row-c:rgba(160,134,62,.55);--row-ic:var(--brass-dim)}
-.lrow.write{--row-c:rgba(201,162,39,.55);--row-ic:var(--brass)}
-.lrow.eye{--row-c:rgba(196,138,62,.55);--row-ic:var(--c-eye)}
+.lrow.write{--row-c:rgba(193,68,56,.62);--row-ic:var(--c-write)}
+.lrow.lsn{--row-c:rgba(217,165,32,.62);--row-ic:var(--c-lsn)}
+.lrow.eye{--row-c:rgba(95,158,90,.62);--row-ic:var(--c-eye)}
 .lhead{display:flex;align-items:center;gap:9px}
 .lhead .ico{width:27px;height:27px;flex:0 0 27px;border-radius:8px;display:grid;place-items:center;
   font-size:14px;font-weight:700;
@@ -308,7 +287,7 @@ body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opac
     <header>
       <div class="eyebrow">深夜自习室 · 墙钟</div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 – 21:00 · 每小时英语 · 每4h一科·你选3科 · 周三六休</p>
+      <p class="sub">09:00 – 21:00 · 12 段 · 写作每2h · 听说/眼操每4h · 周三六休</p>
     </header>
 
     <div class="dial-wrap">
@@ -342,11 +321,9 @@ body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opac
         <circle cx="230" cy="230" r="214" fill="url(#face)"/>
         <circle cx="230" cy="230" r="214" fill="none" stroke="rgba(125,98,27,.55)" stroke-width="1.5"/>
 
-        <g id="sectors"></g>
-        <g id="seps"></g>
+        <g id="band"></g>
         <g id="ticks"></g>
         <g id="nums"></g>
-        <g id="eyes"></g>
 
         <path id="arcDay"  d="" fill="none" stroke="#c9a227" stroke-width="5"   stroke-linecap="round" opacity=".55"/>
         <path id="arcHour" d="" fill="none" stroke="#c14438" stroke-width="6"   stroke-linecap="round" opacity=".88"/>
@@ -354,7 +331,7 @@ body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opac
         <text x="230" y="170" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="12"
               fill="#8a6d1f" font-weight="700" letter-spacing="6">复习节奏</text>
         <text x="230" y="294" text-anchor="middle" font-family="ui-monospace, Courier New, monospace" font-size="9"
-              fill="#8a7a5e" letter-spacing="2.4">6科自选 · 每日3科 · 12H</text>
+              fill="#8a7a5e" letter-spacing="2.4">红写作 · 黄听说 · 绿眼操</text>
 
         <g filter="url(#handSh)">
           <line id="hHour" x1="230" y1="230" x2="230" y2="126" stroke="url(#gHour)" stroke-width="11" stroke-linecap="round"/>
@@ -374,14 +351,17 @@ body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opac
     <div class="offbar" id="offbar">🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃</div>
     <div class="restbar" id="restbar">📅 今日休息日 · 周三/周六不工作</div>
 
-    <section class="picks" id="picks" aria-label="今日三科">
-      <div class="picks-head">
-        <span class="plab">今日 3 科 · 点一下换</span>
-        <span class="pct" id="pickCount">3/3</span>
-        <button class="pbtn" id="btnRot" type="button">用轮转建议</button>
-      </div>
-      <div class="picks-grid" id="picksGrid"></div>
-    </section>
+    <div class="nowbar" id="nowbar" role="status" aria-live="polite">
+      <i class="nd" id="nowDot"></i>
+      <span class="nn" id="nowName">—</span>
+      <span class="nt" id="nowTime"></span>
+      <span class="nl" id="nowLeft"></span>
+    </div>
+    <div class="legend">
+      <span class="lg"><i style="background:#c14438"></i>科目写作</span>
+      <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
+      <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
+    </div>
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
 
@@ -396,7 +376,7 @@ body.is-rest .picks{filter:saturate(.5) brightness(.72);pointer-events:none;opac
     </div>
 
     <footer class="credit">
-      <span id="stat">今日 0/30 · 0 进行中</span><span class="dot">·</span>
+      <span id="stat">今日 0/12 · 0 进行中</span><span class="dot">·</span>
       <span class="k">空格</span> 暂停<span class="dot">·</span>
       <span class="k">Esc</span> 关闭
     </footer>
@@ -433,82 +413,71 @@ var SNOOZE_MS   = 15 * 60 * 1000;     // 稍后提醒 = 15 分钟后重弹
 var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
 function pad(n){ return n<10?'0'+n:''+n; }
 
-/* 6 科目（语文→数学→英语→政治→物理→化学，6 天轮转每日 3 科） */
+/* 6 科目：数组顺序 = 写作顺序（10:00 语文 → 20:00 化学），六科每天各写一篇 */
 var SUBJECTS = [
-  { id:'cn',   name:'语文', ico:'语', halo:'📕', color:'#c14438' },
-  { id:'ma',   name:'数学', ico:'数', halo:'📐', color:'#8b7ab8' },
-  { id:'en',   name:'英语', ico:'英', halo:'📘', color:'#7c8fb0' },
-  { id:'pol',  name:'政治', ico:'政', halo:'📗', color:'#6f9c8f' },
-  { id:'phy',  name:'物理', ico:'理', halo:'🧲', color:'#b86a85' },
-  { id:'chem', name:'化学', ico:'化', halo:'🧪', color:'#8a9a3c' }
+  { id:'cn',   name:'语文', ico:'语', halo:'📕' },
+  { id:'ma',   name:'数学', ico:'数', halo:'📐' },
+  { id:'en',   name:'英语', ico:'英', halo:'📘' },
+  { id:'pol',  name:'政治', ico:'政', halo:'📗' },
+  { id:'phy',  name:'物理', ico:'理', halo:'🧲' },
+  { id:'chem', name:'化学', ico:'化', halo:'🧪' }
 ];
-var EYE_COLOR = '#c48a3e';
-var ENG_COLOR = '#c9a227';            // 英语一轮 · 黄铜金
-var LSN_COLOR = '#a0863e';            // 英语听说 · 旧黄铜
 
-/* 6 天轮转建议：仅用作今日 3 科的默认值，不再自动决定（用户可点选覆盖） */
-var ROT_EPOCH = Date.UTC(2026,8,12); /* 轮转基准：本地 2026-09-13 = d=0 = 语文/数学/英语 */
-function rotationSubjects(now){
-  var d = Math.floor((new Date(now.getFullYear(),now.getMonth(),now.getDate()) - ROT_EPOCH)/86400000);
-  var i0=((d%6)+6)%6, i1=(((d+1)%6)+6)%6, i2=(((d+2)%6)+6)%6;
-  return [SUBJECTS[i0], SUBJECTS[i1], SUBJECTS[i2]];
-}
-function subjectById(id){
-  for(var i=0;i<SUBJECTS.length;i++){ if(SUBJECTS[i].id===id) return SUBJECTS[i]; }
-  return null;
-}
-/* 今日 3 科：用户点选优先，空槽由轮转建议补齐 —— 任何时刻都恰好返回 3 科 */
-function todaySubjects(now){
-  var out=[], i, s, dup, rot=rotationSubjects(now);
-  var sel=picks[dayKey(now)]||[];
-  for(i=0;i<sel.length && out.length<3;i++){
-    s=subjectById(sel[i]);
-    if(s){ dup=false; for(var j=0;j<out.length;j++){ if(out[j].id===s.id){ dup=true; break; } } if(!dup) out.push(s); }
-  }
-  for(i=0;i<rot.length && out.length<3;i++){
-    s=rot[i]; dup=false; for(var j=0;j<out.length;j++){ if(out[j].id===s.id){ dup=true; break; } } if(!dup) out.push(s);
-  }
-  return out;
-}
-function todayWriteEnds(now){
-  var ts = todaySubjects(now);
-  return [
-    { hourOff:4,  name:ts[0].name, ico:ts[0].ico, halo:'🔔', color:ts[0].color, a1:ts[0].name+'时间结束', a2:'下一科：'+ts[1].name+' 13:00 开始' },
-    { hourOff:8,  name:ts[1].name, ico:ts[1].ico, halo:'🔔', color:ts[1].color, a1:ts[1].name+'时间结束', a2:'下一科：'+ts[2].name+' 17:00 开始' },
-    { hourOff:12, name:ts[2].name, ico:ts[2].ico, halo:'🔔', color:ts[2].color, a1:ts[2].name+'时间结束', a2:'今日科目写作完成 ✓' }
-  ];
-}
-function slotDisplay(slot, now){
-  if(slot.type==='write'){
-    var s = todaySubjects(now)[slot.subIdx];
-    return { name:s.name, ico:s.ico, halo:s.halo, color:s.color, a1:'写'+s.name };
-  }
+/* 三类活动色：表盘活动环 / 账本行 / 弹窗项 / 现在条共用同一取值。
+   CSS 里同值镜像为 --c-write / --c-lsn / --c-eye。 */
+var ACT = {
+  write: { label:'科目写作', color:'#c14438' },   // 红 · 朱砂
+  lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
+  eye:   { label:'眼保健操', color:'#5f9e5a' }    // 绿 · 竹青
+};
+var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
+
+/* 12 段（09:00–21:00 每整点一段，无缝铺满）：写作×6 + 听说×3 + 眼操×3 */
+var SLOTS = [];
+/* 科目写作：hourOff 1,3,5,7,9,11 → 10:00 / 12:00 / 14:00 / 16:00 / 18:00 / 20:00 */
+SUBJECTS.forEach(function(s, i){
+  var h = WIN_START + 1 + i*2;
+  SLOTS.push({
+    id:'write'+i, type:'write', hourOff:1+i*2, subIdx:i,
+    name:'写'+s.name, ico:s.ico, halo:'✍️', color:ACT.write.color,
+    a1:'科目写作 第'+(i+1)+'篇 · '+s.name,
+    a2:pad(h)+':00 – '+pad(h+1)+':00'
+  });
+});
+/* 英语听说训练：hourOff 2,6,10 → 11:00 / 15:00 / 19:00（填满写作与眼操之外的空档） */
+[2,6,10].forEach(function(off, i){
+  var h = WIN_START + off;
+  SLOTS.push({
+    id:'lsn'+i, type:'lsn', hourOff:off, name:'英语听说', ico:'听', halo:'🎧', color:ACT.lsn.color,
+    a1:'英语听说训练 第'+(i+1)+'段',
+    a2:pad(h)+':00 – '+pad(h+1)+':00'
+  });
+});
+/* 眼保健操：hourOff 0,4,8 → 09:00 / 13:00 / 17:00（时间固定不变，每 4 小时一组） */
+[0,4,8].forEach(function(off, i){
+  var h = WIN_START + off;
+  SLOTS.push({
+    id:'eye'+i, type:'eye', hourOff:off, name:'第'+(i+1)+'组', ico:String(i+1), halo:'👀', color:ACT.eye.color,
+    a1:'做眼保健操 第'+(i+1)+'组',
+    a2:pad(h)+':00 – '+pad(h+1)+':00 · 闭目 · 转睛 · 远眺'
+  });
+});
+SLOTS.sort(function(a,b){ return a.hourOff - b.hourOff; });
+/* hourOff → slot：表盘活动环、进度弧、现在条都按整点取段 */
+var SLOTS_BY_HOUR = {};
+SLOTS.forEach(function(s){ SLOTS_BY_HOUR[s.hourOff] = s; });
+
+/* 账本行：3 组任务（顺序 = 表盘色序 红 / 黄 / 绿） */
+var ROWS = [
+  { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科', ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
+  { id:'lsn',   name:'英语听说训练', d:'每 4 小时 · 一段',   ico:'🎧', cls:'lsn',   slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
+  { id:'eye',   name:'眼保健操',     d:'每 4 小时 · 一组',   ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) }
+];
+/* slot → 展示字段。v2.4.0 起科目已烘焙进 slot 本身（写作槽固定绑一科），
+   不再有「按今日 3 科动态解析」的步骤 —— 跨午夜也不会陈旧。 */
+function slotDisplay(slot){
   return { name:slot.name, ico:slot.ico, halo:slot.halo||'', color:slot.color, a1:slot.a1 };
 }
-
-/* 30 个时段：英语一轮×12 + 英语听说×12 + 科目写作×3 + 眼操×3 */
-var SLOTS = [];
-var _i, _h;
-for(_i=0;_i<12;_i++){ _h=WIN_START+_i;
-  SLOTS.push({ id:'eng'+_i, type:'eng', hourOff:_i, name:'英语一轮', ico:'读', halo:'📖', color:ENG_COLOR, a1:'英语一轮 #'+(_i+1), a2:pad(_h)+':00' });
-}
-for(_i=0;_i<12;_i++){ _h=WIN_START+_i;
-  SLOTS.push({ id:'lsn'+_i, type:'lsn', hourOff:_i, name:'英语听说', ico:'听', halo:'🎧', color:LSN_COLOR, a1:'英语听说 #'+(_i+1), a2:pad(_h)+':00' });
-}
-for(_i=0;_i<3;_i++){
-  SLOTS.push({ id:'write'+_i, type:'write', hourOff:_i*4, subIdx:_i, a2:pad(WIN_START+_i*4)+':00 – '+pad(WIN_START+(_i+1)*4)+':00' });
-}
-for(_i=0;_i<3;_i++){
-  SLOTS.push({ id:'eye'+_i, type:'eye', hourOff:_i*4, name:'第'+(_i+1)+'组', ico:String(_i+1), halo:'👀', color:EYE_COLOR, a1:'做眼保健操 第'+(_i+1)+'组', a2:'闭目 · 转睛 · 远眺' });
-}
-
-/* 账本行：4 组任务 */
-var ROWS = [
-  { id:'eng',   name:'英语一轮复习书', d:'每小时 · 完成一篇',  ico:'📖', cls:'eng',   interval:1, slots:SLOTS.filter(function(s){return s.type==='eng';}) },
-  { id:'lsn',   name:'英语听说训练',   d:'每小时 · 训练一段',  ico:'🎧', cls:'lsn',   interval:1, slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
-  { id:'write', name:'科目写作',       d:'每 4 小时 · 写一科', ico:'📝', cls:'write', interval:4, slots:SLOTS.filter(function(s){return s.type==='write';}) },
-  { id:'eye',   name:'眼保健操',       d:'每 4 小时 · 做一组',  ico:'👀', cls:'eye',   interval:4, slots:SLOTS.filter(function(s){return s.type==='eye';}) }
-];
 
 /* ══════════ 本地存储（file:// 下兜底） ══════════ */
 var LS = {
@@ -533,19 +502,8 @@ function saveFired(){ saveKeys(fired,'rr_fired'); }
 function saveDone(){  saveKeys(done, 'rr_done'); }
 function saveProg(){  saveKeys(prog, 'rr_prog'); }
 
-/* 今日 3 科点选：{ 'YYYY-MM-DD': ['cn','ma','en'] }，按日期存，长度 0-3 */
-var picks = {};
-try{ var _pk=LS.get('rr_pick',''); if(_pk){ var _p=JSON.parse(_pk); if(_p && typeof _p==='object') picks=_p; } }catch(e){ picks={}; }
+/* 日期键：仅用于跨午夜检测（点选区已于 v2.4.0 移除，不再有按日期的科目持久化） */
 function dayKey(now){ return now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()); }
-function savePicks(){
-  var cut=Date.now()-3*86400000, keep={};
-  Object.keys(picks).forEach(function(k){
-    var parts=k.split('-');
-    var ts=new Date(+parts[0], +parts[1]-1, +parts[2]).getTime();
-    if(!isNaN(ts) && ts>cut) keep[k]=picks[k];
-  });
-  LS.set('rr_pick', JSON.stringify(keep));
-}
 
 /* ══════════ 时间与边界 ══════════ */
 function hhmm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
@@ -555,11 +513,22 @@ function todayAnchor(){ var d=new Date(); d.setHours(WIN_START,0,0,0); return d;
 function winEnd(){ var d=new Date(); d.setHours(WIN_END,0,0,0); return d; }
 function inWindow(now){ var a=todayAnchor().getTime(), e=winEnd().getTime(); return now>=a && now<e; }
 function slotBoundary(hourOff){ return todayAnchor().getTime()+hourOff*3600000; }
-function nextBoundary(now, intervalHours){
-  var a=todayAnchor().getTime(), e=winEnd().getTime(), t=now.getTime();
-  if(t<a) return a;
-  var iv=intervalHours*3600000, k=Math.floor((t-a)/iv)+1, b=a+k*iv;
-  return b<e ? b : a+86400000;
+/* 某行的下一个边界：按该行真实 slot 列表取最近的一个。
+   ⚠️ 不要退回「从 09:00 每 interval 小时步进」——写作槽在 10/12/…/20，那样会算成 9/11/13… */
+function nextSlotBoundary(now, row){
+  var a=todayAnchor().getTime(), t=now.getTime(), best=null, i, b;
+  for(i=0;i<row.slots.length;i++){
+    b=a+row.slots[i].hourOff*3600000;
+    if(b>t && (best===null || b<best)) best=b;
+  }
+  if(best===null){ best=a+86400000+row.slots[0].hourOff*3600000; }  /* 今日已过完 → 明日第一段 */
+  return best;
+}
+/* 当前是第几段（= hourOff）；不在窗口 / 休息日 → -1 */
+function currentHourOff(now){
+  var a=todayAnchor().getTime(), t=now.getTime();
+  if(t<a || t>=winEnd().getTime() || isOffDay(now)) return -1;
+  return Math.floor((t-a)/3600000);
 }
 function isOffDay(now){ return OFF_DAYS.indexOf(now.getDay())>=0; }
 
@@ -602,15 +571,7 @@ function arcPath(r,h1,h2){
   return 'M'+px(r,h1).toFixed(2)+' '+py(r,h1).toFixed(2)+
          ' A'+r+' '+r+' 0 '+large+' 1 '+px(r,h2).toFixed(2)+' '+py(r,h2).toFixed(2);
 }
-function sectorPath(r1,r2,h1,h2){
-  if(h2<=h1) h2+=12;
-  var large=(h2-h1)/12*360>180?1:0;
-  return 'M'+px(r1,h1).toFixed(2)+' '+py(r1,h1).toFixed(2)+
-         ' L'+px(r2,h1).toFixed(2)+' '+py(r2,h1).toFixed(2)+
-         ' A'+r2+' '+r2+' 0 '+large+' 1 '+px(r2,h2).toFixed(2)+' '+py(r2,h2).toFixed(2)+
-         ' L'+px(r1,h2).toFixed(2)+' '+py(r1,h2).toFixed(2)+
-         ' A'+r1+' '+r1+' 0 '+large+' 0 '+px(r1,h1).toFixed(2)+' '+py(r1,h1).toFixed(2)+' Z';
-}
+
 function setHand(e,len,tail,deg){
   var a=deg*Math.PI/180;
   e.setAttribute('x1',(CX-tail*Math.sin(a)).toFixed(2));
@@ -618,38 +579,29 @@ function setHand(e,len,tail,deg){
   e.setAttribute('x2',(CX+len*Math.sin(a)).toFixed(2));
   e.setAttribute('y2',(CY-len*Math.cos(a)).toFixed(2));
 }
-function hexToRgba(hex,a){
-  var r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
-  return 'rgba('+r+','+g+','+b+','+a+')';
-}
 
-var gSectors=document.getElementById('sectors'),
-    gSeps=document.getElementById('seps'),
+var gBand=document.getElementById('band'),
     gTicks=document.getElementById('ticks'),
     gNums=document.getElementById('nums'),
-    gEyes=document.getElementById('eyes'),
     arcHour=document.getElementById('arcHour'),
     arcDay=document.getElementById('arcDay'),
     hHour=document.getElementById('hHour'),
     hMin=document.getElementById('hMin'),
     hSec=document.getElementById('hSec');
 
-var secEls=[], i;
-/* 3 个 4 小时扇区（锚点 09:00 → 起始位 9/1/5），每扇区对应一科专色 */
-for(i=0;i<3;i++){
-  var sh=(WIN_START%12+i*4)%12;
-  var sc=todaySubjects(new Date())[i].color;
-  secEls.push(el('path',{d:sectorPath(30,212,sh,sh+4), fill:hexToRgba(sc,.10)}));
-  gSectors.appendChild(secEls[i]);
-}
-/* 4 小时分界线 */
-for(i=0;i<3;i++){
-  var sh2=(WIN_START%12+i*4)%12;
-  gSeps.appendChild(el('line',{
-    x1:px(30,sh2).toFixed(2),  y1:py(30,sh2).toFixed(2),
-    x2:px(212,sh2).toFixed(2), y2:py(212,sh2).toFixed(2),
-    stroke:'rgba(138,109,31,.22)','stroke-width':1
-  }));
+/* 活动环：12 段等宽圆弧（每段 1 小时），按该段活动色着色（红写作 / 黄听说 / 绿眼操）。
+   当前段由 renderBand() 加粗高亮。段两端各留 BAND_GAP（小时单位）间隙，视觉上分得开。 */
+var BAND_R=156, BAND_W=20, BAND_GAP=0.02;
+var bandEls=[], i;
+for(i=0;i<12;i++){
+  var bs=(WIN_START+i)%12;                    /* 第 i 段（hourOff=i）在表盘的起始位 */
+  var bsl=SLOTS_BY_HOUR[i];
+  var bp=el('path',{
+    d:arcPath(BAND_R, bs+BAND_GAP, bs+1-BAND_GAP),
+    fill:'none', stroke:bsl?bsl.color:'#b9a877',
+    'stroke-width':BAND_W, 'stroke-linecap':'butt', opacity:.42
+  });
+  bandEls.push(bp); gBand.appendChild(bp);
 }
 /* 60 个分钟刻度（整点加粗） */
 for(i=0;i<60;i++){
@@ -671,14 +623,6 @@ for(i=1;i<=12;i++){
     'font-weight':big?700:400, fill:big?'#7d621b':'#9c8b6d'
   });
   tx.textContent=i; gNums.appendChild(tx);
-}
-/* 3 枚眼保健操菱形标记（位 9/1/5，暖琥珀） */
-for(i=0;i<3;i++){
-  var sh3=(WIN_START%12+i*4)%12;
-  var g=el('g',{transform:'translate('+px(170,sh3).toFixed(2)+','+py(170,sh3).toFixed(2)+') rotate('+(sh3/12*360)+')'});
-  g.appendChild(el('path',{d:'M0 -7.4 L5.6 0 L0 7.4 L-5.6 0 Z',
-    fill:EYE_COLOR, stroke:'rgba(253,248,236,.85)','stroke-width':1.1}));
-  gEyes.appendChild(g);
 }
 
 /* ══════════ 账本生成（带标签三态复选框） ══════════ */
@@ -721,16 +665,16 @@ ROWS.forEach(function(row){
   row.nxEl=document.getElementById('nx-'+row.id);
 });
 
-function fmtNext(now, intervalHours){
+function fmtNext(now, row){
   if(isOffDay(now)){ return {text:'休息日', tom:true}; }
-  var b=nextBoundary(now, intervalHours), nx=new Date(b);
+  var b=nextSlotBoundary(now, row), nx=new Date(b);
   var sameDay=nx.getDate()===now.getDate() && nx.getMonth()===now.getMonth() && nx.getFullYear()===now.getFullYear();
   return sameDay ? {text:hhmm(nx), tom:false} : {text:'明日 '+hhmm(nx), tom:true};
 }
 function updateLedger(now){
   ROWS.forEach(function(row){
     if(row.nxEl){
-      var f=fmtNext(now, row.interval);
+      var f=fmtNext(now, row);
       row.nxEl.textContent=f.text;
       row.nxEl.classList.toggle('tom', f.tom);
     }
@@ -741,18 +685,10 @@ function updateLedger(now){
       se.el.classList.toggle('prog', st==='prog');
       se.el.classList.toggle('done', st==='done');
       if(st==='done') c++;
-      /* 动态更新 write 类型格子的科目色/图标（跨日轮转） */
-      if(se.slot.type==='write'){
-        var disp=slotDisplay(se.slot, now);
-        se.el.setAttribute('style','--box-c:'+disp.color);
-        var sic=se.el.querySelector('.sic');
-        if(sic) sic.textContent=disp.ico;
-      }
     });
     document.getElementById('lc-'+row.id).textContent=c;
   });
 }
-
 /* ══════════ 声音（WebAudio 三音叮当） ══════════ */
 var actx=null;
 function ensureAudio(){
@@ -981,92 +917,19 @@ document.addEventListener('keydown', function(e){
   if(e.code==='Space' || e.key===' '){ e.preventDefault(); btnPause.click(); }
 });
 
-/* ══════════ 今日 3 科点选 ══════════ */
-var picksGrid=document.getElementById('picksGrid'),
-    pickCount=document.getElementById('pickCount'),
-    btnRot=document.getElementById('btnRot');
-var PICK_ORDS=['①','②','③'],
-    PICK_HOURS=[[9,13],[13,17],[17,21]];
-function renderPicks(now){
-  var subs=todaySubjects(now), order={}, k;
-  for(k=0;k<subs.length;k++){ order[subs[k].id]=k; }
-  pickCount.textContent=subs.length+'/3';
-  picksGrid.innerHTML='';
-  SUBJECTS.forEach(function(s){
-    var idx=order[s.id], on=(idx!==undefined);
-    var chip=document.createElement('button');
-    chip.type='button';
-    chip.className='pchip'+(on?' on':'');
-    chip.setAttribute('data-id', s.id);
-    chip.setAttribute('style','--pc:'+s.color);
-    chip.setAttribute('aria-pressed', on?'true':'false');
-    chip.innerHTML='<span class="ph">'+s.halo+'</span><span class="pn">'+s.name+'</span>'+
-      (on?'<span class="por">'+PICK_ORDS[idx]+' '+pad(PICK_HOURS[idx][0])+':00</span>':'');
-    if(isOffDay(now)){ chip.disabled=true; }
-    picksGrid.appendChild(chip);
-  });
-}
-function togglePick(id, now){
-  if(isOffDay(now)){ return; }          /* 休息日：与 ledger 灰化不可点同口径 */
-  var key=dayKey(now), sel=picks[key]||[];
-  var pos=-1, i;
-  for(i=0;i<sel.length;i++){ if(sel[i]===id){ pos=i; break; } }
-  if(pos>=0){
-    sel.splice(pos,1);
-  } else {
-    if(sel.length>=3){ flash('今日 3 科已满 · 点掉一科再换'); return; }
-    sel.push(id);
-  }
-  picks[key]=sel;
-  savePicks();
-  refreshToday();
-}
-picksGrid.addEventListener('click', function(e){
-  var chip=e.target.closest('.pchip');
-  if(chip && !chip.disabled){ togglePick(chip.getAttribute('data-id'), new Date()); }
-});
-btnRot.addEventListener('click', function(){
-  if(isOffDay(new Date())){ return; }
-  delete picks[dayKey(new Date())];
-  savePicks();
-  refreshToday();
-  flash('已换回今日轮转建议');
-});
-/* 统一刷新：renderSector 有 lastSector 早退，改科目后必须先复位 */
-function refreshToday(){
-  var now=new Date();
-  renderPicks(now);
-  lastSector=-1;
-  renderSector(now); renderArcs(now);
-  updateLedger(now); updateStat();
-}
-
 /* ══════════ 触发判定 ══════════ */
+/* 每个整点恰好一段，所以每小时恰好一次提醒。
+   v2.4.0 删除了「写一科结束」二次提醒——逐段提醒已覆盖，保留会重复弹两次。 */
 function checkFire(now){
   if(state.paused) return;
   if(isOffDay(now)) return;
-  var items=[];
-  var anchor=todayAnchor().getTime(), t=now.getTime();
-  /* 常规任务（09:00–21:00 窗口内） */
-  if(inWindow(now)){
-    for(var i=0;i<SLOTS.length;i++){
-      var s=SLOTS[i], b=slotBoundary(s.hourOff), key=s.id+'@'+b;
-      if(t>=b && t-b<=GRACE && !fired[key]){
-        fired[key]=true;
-        items.push({slot:s, key:key});
-      }
-    }
-  }
-  /* 写一科结束提醒（含 21:00，不受 inWindow 限制） */
-  if(t>=anchor && t<=anchor+12*3600000+GRACE){
-    var _we=todayWriteEnds(now);
-    for(var j=0;j<_we.length;j++){
-      var r=_we[j], eb=anchor+r.hourOff*3600000, ek='wEnd'+j+'@'+eb;
-      if(t>=eb && t-eb<=GRACE && !fired[ek]){
-        fired[ek]=true;
-        items.push({slot:{id:'wEnd'+j,name:r.name,ico:r.ico,halo:r.halo,color:r.color,
-          a1:r.a1,a2:r.a2,type:'wEnd'}, key:ek});
-      }
+  if(!inWindow(now)) return;
+  var items=[], t=now.getTime();
+  for(var i=0;i<SLOTS.length;i++){
+    var s=SLOTS[i], b=slotBoundary(s.hourOff), key=s.id+'@'+b;
+    if(t>=b && t-b<=GRACE && !fired[key]){
+      fired[key]=true;
+      items.push({slot:s, key:key});
     }
   }
   if(items.length){ saveFired(); fireAlert(items); }
@@ -1075,8 +938,13 @@ function checkFire(now){
 /* ══════════ 渲染 ══════════ */
 var elClock=document.getElementById('clock'),
     elDay=document.getElementById('clockDay'),
-    elStat=document.getElementById('stat');
-var lastSector=-1;
+    elStat=document.getElementById('stat'),
+    elNowBar=document.getElementById('nowbar'),
+    elNowName=document.getElementById('nowName'),
+    elNowTime=document.getElementById('nowTime'),
+    elNowLeft=document.getElementById('nowLeft');
+var lastSector=-1;          /* 活动环「当前段」缓存 */
+var lastNowKey='';          /* 现在条内容缓存 */
 var lastDayKey=dayKey(new Date());
 
 function renderHands(now){
@@ -1093,23 +961,46 @@ function renderArcs(now){
   var a=todayAnchor().getTime();
   var ms=now.getMilliseconds();
   var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
-  var segIdx=Math.floor((now.getTime()-a)/(4*3600000));
-  var segStart=(WIN_START%12+segIdx*4)%12;
+  var off=Math.floor((now.getTime()-a)/3600000);
+  var segStart=(WIN_START+off)%12;
+  var s=SLOTS_BY_HOUR[off];
   arcHour.setAttribute('d', arcPath(120, segStart, h12));
-  arcHour.setAttribute('stroke', todaySubjects(now)[segIdx].color);
+  arcHour.setAttribute('stroke', s ? s.color : '#c9a227');   /* 内圈弧色 = 当前段活动色 */
   arcDay.setAttribute('d', arcPath(138, WIN_START%12, h12));
 }
-function renderSector(now){
-  var a=todayAnchor().getTime(), e=winEnd().getTime(), t=now.getTime();
-  var cur=(t>=a && t<e && !isOffDay(now)) ? Math.floor((t-a)/(4*3600000)) : -1;
+/* 活动环：当前段加粗高亮 + 全不透明，其余压暗。只在跨段 / 进出窗口时重绘。 */
+function renderBand(now){
+  var cur=currentHourOff(now);
   if(cur===lastSector) return;
   lastSector=cur;
-  for(var i=0;i<3;i++){
-    var c=todaySubjects(now)[i].color;
-    secEls[i].setAttribute('fill',
-      cur<0 ? 'rgba(70,52,20,.04)' :
-      i===cur ? hexToRgba(c,.25) : hexToRgba(c,.10));
+  for(var i=0;i<12;i++){
+    var on=(i===cur);
+    bandEls[i].setAttribute('stroke-width', on ? BAND_W+6 : BAND_W);
+    bandEls[i].setAttribute('opacity', cur<0 ? .30 : (on ? 1 : .42));
   }
+}
+/* 现在条：说清「这一小时该干什么」+ 还剩多久 */
+function renderNow(now){
+  var a=todayAnchor().getTime(), t=now.getTime();
+  var name, col, tm='', left='';
+  if(isOffDay(now)){
+    name='今日休息日 · 周三/周六不工作'; col=REST_COLOR;
+  } else if(t<a || t>=winEnd().getTime()){
+    name='非提醒时段 · 表盘照走，不响铃'; col=REST_COLOR;
+  } else {
+    var off=Math.floor((t-a)/3600000), s=SLOTS_BY_HOUR[off];
+    col=s.color; name=s.a1;
+    tm=pad(WIN_START+off)+':00 – '+pad(WIN_START+off+1)+':00';
+    var lm=a+(off+1)*3600000-t;
+    left='还剩 '+pad(Math.floor(lm/60000))+':'+pad(Math.floor((lm%60000)/1000));
+  }
+  var key=name+'|'+col+'|'+tm+'|'+left;
+  if(key===lastNowKey) return;
+  lastNowKey=key;
+  elNowBar.style.setProperty('--nc', col);
+  elNowName.textContent=name;
+  elNowTime.textContent=tm;
+  elNowLeft.textContent=left;
 }
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
@@ -1130,8 +1021,8 @@ function tick(){
   var now=new Date();
   checkFire(now);
   var dk=dayKey(now);
-  if(dk!==lastDayKey){ lastDayKey=dk; renderPicks(now); }  /* 跨午夜：3 科点选卡随日期刷新 */
-  renderSector(now);
+  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-1; }  /* 跨午夜：强制重绘活动环高亮 */
+  renderBand(now);
   updateLedger(now);
   updateStat();
 }
@@ -1140,14 +1031,14 @@ function frame(){
   renderHands(now);
   renderArcs(now);
   renderText(now);
+  renderNow(now);
   rafId=requestAnimationFrame(frame);
 }
 
 /* ══════════ 启动 ══════════ */
 syncPermBtn(); syncPause(); syncSound(); syncGate();
-renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderSector(new Date());
-renderPicks(new Date());
-updateLedger(new Date()); updateStat();
+renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderBand(new Date());
+renderNow(new Date()); updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
 rafId=requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', function(){
