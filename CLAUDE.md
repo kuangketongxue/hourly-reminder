@@ -66,13 +66,13 @@
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-## 工具：复习提醒.html（黄铜座钟 v2.5）
+## 工具：复习提醒.html（黄铜座钟 v2.7）
 
 单文件 HTML 提醒工具：**可 360° 旋转的 3D 黄铜座钟** + 到点全屏弹窗 + 提示音 + **零授权后台提醒**。浏览器常开一个 tab 当复习节奏钟。
 
 ### 提醒节奏（改 `SLOTS` + `SUBJECTS` + `ACT` 数组即可，UI/弹窗/通知自动同步）
 
-**整点桶制**：09:00 起每整点一个桶（09–10 / 10–11 / … / 20–21），共 12 桶，**每桶只做一件事**（表盘一眼可判当前该干什么）。三类活动用**红 / 黄 / 绿**区分，再加一个"什么都不排"的**空档灰**——同一套色贯穿表盘活动环、账本行、弹窗项、表盘下方「现在」条：
+**整点桶制**：09:00 起每整点一个桶（09–10 / 10–11 / … / 20–21），共 12 桶，**每桶只做一件事**（表盘一眼可判当前该干什么）。三类活动用**红 / 黄 / 绿**区分，再加一个"什么都不排"的**空档灰**；**另有平行的第 4 层「错题精炼」（青 · 每 20 分钟一格 × 36，v2.7.0）**——同一套色贯穿表盘活动环、账本行、弹窗项、表盘下方「现在」条：
 
 | 桶 | 时间 | 活动 | 颜色 |
 |---|---|---|---|
@@ -96,6 +96,7 @@
 - **科目写作** = 10:00 起**每 2 小时**一篇、**共 6 篇** = 语/数/英/政/物/化 **六科每天各写一篇**（顺序 = `SUBJECTS` 数组顺序）→ `hourOff` 1,3,5,7,9,11
 - **英语听说训练** = 11:00 / 15:00 / 19:00（**填满写作与眼操之外的空档**，每 4 小时一段，共 3 段）→ `hourOff` 2,6,10
 - **眼保健操** = **13:00 / 17:00 / 21:00**（都在「已经用过眼睛」之后；21:00 那组是收工前最后一组）→ `hourOff` 4,8,12。**21:00 必须能触发**，所以 `checkFire` 的闸门是 `hourBucket(now)<0`，**不能改回 `inWindow()`**（`inWindow` 是 `[09:00, 21:00)` 半开区间，会把 21:00 排除掉）
+- **错题精炼（v2.7.0，第 4 层，与整点桶平行）** = 09:00 起**每 20 分钟一格**、共 **36 格**（09:00 … 20:40，最后一格 20:40–21:00）。**不进 `SLOTS`**（所以 `SLOTS.length` 仍是 12、表盘活动环仍是 12 段、`todayStats().total` 仍是 12），独立数组 `ERS` + `offMin`（= 相对 09:00 锚点的分钟数 0…700，由 `ERR_FROM_MIN/ERR_TO_MIN` 从 `WIN_START/WIN_END` 派生）。**「不限数量」= 不设上限**：36 格全勾也可以，格子用满还能用「＋ 补记一次」按天累加（`errExtra` / localStorage `rr_errextra`）。提醒并入同一个弹窗（复用 `fired` 去重 + `GRACE`），并用「🔁 错题提醒」按钮单独开关（`rr_err_on`）
 
 ```js
 var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
@@ -157,7 +158,8 @@ SLOTS.forEach(function(s){ SLOTS_BY_HOUR[s.hourOff] = s; });
 var ROWS = [
   { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科',   ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
   { id:'lsn',   name:'英语听说训练', d:'每 4 小时 · 一段',     ico:'🎧', cls:'lsn',   slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
-  { id:'eye',   name:'眼保健操',     d:'13:00 / 17:00 / 21:00', ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) }
+  { id:'eye',   name:'眼保健操',     d:'13:00 / 17:00 / 21:00', ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) },
+  { id:'err',   name:'错题精炼',     d:'09:00 起 · 每 20 分钟一格 · 不限次数', ico:'🔁', cls:'err', slots:ERS, compact:true, manual:true }   /* v2.7.0 第 4 行 */
 ];
 ```
 
@@ -174,7 +176,7 @@ var ROWS = [
   - 「稍后提醒」按钮：15 分钟后（`SNOOZE_MS`）重新弹窗；**v2.1.1 误触可撤销**：toast 显示「15 分钟后重新提醒」+「改为知道了」按钮（8 秒窗口），点击即取消 snooze 并按「知道了」处理
   - 弹窗**无 ✓ 按钮**（完成打勾只在主页）
   - 提示音每 25s 重响、最多 2 次（`CHIME_EVERY=25000, CHIME_MAX=2`）
-- **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态。（`rr_pick` 是 v2.3.0 遗留键，v2.4.0 起不再读写，残留数据无害。）
+- **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态；`rr_err_on` 存错题提醒开关、`rr_errextra` 存错题补记次数（v2.7.0）。（`rr_pick` 是 v2.3.0 遗留键，v2.4.0 起不再读写，残留数据无害。）
 - **暂停**：`state.paused` 表盘继续走但不响铃（`is-paused` 类降饱和度）。
 
 ### 后台提醒（核心能力，**零授权**）
@@ -241,7 +243,7 @@ var ROWS = [
 
 **六科不再各有专色**（v2.4.0 起；原 `SUBJECTS[].color` 与 `--c-cn/--c-en/--c-pol` 已删除）——颜色只按**活动类型**编码，科目名只出现在文案里（写语文 / 写数学 …）。字体系统回退（PingFang SC / Songti SC / Georgia / Courier New）。详见记忆 `review-reminder-visual-system`。
 
-**不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 `SLOTS` + `SUBJECTS` + `ACT`，无 `todaySubjects()` / `todayWriteEnds()` 派生）；⑦ **重新引入「今日科目点选 / 自动轮转」**（v2.4.0 起六科每天全写，无选择余地）；⑧ 按科目上色（颜色只按活动类型：红写作 / 黄听说 / 绿眼操）；⑨ 把「英语一轮复习书」加回来（v2.4.0 明确删除）；⑩ 把表盘做回平面，或在 `.dial-wrap`/`.dial3d`/`.d3-side` 上挂 `filter`/`opacity` 压暗（会塌掉 3D，用 `--clock-dim`）；⑪ 给 3D 引入 three.js / model-viewer 等外部库（本仓以「零依赖 + 完全离线」为底线）。
+**不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 `SLOTS` + `SUBJECTS` + `ACT`，无 `todaySubjects()` / `todayWriteEnds()` 派生）；⑦ **重新引入「今日科目点选 / 自动轮转」**（v2.4.0 起六科每天全写，无选择余地）；⑧ 按科目上色（颜色只按活动类型：红写作 / 黄听说 / 绿眼操 / 青错题）；⑨ 把「英语一轮复习书」加回来（v2.4.0 明确删除）；⑩ 把表盘做回平面，或在 `.dial-wrap`/`.dial3d`/`.d3-side` 上挂 `filter`/`opacity` 压暗（会塌掉 3D，用 `--clock-dim`）；⑪ 给 3D 引入 three.js / model-viewer 等外部库（本仓以「零依赖 + 完全离线」为底线）。
 
 ### 验证（确定性，不靠看图）
 
@@ -250,6 +252,8 @@ var ROWS = [
 - **21:00 必查**：`hourBucket()` 在 21:00–21:59 返回 **12**（不是 -1）；`checkFire` 的闸门是 `hourBucket(now)<0` 而**不是** `inWindow(now)`；表盘活动环只有 12 段（桶 12 不在环上，由眼操菱形点亮）。
 - **运行时错误必查（本次踩过）**：headless 渲染时加 `--enable-logging=stderr --log-level=0`，grep `CONSOLE` 里有无 `Uncaught / ReferenceError / TypeError`。**纯语法检查 `node --check` 抓不到函数被整块删掉**——本次 `isOffDay` 被误删，语法照样通过，只在浏览器里炸。改完几何/渲染区块后必须跑这一步。
 - 边界必查：`currentHourOff()` 在 09:00 前 / 21:00 后 / 休息日必须返回 **-1**（不许响、不许高亮）；20:00 段是最后一段，21:00 起 `checkFire` 直接 return。`nextSlotBoundary` 在 20:30 对写作行应返回**明日 10:00**（不是明日 09:00）。
+- **错题层必查（v2.7.0）**：`ERS.length===36` 且首/末 `offMin` 为 **0 / 700**（不是 540/1240）；`#lg-err .sbox` 数 = 36 且 `.lgrid.compact` 是 12 列 grid；格子时间标签必须是 `09:00 … 20:40`（**出现 `NaN:NaN` 说明又漏改 `slotStartTs`**）；`SLOTS.length` 仍为 12、账本三行仍是 6/3/3；点第一格 → `#lc-err` 变 1 且 `.sbox` 有 `done` 类，再点回到 0；「＋ 补记一次」→ `#ex-err` 出现「· 补记 1 次」且页脚「错题」变 1；「🔁 错题提醒」按钮文案在 `🔁 错题提醒` / `🔕 错题已关` 间切换。
+- **触发合并必查（v2.7.0）**：10:00 应只弹**一个**弹窗、内含 2 项（科目写作 + 错题精炼）、标题「2 件事都到点了」；同一分钟重复调用不重弹；关掉开关后 11:20 不响；21:00 只弹眼保健操（20:40 那格已超 10 分钟 grace）。
 - 颜色必查：表盘活动环 12 段 `stroke` 只取 `#c14438 / #d9a520 / #5f9e5a` 三值；`ACT` 三色与 CSS `--c-write/--c-lsn/--c-eye` 一致。
 - 现在条必查：`.nowbar` 有 `#nowName` / `#nowTime` / `#nowLeft`；在窗口内应为当前段 `a1` + 起止时间 + `还剩 MM:SS`。
 - 后台可用性必查：确认主循环是 `setInterval` 而不是 rAF；隐藏标签页下 `setInterval` 被节流到 ≥1s 属正常（小时级提醒无影响）。
@@ -284,4 +288,5 @@ var ROWS = [
 - [x] v2.5.0 3D 座钟 + 节奏修正：表盘改成有厚度的 3D 黄铜实体（`.dial-wrap` perspective + `.dial3d` preserve-3d + `.d3-face` 正面 / `.d3-side` 48 片圆柱侧面 / `.d3-back` 黄铜背板带数字读数），**拖动 360° 旋转 + 双击复位**，全部 CSS 3D 实现、零依赖；**09:00–10:00 改为空档**（用户：9 点刚到、眼睛还没用，不该做眼操）；**眼保健操改 13:00 / 17:00 / 21:00**（21:00 为收工点事件，`checkFire` 闸门从 `inWindow` 改 `hourBucket` 才能触发）；表盘活动环新增「空档灰」第 4 色 + 眼操菱形标记回归（2026-09-13）
 - [x] 2026-09-13 部署通道实测：GitHub Actions 出现长时间 `queued`（25 分钟未分配 runner），改用本机 `~/.claude/.secrets/tokens.env` 的 `CLOUDFLARE_API_TOKEN` + npx 缓存里的 wrangler 直接 `pages deploy` 成功（线上已验证）。CLAUDE.md 原文「不能本地 deploy」已修正。
 - [x] v2.6.0 UX 打磨 + 边缘 bug 修复（2026-09-13）：① 修周三/周六 00:00-08:59 + 21:00-23:59 同时显示「今日休息日」+「非提醒时段」两条横幅的语义冲突（CSS `body.is-rest .offbar{display:none}` 休息日压倒非提醒时段）；② 小屏副标题不再消失（`@media (max-height:720px){.sub{display:none}}` → 字号缩小一行收尾）；③ 可访问性——`.restbar/.offbar` 加 `role="status"` + `aria-live="polite"`、`.legend` 加 `aria-hidden="true"`、`.sbtn` 加 `role="checkbox"` + `aria-checked`；④ 渲染性能微优化——`updateStat` 加 `lastStatKey` 缓存、`renderHands` 时/分针加 `lastH12Deg/lastMFracDeg` 缓存（60fps 下角度 < 0.005° 不重写属性）；⑤ 页脚加 `v2.6` 版本号标识
+- [x] v2.7.0 错题精炼层（2026-09-14）：新增 09:00 起每 20 分钟一格 × 36 的错题精炼复选框层（青 `#4b93a8`），与整点桶平行（独立 `ERS` + `offMin`，不进 `SLOTS`，既有 12 桶校验全部不变）；到点并入同一个弹窗（复用 `fired`/`GRACE`）；「不限数量」= 36 格全勾 + 「＋ 补记一次」按天累加（`rr_errextra`）；新增「🔁 错题提醒」独立开关（`rr_err_on`）；图例/副标题/页脚/表盘底注同步；开发期自捉 2 个 bug（标签 `NaN:NaN`、`offMin` 基准偏 9 小时）后 25+11 条断言全绿
 - [ ] 小红书文章发布后，链接回填到 README「已发布文章」索引
