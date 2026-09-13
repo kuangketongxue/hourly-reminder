@@ -20,6 +20,9 @@
 - **规矩**：任何新增的公开产物（图片、字体、额外页面）放 `public/`；任何私有文件（规范、文档、脚本、配置）**留在仓库根**即可，不会被上传。
 - 未知路径会 SPA 回退到 `index.html`（200 + index 内容），所以「路径能打开」不等于「文件泄漏」——审计时要**比对响应体**，不要只看状态码。
 - 旧 deployment 的快照 URL（`<hash>.hourly-reminder.pages.dev/...`）**永不过期**，改造前的泄漏需用 Cloudflare API `DELETE` 掉旧 deployment 才彻底消失。
+- **⚠️ 边缘缓存比部署活得久**：Cloudflare 对「新增/变更」的资源刷新该 URL 的缓存，对「**删除**」**不刷新**。所以「改目录 + 删旧 deployment」之后，主域上那几个路径仍会继续返回最多 7 天（`s-maxage=604800`）的旧缓存（实测 `CF-Cache-Status: HIT`）。
+- ** 下的 8 个「缓存守卫占位」文件**（`CLAUDE.md` / `CHANGELOG.md` / `README.md` / `README_zh.md` / `LICENSE` / `.gitignore` / `.pagesignore` / `.github/workflows/deploy.yml`）就是为此存在：**占住路径**以强制刷新缓存，并防止以后同路径再出现孤儿缓存。它们内容只是「此路径已停用」说明，**不要删**。
+- **purge 权限提醒**：本项目 token 是 Pages 作用域（`GET /zones` 返回 0 个 zone），**无法 purge 缓存**；且 `pages.dev` 是 Cloudflare 自家 zone，用户侧也无法单文件 purge。绕缓存只能靠「占位文件顶掉」或等 TTL。
 
 ### 文件结构
 
