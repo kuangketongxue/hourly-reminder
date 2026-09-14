@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed — 文档与仓库卫生（2026-09-14）
+
+- `README.md` / `README_zh.md`：使用表被插入的「听说每小时」段落**拦腰截断**（段落落在两行表格之间，GitHub 上表格后半段渲染成纯文本）——段落移到表尾；同时删掉表内残留空行（空行同样会终结 GFM 表格）
+- `CLAUDE.md`：修三处文本损伤与过期表述——①「工具源码」仍写仓根 `index.html`（v2.7.1 起已移入 `public/`）；② 缓存守卫那条缺了开头的 `public/`（早前用 shell 内联编辑时反引号被当作命令替换吃掉）；③「已完成事项」里「wrangler 本机不装」与「开发规则」第 4 条自相矛盾；④ 颜色必查口径补齐 `--c-err`
+- `CLAUDE.md`：验证段新增「测试钩子纪律」——主脚本是 IIFE，`SLOTS/LSNS/ERS` 非全局，直接引用会 `Uncaught ReferenceError` 并静默打断整段断言
+- `public/index.html`：活动色注释补 `--c-err`（v2.7.0 起就有青错题色，注释漏了；纯注释，无行为变化）
+- `.gitignore`：补 `*.bak` / `.wrangler/` / `extracted*.js` / `live*.html` / `_*.json` 等开发残留防护
+- `README.md` / `README_zh.md`：复选框「合计」与实际 UI 不符——README 写 21，界面实为 **45**（整点层 21 + 错题精炼 24），且文档从未提及错题层；已补一行「错题精炼 24」并改总数口径
+- 回归套件修 harness 缺陷：断言输出首行被 `<div>` 前缀吃掉 → **首条断言静默丢失**（`ERS 格数` 等）；已改为以换行开头，并把两套断言数从 30/20 提升到 31/21
+- 回归套件同步到 v2.8.1 不变量：账本 6/12/3/24、末格 20:30、30 分钟网格（09:20 静默、24 档全响）、页脚版本与图例文案
+
 ## [2.8.1] - 2026-09-14
 
 ### Changed — 错题精炼改为**每 30 分钟一格**（36 格 → 24 格）

@@ -7,7 +7,7 @@
 
 这个仓库**只放工具**，不是考试内容工作空间：
 
-- **工具源码**：`index.html`（单文件 HTML 提醒工具，零依赖、离线可用）+ `背景图片.jpg`（表盘背景）
+- **工具源码**：`public/index.html`（单文件 HTML 提醒工具，零依赖、离线可用）+ `public/背景图片.jpg`（表盘背景）
 - **部署**：GitHub Actions `.github/workflows/deploy.yml` → `wrangler pages deploy public` → Cloudflare Pages `hourly-reminder.pages.dev`
 - **私有仓**：源码不公开，但 pages.dev CDN 始终公开（2026-09-11 用户确认不处理背景图版权）
 - **考试内容另处**：主仓 `kuangketongxue/gaokao-to-tsinghua`（私有），根 = 内容站 `crazy-gaokao-tsinghua.pages.dev`，`projects/` = 各考试项目子目录
@@ -21,7 +21,7 @@
 - 未知路径会 SPA 回退到 `index.html`（200 + index 内容），所以「路径能打开」不等于「文件泄漏」——审计时要**比对响应体**，不要只看状态码。
 - 旧 deployment 的快照 URL（`<hash>.hourly-reminder.pages.dev/...`）**永不过期**，改造前的泄漏需用 Cloudflare API `DELETE` 掉旧 deployment 才彻底消失。
 - **⚠️ 边缘缓存比部署活得久**：Cloudflare 对「新增/变更」的资源刷新该 URL 的缓存，对「**删除**」**不刷新**。所以「改目录 + 删旧 deployment」之后，主域上那几个路径仍会继续返回最多 7 天（`s-maxage=604800`）的旧缓存（实测 `CF-Cache-Status: HIT`）。
-- ** 下的 8 个「缓存守卫占位」文件**（`CLAUDE.md` / `CHANGELOG.md` / `README.md` / `README_zh.md` / `LICENSE` / `.gitignore` / `.pagesignore` / `.github/workflows/deploy.yml`）就是为此存在：**占住路径**以强制刷新缓存，并防止以后同路径再出现孤儿缓存。它们内容只是「此路径已停用」说明，**不要删**。
+- **`public/` 下的 8 个「缓存守卫占位」文件**（`CLAUDE.md` / `CHANGELOG.md` / `README.md` / `README_zh.md` / `LICENSE` / `.gitignore` / `.pagesignore` / `.github/workflows/deploy.yml`）就是为此存在：**占住路径**以强制刷新缓存，并防止以后同路径再出现孤儿缓存。它们内容只是「此路径已停用」说明，**不要删**。
 - **purge 权限提醒**：本项目 token 是 Pages 作用域（`GET /zones` 返回 0 个 zone），**无法 purge 缓存**；且 `pages.dev` 是 Cloudflare 自家 zone，用户侧也无法单文件 purge。绕缓存只能靠「占位文件顶掉」或等 TTL。
 
 ### 文件结构
@@ -265,10 +265,11 @@ var ROWS = [
 - **桶制必查（v2.8.0）**：`SLOTS.length === 9`（写作 6 + 眼操 3）、`LSNS.length === 12`、`SLOTS_BY_HOUR` 覆盖 hourOff **0–12**（0 = 空档 `IDLE_SLOT`；2/6/10 由听说项补齐）；**写作 6 段落在 10/12/14/16/18/20，眼操 3 段落在 13/17/21，听说 12 段落在 09/10/…/20**；账本四行格子数分别为 6 / 12 / 3 / 36；活动环仍是 12 段、颜色逐段与 v2.7 相同。
 - **21:00 必查**：`hourBucket()` 在 21:00–21:59 返回 **12**（不是 -1）；`checkFire` 的闸门是 `hourBucket(now)<0` 而**不是** `inWindow(now)`；表盘活动环只有 12 段（桶 12 不在环上，由眼操菱形点亮）。
 - **运行时错误必查（本次踩过）**：headless 渲染时加 `--enable-logging=stderr --log-level=0`，grep `CONSOLE` 里有无 `Uncaught / ReferenceError / TypeError`。**纯语法检查 `node --check` 抓不到函数被整块删掉**——本次 `isOffDay` 被误删，语法照样通过，只在浏览器里炸。改完几何/渲染区块后必须跑这一步。
+- **测试钩子纪律（v2.8.0 补）**：主脚本是 `(function(){…})()` 的 **IIFE**，`SLOTS` / `LSNS` / `ERS` / `ACT` 都**不是全局**——断言里直接写 `SLOTS.length` 会 `Uncaught ReferenceError`，整段断言脚本被打断，**表现为「一条 @@ 输出都没有」**。纯 DOM 断言放 `verify_hourly.py`；要断言内部状态必须在测试副本里注入 `window.__T` 钩子（`verify2_hourly.py` 的做法）——**改内部变量后同步钩子的暴露清单**（v2.8.0 起含 `LSNS`）。
 - 边界必查：`currentHourOff()` 在 09:00 前 / 21:00 后 / 休息日必须返回 **-1**（不许响、不许高亮）；20:00 段是最后一段，21:00 起 `checkFire` 直接 return。`nextSlotBoundary` 在 20:30 对写作行应返回**明日 10:00**（不是明日 09:00）。
 - **错题层必查（v2.8.1：30 分钟一格）**：`ERR_STEP_MIN===30`、`ERS.length===24` 且首/末 `offMin` 为 **0 / 690**（不是 540/1240）；`#lg-err .sbox` 数 = 24 且 `.lgrid.compact` 是 12 列 grid；格子时间标签必须是 `09:00 … 20:30`、无 `NaN:NaN`（**出现 `NaN:NaN` 说明又漏改 `slotStartTs`**）；`SLOTS.length` 为 9、账本四行仍是 6 / 12 / 3 / 24；点第一格 → `#lc-err` 变 1 且 `.sbox` 有 `done` 类，再点回到 0；「＋ 补记一次」→ `#ex-err` 出现「· 补记 1 次」且页脚「错题」变 1；「🔁 错题提醒」按钮文案在 `🔁 错题提醒` / `🔕 错题已关` 间切换。**不在网格上的时刻必须静默**（如 09:20），网格上的每一档都必须能响（24 档全查 `fired` 记录）。
 - **触发合并必查（v2.7.0 / v2.8.0）**：10:00 应只弹**一个**弹窗、内含 **3 项**（科目写作 第 1 篇 · 语文 + 英语听说训练 第 2 段 + 错题精炼）、标题「3 件事都到点了」；11:00 是 2 项（听说第 3 段 + 错题）；09:00 是 2 项（听说第 1 段 + 错题，**空档不是任务**）；同一分钟重复调用不重弹；关掉错题开关后 11:20 不响；**21:00 只弹眼保健操**（不排第 13 段听说），21:20 静默。
-- 颜色必查：表盘活动环 12 段 `stroke` 只取 `#c14438 / #d9a520 / #5f9e5a / #8a7d66` **四值**（红写作 / 黄听说 / 绿眼操 / 灰空档）；`ACT` 四色与 CSS `--c-write/--c-lsn/--c-eye` 一致。
+- 颜色必查：表盘活动环 12 段 `stroke` 只取 `#c14438 / #d9a520 / #5f9e5a / #8a7d66` **四值**（红写作 / 黄听说 / 绿眼操 / 灰空档）；`ACT` 与 CSS 变量的对应是 `--c-write / --c-lsn / --c-eye / --c-err`，空档灰 `#8a7d66` 只存在于 `ACT.idle`（无 CSS 变量）。
 - 现在条必查：`.nowbar` 有 `#nowName` / `#nowTime` / `#nowLeft`；在窗口内应为当前段 `a1` + 起止时间 + `还剩 MM:SS`。
 - 后台可用性必查：确认主循环是 `setInterval` 而不是 rAF；隐藏标签页下 `setInterval` 被节流到 ≥1s 属正常（小时级提醒无影响）。
 - rAF 平滑秒针必查：grep `requestAnimationFrame(frame)` ≥1 确认 rAF 循环已落地；`checkFire` 必须在 `setInterval(tick, 1000)` 内（不在 `frame()` 内），否则后台标签页 rAF 暂停会导致提醒静音。
@@ -290,7 +291,7 @@ var ROWS = [
 ## 已完成事项
 
 - [x] 部署到 GitHub 私有仓库 `kuangketongxue/hourly-reminder`（含 `index.html` + `背景图片.jpg` + `CLAUDE.md` + README + README_zh + LICENSE + .pagesignore + CHANGELOG + deploy.yml；私有仓不公开源码）
-- [x] 部署到 Cloudflare Pages `hourly-reminder.pages.dev`（GitHub Actions + `CLOUDFLARE_API_TOKEN` repo secret；wrangler 在 runner 上跑，本机不装）
+- [x] 部署到 Cloudflare Pages `hourly-reminder.pages.dev`（GitHub Actions + `CLOUDFLARE_API_TOKEN` repo secret；CI 与本地兜底都用同一份 `public/` 产物，本地兜底命令见「开发规则」第 4 条）
 - [x] 线上验证 + 删本地文件夹 `OneDrive\Desktop\复习提醒\`（2026-09-11；对抗性审查确认云端严格 ≥ 本地，本地是过期副本）
 - [x] ~~背景图片版权确认~~ — 用户取消：「背景图片不需要管」（2026-09-11）
 - [x] v2.0.0 任务结构重构：「每周必刷」→「每 4h 写一科」（语文/英语/政治），眼操改 3 组可点击复选框，提示音规则重构（知道了/稍后提醒/25s×2），删除预览/后台测试/T/N（2026-09-11）

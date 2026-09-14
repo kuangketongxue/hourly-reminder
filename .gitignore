@@ -1,3 +1,11 @@
 .DS_Store
 Thumbs.db
 *.swp
+
+# 防误提交：本地开发/调试残留（部署只走 public/，这些不该进仓库）
+*.bak
+.wrangler/
+extracted*.js
+live*.html
+sim*.js
+_*.json

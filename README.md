@@ -65,10 +65,6 @@ The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10
 | Time | Activity | Color |
 |------|----------|-------|
 | 09:00 – 10:00 | **Idle** · just arrived / settle in / prep | Grey `#8a7d66` |
-
-**English listening runs every hour** (09:00, 10:00, … 20:00 — 12 sessions) as a *parallel layer*, not a
-bucket activity. An hour can therefore carry both a bucket activity and a listening session — they arrive
-in the same alert. The dial ring still shows the bucket colour, so those three yellow segments stay put.
 | 10:00 – 11:00 | Subject writing #1 · Chinese | Red `#c14438` |
 | 11:00 – 12:00 | English listening #3 *(hourly layer)* | Yellow `#d9a520` |
 | 12:00 – 13:00 | Subject writing #2 · Math | Red |
@@ -82,6 +78,10 @@ in the same alert. The dial ring still shows the bucket colour, so those three y
 | 20:00 – 21:00 | Subject writing #6 · Chemistry | Red |
 | **21:00** | Eye exercises, set 3 (wrapping up) | Green |
 
+**English listening runs every hour** (09:00, 10:00, … 20:00 — 12 sessions) as a *parallel layer*, not a
+bucket activity. An hour can therefore carry both a bucket activity and a listening session — they arrive
+in the same alert. The dial ring still shows the bucket colour, so those three yellow segments stay put.
+
 By task:
 
 | Task | Frequency | Checkboxes |
@@ -89,8 +89,9 @@ By task:
 | Subject writing | One every 2 hours, 6 per day | 6 (Chinese / Math / English / Politics / Physics / Chemistry, one each) |
 | English listening | **Every hour, 09:00–20:00** (parallel layer) | 12 |
 | Eye exercises | 13:00 / 17:00 / 21:00 (always after your eyes have worked) | 3 |
+| Error-question drill | Every 30 minutes, 09:00–20:30 (parallel layer, unlimited) | 24 |
 
-**Total: 21 checkboxes** (6 writing + 3 eye exercises + 12 listening; 09:00–10:00 is idle for writing / eye exercises).
+**45 checkboxes in total** — 21 on the hourly-bucket wall (6 writing + 12 listening + 3 eye exercises; 09:00–10:00 is idle for writing / eye exercises) plus 24 error-question slots from the parallel 30-minute drill layer.
 
 ### Rotating the clock
 
