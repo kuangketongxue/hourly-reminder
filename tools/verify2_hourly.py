@@ -1,0 +1,155 @@
+# -*- coding: utf-8 -*-
+"""v2.7.0 集成测试：把内部函数挂到 window.__T，模拟到点时刻验证
+   ① 20 分钟档单独触发  ② 与整点任务合并成一个弹窗  ③ 去重不重复弹  ④ 关开关后不响
+   ⑤ 21:00 只有眼操（20:40 那格已过 grace）
+"""
+import io, os, re, shutil, subprocess, sys, tempfile, tempfile
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+# 路径全部相对本脚本：临时产物一律进系统临时目录，绝不落进仓库
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+REPO = os.path.join(ROOT, "public")
+VDIR = tempfile.mkdtemp(prefix="hr_verify_")
+PROF = tempfile.mkdtemp(prefix="hr_prof_")
+
+
+def _first(*cands):
+    for c in cands:
+        if os.path.exists(c):
+            return c
+    return shutil.which(os.path.basename(cands[-1])) or cands[-1]
+
+
+PY = sys.executable
+NODE = _first(r"C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-3/node.exe", "node")
+CHROME = _first(r"C:/Program Files/Google/Chrome/Application/chrome.exe",
+                r"C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+                "chrome", "msedge")
+CHROME = r"C:/Program Files/Google/Chrome/Application/chrome.exe"
+
+src = io.open(REPO + "/index.html", encoding="utf-8").read()
+shutil.copyfile(REPO + "/背景图片.jpg", VDIR + "/背景图片.jpg")
+
+HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,renderNow:renderNow,state:state,fired:fired,"
+        "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor};"
+        "\n})();")
+probe = src.replace("\n})();", HOOK)
+assert probe != src, "钩子注入失败"
+
+TEST = r"""
+<script>
+(function(){
+  var T=window.__T, L=[];
+  function t(n,c,x){ L.push((c?'PASS':'FAIL')+' | '+n+' | '+x); }
+  function items(){
+    return Array.prototype.slice.call(document.querySelectorAll('#alertList .a1'))
+      .map(function(e){ return e.textContent; });
+  }
+  function cnt(s){ return items().filter(function(x){ return x.indexOf(s)>=0; }).length; }
+  var A=T.todayAnchor().getTime();
+  function at(minAfter9, sec){ return new Date(A + minAfter9*60000 + (sec||1)*1000); }
+
+  t('ERS 格数=24', T.ERS.length===24, T.ERS.length);
+  t('ERS 首/末 offMin', T.ERS[0].offMin===0 && T.ERS[23].offMin===690,
+    T.ERS[0].offMin+'/'+T.ERS[23].offMin);
+  t('ERS 步长 30min', T.ERS[1].offMin===30 && T.ERS[2].offMin===60,
+    T.ERS[0].offMin+','+T.ERS[1].offMin+','+T.ERS[2].offMin);
+
+  /* v2.8.0 不变量：听说层独立于整点桶 */
+  t('SLOTS 桶数=9（写作6+眼操3）', T.SLOTS.length===9, String(T.SLOTS.length));
+  t('LSNS 段数=12', T.LSNS.length===12, String(T.LSNS.length));
+  t('LSNS hourOff=0…11', T.LSNS[0].hourOff===0 && T.LSNS[11].hourOff===11,
+    T.LSNS[0].hourOff+'…'+T.LSNS[11].hourOff);
+  t('LSNS 不占整点桶（type 未混入 SLOTS）',
+    T.SLOTS.filter(function(s){ return s.type==='lsn'; }).length===0,
+    String(T.SLOTS.filter(function(s){ return s.type==='lsn'; }).length));
+
+  /* v2.8.2：空档整点的现在条必须由听说段领读；其它整点不重复追加 */
+  T.renderNow(at(5));
+  var n09=document.getElementById('nowName').textContent;
+  t('09:05 现在条由听说领读', n09.indexOf('英语听说训练 第1段')===0 && n09.indexOf('空档')>0, n09);
+  T.renderNow(at(60));
+  var n10=document.getElementById('nowName').textContent;
+  t('10:00 现在条仍以写作桶为准', n10.indexOf('科目写作 第1篇')===0, n10);
+  T.renderNow(at(120));
+  var n11=document.getElementById('nowName').textContent;
+  t('11:00 不出现「听说+听说」自乘', (n11.match(/英语听说/g)||[]).length===1, n11);
+
+  // ① 09:00 空档整点：听说第 1 段 + 错题（空档不是任务，不进弹窗）
+  T.dismissAlert(); T.checkFire(at(0));
+  t('09:00 → 2 项（听说第1段 + 错题）',
+    items().length===2 && cnt('英语听说')===1 && cnt('错题精炼')===1 && cnt('空档')===0,
+    items().join(' / '));
+
+  // ② 09:20 不在 30 分钟网格上 → 必须静默
+  T.dismissAlert(); T.checkFire(at(20));
+  t('09:20 非网格 → 静默', !document.getElementById('alert').classList.contains('show'),
+    items().join(' / '));
+
+  // ③ 09:30 是网格点：只有错题 1 项；同一分钟重复调用不重弹
+  T.dismissAlert(); T.checkFire(at(30));
+  t('09:30 → 只有 1 项错题', items().length===1 && cnt('错题精炼')===1, items().join(' / '));
+  T.dismissAlert(); T.checkFire(at(30));
+  t('09:30 重复调用 → 不重弹', !document.getElementById('alert').classList.contains('show'));
+
+  // ④ 10:00：写作第 1 篇（语文） + 听说第 2 段 + 错题 → 合并成一个弹窗（3 项）
+  T.dismissAlert(); T.checkFire(at(60));
+  t('10:00 → 3 项合并', items().length===3, items().join(' / '));
+  t('10:00 → 含科目写作', cnt('科目写作')===1, items().join(' / '));
+  t('10:00 → 含错题精炼', cnt('错题精炼')===1, items().join(' / '));
+  t('10:00 → 含英语听说', cnt('英语听说')===1, items().join(' / '));
+  t('10:00 → 标题 N 件事都到点了',
+    document.getElementById('alertTitle').textContent.indexOf('3 件事')>=0,
+    document.getElementById('alertTitle').textContent);
+
+  // ⑤ 20:00：写作第 6 篇 + 听说第 12 段 + 错题 → 3 项（覆盖最后一格听说）
+  T.dismissAlert(); T.checkFire(at(660));
+  t('20:00 → 3 项（写作+听说第12段+错题）',
+    items().length===3 && cnt('英语听说训练 第12段')===1, items().join(' / '));
+
+  // ⑥ 关掉错题开关：11:30（网格点）不该响；11:00 的听说已过 10min grace
+  T.dismissAlert();
+  T.state.errOn=false;
+  T.checkFire(at(150));
+  t('开关关掉 → 11:30 不响', !document.getElementById('alert').classList.contains('show'));
+  T.state.errOn=true;
+
+  // ⑦ 21:00 只有眼操（20:40 那格已超 grace）
+  T.dismissAlert(); T.checkFire(at(720));
+  t('21:00 → 只有眼保健操 1 项', items().length===1 && cnt('眼保健操')===1, items().join(' / '));
+
+  // ⑧ 21:20 什么都不响
+  T.dismissAlert(); T.checkFire(at(740));
+  t('21:20 → 无提醒', !document.getElementById('alert').classList.contains('show'));
+
+  // ⑨ 30 分钟网格 24 档：每一档都必须能响
+  var grid=[], q;
+  for(q=0;q<=690;q+=30) grid.push(q);
+  var ok=0, miss=[];
+  for(q=0;q<grid.length;q++){
+    for(var kk in T.fired) delete T.fired[kk];
+    T.dismissAlert(); T.checkFire(at(grid[q]));
+    if(document.getElementById('alert').classList.contains('show') && cnt('错题精炼')===1) ok++;
+    else miss.push(grid[q]);
+  }
+  t('30 分钟网格 24 档全部可响', ok===24, ok+'/24；未响: '+miss.join(','));
+
+  var d=document.createElement('div'); d.id='TESTOUT';
+  d.textContent='\n@@'+L.join('\n@@')+'\n';
+  document.body.appendChild(d);
+})();
+</script>
+"""
+io.open(VDIR + "/verify2.html", "w", encoding="utf-8", newline="").write(probe.replace("</body>", TEST + "</body>"))
+
+r = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
+                    "--user-data-dir=" + PROF, "--virtual-time-budget=4000",
+                    "--dump-dom", "file:///" + VDIR + "/verify2.html"], capture_output=True)
+dom = r.stdout.decode("utf-8", "replace")
+lines = [x for x in dom.splitlines() if x.startswith("@@")]
+if not lines:
+    print("!! 没抓到断言输出，len=%d" % len(dom)); print(dom[:600])
+for x in lines: print("  " + x[2:])
+fails = [x for x in lines if x.startswith("@@FAIL")]
+print("合计 %d 条，FAIL %d 条" % (len(lines), len(fails)))

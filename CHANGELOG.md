@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.2] - 2026-09-14
+
+### Fixed — 空档整点的「现在」条看不出有任务
+
+- 09:00 是**空档**（不排写作 / 眼操），但「听说」层在 09:00 有一段 —— 现在条原本只显示
+  「空档 · 刚到 · 安顿 · 准备」，只看卡片会以为 09 点没事。现在**空档整点由听说段领读**：
+  `英语听说训练 第 1 段 · 空档准备`（尾部保留空档语义）
+- 只在 `type==='idle'` 时改写，其它整点仍以整点桶为准；现在条与活动环的**配色不变**（空档仍是灰）
+- 顺带修正：`README.md` / `README_zh.md` 版本号停留在 v2.8.0（v2.8.1 漏改）→ 更新到 v2.8.2
+
+### Verified
+
+- headless DOM 31/31 + 触发集成 24/24（新增：09:05 现在条由听说领读、10:00 仍以写作桶为准、11:00 不出现「听说+听说」自乘），0 浏览器报错
+
 ## [Unreleased]
 
 ### Fixed — 文档与仓库卫生（2026-09-14）

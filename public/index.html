@@ -1252,6 +1252,13 @@ function renderNow(now){
   } else {
     var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
+    /* v2.8.2：空档整点（09:00）其实有「听说」那一层要到点 —— 原来现在条只显示「空档 · 刚到 · 安顿 · 准备」，
+       看不出有任务；现在改由听说段领读、尾部保留空档语义。其他整点仍以整点桶为准（颜色 = 活动环段色不变）。 */
+    if(s.type==='idle'){
+      for(var lv=0;lv<LSNS.length;lv++){
+        if(LSNS[lv].hourOff===off){ name=LSNS[lv].a1+' · 空档准备'; break; }
+      }
+    }
     if(off<=11){
       tm=pad(WIN_START+off)+':00 – '+pad(WIN_START+off+1)+':00';
       var lm=todayAnchor().getTime()+(off+1)*3600000-now.getTime();
