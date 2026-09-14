@@ -345,7 +345,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     <header>
       <div class="eyebrow">深夜自习室 · 墙钟</div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 – 21:00 · 每整点一段 · 错题每20min · 写作每2h · 眼操 13/17/21 · 周三六休</p>
+      <p class="sub">09:00 – 21:00 · 听说每小时 · 写作每2h · 眼操 13/17/21 · 错题每20min · 周三六休</p>
     </header>
 
     <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
@@ -448,10 +448,10 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     </div>
 
     <footer class="credit">
-      <span id="stat">今日 0/12 · 0 进行中</span><span class="dot">·</span>
+      <span id="stat">今日 0/21 · 0 进行中</span><span class="dot">·</span>
       <span class="k">空格</span> 暂停<span class="dot">·</span>
       <span class="k">Esc</span> 关闭<span class="dot">·</span>
-      <span class="k">v2.7</span>
+      <span class="k">v2.8</span>
     </footer>
 
   </div>
@@ -521,15 +521,18 @@ SUBJECTS.forEach(function(s, i){
     a2:pad(h)+':00 – '+pad(h+1)+':00'
   });
 });
-/* 英语听说训练：hourOff 2,6,10 → 11:00 / 15:00 / 19:00（填满写作与眼操之外的空档） */
-[2,6,10].forEach(function(off, i){
-  var h = WIN_START + off;
-  SLOTS.push({
-    id:'lsn'+i, type:'lsn', hourOff:off, name:'英语听说', ico:'听', halo:'🎧', color:ACT.lsn.color,
-    a1:'英语听说训练 第'+(i+1)+'段',
-    a2:pad(h)+':00 – '+pad(h+1)+':00'
+/* 英语听说训练（v2.8.0）：每小时一段 —— 09:00 起每整点一段、共 12 段（09:00 … 20:00），
+   末段 20:00–21:00。与整点桶（写作 / 眼操 / 空档）**平行**：不进 SLOTS，
+   所以表盘活动环 12 段的锚点色不变，只上账本第 2 行 + 提醒弹窗
+   —— 和当桶任务同一分钟到点时合并成一个弹窗（「N 件事都到点了」）。 */
+var LSNS = [], _li, _lh;
+for(_li=0;_li<12;_li++){ _lh=WIN_START+_li;
+  LSNS.push({
+    id:'lsn'+_li, type:'lsn', hourOff:_li, name:'英语听说', ico:'听', halo:'🎧', color:ACT.lsn.color,
+    a1:'英语听说训练 第'+(_li+1)+'段',
+    a2:pad(_lh)+':00 – '+pad(_lh+1)+':00'
   });
-});
+}
 /* 眼保健操：hourOff 4,8,12 → 13:00 / 17:00 / 21:00。
    都在「已经用过眼睛」之后；21:00 那组是收工前最后一组（点事件，不占整点桶）。 */
 var EYE_HOURS = [4,8,12];
@@ -546,9 +549,12 @@ SLOTS.sort(function(a,b){ return a.hourOff - b.hourOff; });
 var SLOTS_BY_HOUR = {};
 /* 桶 0 是空档：不是任务、没有复选框，只在表盘/现在条上显示「刚到 · 安顿」 */
 var IDLE_SLOT = { id:'idle0', type:'idle', hourOff:0, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
-  a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排任务' };
+  a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排写作 / 眼操' };
 SLOTS_BY_HOUR[0] = IDLE_SLOT;
 SLOTS.forEach(function(s){ SLOTS_BY_HOUR[s.hourOff] = s; });
+/* v2.8.0：听说每小时 —— 没被整点桶占用的整点（11/15/19 等）由听说项补齐，
+   供表盘活动环 / 现在条取色；已被整点桶占用的整点仍以整点桶为准（写作优先）。 */
+LSNS.forEach(function(s){ if(!SLOTS_BY_HOUR[s.hourOff]) SLOTS_BY_HOUR[s.hourOff] = s; });
 
 /* ══════════ v2.7.0：错题精炼 —— 20 分钟一档，09:00 起共 36 格 ══════════
    与整点桶（SLOTS，12 桶）并行：不进 SLOTS、不上表盘活动环，只进账本第 4 行 + 提醒弹窗。
@@ -575,7 +581,7 @@ function slotStartTs(slot){
 /* 账本行：3 组任务（顺序 = 表盘色序 红 / 黄 / 绿） */
 var ROWS = [
   { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科',    ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
-  { id:'lsn',   name:'英语听说训练', d:'每 4 小时 · 一段',      ico:'🎧', cls:'lsn',   slots:SLOTS.filter(function(s){return s.type==='lsn';}) },
+  { id:'lsn',   name:'英语听说训练', d:'每小时 · 一段（09:00 – 20:00）', ico:'🎧', cls:'lsn', slots:LSNS },
   { id:'eye',   name:'眼保健操',     d:'13:00 / 17:00 / 21:00', ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) },
   { id:'err',   name:'错题精炼',     d:'09:00 起 · 每 20 分钟一格 · 不限次数', ico:'🔁', cls:'err', slots:ERS, compact:true, manual:true }
 ];
@@ -681,7 +687,7 @@ function todayStats(){
       else if(prog[k]) p++;
     }
   }
-  return {done:d, prog:p, total:SLOTS.length};
+  return {done:d, prog:p, total:SLOTS.length+LSNS.length};   /* v2.8.0：21 = 写作 6 + 眼操 3 + 听说 12 */
 }
 
 /* ══════════ 表盘几何（12 小时制，09:00 锚点） ══════════ */
@@ -1165,6 +1171,11 @@ function checkFire(now){
       fired[key]=true;
       items.push({slot:s, key:key});
     }
+  }
+  /* v2.8.0：英语听说每小时一段（09:00–20:00），与整点任务合并进同一个弹窗 */
+  for(var m=0;m<LSNS.length;m++){
+    var ls=LSNS[m], lb=slotBoundary(ls.hourOff), lk=ls.id+'@'+lb;
+    if(t>=lb && t-lb<=GRACE && !fired[lk]){ fired[lk]=true; items.push({slot:ls, key:lk}); }
   }
   /* v2.7.0：错题精炼 20 分钟一档（独立开关）。与整点任务同一分钟到点时，
      不弹两次——并入同一个弹窗 items，复用「N 件事都到点了」。 */
