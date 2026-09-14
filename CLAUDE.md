@@ -261,7 +261,7 @@ var ROWS = [
 
 ### 验证（确定性，不靠看图）
 
-**现役套件在仓库内**：`node tools/verify_hourly.py`（DOM + 语法 + 运行时错误）与 `node tools/verify2_hourly.py`（注入 `window.__T` 钩子的触发集成）。两者都用 `python tools/xxx.py` 跑，临时产物只进系统临时目录，不落仓库。
+**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的触发集成）。临时产物只进系统临时目录，不落仓库。
 
 - `chrome --headless --dump-dom --virtual-time-budget=2000 http://127.0.0.1:PORT/public/index.html` → grep `#nums` 里 text 内容应为 `1 2 3 4 5 6 7 8 9 10 11 12`。
 - **桶制必查（v2.8.0）**：`SLOTS.length === 9`（写作 6 + 眼操 3）、`LSNS.length === 12`、`SLOTS_BY_HOUR` 覆盖 hourOff **0–12**（0 = 空档 `IDLE_SLOT`；2/6/10 由听说项补齐）；**写作 6 段落在 10/12/14/16/18/20，眼操 3 段落在 13/17/21，听说 12 段落在 09/10/…/20**；账本四行格子数分别为 6 / 12 / 3 / 36；活动环仍是 12 段、颜色逐段与 v2.7 相同。
