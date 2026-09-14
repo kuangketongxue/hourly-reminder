@@ -19,7 +19,7 @@
   --c-write:#c14438;  /* 红 · 科目写作 */
   --c-lsn:#d9a520;    /* 黄 · 英语听说 */
   --c-eye:#5f9e5a;    /* 绿 · 眼保健操 */
-  --c-err:#4b93a8;    /* 青 · 错题精炼（v2.7.0 · 每 20 分钟一格） */
+  --c-err:#4b93a8;    /* 青 · 错题精炼（每 30 分钟一格） */
   --c-rest:#c48a3e;   /* 暖琥珀 · 休息日 / 非提醒时段提示 */
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
   --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
@@ -223,7 +223,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .lcount{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);
   font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .lcount b{color:var(--parch);font-weight:600;font-size:12px}
-/* v2.7.0 错题精炼：36 格密排 + 「补记」按钮（无数量上限） */
+/* 错题精炼：24 格密排 + 「补记」按钮（无数量上限） */
 .lgrid.compact{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:9px;justify-items:center}
 .lgrid.compact .sbox{gap:2px}
 .lgrid.compact .sbtn{width:26px;height:26px;border-radius:7px}
@@ -345,7 +345,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     <header>
       <div class="eyebrow">深夜自习室 · 墙钟</div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 – 21:00 · 听说每小时 · 写作每2h · 眼操 13/17/21 · 错题每20min · 周三六休</p>
+      <p class="sub">09:00 – 21:00 · 听说每小时 · 写作每2h · 眼操 13/17/21 · 错题每30min · 周三六休</p>
     </header>
 
     <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
@@ -503,7 +503,7 @@ var ACT = {
   lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
   eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
   idle:  { label:'空档',     color:'#8a7d66' },   // 灰 · 刚到／安顿（不排任务）
-  err:   { label:'错题精炼', color:'#4b93a8' }    // 青 · 错题精炼（v2.7.0 · 每 20 分钟一格）
+  err:   { label:'错题精炼', color:'#4b93a8' }    // 青 · 错题精炼（每 30 分钟一格）
 };
 var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
 
@@ -556,11 +556,11 @@ SLOTS.forEach(function(s){ SLOTS_BY_HOUR[s.hourOff] = s; });
    供表盘活动环 / 现在条取色；已被整点桶占用的整点仍以整点桶为准（写作优先）。 */
 LSNS.forEach(function(s){ if(!SLOTS_BY_HOUR[s.hourOff]) SLOTS_BY_HOUR[s.hourOff] = s; });
 
-/* ══════════ v2.7.0：错题精炼 —— 20 分钟一档，09:00 起共 36 格 ══════════
+/* ══════════ 错题精炼 —— 30 分钟一档，09:00 起共 24 格 ══════════
    与整点桶（SLOTS，12 桶）并行：不进 SLOTS、不上表盘活动环，只进账本第 4 行 + 提醒弹窗。
-   「不限数量」= 不设上限：36 格全勾也可以，格子用完还能「＋补记一次」继续加。 */
-var ERR_STEP_MIN = 20, ERR_FROM_MIN = WIN_START*60, ERR_TO_MIN = WIN_END*60 - ERR_STEP_MIN;
-/* ↑ 09:00 … 20:40，共 (1240-540)/20+1 = 36 格；最后一格 20:40–21:00 */
+   「不限数量」= 不设上限：24 格全勾也可以，格子用完还能「＋补记一次」继续加。 */
+var ERR_STEP_MIN = 30, ERR_FROM_MIN = WIN_START*60, ERR_TO_MIN = WIN_END*60 - ERR_STEP_MIN;
+/* ↑ 09:00 … 20:30，共 (1230-540)/30+1 = 24 格；最后一格 20:30–21:00 */
 var ERS = [];
 for(var emx=ERR_FROM_MIN; emx<=ERR_TO_MIN; emx+=ERR_STEP_MIN){
   var ehx=Math.floor(emx/60), emnx=emx%60;
@@ -572,6 +572,7 @@ for(var emx=ERR_FROM_MIN; emx<=ERR_TO_MIN; emx+=ERR_STEP_MIN){
     a2:pad(ehx)+':'+pad(emnx)+' – '+pad(eh2x)+':'+pad(em2x)+' · 一次一道 · 做完打勾'
   });
 }
+
 /* offMin → 绝对时间戳（当日 09:00 锚点 + N 分钟）；hourly 槽继续用 hourOff */
 function slotBoundaryMin(offMin){ return todayAnchor().getTime()+offMin*60000; }
 function slotStartTs(slot){
@@ -583,7 +584,7 @@ var ROWS = [
   { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科',    ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
   { id:'lsn',   name:'英语听说训练', d:'每小时 · 一段（09:00 – 20:00）', ico:'🎧', cls:'lsn', slots:LSNS },
   { id:'eye',   name:'眼保健操',     d:'13:00 / 17:00 / 21:00', ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) },
-  { id:'err',   name:'错题精炼',     d:'09:00 起 · 每 20 分钟一格 · 不限次数', ico:'🔁', cls:'err', slots:ERS, compact:true, manual:true }
+  { id:'err',   name:'错题精炼',     d:'09:00 起 · 每 30 分钟一格 · 不限次数', ico:'🔁', cls:'err', slots:ERS, compact:true, manual:true }   /* 第 4 行 */
 ];
 
 /* slot → 展示字段。v2.4.0 起科目已烘焙进 slot 本身（写作槽固定绑一科），
@@ -601,7 +602,7 @@ var state = {
   paused: LS.get('rr_paused','0')==='1',
   sound:  LS.get('rr_sound','1')==='1',
   audioUnlocked: false,
-  errOn: LS.get('rr_err_on','1')==='1'   /* v2.7.0：错题精炼提醒独立开关（36 次/天，可单独关） */
+  errOn: LS.get('rr_err_on','1')==='1'   /* 错题精炼提醒独立开关（24 次/天，可单独关） */
 };
 var fired={}, done={}, prog={};
 /* v2.7.0：「补记」次数——按日期存，只留最近 3 天（与 fired/done/prog 同滚动窗口） */
@@ -1134,7 +1135,7 @@ btnErr.addEventListener('click', function(){
   state.errOn=!state.errOn;
   LS.set('rr_err_on', state.errOn?'1':'0');
   syncErr();
-  flash(state.errOn?'错题精炼提醒已开启 · 每 20 分钟一档':'错题精炼提醒已关闭 · 复选框仍可打勾');
+  flash(state.errOn?'错题精炼提醒已开启 · 每 30 分钟一档':'错题精炼提醒已关闭 · 复选框仍可打勾');
 });
 btnPause.addEventListener('click', function(){
   unlockAudio();
@@ -1177,7 +1178,7 @@ function checkFire(now){
     var ls=LSNS[m], lb=slotBoundary(ls.hourOff), lk=ls.id+'@'+lb;
     if(t>=lb && t-lb<=GRACE && !fired[lk]){ fired[lk]=true; items.push({slot:ls, key:lk}); }
   }
-  /* v2.7.0：错题精炼 20 分钟一档（独立开关）。与整点任务同一分钟到点时，
+  /* 错题精炼 30 分钟一档（独立开关）。与整点任务同一分钟到点时，
      不弹两次——并入同一个弹窗 items，复用「N 件事都到点了」。 */
   if(state.errOn){
     for(var j=0;j<ERS.length;j++){

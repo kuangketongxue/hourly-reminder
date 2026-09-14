@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.1] - 2026-09-14
+
+### Changed — 错题精炼改为**每 30 分钟一格**（36 格 → 24 格）
+
+- `ERR_STEP_MIN` 20 → **30**：09:00 起共 **24 格**（09:00 … 20:30，末格 20:30–21:00），`offMin` 0…690
+- 账本第 4 行计数分母 `n/36` → `n/24`；副标题「错题每20min」→「错题每30min」；开关键 toast 与代码注释同步
+- 其余一切不变：平行层机制、`fired` 去重 + `GRACE`、合并弹窗、「＋ 补记一次」不限次数、独立开关 `rr_err_on`
+
+### Note
+
+- 30 分钟网格**覆盖所有整点**，所以整点弹出的合并项数与 v2.8.0 完全一致（09:00 → 2 项 / 10:00 → 3 项 / 21:00 → 只有眼操）；只有非整点的 09:20 这类时刻不再响。
+
+
 ## [2.8.0] - 2026-09-14
 
 ### Changed — 英语听说训练改为**每小时一段**（09:00 – 20:00，共 12 段）
