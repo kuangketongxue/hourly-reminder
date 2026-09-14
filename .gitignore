@@ -13,7 +13,3 @@ _*.json
 # Python 编译残留（tools/ 下跑 py_compile 会生成）
 __pycache__/
 *.pyc
-
-# Python 编译残留（tools/ 下跑 py_compile 会生成）
-__pycache__/
-*.pyc
