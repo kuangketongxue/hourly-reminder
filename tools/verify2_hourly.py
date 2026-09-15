@@ -33,7 +33,8 @@ src = io.open(REPO + "/index.html", encoding="utf-8").read()
 shutil.copyfile(REPO + "/背景图片.jpg", VDIR + "/背景图片.jpg")
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,renderNow:renderNow,state:state,fired:fired,"
-        "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay};"
+        "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -175,6 +176,31 @@ TEST = r"""
     t('空格在空白处 → 触发暂停', T.state.paused!==p0, 'paused='+T.state.paused);
     if(T.state.paused!==p0){ T.state.paused=p0; }     // 还原，别污染后续断言
     document.body.classList.remove('is-paused');
+  })();
+
+  /* ⑬ v2.9.2：后台标签页整点响铃被浏览器挂起 → 切回前台必须补播（不再静默错过）
+     模拟：document.hidden=true 时 checkFire 触发（后台），再切回前台（dispatch visibilitychange）。
+     不变量：fireAlert 在后台把 firedWhileHidden 置真；回前台 replayChimeIfNeeded 清掉它并重播。 */
+  (function(){
+    for(var kk3 in T.fired) delete T.fired[kk3];
+    T.dismissAlert();
+    var _hidden=true;
+    try{ Object.defineProperty(document,'hidden',{get:function(){return _hidden;},configurable:true}); }catch(e){}
+    T.checkFire(at(60));                       // 后台：10:00 触发，但声音被浏览器挂起
+    var flagged=T.getFiredWhileHidden();
+    var shownBg=document.getElementById('alert').classList.contains('show');
+    _hidden=false;                            // 切回前台
+    T.state.errOn=false;                      // 关掉错题开关，避免真实时钟踩到 30min 网格边界而合法多并一项（确定性）
+    document.dispatchEvent(new Event('visibilitychange'));
+    var flaggedAfter=T.getFiredWhileHidden();
+    var shownFg=document.getElementById('alert').classList.contains('show');
+    var n=items().length;
+    T.state.errOn=true;
+    t('后台触发 → firedWhileHidden 置真', flagged===true, String(flagged));
+    t('后台触发 → 弹窗仍在（alertOpen）', shownBg===true, String(shownBg));
+    t('切回前台 → 补播并清掉标记', flaggedAfter===false, String(flaggedAfter));
+    t('切回前台 → 弹窗不丢、不重弹（项数不变）', shownFg===true && n===3, 'shown='+shownFg+' n='+n);
+    T.dismissAlert();
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

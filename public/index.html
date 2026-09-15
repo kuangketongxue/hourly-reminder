@@ -447,14 +447,14 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     </nav>
 
     <div class="gate" id="gate" role="status">
-      <span class="gk">点一下页面任意位置</span> · 开启提示音（零授权，仅本页）
+      <span class="gk">点一下页面任意位置</span> · 开启提示音，并申请系统通知（后台也能响铃）
     </div>
 
     <footer class="credit">
       <span id="stat">今日 0/20 · 0 进行中</span><span class="dot">·</span>
       <span class="k">空格</span> 暂停<span class="dot">·</span>
       <span class="k">Esc</span> 关闭<span class="dot">·</span>
-      <span class="k">v2.9.1</span>
+      <span class="k">v2.9.2</span>
     </footer>
 
   </div>
@@ -607,7 +607,7 @@ var LS = {
 var state = {
   paused: LS.get('rr_paused','0')==='1',
   sound:  LS.get('rr_sound','1')==='1',
-  audioUnlocked: false,
+  audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
   errOn: LS.get('rr_err_on','1')==='1'   /* 错题精炼提醒独立开关（22 次/天，可单独关） */
 };
 var fired={}, done={}, prog={};
@@ -993,7 +993,7 @@ var alertEl=document.getElementById('alert'),
     alertTag=document.getElementById('alertTag'),
     alertHalo=document.getElementById('alertHalo'),
     alertTitle=document.getElementById('alertTitle');
-var alertOpen=false, chimeTimer=null, chimeN=0, flashTimer=null;
+var alertOpen=false, chimeTimer=null, chimeN=0, flashTimer=null, firedWhileHidden=false;
 var snoozeTimer=null, currentItems=[];
 var BASE_TITLE=document.title;
 
@@ -1025,6 +1025,7 @@ function fireAlert(items){
   alertTag.textContent="Time's Up";
 
   alertOpen=true;
+  firedWhileHidden=document.hidden;   /* 后台响的，切回前台要补播 */
   alertEl.classList.add('show');
   document.getElementById('alertOk').focus();
   chimeN=0;
@@ -1042,6 +1043,7 @@ function fireAlert(items){
 function dismissAlert(){
   if(!alertOpen) return;
   alertOpen=false;
+  firedWhileHidden=false;
   alertEl.classList.remove('show');
   clearInterval(chimeTimer); chimeTimer=null;
   stopTitleFlash();
@@ -1125,7 +1127,17 @@ var gateEl=document.getElementById('gate');
 function syncGate(){ gateEl.classList.toggle('show', !state.audioUnlocked); }
 function unlockAudio(){
   if(state.audioUnlocked) return;
-  state.audioUnlocked=true; ensureAudio(); syncGate();
+  state.audioUnlocked=true;
+  LS.set('rr_audio_unlocked','1');
+  ensureAudio(); syncGate();
+  /* 首次解锁即顺带申请系统通知权限：后台标签页里 WebAudio 被浏览器挂起，
+     只有 OS 级通知能在整点出声。必须在用户手势（pointerdown/keydown/click）内调用。 */
+  if('Notification' in window && Notification.permission==='default'){
+    try{
+      var _pr=Notification.requestPermission(function(){ syncPermBtn(); });
+      if(_pr && _pr.then) _pr.then(syncPermBtn, syncPermBtn);
+    }catch(e){ syncPermBtn(); }
+  }
 }
 gateEl.addEventListener('click', unlockAudio);
 document.addEventListener('pointerdown', unlockAudio);
@@ -1359,10 +1371,21 @@ renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderB
 renderNow(new Date()); updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
 rafId=requestAnimationFrame(frame);
+function replayChimeIfNeeded(){
+  if(document.hidden || !alertOpen || !firedWhileHidden) return;
+  firedWhileHidden=false;
+  playChime();
+  clearInterval(chimeTimer); chimeTimer=null; chimeN=0;
+  chimeTimer=setInterval(function(){
+    chimeN++;
+    if(chimeN>=CHIME_MAX){ clearInterval(chimeTimer); chimeTimer=null; return; }
+    playChime();
+  }, CHIME_EVERY);
+}
 document.addEventListener('visibilitychange', function(){
-  if(!document.hidden){ checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); }
+  if(!document.hidden){ replayChimeIfNeeded(); checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); }
 });
-window.addEventListener('focus', function(){ checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); });
+window.addEventListener('focus', function(){ replayChimeIfNeeded(); checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); });
 
 })();
 </script>

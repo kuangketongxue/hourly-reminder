@@ -80,7 +80,7 @@
 ---
 ## 工具：复习提醒.html（黄铜座钟 v2.8）
 
-单文件 HTML 提醒工具：**可 360° 旋转的 3D 黄铜座钟** + 到点全屏弹窗 + 提示音 + **零授权后台提醒**。浏览器常开一个 tab 当复习节奏钟。
+单文件 HTML 提醒工具：**可 360° 旋转的 3D 黄铜座钟** + 到点全屏弹窗 + 提示音 + **尽量零授权的后台提醒**（首次解锁顺带申请系统通知作后台主力线索，可拒绝）。浏览器常开一个 tab 当复习节奏钟。
 
 ### 提醒节奏（改 `SLOTS` + `SUBJECTS` + `ACT` 数组即可，UI/弹窗/通知自动同步）
 
@@ -194,17 +194,18 @@ var ROWS = [
 - **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态；`rr_err_on` 存错题提醒开关、`rr_errextra` 存错题补记次数（v2.7.0）。（`rr_pick` 是 v2.3.0 遗留键，v2.4.0 起不再读写，残留数据无害。）
 - **暂停**：`state.paused` 表盘继续走但不响铃（`is-paused` 类降饱和度）。
 
-### 后台提醒（核心能力，**零授权**）
+### 后台提醒（核心能力，**尽量零授权**）
 
-目标：挂着这个 tab，切到别的网站也能收到提醒，且**不弹任何授权框**。
+目标：挂着这个 tab，切到别的网站也能收到提醒。默认**不弹任何授权框**；首次解锁会顺带申请系统通知（用于 OS 级后台响铃），可拒绝，拒绝后仍靠页面内提示 + 切回前台补播。
 
 - **驱动方式（关键）**：逻辑由 `setInterval(tick, 1000)` 驱动，**不能靠 rAF**——rAF 在隐藏标签页会被完全暂停，旧版一后台就彻底静音。rAF 现在只负责可见时的平滑秒针。
-- **三条零授权感知通道**（`fireAlert` 同时触发）：
-  1. **声音**：WebAudio 三音叮当（E6→B6→E7），弹窗未关每 25s 重响、最多 2 次（≈50s 可听见窗口）。后台标签页声音照常播放。
+- **三条页面内感知通道**（`fireAlert` 同时触发；后台可靠出声另靠系统通知 + 切回前台补播，见下）：
+  1. **声音**：WebAudio 三音叮当（E6→B6→E7），弹窗未关每 25s 重响、最多 2 次（≈50s 可听见窗口）。**⚠️ 后台标签页里 AudioContext 被浏览器强制 `suspended`，听不到声音**——这是提醒类应用的通病，不是 bug。**后台可靠出声靠②系统通知 + ③切回前台补播**（见下）。
   2. **Tab 标题闪烁**：`BASE_TITLE` ↔ `⏰ 到点啦 · 复习提醒`，每 1.1s 切换。
   3. **Favicon 变色**：canvas 画图标，告警时整枚转朱砂红（16px 下比小红点可见），关弹窗还原黄铜。
-- **声音解锁**：Chrome 要求一次真实交互才允许 AudioContext 出声 → 未解锁时显示底部 `.gate` 提示条「点一下页面任意位置」，任意 pointerdown/keydown 即解锁，**这不是授权**。
-- **系统通知（可选）**：`Notification` API 需要授权，按钮 `开通知权限` 只在 permission=default 时有用，granted 后自动隐藏。**主路径不依赖它**。
+- **声音解锁**：Chrome 要求一次真实交互才允许 AudioContext 出声 → 未解锁时显示底部 `.gate` 提示条「点一下页面任意位置」，任意 pointerdown/keydown 即解锁（WebAudio 解锁，**不是授权**）。`audioUnlocked` 已持久化到 `rr_audio_unlocked`，重开页面不再重复提示。
+- **系统通知（后台主力线索）**：`Notification` API 需要授权。**v2.9.2 起首次解锁即在用户手势内顺带 `requestPermission`**（不再只靠 `开通知权限` 按钮）。granted 后整点在后台也能 OS 级响铃 + 弹通知；若拒绝/不支持，退回页面内提示。按钮 `开通知权限` 仅在 permission=default 时显示，granted/denied 后自动隐藏。
+- **切回前台补播（v2.9.2）**：`fireAlert` 在 `document.hidden` 时触发会把 `firedWhileHidden` 置真；`visibilitychange`/`focus` 回到可见时调 `replayChimeIfNeeded()`——清掉标记并重播一遍铃声（不新增弹窗项、不重弹）。这样后台那个「响过了但没声」的整点，人切回来能立刻听到。
 - **使用纪律**：标签页不能关；建议右键标签 →「固定」。系统休眠 = 全停（10 分钟 GRACE 内可补响）。
 
 ### 表盘几何（12 小时制座钟，**勿回退 24h**）
@@ -282,6 +283,7 @@ var ROWS = [
 - **21:00 横幅必查（v2.9.1）**：21:00–21:59 的 `.offbar` 必须是**收工口径**（「21:00 收工 · 做最后一组眼保健操 · 之后不再响铃」）—— 这一小时 `hourBucket()` 返回 12，`checkFire` **仍会响**收工那组眼操，所以原文案「非提醒时段 · 不响铃」是假话（与 v2.6.0 修掉的「休息日 + 非提醒时段」叠 banner 同类）。22:00 之后回到「非提醒时段」口径；休息日由 `body.is-rest .offbar{display:none}` 整日压倒。
 - **空格键必查（v2.9.1）**：焦点在 `button` / `a` 上时空格**不能**触发暂停（要交还给控件本身）——`keydown` 处理器必须放行 `BUTTON`/`A`；焦点在页面空白处（`body`）时才当快捷键。断言方式：`btnSound.focus()` 后派发 `keydown{code:'Space'}`，`state.paused` 不应变化。
 - **弹窗合并必查（v2.9.1）**：弹窗**没关**时下一档提醒到点 → 新项按 `key` 去重后**并入**旧项（`fireAlert` 开头那段 `alertOpen && currentItems.length` 分支），不是用新列表整体覆盖。断言：10:00 弹窗（3 项）不关，再 `checkFire(10:30)` → 列表变 4 项、`错题精炼` 计数 2。
+- **后台补播必查（v2.9.2）**：`window.__T.getFiredWhileHidden()` 在 `document.hidden=true` 下 `checkFire(10:00)` 后应为 `true`、弹窗仍在；`dispatchEvent(new Event('visibilitychange'))` 切回前台后应为 `false` 且弹窗不丢、项数不变（3）。`audioUnlocked` 持久化到 `rr_audio_unlocked`；`unlockAudio` 在 permission=default 时应 `requestPermission`。
 - 弹窗必查：弹窗有「知道了」和「稍后提醒」两个按钮，无 ✓ 按钮；稍后提醒 toast 有「改为知道了」撤销按钮（`undo-btn` 类，8s 自动消失）。
 - 删除项必查（v2.4.0）：全仓 grep `英语一轮` / `ENG_COLOR` / `todaySubjects` / `rotationSubjects` / `todayWriteEnds` / `rr_pick` / `#picks` / `pchip` 应**零命中**（`rr_pick` 仅允许出现在本文件的「遗留键」说明里）。
 - **3D 必查（v2.5.0）**：`.d3-side` 子元素数 = **48**；`--r` 由 JS 写入且 ≈ `.dial-wrap` 宽度的一半；`.dial-wrap` / `.dial3d` / `.d3-side` 的 CSS 里**不得出现 `filter:` 或 `opacity:`**（grep 校验，否则 3D 会塌）；`layoutDial3d()` 在 `resize` 时有重算；`--rx` 有 ±72 夹紧。
@@ -318,3 +320,4 @@ var ROWS = [
 - [x] v2.9.0 听说 / 错题起跑线后移 1 小时（2026-09-15）：用户「9 点我刚开始学习」→ **英语听说 `LSNS` 改 10:00 起 11 段（hourOff 1…11）**、**错题精炼改 10:00 起 22 格（offMin 60…690）**，09:00–10:00 成为纯空档；页脚 0/21 → 0/20、账本 6/11/3/22、副标题「09:00 空档 · 10:00 开工」、版本 v2.9；`offMin` 语义修正为「距 09:00 锚点的分钟数」（踩过：误写成当日分钟数 600 → 首格算成 19:00）；v2.8.2 的「空档现在条由听说领读」随之废除；headless DOM 31/31 + 触发集成 24/24
 - [x] 小红书文章发布后，链接回填到 README「已发布文章」索引（2026-09-15；用户确认已处理；README 实际只指向 CHANGELOG，无独立链接区）
 - [x] v2.9.1 全量扫描修复（2026-09-15）：① **页脚分子的分母/分子不同源**——`todayStats()` 只遍历 `SLOTS`，分母 20（含听说 11）而分子封顶 9，听说打勾后页脚不动（v2.8.0 引入 `LSNS` 时埋下，两版未察）→ 改 `SLOTS.concat(LSNS)`；② **21:00 收工小时横幅自相矛盾**——该小时 `checkFire` 仍响收工眼操，横幅却说「非提醒时段 · 不响铃」→ 按小时切口径；③ 弹窗未关时新提醒**整体覆盖**旧项（旧提醒被静默吞掉）→ 按 `key` 合并去重；④ 空格键在按钮上**误触发暂停**（抢控件语义）→ 放行 `BUTTON`/`A`；⑤ `.card>*` 入场动画只写到 `nth-child(9)`，账本/按钮/页脚延迟为 0 先于标题出现 → 补到 12；⑥ `#nowLeft` 每秒倒计时挂在 `aria-live` 里导致读屏每秒播报 → 设 `aria-live="off"`；⑦ `renderBand` 首帧在窗口外时提前 return，活动环停在 `.42` 不进入压暗态 → `lastSector` 初值 -1 → -99；⑧ README 双语文档 stale（「12 个复选框」「每个整点恰好一次」「打开 `index.html`」漏了 `public/`）与版本号、`.pagesignore` 漏列 `CHANGELOG.md`/`README_zh.md` 一并修正。回归套件同步加断言（DOM 31 → 34 条、集成 24 → 30 条）。
+- [x] v2.9.2 后台/无手势时整点没声修复（2026-09-15）：根因是浏览器自动播放策略——后台标签页 `AudioContext` 被强制 `suspended`、`resume()` 异步、后台无手势驱动 → 静默，且 `fired` 去重在后台那次就置位、切回前台补响窗口已过期 → 这一声彻底错过。三处修复：① 新增 `firedWhileHidden` 标记 + `replayChimeIfNeeded()`，切回前台（`visibilitychange`/`focus`）重播一遍（不新增/不重弹）；② `unlockAudio()` 在用户手势内顺带 `requestPermission` 申请系统通知（后台 OS 级响铃主力通道）；③ `audioUnlocked` 持久化到 `rr_audio_unlocked`，重开页面不再重复提示；gate 文案「零授权，仅本页」纠偏为「开启提示音，并申请系统通知（后台也能响铃）」。回归套件加 4 条后台补播断言（集成 30 → 34）。

@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.2] - 2026-09-15
+
+### Fixed — 后台标签页 / 无用户手势时整点没声
+
+- **根因（非代码 bug，是浏览器自动播放策略 + 提醒类应用通病）**：`fireAlert` 一直有调 `playChime()`，
+  但后台标签页里 `AudioContext` 被浏览器强制 `suspended`，`resume()` 异步、后台无手势驱动 → **静默**；
+  且 `fired` 去重在后台那次就置位，切回前台时补响窗口（2×25s）已过期 → 这一声响彻底错过。
+  人切回前台只看到弹窗、听不到声，表现就是「明明到点了却没声音」。
+- **修复 1 · 切回前台补播**：新增 `firedWhileHidden` 标记 —— `fireAlert` 在 `document.hidden` 时触发置真，
+  `visibilitychange`/`focus` 回到可见时调 `replayChimeIfNeeded()` 清标记并重播一遍（不新增弹窗项、不重弹）。
+  后台那个「响过没声」的整点，人切回来立刻能听到。
+- **修复 2 · 首次解锁顺带申请系统通知**：`unlockAudio()` 在用户手势内若 `Notification.permission==='default'`
+  即 `requestPermission()`。`notify()` 仍是 OS 级后台唯一可靠出声通道（WebAudio 后台被掐），granted 后整点后台也有响铃 + 通知。
+- **修复 3 · `audioUnlocked` 持久化**：原每次加载硬编码 `false`、gate 遮罩反复出现；现存 `rr_audio_unlocked`，重开页面不再重复提示。
+- **gate 文案纠偏**：原「零授权，仅本页」误导（现已顺带申请通知）→ 改为「开启提示音，并申请系统通知（后台也能响铃）」。
+
+### Verified
+
+- `node --check` 通过；headless DOM **34/34** + 触发集成 **34/34**（集成由 30 → 34，新增 4 条后台补播断言），0 浏览器报错。
+  新增断言：`document.hidden=true` 下 `checkFire(10:00)` → `getFiredWhileHidden()` 真、弹窗仍在；
+  `dispatchEvent(visibilitychange)` 切回前台 → 标记清掉、弹窗不丢、项数不变（3）。
+
 ## [2.9.1] - 2026-09-15
 
 ### Fixed — 全量扫描出的 8 个问题

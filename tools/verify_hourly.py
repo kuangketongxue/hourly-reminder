@@ -98,7 +98,7 @@ ASSERT = r"""
   t('d3-side=48', q('#d3side > *').length===48, q('#d3side > *').length);
   /* v2.8.0 收紧：原来只查 body 里出现过 'v2.7'——注释里也有，等于没验 */
   var credit=document.querySelector('.credit');
-  t('页脚版本 v2.9.1', !!credit && credit.textContent.indexOf('v2.9.1')>=0,
+  t('页脚版本 v2.9.2', !!credit && credit.textContent.indexOf('v2.9.2')>=0,
     credit ? credit.textContent.replace(/\s+/g,' ').trim() : 'missing');
   var sub=document.querySelector('.sub');
   t('副标题含「听说每小时」', !!sub && sub.textContent.indexOf('听说每小时')>=0,
