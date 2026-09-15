@@ -60,16 +60,16 @@ ASSERT = r"""
   t('账本行数=4', q('.lrow').length===4, q('.lrow').length);
   var w=q('#lg-write .sbox').length, l=q('#lg-lsn .sbox').length,
       e=q('#lg-eye .sbox').length, r=q('#lg-err .sbox').length;
-  t('格子 6/12/3/24', w===6&&l===12&&e===3&&r===24, [w,l,e,r].join('/'));
+  t('格子 6/11/3/22', w===6&&l===11&&e===3&&r===22, [w,l,e,r].join('/'));
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/ERS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
   var ll=q('#lg-lsn .slabel');
-  t('听说首/末格 09:00 / 20:00', ll.length===12 && ll[0].textContent==='09:00'
+  t('听说首/末格 10:00 / 20:00', ll.length===11 && ll[0].textContent==='10:00'
     && ll[ll.length-1].textContent==='20:00',
     ll.length+' 格: '+ll[0].textContent+' / '+ll[ll.length-1].textContent);
   var lx=document.getElementById('nx-lsn');
   t('nx-lsn 有值', !!lx && (lx.textContent||'').length>0, lx ? lx.textContent : 'missing');
-  t('stat 总数 21', document.getElementById('stat').textContent.indexOf('/21')>=0,
+  t('stat 总数 20', document.getElementById('stat').textContent.indexOf('/20')>=0,
     document.getElementById('stat').textContent);
   t('err 网格 compact', !!document.querySelector('.lgrid.compact'));
   t('补记按钮=1', q('.lcount .addbtn').length===1, q('.lcount .addbtn').length);
@@ -79,13 +79,14 @@ ASSERT = r"""
   t('stat 含错题', document.getElementById('stat').textContent.indexOf('错题')>=0,
     document.getElementById('stat').textContent);
   var lb=q('#lg-err .slabel');
-  t('首格 09:00', lb[0].textContent==='09:00', lb[0].textContent);
+  t('首格 10:00（22 格）', lb.length===22 && lb[0].textContent==='10:00',
+    lb.length+' 格: '+lb[0].textContent);
   t('末格 20:30', lb[lb.length-1].textContent==='20:30', lb[lb.length-1].textContent);
-  t('错题网格步长 30min', lb[0].textContent==='09:00' && lb[1].textContent==='09:30'
-    && lb[2].textContent==='10:00', lb[0].textContent+'/'+lb[1].textContent+'/'+lb[2].textContent);
+  t('错题网格步长 30min', lb[0].textContent==='10:00' && lb[1].textContent==='10:30'
+    && lb[2].textContent==='11:00', lb[0].textContent+'/'+lb[1].textContent+'/'+lb[2].textContent);
   t('now', true, new Date().toString());
   var nx=document.getElementById('nx-err').textContent;
-  t('err NEXT ∈ 30min 网格', nx==='明日 09:00' || /^(09|1\d|2[01]):(00|30)$/.test(nx), nx);
+  t('err NEXT ∈ 30min 网格', nx==='明日 10:00' || /^(1\d|2[01]):(00|30)$/.test(nx), nx);
   t('nums=1..12', document.getElementById('nums').textContent==='123456789101112',
     document.getElementById('nums').textContent);
   t('band 段=12', q('#band > path').length===12, q('#band > path').length);
@@ -97,7 +98,7 @@ ASSERT = r"""
   t('d3-side=48', q('#d3side > *').length===48, q('#d3side > *').length);
   /* v2.8.0 收紧：原来只查 body 里出现过 'v2.7'——注释里也有，等于没验 */
   var credit=document.querySelector('.credit');
-  t('页脚版本 v2.8', !!credit && credit.textContent.indexOf('v2.8')>=0,
+  t('页脚版本 v2.9', !!credit && credit.textContent.indexOf('v2.9')>=0,
     credit ? credit.textContent.replace(/\s+/g,' ').trim() : 'missing');
   var sub=document.querySelector('.sub');
   t('副标题含「听说每小时」', !!sub && sub.textContent.indexOf('听说每小时')>=0,

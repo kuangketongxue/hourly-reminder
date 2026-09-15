@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v2.8.2 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.9.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -64,21 +64,21 @@ The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10
 
 | Time | Activity | Color |
 |------|----------|-------|
-| 09:00 – 10:00 | **Idle** · just arrived / settle in / prep | Grey `#8a7d66` |
+| 09:00 – 10:00 | **Idle** · just arrived / settle in / prep — no writing, listening or drill | Grey `#8a7d66` |
 | 10:00 – 11:00 | Subject writing #1 · Chinese | Red `#c14438` |
-| 11:00 – 12:00 | English listening #3 *(hourly layer)* | Yellow `#d9a520` |
+| 11:00 – 12:00 | English listening #2 *(hourly layer)* | Yellow `#d9a520` |
 | 12:00 – 13:00 | Subject writing #2 · Math | Red |
 | 13:00 – 14:00 | Eye exercises, set 1 | Green `#5f9e5a` |
 | 14:00 – 15:00 | Subject writing #3 · English | Red |
-| 15:00 – 16:00 | English listening #7 *(hourly layer)* | Yellow |
+| 15:00 – 16:00 | English listening #6 *(hourly layer)* | Yellow |
 | 16:00 – 17:00 | Subject writing #4 · Politics | Red |
 | 17:00 – 18:00 | Eye exercises, set 2 | Green |
 | 18:00 – 19:00 | Subject writing #5 · Physics | Red |
-| 19:00 – 20:00 | English listening #11 *(hourly layer)* | Yellow |
+| 19:00 – 20:00 | English listening #10 *(hourly layer)* | Yellow |
 | 20:00 – 21:00 | Subject writing #6 · Chemistry | Red |
 | **21:00** | Eye exercises, set 3 (wrapping up) | Green |
 
-**English listening runs every hour** (09:00, 10:00, … 20:00 — 12 sessions) as a *parallel layer*, not a
+**English listening runs every hour** (10:00, 11:00, … 20:00 — 11 sessions) as a *parallel layer*, not a
 bucket activity. An hour can therefore carry both a bucket activity and a listening session — they arrive
 in the same alert. The dial ring still shows the bucket colour, so those three yellow segments stay put.
 
@@ -87,11 +87,11 @@ By task:
 | Task | Frequency | Checkboxes |
 |------|-----------|------------|
 | Subject writing | One every 2 hours, 6 per day | 6 (Chinese / Math / English / Politics / Physics / Chemistry, one each) |
-| English listening | **Every hour, 09:00–20:00** (parallel layer) | 12 |
+| English listening | **Every hour, 10:00–20:00** (parallel layer) | 11 |
 | Eye exercises | 13:00 / 17:00 / 21:00 (always after your eyes have worked) | 3 |
-| Error-question drill | Every 30 minutes, 09:00–20:30 (parallel layer, unlimited) | 24 |
+| Error-question drill | Every 30 minutes, 10:00–20:30 (parallel layer, unlimited) | 22 |
 
-**45 checkboxes in total** — 21 on the hourly-bucket wall (6 writing + 12 listening + 3 eye exercises; 09:00–10:00 is idle for writing / eye exercises) plus 24 error-question slots from the parallel 30-minute drill layer.
+**42 checkboxes in total** — 20 on the hourly-bucket wall (6 writing + 11 listening + 3 eye exercises; 09:00–10:00 is idle — no writing, listening or drill) plus 22 error-question slots from the parallel 30-minute drill layer.
 
 ### Rotating the clock
 
