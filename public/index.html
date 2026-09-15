@@ -582,7 +582,7 @@ function slotStartTs(slot){
   return (slot.offMin!==undefined) ? slotBoundaryMin(slot.offMin) : slotBoundary(slot.hourOff);
 }
 
-/* 账本行：3 组任务（顺序 = 表盘色序 红 / 黄 / 绿） */
+/* 账本行：4 组任务（顺序 = 表盘色序 红 / 黄 / 绿 / 青 · 错题精炼） */
 var ROWS = [
   { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科',    ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
   { id:'lsn',   name:'英语听说训练', d:'每小时 · 一段（10:00 – 20:00）', ico:'🎧', cls:'lsn', slots:LSNS },

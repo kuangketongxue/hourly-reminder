@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v2.7.0 验证套件：
+"""v2.9.0 验证套件（v2.8.2 起入仓 tools/）：
    ① 抽内联 script → node --check（语法）
    ② 注入 DOM 断言 → headless Chrome --dump-dom 取回 @@PASS/FAIL 行
    ③ headless Chrome --enable-logging 抓 Uncaught 运行时错误
