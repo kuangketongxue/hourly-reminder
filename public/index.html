@@ -67,6 +67,9 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
 .card>*:nth-child(7){animation-delay:.56s}
 .card>*:nth-child(8){animation-delay:.64s}
 .card>*:nth-child(9){animation-delay:.72s}
+.card>*:nth-child(10){animation-delay:.80s}
+.card>*:nth-child(11){animation-delay:.88s}
+.card>*:nth-child(12){animation-delay:.96s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 .eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:5.5px;
@@ -424,7 +427,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <i class="nd" id="nowDot"></i>
       <span class="nn" id="nowName">—</span>
       <span class="nt" id="nowTime"></span>
-      <span class="nl" id="nowLeft"></span>
+      <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
     <div class="legend" aria-hidden="true">
       <span class="lg"><i style="background:#c14438"></i>科目写作</span>
@@ -451,7 +454,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <span id="stat">今日 0/20 · 0 进行中</span><span class="dot">·</span>
       <span class="k">空格</span> 暂停<span class="dot">·</span>
       <span class="k">Esc</span> 关闭<span class="dot">·</span>
-      <span class="k">v2.9</span>
+      <span class="k">v2.9.1</span>
     </footer>
 
   </div>
@@ -683,15 +686,20 @@ function toggleDone(slot){
   saveDone(); saveProg();
 }
 function todayStats(){
-  var a=todayAnchor().getTime(), d=0, p=0;
-  for(var i=0;i<SLOTS.length;i++){
-    var s=SLOTS[i], k=slotKey(s), ts=+k.split('@')[1];
+  var a=todayAnchor().getTime(), d=0, p=0, i;
+  /* ⚠️ 分子必须和分母同源（v2.9.1 修复）：分母 20 = 写作 6 + 眼操 3 + 听说 11，
+     所以这里要遍历 SLOTS + LSNS 两张表。只遍历 SLOTS 会让「听说的 11 格」打勾后页脚纹丝不动
+     （分子最大只能到 9，永远显示不出 20 分之几）。
+     「错题精炼」的 22 格**不在**这个分母里，单独由 errStats() 统计并在页脚单列。 */
+  var all=SLOTS.concat(LSNS);
+  for(i=0;i<all.length;i++){
+    var s=all[i], k=slotKey(s), ts=+k.split('@')[1];
     if(ts>=a && ts<a+86400000){
       if(done[k]) d++;
       else if(prog[k]) p++;
     }
   }
-  return {done:d, prog:p, total:SLOTS.length+LSNS.length};   /* v2.9.0：20 = 写作 6 + 眼操 3 + 听说 11 */
+  return {done:d, prog:p, total:SLOTS.length+LSNS.length};
 }
 
 /* ══════════ 表盘几何（12 小时制，09:00 锚点） ══════════ */
@@ -990,6 +998,16 @@ var snoozeTimer=null, currentItems=[];
 var BASE_TITLE=document.title;
 
 function fireAlert(items){
+  /* 弹窗没关时又到点（例：10:00 的弹窗一直没关，10:30 那档错题又到了）：
+     把旧项按 key 去重后并进来，而不是用新列表整体覆盖——否则未处理的旧提醒会被静默吞掉。 */
+  if(alertOpen && currentItems.length){
+    var seen={}, merged=[];
+    currentItems.concat(items).forEach(function(it){
+      if(seen[it.key]) return;
+      seen[it.key]=true; merged.push(it);
+    });
+    items=merged;
+  }
   currentItems=items;
   alertList.innerHTML='';
   items.forEach(function(it){
@@ -1156,9 +1174,13 @@ btnSound.addEventListener('click', function(){
 });
 document.addEventListener('keydown', function(e){
   if(e.key==='Escape'){ dismissAlert(); return; }
-  var tag=(e.target && e.target.tagName)||'';
-  if(tag==='INPUT' || tag==='TEXTAREA') return;
-  if(e.code==='Space' || e.key===' '){ e.preventDefault(); btnPause.click(); }
+  var tgt=e.target||{}, tag=(tgt.tagName||'').toUpperCase();
+  if(tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT' || tgt.isContentEditable) return;
+  /* 空格 = 暂停，但焦点落在按钮/链接上时要把空格交还给控件本身
+     （否则「焦点在『提示音』上按空格」会去切暂停，与控件语义打架）。 */
+  if((e.code==='Space' || e.key===' ') && tag!=='BUTTON' && tag!=='A'){
+    e.preventDefault(); btnPause.click();
+  }
 });
 
 /* ══════════ 触发判定 ══════════ */
@@ -1196,11 +1218,12 @@ function checkFire(now){
 var elClock=document.getElementById('clock'),
     elDay=document.getElementById('clockDay'),
     elStat=document.getElementById('stat'),
+    elOffbar=document.getElementById('offbar'),
     elNowBar=document.getElementById('nowbar'),
     elNowName=document.getElementById('nowName'),
     elNowTime=document.getElementById('nowTime'),
     elNowLeft=document.getElementById('nowLeft');
-var lastSector=-1;          /* 活动环「当前段」缓存 */
+var lastSector=-99;         /* 活动环「当前段」缓存（-99 = 保证首次调用一定画一遍，含窗口外压暗态） */
 var lastNowKey='';          /* 现在条内容缓存 */
 var lastDayKey=dayKey(new Date());
 
@@ -1275,6 +1298,11 @@ function renderNow(now){
   elNowLeft.textContent=left;
   elBackNow.textContent=name;
 }
+/* 横幅文案：21:00–21:59 那一小时 checkFire 仍会响「收工那组眼操」（hourBucket 允许桶 12），
+   所以那段说「非提醒时段 · 不响铃」是假话——与 v2.6.0 修掉的「休息日 + 非提醒时段」叠 banner 同类。
+   休息日整日由 CSS（body.is-rest .offbar{display:none}）压倒，不参与这里的分支。 */
+var OFFBAR_OFF='🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃',
+    OFFBAR_WRAP='🌙 21:00 收工 · 做最后一组眼保健操 · 之后不再响铃';
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
   if(elClock.textContent!==s) elClock.textContent=s;
@@ -1282,6 +1310,8 @@ function renderText(now){
   if(elDay.textContent!==d) elDay.textContent=d;
   document.body.classList.toggle('is-off', !inWindow(now));
   document.body.classList.toggle('is-rest', isOffDay(now));
+  var offTxt=(!isOffDay(now) && now.getHours()===WIN_END) ? OFFBAR_WRAP : OFFBAR_OFF;
+  if(elOffbar.textContent!==offTxt) elOffbar.textContent=offTxt;
 }
 /* v2.7.0：错题精炼今日完成数 = 网格打勾 + 补记次数（无上限） */
 function errStats(){

@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.1] - 2026-09-15
+
+### Fixed — 全量扫描出的 8 个问题
+
+- **页脚分子的分母与分子不同源（功能性 bug）**：`todayStats()` 只遍历 `SLOTS`（写作 6 + 眼操 3），
+  但分母是 `SLOTS.length + LSNS.length` = 20。于是「英语听说」那 11 格**打勾后页脚纹丝不动**，
+  分子实际封顶 9 —— 永远显示不出 20 分之几。v2.8.0 引入平行层 `LSNS` 时埋下，两个版本未察。
+  改为遍历 `SLOTS.concat(LSNS)`；「错题精炼」22 格仍不在这个分母里，单独由 `errStats()` 统计并单列。
+- **21:00 收工那一小时的横幅自相矛盾**：`hourBucket()` 允许桶 12，`checkFire` 在该小时**仍会响**
+  「收工那组眼保健操」，但 `.offbar` 写的是「🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃」。
+  现按小时切口径：21:00–21:59 显示「21:00 收工 · 做最后一组眼保健操 · 之后不再响铃」，22:00 起恢复。
+  （与 v2.6.0 修掉的「休息日 + 非提醒时段」叠 banner 属同类问题。）
+- **弹窗未关时新提醒整体覆盖旧项**：`fireAlert()` 直接 `currentItems=items` + 清空列表，
+  10:00 的弹窗若一直没关，10:30 那档错题到点会把 10:00 的三项**静默吞掉**。改为按 `key` 去重后合并。
+
+### Changed — 细节与可访问性
+
+- **空格键不再抢控件的活**：焦点在 `button` / `a` 上时空格交还给控件本身（原先会在「提示音」按钮上
+  误触发「暂停」）；焦点在页面空白处时才当快捷键。`keydown` 处理器同时放行 `SELECT` 与 `contenteditable`。
+- **`.card>*` 入场动画补到 `nth-child(12)`**：账本 / 按钮 / 页脚原本没有延迟（`animation-delay` 默认 0），
+  会抢在标题之前浮现。
+- **`#nowLeft` 设 `aria-live="off"`**：每秒刷新的倒计时挂在 `role="status"` 的 live region 里，
+  会让读屏逐秒播报「还剩 59:58…」。
+- **`renderBand()` 首帧补画**：`lastSector` 初值 -1 与「窗口外」的返回值相同，导致页面在 21:00–09:00
+  之间打开时活动环停在 `.42` 而不进入压暗态；初值改 -99。
+
+### Docs
+
+- `README.md` / `README_zh.md`：修正 stale 文案（「共 12 个复选框」→ 整点层 20、错题 22 单独一行；
+  「每个整点恰好一次」→ 同一边界的多件事合并成一个弹窗、错题每 30 分钟一档；打开路径漏了 `public/`；
+  活动环补「灰空档」第四色；版本号 v2.9.0 → v2.9.1；补「错题提醒可单独开关」）。
+- `.pagesignore`：补 `CHANGELOG.md` / `README_zh.md`（原表只列了 CLAUDE.md / README.md / LICENSE）。
+- `CLAUDE.md`：验证清单补 4 条回归（页脚分子 / 21:00 横幅口径 / 空格键 / 弹窗合并）。
+
+### Verified
+
+- `node --check` 通过；headless DOM **34/34** + 触发集成 **30/30**，0 浏览器报错。
+  新增断言：勾「英语听说」格 → 页脚变 `今日 1/20`；21:05 横幅为收工口径 / 22:05 与 09:05 为非提醒时段口径；
+  焦点在按钮上按空格不切暂停、焦点在空白处按空格切暂停；弹窗开着时 10:30 那档并入 10:00 的 3 项变 4 项。
+
 ## [2.9.0] - 2026-09-15
 
 ### Changed — 英语听说 / 错题精炼起跑线后移 1 小时（09:00 → **10:00**）

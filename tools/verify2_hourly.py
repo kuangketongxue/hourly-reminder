@@ -33,7 +33,7 @@ src = io.open(REPO + "/index.html", encoding="utf-8").read()
 shutil.copyfile(REPO + "/背景图片.jpg", VDIR + "/背景图片.jpg")
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,renderNow:renderNow,state:state,fired:fired,"
-        "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor};"
+        "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -136,6 +136,46 @@ TEST = r"""
     else miss.push(grid[q]);
   }
   t('30 分钟网格 22 档全部可响', ok===22, ok+'/22；未响: '+miss.join(','));
+
+  /* ⑩ v2.9.1：弹窗开着时又来新提醒 → 并入旧项（去重），而不是整体覆盖 */
+  (function(){
+    for(var kk2 in T.fired) delete T.fired[kk2];
+    T.dismissAlert(); T.checkFire(at(60));           // 10:00 → 写作第1篇 + 听说第1段 + 错题第1格
+    var before=items().length;
+    T.checkFire(at(90));                             // 弹窗没关，10:30 那档又到
+    t('弹窗开着 → 新提醒并入旧项（3+1=4）', items().length===before+1 && cnt('错题精炼')===2,
+      'before='+before+' after='+items().length+' | '+items().join(' / '));
+    T.dismissAlert();
+  })();
+
+  /* ⑪ v2.9.1：21:00–21:59 的横幅必须换口径（该小时仍会响收工那组眼操，说「不响铃」是假话） */
+  if(!T.isOffDay(new Date())){
+    T.renderText(at(725));                            // 21:05
+    t('21:05 横幅 = 收工口径', document.getElementById('offbar').textContent.indexOf('收工')>=0,
+      document.getElementById('offbar').textContent);
+    T.renderText(at(785));                            // 22:05
+    t('22:05 横幅 = 非提醒时段口径',
+      document.getElementById('offbar').textContent.indexOf('非提醒时段')>=0,
+      document.getElementById('offbar').textContent);
+    T.renderText(at(5));                              // 09:05
+    t('09:05 横幅 = 非提醒时段口径',
+      document.getElementById('offbar').textContent.indexOf('非提醒时段')>=0,
+      document.getElementById('offbar').textContent);
+  }
+
+  /* ⑫ v2.9.1：空格键不能抢控件的活 —— 焦点在按钮上时空格归控件，焦点在空白处才是「暂停」 */
+  (function(){
+    var p0=T.state.paused;
+    var sb=document.getElementById('btnSound');
+    sb.focus();
+    sb.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true}));
+    t('空格在按钮上 → 不误触暂停', T.state.paused===p0, 'paused='+T.state.paused);
+    sb.blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true}));
+    t('空格在空白处 → 触发暂停', T.state.paused!==p0, 'paused='+T.state.paused);
+    if(T.state.paused!==p0){ T.state.paused=p0; }     // 还原，别污染后续断言
+    document.body.classList.remove('is-paused');
+  })();
 
   var d=document.createElement('div'); d.id='TESTOUT';
   d.textContent='\n@@'+L.join('\n@@')+'\n';

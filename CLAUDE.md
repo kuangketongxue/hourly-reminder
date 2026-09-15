@@ -278,6 +278,10 @@ var ROWS = [
 - rAF 平滑秒针必查：grep `requestAnimationFrame(frame)` ≥1 确认 rAF 循环已落地；`checkFire` 必须在 `setInterval(tick, 1000)` 内（不在 `frame()` 内），否则后台标签页 rAF 暂停会导致提醒静音。
 - 毫秒精度必查：`renderHands` 和 `renderArcs` 均含 `getMilliseconds()`；`renderText` 有 `elClock.textContent!==s` 防护（避免 60fps 冗余 DOM 写入）。
 - 三态必查：`getSlotState()` 返回 `pend`/`prog`/`done`；`rr_prog` localStorage 键存在且可读写。
+- **页脚分子必查（v2.9.1）**：勾一个「英语听说」格 → `#lc-lsn` 变 1 且页脚出现 `今日 <b>1</b>/20`。**`todayStats()` 必须遍历 `SLOTS.concat(LSNS)`** —— 只遍历 `SLOTS`（v2.8.0–v2.9.0 的实际写法）会让分母 20 的分子**封顶 9**，听说那 11 格打勾后页脚纹丝不动。「错题精炼」的 22 格不在这个分母里，单独由 `errStats()` 统计并在页脚单列。
+- **21:00 横幅必查（v2.9.1）**：21:00–21:59 的 `.offbar` 必须是**收工口径**（「21:00 收工 · 做最后一组眼保健操 · 之后不再响铃」）—— 这一小时 `hourBucket()` 返回 12，`checkFire` **仍会响**收工那组眼操，所以原文案「非提醒时段 · 不响铃」是假话（与 v2.6.0 修掉的「休息日 + 非提醒时段」叠 banner 同类）。22:00 之后回到「非提醒时段」口径；休息日由 `body.is-rest .offbar{display:none}` 整日压倒。
+- **空格键必查（v2.9.1）**：焦点在 `button` / `a` 上时空格**不能**触发暂停（要交还给控件本身）——`keydown` 处理器必须放行 `BUTTON`/`A`；焦点在页面空白处（`body`）时才当快捷键。断言方式：`btnSound.focus()` 后派发 `keydown{code:'Space'}`，`state.paused` 不应变化。
+- **弹窗合并必查（v2.9.1）**：弹窗**没关**时下一档提醒到点 → 新项按 `key` 去重后**并入**旧项（`fireAlert` 开头那段 `alertOpen && currentItems.length` 分支），不是用新列表整体覆盖。断言：10:00 弹窗（3 项）不关，再 `checkFire(10:30)` → 列表变 4 项、`错题精炼` 计数 2。
 - 弹窗必查：弹窗有「知道了」和「稍后提醒」两个按钮，无 ✓ 按钮；稍后提醒 toast 有「改为知道了」撤销按钮（`undo-btn` 类，8s 自动消失）。
 - 删除项必查（v2.4.0）：全仓 grep `英语一轮` / `ENG_COLOR` / `todaySubjects` / `rotationSubjects` / `todayWriteEnds` / `rr_pick` / `#picks` / `pchip` 应**零命中**（`rr_pick` 仅允许出现在本文件的「遗留键」说明里）。
 - **3D 必查（v2.5.0）**：`.d3-side` 子元素数 = **48**；`--r` 由 JS 写入且 ≈ `.dial-wrap` 宽度的一半；`.dial-wrap` / `.dial3d` / `.d3-side` 的 CSS 里**不得出现 `filter:` 或 `opacity:`**（grep 校验，否则 3D 会塌）；`layoutDial3d()` 在 `resize` 时有重算；`--rx` 有 ±72 夹紧。
@@ -313,3 +317,4 @@ var ROWS = [
 - [x] v2.8.2 空档整点现在条修正（2026-09-14）：`renderNow` 在 `type==='idle'` 时用听说段领读（`英语听说训练 第 1 段 · 空档准备`），其它整点不变、配色不变；README 版本号补到 v2.8.2（v2.8.1 漏改）；回归套件入仓 `tools/`（31+24 条断言，均在本机实跑通过）
 - [x] v2.9.0 听说 / 错题起跑线后移 1 小时（2026-09-15）：用户「9 点我刚开始学习」→ **英语听说 `LSNS` 改 10:00 起 11 段（hourOff 1…11）**、**错题精炼改 10:00 起 22 格（offMin 60…690）**，09:00–10:00 成为纯空档；页脚 0/21 → 0/20、账本 6/11/3/22、副标题「09:00 空档 · 10:00 开工」、版本 v2.9；`offMin` 语义修正为「距 09:00 锚点的分钟数」（踩过：误写成当日分钟数 600 → 首格算成 19:00）；v2.8.2 的「空档现在条由听说领读」随之废除；headless DOM 31/31 + 触发集成 24/24
 - [x] 小红书文章发布后，链接回填到 README「已发布文章」索引（2026-09-15；用户确认已处理；README 实际只指向 CHANGELOG，无独立链接区）
+- [x] v2.9.1 全量扫描修复（2026-09-15）：① **页脚分子的分母/分子不同源**——`todayStats()` 只遍历 `SLOTS`，分母 20（含听说 11）而分子封顶 9，听说打勾后页脚不动（v2.8.0 引入 `LSNS` 时埋下，两版未察）→ 改 `SLOTS.concat(LSNS)`；② **21:00 收工小时横幅自相矛盾**——该小时 `checkFire` 仍响收工眼操，横幅却说「非提醒时段 · 不响铃」→ 按小时切口径；③ 弹窗未关时新提醒**整体覆盖**旧项（旧提醒被静默吞掉）→ 按 `key` 合并去重；④ 空格键在按钮上**误触发暂停**（抢控件语义）→ 放行 `BUTTON`/`A`；⑤ `.card>*` 入场动画只写到 `nth-child(9)`，账本/按钮/页脚延迟为 0 先于标题出现 → 补到 12；⑥ `#nowLeft` 每秒倒计时挂在 `aria-live` 里导致读屏每秒播报 → 设 `aria-live="off"`；⑦ `renderBand` 首帧在窗口外时提前 return，活动环停在 `.42` 不进入压暗态 → `lastSector` 初值 -1 → -99；⑧ README 双语文档 stale（「12 个复选框」「每个整点恰好一次」「打开 `index.html`」漏了 `public/`）与版本号、`.pagesignore` 漏列 `CHANGELOG.md`/`README_zh.md` 一并修正。回归套件同步加断言（DOM 31 → 34 条、集成 24 → 30 条）。

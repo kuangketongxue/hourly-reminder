@@ -24,11 +24,11 @@
 
 **Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: 09:00–21:00 is split into **12 hourly slots**, one activity per slot — not triggered after elapsed time.
 
-The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, as a **3D brass body you can drag to spin 360°**, with a **12-segment activity ring** using **red / yellow / green** for subject writing / English listening / eye exercises. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
+The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, as a **3D brass body you can drag to spin 360°**, with a **12-segment activity ring** using **red / yellow / green** for subject writing / English listening / eye exercises, plus **grey** for the idle hour. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
 
 | Status | Notes |
 |---|---|
-| Version | v2.9.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v2.9.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -54,7 +54,7 @@ git clone https://github.com/kuangketongxue/hourly-reminder.git
 cd hourly-reminder
 ```
 
-Then open `index.html` in your browser. Or visit the [live site](https://hourly-reminder.pages.dev/) directly.
+Then open `public/index.html` in your browser. Or visit the [live site](https://hourly-reminder.pages.dev/) directly.
 
 <p align="right">(<a href="#getting-started">back to top</a>)</p>
 
@@ -108,15 +108,16 @@ Wednesdays and Saturdays are automatic rest days — no reminders, no work. The 
 
 **Features:**
 - 🔮 **3D clock**: a brass body with real thickness you can drag to spin 360° (pure CSS 3D — no dependencies, works offline)
-- 🔔 Hourly boundary-triggered reminders with a 10-min grace window — exactly one per hour
+- 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert (the drill layer fires every 30 min)
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (12 total)
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (20 on the hourly wall — 6 writing + 11 listening + 3 eye exercises; the 22 drill slots sit on their own row)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
 - 🛌 Rest days (Wed/Sat auto-sleep, no reminders)
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done` keys, 3-day rolling cleanup)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_err_on`, `rr_errextra` keys, 3-day rolling cleanup)
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
-- ⌨️ Keyboard shortcuts: Space (pause), Esc (close)
+- 🔁 The drill layer can be muted on its own without touching the hourly reminders (`🔁 错题提醒` button)
+- ⌨️ Keyboard shortcuts: Space (pause — only while focus is not on a button), Esc (close)
 
 ## Roadmap
 

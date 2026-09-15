@@ -98,7 +98,7 @@ ASSERT = r"""
   t('d3-side=48', q('#d3side > *').length===48, q('#d3side > *').length);
   /* v2.8.0 收紧：原来只查 body 里出现过 'v2.7'——注释里也有，等于没验 */
   var credit=document.querySelector('.credit');
-  t('页脚版本 v2.9', !!credit && credit.textContent.indexOf('v2.9')>=0,
+  t('页脚版本 v2.9.1', !!credit && credit.textContent.indexOf('v2.9.1')>=0,
     credit ? credit.textContent.replace(/\s+/g,' ').trim() : 'missing');
   var sub=document.querySelector('.sub');
   t('副标题含「听说每小时」', !!sub && sub.textContent.indexOf('听说每小时')>=0,
@@ -125,6 +125,19 @@ ASSERT = r"""
   t('补记 → ex-err 文案', document.getElementById('ex-err').textContent===' · 补记 1 次',
     document.getElementById('ex-err').textContent);
   t('补记 → stat 错题 1', document.getElementById('stat').innerHTML.indexOf('错题 <b>1</b>')>=0,
+    document.getElementById('stat').innerHTML);
+  /* v2.9.1 回归：页脚分子必须把「英语听说」算进去
+     （分母 20 = 写作 6 + 眼操 3 + 听说 11；todayStats() 只遍历 SLOTS 时分子封顶 9） */
+  var lbox=document.querySelector('#lg-lsn .sbox'), lbtn=lbox.querySelector('.sbtn');
+  lbtn.click();
+  t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
+    document.getElementById('lc-lsn').textContent);
+  t('听说打勾 → 页脚 今日 <b>1</b>/20',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/20')>=0,
+    document.getElementById('stat').innerHTML);
+  lbtn.click();
+  t('听说撤销 → 页脚回 今日 <b>0</b>/20',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/20')>=0,
     document.getElementById('stat').innerHTML);
   /* 独立开关 */
   document.getElementById('btnErr').click();

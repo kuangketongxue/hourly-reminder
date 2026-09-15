@@ -3,7 +3,9 @@
 #    真正的防线是「只部署 public/ 目录」——私有文件留在 public/ 之外即可。
 #    （2026-09-14 实测：曾因部署仓库根导致 /CLAUDE.md 等线上可公开读取）
 CLAUDE.md
+CHANGELOG.md
 README.md
+README_zh.md
 LICENSE
 .gitignore
 .github/
