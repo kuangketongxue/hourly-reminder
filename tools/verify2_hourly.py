@@ -4,7 +4,7 @@
    ③ 去重不重复弹  ④ 关开关后不响  ⑤ 21:00 只有眼操（20:30 那格已过 grace）
    ⑥ 30 分钟网格 22 档（10:00 … 20:30）逐档可响
 """
-import io, os, re, shutil, subprocess, sys, tempfile, tempfile
+import io, os, re, shutil, subprocess, sys, tempfile, time
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # 路径全部相对本脚本：临时产物一律进系统临时目录，绝不落进仓库
@@ -29,12 +29,21 @@ CHROME = _first(r"C:/Program Files/Google/Chrome/Application/chrome.exe",
                 "chrome", "msedge")
 CHROME = r"C:/Program Files/Google/Chrome/Application/chrome.exe"
 
+# ── 确定性（v3.0.1）：休息日设成今天以外的某一天 ──
+_JS_TODAY = (time.localtime().tm_wday + 1) % 7
+_OFFSEED = (_JS_TODAY + 4) % 7
+SEED_JS = ('<script>try{localStorage.setItem("rr_offdays","%d");}catch(e){}</script>' % _OFFSEED)
 src = io.open(REPO + "/index.html", encoding="utf-8").read()
-shutil.copyfile(REPO + "/背景图片.jpg", VDIR + "/背景图片.jpg")
+_src_seeded = src.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + SEED_JS, 1)
+assert _src_seeded != src, "休息日种子注入失败"
+src = _src_seeded
+print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_OFFSEED],
+                                          "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
+shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,renderNow:renderNow,state:state,fired:fired,"
         "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;}};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -201,6 +210,72 @@ TEST = r"""
     t('切回前台 → 补播并清掉标记', flaggedAfter===false, String(flaggedAfter));
     t('切回前台 → 弹窗不丢、不重弹（项数不变）', shownFg===true && n===3, 'shown='+shownFg+' n='+n);
     T.dismissAlert();
+  })();
+
+  /* ⑭ v3.0.1：休息日文案必须跟着设置走（原来副标题 / 横幅 / 现在条三处写死）*/
+  (function(){
+    var keep=T.state.offDays.slice();
+    T.state.offDays=[3,6];
+    t('offDaysChip = 周三六休', T.offDaysChip()==='周三六休', T.offDaysChip());
+    t('offDaysSentence = 周三 / 周六 不工作', T.offDaysSentence()==='周三 / 周六 不工作', T.offDaysSentence());
+    T.state.offDays=[0];
+    t('单休日 = 周日休', T.offDaysChip()==='周日休', T.offDaysChip());
+    T.state.offDays=[0,3,6];
+    t('周日排末位 = 周三六日休', T.offDaysChip()==='周三六日休', T.offDaysChip());
+    T.state.offDays=[];
+    t('全不选 = 每天都不休', T.offDaysChip()==='每天都不休', T.offDaysChip());
+    T.state.offDays=keep;
+    T.renderSub(); T.renderRestBar();
+    var chip=document.querySelector('.sub .chip.rest');
+    t('副标题 chip 跟随 offDays', !!chip && chip.textContent===T.offDaysChip(),
+      chip ? chip.textContent+' vs '+T.offDaysChip() : 'missing');
+    t('休息日横幅无硬编码', document.getElementById('restbar').textContent.indexOf('周三/周六')<0,
+      document.getElementById('restbar').textContent);
+    /* 休息日现在条也走同一个来源：临时把「今天」设成休息日 */
+    var wd=new Date().getDay();
+    T.state.offDays=[wd];
+    /* v3.0.1：休息日已改为**单真源**（state.offDays）——
+       曾经是 state.offDays + 模块级 OFF_DAYS 双份，靠 4 处手写同步维持，
+       漏一处就「设置显示周日休、实际按周三休」。isOffDay() 必须直接读 state.offDays。 */
+    var offFlag=T.isOffDay(new Date());
+    T.renderNow(new Date());
+    var nn=document.getElementById('nowName').textContent;
+    t('休息日单真源：改 state.offDays 立刻影响 isOffDay', offFlag===true, String(offFlag));
+    t('休息日现在条走同一口径', nn.indexOf('今日休息日')===0 && nn.indexOf(T.offDaysSentence())>0, nn);
+    T.state.offDays=keep; T.renderNow(new Date());
+    t('还原后 isOffDay 回到 false', T.isOffDay(new Date())===false, String(T.isOffDay(new Date())));
+  })();
+
+  /* ⑮ v3.0.1：事件日志 —— 打勾 / 撤销 / 补记必须可追溯 */
+  (function(){
+    var n0=T.getLog().length;
+    var b=document.querySelector('#lg-lsn .sbox .sbtn');
+    b.click(); b.click();                       /* done + undo 各一条 */
+    var arr=T.getLog();
+    t('打勾/撤销各写一条事件', arr.length-n0===2, 'Δ='+(arr.length-n0));
+    t('事件动作 = done,undo',
+      arr.slice(-2).map(function(e){ return e.act; }).join(',')==='done,undo',
+      arr.slice(-2).map(function(e){ return e.act; }).join(','));
+    t('事件带日期键与事项名',
+      !!arr[arr.length-1].d && /^\d{4}-\d{2}-\d{2}$/.test(arr[arr.length-1].d) && !!arr[arr.length-1].n,
+      arr[arr.length-1].d+' / '+arr[arr.length-1].n);
+  })();
+
+  /* ⑯ v3.0.1：clearRecords 保留设置；factoryReset 清全部 rr_* 并复位 */
+  (function(){
+    try{ localStorage.setItem('rr_probe','x'); }catch(e){}
+    T.clearRecords();
+    var kept=null;
+    try{ kept=localStorage.getItem('rr_offdays'); }catch(e){}
+    t('清空记录保留设置', kept!==null && kept!=='' && T.getLog().length===0,
+      'offdays='+kept+' log='+T.getLog().length);
+    try{ localStorage.setItem('rr_probe','x'); }catch(e){}
+    T.factoryReset();
+    var gone=null;
+    try{ gone=localStorage.getItem('rr_probe'); }catch(e){}
+    t('恢复出厂清掉全部 rr_*', gone===null, 'probe='+gone);
+    t('恢复出厂复位休息日 = 周三/周六', T.state.offDays.join(',')==='3,6', T.state.offDays.join(','));
+    t('恢复出厂复位音量 = 70', T.state.vol===70, String(T.state.vol));
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

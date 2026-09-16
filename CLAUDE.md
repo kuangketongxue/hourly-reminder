@@ -78,7 +78,7 @@
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-## 工具：复习提醒.html（黄铜座钟 v2.8）
+## 工具：复习提醒.html（黄铜座钟 v3.0）
 
 单文件 HTML 提醒工具：**可 360° 旋转的 3D 黄铜座钟** + 到点全屏弹窗 + 提示音 + **尽量零授权的后台提醒**（首次解锁顺带申请系统通知作后台主力线索，可拒绝）。浏览器常开一个 tab 当复习节奏钟。
 
@@ -111,7 +111,9 @@
 - **错题精炼（第 4 层，与整点桶平行；每 30 分钟一格）** = **10:00 起**每 30 分钟一格、共 **22 格**（10:00 … 20:30，最后一格 20:30–21:00）。**09:00–10:00 空档不排错题**。**不进 `SLOTS`**（所以 `SLOTS.length` 为 9、表盘活动环仍是 12 段、`todayStats().total` 为 20 = 9 + 11（听说 11）），独立数组 `ERS` + `offMin`（= **距 09:00 锚点的分钟数**，60…690；起跑小时 `ERR_START_HOUR = WIN_START + 1` → `ERR_FROM_MIN/ERR_TO_MIN` → 格数；**改节奏只动 `ERR_STEP_MIN`**）。**「不限数量」= 不设上限**：22 格全勾也可以，格子用满还能用「＋ 补记一次」按天累加（`errExtra` / localStorage `rr_errextra`）。提醒并入同一个弹窗（复用 `fired` 去重 + `GRACE`），并用「🔁 错题提醒」按钮单独开关（`rr_err_on`）
 
 ```js
-var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
+/* v3.0.1：休息日**只有一份真源** —— state.offDays（`isOffDay()` 直接读它）。
+   曾经是 state.offDays + 模块级 OFF_DAYS 双份、靠 4 处手写同步，漏一处就「设置说周日休、实际按周三休」。
+   默认值在 loadOffDays() 里（`'3,6'`），存 localStorage `rr_offdays`；用户可在设置里改。 */
 var WIN_START = 9, WIN_END = 21;      // 活跃窗口 [09:00, 21:00)
 
 /* 6 科目：数组顺序 = 写作顺序（10:00 语文 → 20:00 化学），每天六科各一篇 */
@@ -260,10 +262,50 @@ var ROWS = [
 **六科不再各有专色**（v2.4.0 起；原 `SUBJECTS[].color` 与 `--c-cn/--c-en/--c-pol` 已删除）——颜色只按**活动类型**编码，科目名只出现在文案里（写语文 / 写数学 …）。字体系统回退（PingFang SC / Songti SC / Georgia / Courier New）。详见记忆 `review-reminder-visual-system`。
 
 **不要回退**：① 24h 表盘（数字反直觉）；② 圆形进度环/滴定管（旧版，已废弃）；③ 朱砂红铺面（仅签名位）；④ 用 rAF 驱动提醒逻辑（后台必然静音）；⑤ 午夜锚点（现在是 09:00 锚点 + 21:00 收工）；⑥ 旧 TASKS 数组结构（现在是 `SLOTS` + `SUBJECTS` + `ACT`，无 `todaySubjects()` / `todayWriteEnds()` 派生）；⑦ **重新引入「今日科目点选 / 自动轮转」**（v2.4.0 起六科每天全写，无选择余地）；⑧ 按科目上色（颜色只按活动类型：红写作 / 黄听说 / 绿眼操 / 青错题）；⑨ 把「英语一轮复习书」加回来（v2.4.0 明确删除）；⑩ 把表盘做回平面，或在 `.dial-wrap`/`.dial3d`/`.d3-side` 上挂 `filter`/`opacity` 压暗（会塌掉 3D，用 `--clock-dim`）；⑪ 给 3D 引入 three.js / model-viewer 等外部库（本仓以「零依赖 + 完全离线」为底线）；⑫ **把 09:00–10:00 空档又塞回任务**（v2.9.0 起听说与错题都从 10:00 起跑，09 点那格真的是空的，现在条就该显示空档语义；v2.8.2 的「空档由听说段领读」已随节奏前移一并撤掉）；⑬ **把英语听说改回「每 4 小时一段」或直接塞进 `SLOTS`**（它是 10:00–20:00 的每小时**并行层** `LSNS`；塞进 `SLOTS` 会破坏「每桶只做一件事」，也会连带改掉表盘活动环的锚点色）；
+⑭ **把休息日、活跃窗口之类「可配置项」的文案写死在 HTML / 注释里**（v3.0.1 踩过：休息日改成可配置后，副标题 chip、`.restbar`、`.nowbar` 三处仍是写死的「周三六休 / 周三周六不工作」，用户改成周日休后界面继续撒谎）。一律走 `offDaysChip()` / `offDaysSentence()` 单一来源；
+⑮ **给同一份状态开两份真源**（v3.0.1 踩过：休息日曾经是 `state.offDays` + `OFF_DAYS`，靠 4 处手写同步维持）。状态只留一份，读的地方直接读它；
+⑯ **让回归套件依赖真实星期 / 真实时钟**（v3.0.1 踩过：休息日默认周三/周六，套件跑在周三会因 `isOffDay()` 整日短路而假红一片）。套件必须在 `<head>` 里抢先写 localStorage 把环境钉死；
+⑰ **靠手写第二份版本号**（页脚手写 `v3.0.0` + JS `APP.ver` = 升版本必漏一处）。版本号只从 `APP.ver` 渲染；
+⑱ **把「宽度够不够」交给固定 px 去赌**（v3.0.1 踩过：紧凑网格断点定 380px，390/412/430 全落缝里，溢 +20）。
+   支配约束是「**标签宽度 ≤ 格子宽度**」—— 标签是内容、撑得住 min-content，所以要么让格子由 `1fr` 撑开，
+   要么按标签宽度反推列数；别把 `.sbtn` 写成固定 px 就以为安全；
+⑲ **在应用文字上直接用高饱和活动色**（v3.0.1 实测：写作红 `#c14438` 对卡片底只有 3.54:1，AA 要 4.5）。
+   活动色只用于**边框 / 填充 / 色块**；要在文字上用，必须混羊皮纸（`color-mix(in srgb,var(--box-c) 78%,var(--parch))`）；
+⑳ **用 emoji 当图标**（依赖系统字体，缺字时渲染成实心圆点 —— 本机 headless 实测 📊 变成了一个圆）。工具栏图标走内联 SVG；
 
 ### 验证（确定性，不靠看图）
 
 **现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的触发集成）。临时产物只进系统临时目录，不落仓库。
+
+> ⚠️ **套件必须钉死「今天不是休息日」（v3.0.1 惨痛教训）**：休息日默认周三/周六，且任何断言都建立在
+> 「现在是工作日」之上。套件若跑在周三或周六，`isOffDay()` 会整日短路 —— `checkFire` 不响、现在条说「休息日」、
+> `nx-*` 全是「休息日」，**几十条断言集体假红**（本次实测 verify2 假红 16 条、verify1 假红 4 条，全是假阴性，
+> 一度让人以为改了 v3.0.0 就把触发层改坏了）。
+> 修法：在 `<head>` 里**抢先**写 `localStorage.setItem('rr_offdays', <今天以外的某一天>)` —— 必须在主脚本之前跑，
+> 所以注入点是 `<meta charset="utf-8">` 而不是 `</body>`。两套脚本都这么做，并在开头打印种子与今天。
+> 通用规律：**任何「按真实时钟分叉」的断言，都要先把时钟钉死**，否则套件会随日历翻脸。
+
+### UI / 可访问性的量化审计（v3.0.1 新增，别再靠盯截图）
+
+⚠️ **本机 `chrome --headless --screenshot` 不可用**：页面里有无限 `requestAnimationFrame`，
+与 `--virtual-time-budget` 互相顶住 → 单次截图能挂 15 分钟以上（实测）。`--dump-dom` 反而正常。
+**改用 CDP**：`chrome --headless=new --remote-debugging-port=9222 --user-data-dir=<tmp> about:blank`（后台常驻），
+再用 Node 22 自带的全集 `WebSocket` 驱动（**零依赖**，不需要 puppeteer）：
+`Page.navigate` / `Runtime.evaluate` / `Page.captureScreenshot`。`Emulation.setDeviceMetricsOverride` 换宽度。
+
+必查四项（都能量化，不要凭感觉）：
+
+1. **横向溢出**：遍历 `.stage/.card/.ledger/.lrow/.lgrid/.lgrid.compact/.ctrl/.credit/.tabs/.dbody`，
+   断言 `scrollWidth - clientWidth <= 1`。**要在 320→1280 扫一遍**，断点缝里的机型最容易漏。
+2. **对比度**：卡片是半透明渐变 + `backdrop-filter` 叠在照片上，**按设计稿推算是不准的**。
+   做法：CDP 截一小块纯背景区域（用 `.card` 的左右内边距条带）→ 把 base64 塞回页面 →
+   `new Image()` + canvas `getImageData` 读真实 8 位像素 → 求均值做底色 → 再对每个元素的 `computed color` 算 WCAG 比值。
+   ⚠️ **`color-mix()` 的 `getComputedStyle` 结果序列化形式不定**（可能是 `oklab(...)`、`color(srgb 0.68 0.09 0.05)` 0–1 浮点，
+   也可能 `rgb(0.43,0.66,0.72)`）—— 用正则抠数字会算出 1.20 这种假值。**唯一可靠归一化：填 1×1 像素再 `getImageData`。**
+3. **触控目标**：所有 `button` 的 `getBoundingClientRect()` 宽高都 ≥ 24px（WCAG 2.5.8）。
+4. **内容裁切**：标签元素宽度 ≤ 所在格子宽度；字号 ≥ 8.5px（低于这个在手机上是读不清）。
+
+> 本机实测底色 `rgb(32,24,14)`（最亮处）—— 改任何中性色/活动色的文字用法后，重跑一次这个脚本即可回归。
 
 - `chrome --headless --dump-dom --virtual-time-budget=2000 http://127.0.0.1:PORT/public/index.html` → grep `#nums` 里 text 内容应为 `1 2 3 4 5 6 7 8 9 10 11 12`。
 - **桶制必查**：`SLOTS.length === 9`（写作 6 + 眼操 3）、`LSNS.length === 11`、`SLOTS_BY_HOUR` 覆盖 hourOff **0–12**（0 = 空档 `IDLE_SLOT`；2/6/10 由听说项补齐）；**写作 6 段落在 10/12/14/16/18/20，眼操 3 段落在 13/17/21，听说 11 段落在 10/11/…/20**；账本四行格子数分别为 6 / 11 / 3 / 22；活动环仍是 12 段、颜色逐段与 v2.7 相同。
@@ -289,6 +331,33 @@ var ROWS = [
 - 删除项必查（v2.4.0）：全仓 grep `英语一轮` / `ENG_COLOR` / `todaySubjects` / `rotationSubjects` / `todayWriteEnds` / `rr_pick` / `#picks` / `pchip` 应**零命中**（`rr_pick` 仅允许出现在本文件的「遗留键」说明里）。
 - **3D 必查（v2.5.0）**：`.d3-side` 子元素数 = **48**；`--r` 由 JS 写入且 ≈ `.dial-wrap` 宽度的一半；`.dial-wrap` / `.dial3d` / `.d3-side` 的 CSS 里**不得出现 `filter:` 或 `opacity:`**（grep 校验，否则 3D 会塌）；`layoutDial3d()` 在 `resize` 时有重算；`--rx` 有 ±72 夹紧。
 - 页脚 / 按钮文案改完 grep 一遍 `Test Run|TODO|FIXME|预览提醒|后台测试|每周必刷` 确认无残留旧话术。
+
+### v3.0 面板层必查（设置 / 历史 / 关于 / 数据留存）
+
+- **休息日文案三处同源**：`offDaysChip()` 在 `[3,6]` / `[0]` / `[0,3,6]` / `[]` 下分别是
+  `周三六休` / `周日休` / `周三六日休` / `每天都不休`（周日排末位，别写成「周日三六休」）；
+  `.sub .chip.rest`、`#restbar`、`#nowName` 三处都必须跟着 `state.offDays` 变。
+- **休息日单真源**：改 `state.offDays` 后 `isOffDay(new Date())` 必须立刻跟随（没有 `OFF_DAYS` 这个中间变量了）。
+- **休息日账本仍可点**：`body.is-rest` 下 `.ledger` 的 `pointer-events !== 'none'` 且 `opacity` 是 `.6`
+  （原来是 `pointer-events:none`，休息日完全点不动）。
+- **数据留存可追溯**：每点一次格子（打勾 / 撤销）必须各写一条 `rr_log`；事件动作按顺序是 `done,undo`；
+  每条事件带 `t`（时间戳）、`d`（`YYYY-MM-DD`）、`ty`、`act`、`n`。
+- **两个清空按钮语义不同**：`clearRecords()` 清记录但 `rr_offdays` 必须还在；`factoryReset()` 清掉全部 `rr_*`
+  并把 `state.offDays` 复位 `3,6`、`state.vol` 复位 70。**不要合并回一个「清空数据」**（原来那个名字在撒谎）。
+- **更新日志**：`#paneAbout details.logv` 每版一条、第一条 `open===true`、其余 `open===false`、`.klabel` 有分类标签。
+- **事件流筛选**：`#paneHist .fbtn` 6 个（全部/完成/提醒/知道了/撤销/补记），点击后高亮的唯一且 `data-f` 正确。
+- **墨条**：抽屉打开后 `#tind` 的 `style.width > 0`（`moveTabInk()` 用 `getBoundingClientRect` 差值算位移，
+  纯 `translateX` 的祖先变换不影响差值；首帧走 `.tabs.noanim` 免动画）。
+- **设置面板结构**：`#setWeeks .wd` 7 个、`.on` 数 = `state.offDays.length`、`#setSnooze button` 4 个、
+  有 `#setVol` / `#setKeep` / `#setFactory` / `#setClearRec`，**没有** `#setClear`。
+- **版本号唯一来源**：页脚 `#btnVer` 的文本必须等于 `v + APP.ver`（断言用 `/^v\d+\.\d+\.\d+$/`，
+  别再写死具体版本 —— v3.0.0 → v3.0.1 时写死的那条一直在假红）。
+- **紧凑网格**：>460px `#lg-err` 的 `gridTemplateColumns` 是 12 列；≤460px 是 8 列（格子由 `1fr` 撑开）；
+  两档都断言「标签宽度 ≤ 格子宽度」。改这两档后必须重跑多宽度溢出扫描。
+- **通知权限按钮**：`.setPerm` 的文案随 `Notification.permission` 在 `申请 / 已开启 / 已拒绝` 之间变，
+  非「申请」时必须 `disabled`（原来永远写「申请」却点不动，自相矛盾）。
+- 兼容性：`clampInt()` / `loadOffDays()` 是函数声明（会提升），所以能在 `var state = {...}` 字面量里直接调用
+  —— `state` 必须在任何 `isOffDay()` 调用之前完成初始化。
 
 ---
 
@@ -321,4 +390,14 @@ var ROWS = [
 - [x] v2.9.0 听说 / 错题起跑线后移 1 小时（2026-09-15）：用户「9 点我刚开始学习」→ **英语听说 `LSNS` 改 10:00 起 11 段（hourOff 1…11）**、**错题精炼改 10:00 起 22 格（offMin 60…690）**，09:00–10:00 成为纯空档；页脚 0/21 → 0/20、账本 6/11/3/22、副标题「09:00 空档 · 10:00 开工」、版本 v2.9；`offMin` 语义修正为「距 09:00 锚点的分钟数」（踩过：误写成当日分钟数 600 → 首格算成 19:00）；v2.8.2 的「空档现在条由听说领读」随之废除；headless DOM 31/31 + 触发集成 24/24
 - [x] 小红书文章发布后，链接回填到 README「已发布文章」索引（2026-09-15；用户确认已处理；README 实际只指向 CHANGELOG，无独立链接区）
 - [x] v2.9.1 全量扫描修复（2026-09-15）：① **页脚分子的分母/分子不同源**——`todayStats()` 只遍历 `SLOTS`，分母 20（含听说 11）而分子封顶 9，听说打勾后页脚不动（v2.8.0 引入 `LSNS` 时埋下，两版未察）→ 改 `SLOTS.concat(LSNS)`；② **21:00 收工小时横幅自相矛盾**——该小时 `checkFire` 仍响收工眼操，横幅却说「非提醒时段 · 不响铃」→ 按小时切口径；③ 弹窗未关时新提醒**整体覆盖**旧项（旧提醒被静默吞掉）→ 按 `key` 合并去重；④ 空格键在按钮上**误触发暂停**（抢控件语义）→ 放行 `BUTTON`/`A`；⑤ `.card>*` 入场动画只写到 `nth-child(9)`，账本/按钮/页脚延迟为 0 先于标题出现 → 补到 12；⑥ `#nowLeft` 每秒倒计时挂在 `aria-live` 里导致读屏每秒播报 → 设 `aria-live="off"`；⑦ `renderBand` 首帧在窗口外时提前 return，活动环停在 `.42` 不进入压暗态 → `lastSector` 初值 -1 → -99；⑧ README 双语文档 stale（「12 个复选框」「每个整点恰好一次」「打开 `index.html`」漏了 `public/`）与版本号、`.pagesignore` 漏列 `CHANGELOG.md`/`README_zh.md` 一并修正。回归套件同步加断言（DOM 31 → 34 条、集成 24 → 30 条）。
-- [x] v2.9.2 后台/无手势时整点没声修复（2026-09-15）：根因是浏览器自动播放策略——后台标签页 `AudioContext` 被强制 `suspended`、`resume()` 异步、后台无手势驱动 → 静默，且 `fired` 去重在后台那次就置位、切回前台补响窗口已过期 → 这一声彻底错过。三处修复：① 新增 `firedWhileHidden` 标记 + `replayChimeIfNeeded()`，切回前台（`visibilitychange`/`focus`）重播一遍（不新增/不重弹）；② `unlockAudio()` 在用户手势内顺带 `requestPermission` 申请系统通知（后台 OS 级响铃主力通道）；③ `audioUnlocked` 持久化到 `rr_audio_unlocked`，重开页面不再重复提示；gate 文案「零授权，仅本页」纠偏为「开启提示音，并申请系统通知（后台也能响铃）」。回归套件加 4 条后台补播断言（集成 30 → 34）。
+- [x] v3.0.0 设置 / 历史 / 数据留存（2026-09-16）：右侧抽屉三标签（设置 / 历史 / 关于）+ 顶部工具栏 +
+  节奏速记 chips；事件日志 `rr_log`（完成/撤销/提醒/知道了/补记五类，默认留 90 天）；导出 JSON / CSV + 导入合并；
+  修休息日账本 `pointer-events:none` 点不动、每秒重绘 42 格、暂停时 snooze 照样弹窗；补 `theme-color` / `description`
+  / iOS meta。**VERSION 表 v3.0.0**（当版尚未提交，与 v3.0.1 同一个提交落地）
+- [x] v3.0.1 全量扫描修复（2026-09-16）：修 6 处「界面在撒谎」——① 休息日文案三处硬编码（改设置后不改口）；
+  ② 稍后提醒 toast 写死 15 分钟；③ 音量 0 仍发 0.0004 极轻声；④ 设置面板通知权限状态不刷新；
+  ⑤ 暂停期间 snooze 被静默吞掉；⑥「清空数据」只清 5 个键却自称全部 → 拆成「清空记录」/「恢复出厂」。
+  去重休息日双真源（删 `OFF_DAYS`）；更新日志改折叠 + 分类标签；事件流加 6 类筛选；Tab 加滑动墨条 + 方向键；
+  弹窗补焦点陷阱；页脚版本号改 `APP.ver` 单一来源；设置里显示本地数据占用。
+  **套件从 34+34 扩到 56+49，且不再依赖真实星期**（在 `<head>` 抢先写 `rr_offdays` 钉死环境）。
+- [x] ~~v2.9.2 后台/无手势时整点没声修复~~（2026-09-15）：根因是浏览器自动播放策略——后台标签页 `AudioContext` 被强制 `suspended`、`resume()` 异步、后台无手势驱动 → 静默，且 `fired` 去重在后台那次就置位、切回前台补响窗口已过期 → 这一声彻底错过。三处修复：① 新增 `firedWhileHidden` 标记 + `replayChimeIfNeeded()`，切回前台（`visibilitychange`/`focus`）重播一遍（不新增/不重弹）；② `unlockAudio()` 在用户手势内顺带 `requestPermission` 申请系统通知（后台 OS 级响铃主力通道）；③ `audioUnlocked` 持久化到 `rr_audio_unlocked`，重开页面不再重复提示；gate 文案「零授权，仅本页」纠偏为「开启提示音，并申请系统通知（后台也能响铃）」。回归套件加 4 条后台补播断言（集成 30 → 34）。

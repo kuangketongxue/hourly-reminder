@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # 路径全部相对本脚本：临时产物一律进系统临时目录，绝不落进仓库
@@ -96,15 +97,31 @@ ASSERT = r"""
     q('#band > path').map(function(p){return p.getAttribute('stroke');}).join(','));
   t('eyes 菱形=3', q('#eyes > g').length===3, q('#eyes > g').length);
   t('d3-side=48', q('#d3side > *').length===48, q('#d3side > *').length);
-  /* v2.8.0 收紧：原来只查 body 里出现过 'v2.7'——注释里也有，等于没验 */
+  /* v3.0.1 收紧：版本号改成「必须是 vX.Y.Z 且与 APP.ver 同源」，
+     原来写死 'v2.9.2'，升到 v3.0.0 后这条就一直在假红。 */
   var credit=document.querySelector('.credit');
-  t('页脚版本 v2.9.2', !!credit && credit.textContent.indexOf('v2.9.2')>=0,
-    credit ? credit.textContent.replace(/\s+/g,' ').trim() : 'missing');
+  var verEl=document.getElementById('btnVer');
+  t('页脚版本 = vX.Y.Z', !!verEl && /^v\d+\.\d+\.\d+$/.test(verEl.textContent.trim()),
+    verEl ? verEl.textContent : 'missing');
+  t('关于面板版本 = 页脚版本',
+    !!verEl && document.getElementById('paneAbout').textContent.indexOf(verEl.textContent.trim())>=0,
+    verEl ? verEl.textContent : 'missing');
   var sub=document.querySelector('.sub');
-  t('副标题含「听说每小时」', !!sub && sub.textContent.indexOf('听说每小时')>=0,
+  t('副标题含「听说 每小时」', !!sub && sub.textContent.indexOf('听说 每小时')>=0,
     sub ? sub.textContent : 'missing');
-  t('副标题含错题每30min', document.querySelector('.sub').textContent.indexOf('错题每30min')>=0,
-    document.querySelector('.sub').textContent);
+  t('副标题含「错题 每 30min」', !!sub && sub.textContent.indexOf('错题 每 30min')>=0,
+    sub ? sub.textContent : 'missing');
+  /* v3.0.1：休息日文案不许再硬编码 */
+  var rc=document.querySelector('.sub .chip.rest');
+  t('副标题休息日 chip 有值', !!rc && /(周[日一二三四五六]+休|每天都不休)/.test(rc.textContent),
+    rc ? rc.textContent : 'missing');
+  t('休息日横幅非硬编码', document.getElementById('restbar').textContent.indexOf('周三/周六')<0,
+    document.getElementById('restbar').textContent);
+  /* v3.0.1：休息日账本原来 pointer-events:none 完全点不动 */
+  t('休息日账本仍可点',
+    (function(){ document.body.classList.add('is-rest');
+      var pe=getComputedStyle(document.querySelector('.ledger')).pointerEvents;
+      document.body.classList.remove('is-rest'); return pe!=='none'; })(), '');
   var lgs=q('.legend .lg').map(function(e){ return e.textContent; });
   t('图例含 写作/听说/眼操',
     lgs.filter(function(x){ return /科目写作|英语听说|眼保健操/.test(x); }).length===3,
@@ -144,13 +161,59 @@ ASSERT = r"""
   t('关错题 → 文案', document.getElementById('btnErr').textContent==='🔕 错题已关',
     document.getElementById('btnErr').textContent);
   document.getElementById('btnErr').click();
-  var d=document.createElement('div'); d.id='TESTOUT';
+  /* ═══ v3.0.1 · 设置 / 更新日志 / 数据追溯 ═══ */
+  document.getElementById('btnSet').click();
+  t('抽屉可打开', document.getElementById('drawer').classList.contains('show'),
+    document.getElementById('drawer').className);
+  t('墨条已定位（宽度 > 0）', parseFloat(document.getElementById('tind').style.width)>0,
+    document.getElementById('tind').style.width);
+  t('设置面板 7 个星期按钮', q('#setWeeks .wd').length===7, q('#setWeeks .wd').length);
+  t('设置面板休息日高亮 = 种子那天', q('#setWeeks .wd.on').length===1, q('#setWeeks .wd.on').length);
+  t('设置面板有音量滑杆', !!document.getElementById('setVol'), String(!!document.getElementById('setVol')));
+  t('设置面板有稍后提醒分段控件', q('#setSnooze button').length===4, q('#setSnooze button').length);
+  t('设置面板有保留时长下拉', !!document.getElementById('setKeep'), String(!!document.getElementById('setKeep')));
+  t('「恢复出厂」按钮存在', !!document.getElementById('setFactory'), String(!!document.getElementById('setFactory')));
+  t('旧「清空数据」已拆成「清空记录」', !document.getElementById('setClear') &&
+    !!document.getElementById('setClearRec'), String(!!document.getElementById('setClearRec')));
+  /* v3.0.1：数据留存可追溯 —— 上面每一次打勾 / 撤销 / 补记都必须落进事件日志 */
+  var si=document.getElementById('storeInfo').textContent;
+  t('事件日志已积累（打勾/撤销/补记都记）', /日志 [1-9]\d* 条/.test(si), si);
+  t('页脚显示保留策略与本地占用', /保留 \d+ 天 · [\d.]+ ?(B|KB)/.test(si), si);
+  /* 事件流筛选 */
+  document.getElementById('tabHist').click();
+  var fbtns=q('#paneHist .fbtn');
+  t('事件流有 6 个筛选', fbtns.length===6, fbtns.map(function(b){return b.textContent;}).join('|'));
+  fbtns[1].click();
+  var on=q('#paneHist .fbtn.on');
+  t('点「完成」筛选后高亮且唯一', on.length===1 && on[0].getAttribute('data-f')==='done',
+    on.length ? on[0].getAttribute('data-f') : 'none');
+  t('切换筛选后事件流仍在', q('#paneHist .stream').length===1, q('#paneHist .stream').length);
+  /* 更新日志：折叠 + 分类 */
+  document.getElementById('tabAbout').click();
+  var det=q('#paneAbout details.logv');
+  t('更新日志是折叠条目（>=10 版）', det.length>=10, det.length);
+  t('最新版默认展开', !!det[0] && det[0].open===true, det[0] ? String(det[0].open) : 'none');
+  t('其余版本默认折叠', det.slice(1).every(function(d){ return !d.open; }),
+    det.slice(1).filter(function(d){ return d.open; }).length+' 个未折叠');
+  t('日志有分类标签', q('#paneAbout .klabel').length>0, q('#paneAbout .klabel').length);
+    var d=document.createElement('div'); d.id='TESTOUT';
   d.textContent='\n@@'+L.join('\n@@')+'\n';
   document.body.appendChild(d);
 })();
 </script>
 """
-probe = src.replace("</body>", ASSERT + "</body>")
+# ── 确定性（v3.0.1）─────────────────────────────────────────────
+# 休息日从 v3.0.0 起是「可在设置里改」的（默认周三/周六）。套件若跑在周三或周六，
+# isOffDay() 会整日短路 —— checkFire 不响、现在条说「休息日」，几十条断言集体假红。
+# 修法：在 <head> 里抢先写 localStorage，把休息日设成今天以外的某一天。
+_JS_TODAY = (time.localtime().tm_wday + 1) % 7      # Python Mon=0 → JS getDay() Sun=0
+_OFFSEED = (_JS_TODAY + 4) % 7                      # +4 保证 ≠ 今天
+_WK = "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"
+_SEED = ('<script>try{localStorage.setItem("rr_offdays","%d");}catch(e){}</script>' % _OFFSEED)
+probe = src.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + _SEED, 1)
+assert _SEED in probe, "休息日种子注入失败（<meta charset> 锚点没了？）"
+probe = probe.replace("</body>", ASSERT + "</body>")
+print("[0] \u4f11\u606f\u65e5\u79cd\u5b50 = \u5468%s（\u4eca\u5929 \u5468%s）" % (_WK[_OFFSEED], _WK[_JS_TODAY]))
 io.open(VDIR + "/verify.html", "w", encoding="utf-8", newline="").write(probe)
 
 def run_chrome(url, dump=True, log=False, budget=4000):

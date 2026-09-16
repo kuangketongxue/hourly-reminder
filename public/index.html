@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="description" content="黄铜座钟式复习节奏提醒：写作 / 听说 / 眼操 / 错题全流程打点，本地留存可追溯。">
+<meta name="theme-color" content="#100c08">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="复习提醒">
 <title>复习提醒 · 深夜自习室</title>
 <!-- 字体：系统字体回退（Google Fonts 在中国被墙）-->
 <style>
@@ -14,7 +19,9 @@
   --brass:#c9a227; --brass-lt:#e8c95f; --brass-dk:#7d621b;
   --parch:#f4ecd9; --parch-2:#e3d5b8; --parch-line:#c9ba9c;
   --cinnabar:#b03a2b;
-  --muted:#8f8271; --muted-2:#6f6455;
+  /* v3.0.1：原来 --muted-2 #6f6455 对卡片底只有 3.11:1，小字（.hint 10px / .empty 11px /
+     .logv .ld 9.5px）不达 WCAG AA。现 --muted 5.68:1、--muted-2 4.64:1，层级关系不变。 */
+  --muted:#9c8f7c; --muted-2:#8b8070;
   /* 四类活动色（真身在 JS ACT，这里只是同值镜像）：红写作 / 黄听说 / 绿眼操 / 青错题（v2.7.0） */
   --c-write:#c14438;  /* 红 · 科目写作 */
   --c-lsn:#d9a520;    /* 黄 · 英语听说 */
@@ -50,7 +57,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
 .stage{position:relative;z-index:1;height:100%;
   display:flex;flex-direction:column;align-items:center;justify-content:safe center;
   padding:clamp(10px,2vh,22px) 14px;overflow:auto}
-.card{width:min(96vw,472px);
+.card{width:100%;max-width:472px;   /* v3.0.1：原来是 min(96vw,472px)，没算 .stage 的 14px 内边距，窄屏横向溢出 */
   padding:clamp(15px,2.4vh,24px) clamp(15px,3.2vw,26px) clamp(13px,2vh,20px);
   border-radius:20px;border:1px solid rgba(201,162,39,.24);
   background:linear-gradient(180deg,rgba(32,26,19,.70) 0%,rgba(18,14,10,.80) 100%);
@@ -137,7 +144,8 @@ body.is-off .readout .t{opacity:.72}
 .restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--c-rest);
   opacity:.85;text-align:center}
 body.is-rest .restbar{display:block}
-body.is-rest .ledger{opacity:.35;pointer-events:none}
+/* v3.0.0：休息日也允许手动打勾 / 补记（原来 pointer-events:none 让人完全点不动） */
+body.is-rest .ledger{opacity:.6}
 /* v2.5.0：休息日的降饱和度已移到 .dial3d 的 --clock-dim（在 .dial-wrap 上加 filter 会塌掉 3D） */
 
 /* ============ 现在做什么（v2.4.0） ============ */
@@ -210,7 +218,9 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .sbox.prog .sbtn{border-color:var(--box-c);
   background:color-mix(in srgb,var(--box-c) 16%,rgba(244,236,217,.04));
   animation:sboxPulse 2.4s ease-in-out infinite}
-.sbox.prog .sic{color:var(--box-c)}
+/* v3.0.1：原来直接用纯活动色。实测写作红 #c14438 对卡片底只有 3.54:1（AA 小字要 4.5）——
+   混 22% 羊皮纸后约 4.9:1。其余三色本来够，混色后更稳。 */
+.sbox.prog .sic{color:color-mix(in srgb,var(--box-c) 78%,var(--parch))}
 @keyframes sboxPulse{
   0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--box-c) 35%,transparent)}
   50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--box-c) 6%,transparent)}}
@@ -222,18 +232,24 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   box-shadow:0 2px 10px color-mix(in srgb,var(--box-c) 30%,transparent)}
 .sbox.done .sic{color:#1a130c;opacity:0}
 .sbox.done .smk{opacity:1;transform:scale(1)}
-.sbox.done .slabel{color:color-mix(in srgb,var(--box-c) 45%,var(--muted))}
+.sbox.done .slabel{color:color-mix(in srgb,var(--box-c) 30%,var(--muted))}   /* v3.0.1：45% 时实测 4.37:1，差一口气 */
 .lcount{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);
   font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .lcount b{color:var(--parch);font-weight:600;font-size:12px}
 /* 错题精炼：22 格密排 + 「补记」按钮（无数量上限） */
+/* v3.0.1 · 22 格紧凑网格的宽度自适应
+   每格的最小宽度 = max(sbtn 宽度, 时间标签宽度)；只要「格子 < 这个数」就会顶破卡片。
+   实测旧设计：390px 溢 +20、360px 溢 +8、431px（12 列）溢 +6。
+   现在只分两档，两档都用 8.5px 标签（7.5px 读不清）：
+     >460px  → 12 列 × 2 行，固定 26px 格（需内容宽 ≥ 356px）
+     ≤460px  → 8 列 × 3 行，格子由 1fr 撑开（手机上反而更大、更好点，标签 25.5px 只要 ≥ 232px 就塞得下） */
 .lgrid.compact{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:9px;justify-items:center}
 .lgrid.compact .sbox{gap:2px}
 .lgrid.compact .sbtn{width:26px;height:26px;border-radius:7px}
 .lgrid.compact .sic{font-size:10px}
 .lgrid.compact .smk{font-size:13px}
-.lgrid.compact .slabel{font-size:7.5px;letter-spacing:0}
-.lcount .addbtn{margin-left:9px;padding:3px 9px;border-radius:7px;cursor:pointer;
+.lgrid.compact .slabel{font-size:8.5px;letter-spacing:0;white-space:nowrap}   /* v3.0.1：7.5px 读不清 */
+.lcount .addbtn{margin-left:9px;padding:5px 10px;border-radius:7px;cursor:pointer;
   background:color-mix(in srgb,var(--row-ic) 16%,transparent);
   border:1px solid color-mix(in srgb,var(--row-ic) 44%,transparent);
   color:color-mix(in srgb,var(--row-ic) 80%,#fff);
@@ -314,6 +330,191 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   font-size:11px;margin-left:10px;transition:background .15s}
 .toast .undo-btn:hover{background:rgba(201,162,39,.30)}
 
+
+/* ══════════ v3.0.0 · 顶部工具栏 / 抽屉 / 数据面板 ══════════
+   设计语言参考：腾讯 TDesign（分组设置行 + 分段控件 + 紧凑密度）、
+   字节 Semi/Arco（右侧 Drawer + Mask + Tab + 数据统计卡）、
+   cc-switch（单一控制面板 + 用量仪表盘 + 版本区）。 */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tools{display:flex;gap:6px}
+.ibtn{width:32px;height:32px;border-radius:9px;cursor:pointer;display:grid;place-items:center;
+  font-size:13px;line-height:1;padding:0;
+  background:rgba(244,236,217,.06);border:1px solid rgba(244,236,217,.12);color:#ddd2ba;
+  transition:background .16s,border-color .16s,transform .1s,color .16s}
+.ibtn:hover{background:rgba(201,162,39,.18);border-color:rgba(201,162,39,.45);color:var(--brass-lt)}
+.ibtn:active{transform:scale(.92)}
+.ibtn svg{width:15px;height:15px;display:block}
+.ibtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+.sub{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:6px 0 2px}
+.chip{font-size:9.5px;letter-spacing:.6px;padding:3px 8px;border-radius:999px;
+  background:rgba(244,236,217,.06);border:1px solid rgba(244,236,217,.10);color:#bfb49c}
+.chip.rest{color:var(--c-rest);border-color:rgba(196,138,62,.32);background:rgba(196,138,62,.10)}
+
+.credit{display:flex;flex-direction:column;gap:3px}
+.frow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center}
+.vchip{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.6px;
+  padding:6px 10px;border-radius:999px;cursor:pointer;   /* v3.0.1：原来只有 16px 高，点不准 */
+  background:rgba(201,162,39,.16);border:1px solid rgba(201,162,39,.40);color:var(--brass-lt)}
+.vchip:hover{background:rgba(201,162,39,.30)}
+.vchip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+/* Drawer：右侧滑入 + 遮罩 */
+.mask{position:fixed;inset:0;z-index:130;background:rgba(6,5,3,.62);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;transition:opacity .28s ease}
+.mask.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:140;width:min(94vw,392px);
+  display:flex;flex-direction:column;visibility:hidden;
+  background:linear-gradient(180deg,#221b14 0%,#15100b 100%);
+  border-left:1px solid rgba(201,162,39,.26);
+  box-shadow:-30px 0 70px -24px rgba(0,0,0,.9);
+  transform:translateX(102%);transition:transform .34s cubic-bezier(.22,.8,.28,1),visibility .34s}
+.drawer.show{transform:none;visibility:visible}
+.dhead{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;
+  border-bottom:1px solid rgba(244,236,217,.09)}
+.dhead .dt{font-family:var(--display);font-size:15px;font-weight:800;letter-spacing:2px;
+  color:var(--parch);flex:1}
+.dclose{width:28px;height:28px;border-radius:8px;cursor:pointer;display:grid;place-items:center;
+  background:rgba(244,236,217,.06);border:1px solid rgba(244,236,217,.12);
+  color:#ddd2ba;font-size:13px;padding:0}
+.dclose:hover{background:rgba(201,162,39,.18);color:var(--brass-lt)}
+.dclose:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.tabs{position:relative;display:flex;gap:4px;padding:9px 12px 11px;border-bottom:1px solid rgba(244,236,217,.07)}
+.tab{flex:1;padding:7px 4px;border-radius:9px;cursor:pointer;font-family:var(--cjk);
+  font-size:11.5px;font-weight:700;letter-spacing:.8px;
+  background:transparent;border:1px solid transparent;color:var(--muted)}
+.tab:hover{color:var(--parch)}
+.tab.on{background:rgba(201,162,39,.16);border-color:rgba(201,162,39,.38);color:var(--brass-lt)}
+.tab:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+/* v3.0.1：Semi/Arco 式 2px 墨条——用 transform 位移，不做逐帧布局 */
+.tind{position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--brass);border-radius:2px;transform:translateX(0);transition:transform .22s cubic-bezier(.2,.8,.2,1),width .22s cubic-bezier(.2,.8,.2,1)}
+.tabs.noanim .tind{transition:none}
+.dbody{flex:1;overflow-y:auto;padding:12px 14px 22px;-webkit-overflow-scrolling:touch}
+
+.sec{margin-bottom:16px}
+.sec>h3{font-family:var(--cjk);font-size:10px;font-weight:800;letter-spacing:2.6px;
+  color:var(--brass);opacity:.9;margin:0 0 7px}
+.grp{border-radius:12px;overflow:hidden;border:1px solid rgba(244,236,217,.09);
+  background:rgba(244,236,217,.035)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-bottom:1px solid rgba(244,236,217,.06)}
+.row:last-child{border-bottom:none}
+.row .rl{flex:1;min-width:0}
+.row .rn{font-size:12.5px;font-weight:700;color:var(--parch);letter-spacing:.4px}
+.row .rd{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.4px;line-height:1.5}
+.row .rc{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.hint{font-size:10px;color:var(--muted-2);letter-spacing:.4px;line-height:1.6;margin-top:6px}
+
+/* Switch */
+.sw{position:relative;width:42px;height:24px;flex:0 0 42px;border-radius:999px;cursor:pointer;padding:0;
+  background:#3a3226;border:1px solid rgba(244,236,217,.14);transition:background .2s,border-color .2s}
+.sw::after{content:"";position:absolute;top:4px;left:3px;width:16px;height:16px;border-radius:50%;
+  background:#a99a80;transition:transform .2s,background .2s}
+.sw.on{background:linear-gradient(180deg,#c9a227,#8a6d1f);border-color:rgba(201,162,39,.6)}
+.sw.on::after{transform:translateX(20px);background:#241a06}
+.sw:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+/* Segmented */
+.seg{display:inline-flex;padding:2px;border-radius:9px;background:rgba(244,236,217,.06);
+  border:1px solid rgba(244,236,217,.09)}
+.seg button{padding:6px 10px;border-radius:7px;cursor:pointer;border:none;background:transparent;
+  font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.4px}
+.seg button.on{background:rgba(201,162,39,.22);color:var(--brass-lt);font-weight:700}
+.seg button:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100px;height:4px;border-radius:999px;
+  background:rgba(244,236,217,.18);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+  background:linear-gradient(180deg,#e8c95f,#c9a227);border:1px solid rgba(0,0,0,.3);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.3);
+  background:linear-gradient(180deg,#e8c95f,#c9a227);cursor:pointer}
+input[type=range]:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+select.sel{font-family:var(--cjk);font-size:11px;padding:5px 8px;border-radius:8px;cursor:pointer;
+  background:rgba(244,236,217,.07);border:1px solid rgba(244,236,217,.14);color:var(--parch)}
+select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+
+.weeks{display:flex;gap:5px;flex-wrap:wrap}
+.row .rl .weeks{margin-top:7px}
+.wd{width:36px;height:32px;border-radius:9px;cursor:pointer;padding:0;
+  font-family:var(--cjk);font-size:11px;font-weight:700;
+  background:rgba(244,236,217,.05);border:1px solid rgba(244,236,217,.12);color:var(--muted)}
+.wd.on{background:rgba(196,138,62,.22);border-color:rgba(196,138,62,.55);color:#f0d9a8}
+.wd:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+
+.dbtns{display:flex;gap:6px;flex-wrap:wrap}
+.dbtn{padding:6px 11px;border-radius:8px;cursor:pointer;font-family:var(--cjk);font-size:11px;
+  font-weight:700;background:rgba(244,236,217,.07);border:1px solid rgba(244,236,217,.13);
+  color:#ddd2ba;letter-spacing:.5px}
+.dbtn:hover{background:rgba(244,236,217,.13)}
+.dbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.dbtn[disabled]{opacity:.45;cursor:default;pointer-events:none}
+.dbtn.danger{color:#e08b7c;border-color:rgba(176,58,43,.45);background:rgba(176,58,43,.14)}
+.dbtn.danger:hover{background:rgba(176,58,43,.26)}
+
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.kpi{padding:10px 12px;border-radius:12px;background:rgba(244,236,217,.045);
+  border:1px solid rgba(244,236,217,.09)}
+.kpi .kv{font-family:var(--mono);font-size:19px;font-weight:700;color:var(--parch);
+  letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.kpi .kk{font-size:10px;color:var(--muted);letter-spacing:.8px;margin-top:2px}
+
+.bars{display:flex;align-items:flex-end;gap:4px;height:66px;padding:8px 10px;border-radius:12px;
+  background:rgba(244,236,217,.045);border:1px solid rgba(244,236,217,.09)}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  gap:3px;height:100%}
+.bar .bx{width:100%;max-width:16px;border-radius:3px 3px 1px 1px;min-height:2px;
+  background:linear-gradient(180deg,#c9a227,#8a6d1f)}
+.bar.zero .bx{background:rgba(244,236,217,.10)}
+.bar .bd{font-family:var(--mono);font-size:8px;color:var(--muted-2);height:10px;line-height:10px}
+.bar.today .bd{color:var(--brass)}
+
+.stream{margin-top:12px;border-radius:12px;border:1px solid rgba(244,236,217,.09);
+  background:rgba(244,236,217,.035);overflow:hidden}
+.sday{padding:7px 12px;font-family:var(--mono);font-size:9.5px;letter-spacing:1.6px;
+  color:var(--brass);background:rgba(201,162,39,.09);border-bottom:1px solid rgba(244,236,217,.07)}
+.sev{display:flex;align-items:center;gap:8px;padding:7px 12px;
+  border-bottom:1px solid rgba(244,236,217,.05)}
+.sev:last-child{border-bottom:none}
+.sev .st{font-family:var(--mono);font-size:10px;color:var(--muted);flex:0 0 40px;
+  font-variant-numeric:tabular-nums}
+.sev .sd{width:6px;height:6px;border-radius:50%;flex:0 0 6px}
+.sev .sn{flex:1;min-width:0;font-size:11.5px;color:var(--parch);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.sev .sa{font-size:9.5px;color:var(--muted);letter-spacing:.6px;flex:0 0 auto}
+.empty{padding:22px 12px;text-align:center;font-size:11px;color:var(--muted-2);letter-spacing:.6px}
+
+.logv{padding:10px 0;border-bottom:1px solid rgba(244,236,217,.07)}
+.logv:last-child{border-bottom:none}
+.logv .lh{display:flex;align-items:baseline;gap:8px}
+.logv .lv{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--brass-lt);letter-spacing:.6px}
+.logv .ld{font-family:var(--mono);font-size:9.5px;color:var(--muted-2)}
+.logv .lb{margin:4px 0 0 0;padding-left:17px;list-style:disc;font-size:11px;color:#c9bda4;
+  line-height:1.7;letter-spacing:.3px}
+/* v3.0.1 · 更新日志折叠 + 分类标签 + 事件流筛选 */
+details.logv>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:8px}
+details.logv>summary::-webkit-details-marker{display:none}
+details.logv>summary::after{content:"▸";margin-left:auto;color:var(--muted-2);font-size:10px;
+  transition:transform .18s}
+details.logv[open]>summary::after{transform:rotate(90deg)}
+details.logv[open]{background:rgba(201,162,39,.045)}
+.klabel{display:inline-block;font-size:8.5px;font-weight:800;letter-spacing:.8px;
+  padding:1px 6px;border-radius:999px;border:1px solid currentColor;vertical-align:1px}
+.logv .lb li{padding:2px 0}
+.logv .lb li+li{margin-top:1px}
+.flt{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px}
+.fbtn{font-size:10px;padding:5px 10px;border-radius:999px;cursor:pointer;font-family:var(--cjk);
+  background:rgba(244,236,217,.06);border:1px solid rgba(244,236,217,.11);color:var(--muted);
+  letter-spacing:.4px;font-variant-numeric:tabular-nums}
+.fbtn:hover{color:var(--parch)}
+.fbtn.on{background:rgba(201,162,39,.18);border-color:rgba(201,162,39,.42);color:var(--brass-lt)}
+.fbtn:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+.kvrow{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;color:var(--muted);
+  letter-spacing:.4px;padding:2px 0}
+.kvrow b{color:var(--parch-2);font-weight:700;font-variant-numeric:tabular-nums}
+
+@media (max-width:420px){ .drawer{width:100vw} }
+
 @media (prefers-reduced-motion:reduce){
   .card>*{animation:none;opacity:1}
   .halo::after{animation:none}
@@ -321,15 +522,29 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 }
 @media (max-height:720px){
   .dial-wrap{width:min(56vh,300px)}
-  /* 节奏速记（09:00-21:00 / 写作每2h / 眼操 13·17·21 / 周三六休）是工具核心信息，
-     不能因屏幕矮就消失——改成字号缩小一行收尾，绝不消失 */
+  /* 节奏速记 chips 是工具核心信息，不能因屏幕矮就消失——缩小字号，绝不隐藏 */
   .sub{font-size:10px;letter-spacing:1.2px;line-height:1.45}
+}
+/* v3.0.1 · 22 格紧凑网格的宽度自适应（分三档，任何宽度都不溢出卡片）
+   ── 每格最小宽度 = max(sbtn 宽度, 时间标签宽度)，栅格 11/12 列时只要格子小于这个数就会
+   顶破卡片。实测：390px 原设计溢 +20、360px 溢 +8、431px（12 列）溢 +6。
+   12 列需要卡片内容宽 ≥ 356px → 断点取 460（含内边距余量）；≤380 再收一档；≤350 改 8 列 × 3 行。 */
+@media (max-width:460px){
+  .lgrid.compact{grid-template-columns:repeat(8,1fr);gap:5px 4px;justify-items:stretch}
+  .lgrid.compact .sbox{width:100%;gap:3px}
+  .lgrid.compact .sbtn{width:100%;max-width:34px;height:auto;aspect-ratio:1/1;margin:0 auto;border-radius:8px}
+  .lgrid.compact .sic{font-size:13px}
+  .lgrid.compact .smk{font-size:17px}
 }
 @media (max-width:380px){
   .lrow{padding:8px 10px}
   .lhead .ico{width:25px;height:25px;flex-basis:25px}
   .sbtn{width:36px;height:36px}
   .btn{padding:7px 11px;font-size:11.5px}
+}
+/* ≤340：8 列也吃紧（每格 < 26px）→ 收到 6 列，保证格子不被标签顶破 */
+@media (max-width:340px){
+  .lgrid.compact{grid-template-columns:repeat(6,1fr)}
 }
 </style>
 </head>
@@ -346,9 +561,24 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   <div class="card" role="main" aria-label="复习提醒">
 
     <header>
-      <div class="eyebrow">深夜自习室 · 墙钟</div>
+      <div class="topbar">
+        <div class="eyebrow">深夜自习室 · 墙钟</div>
+        <nav class="tools" aria-label="工具">
+          <!-- v3.0.1：三个图标从 emoji 换成内联 SVG —— emoji 依赖系统字体，缺字时会渲染成
+               实心圆 / 豆腐块（截图实测 📊 变成了一个圆点）。SVG 用 currentColor 跟随主题，且零依赖。 -->
+          <button class="ibtn" id="btnHist" type="button" title="历史追溯" aria-label="历史追溯">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.4" y="9" width="2.6" height="4.6" rx=".8"/><rect x="6.7" y="5.4" width="2.6" height="8.2" rx=".8"/><rect x="11" y="2" width="2.6" height="11.6" rx=".8"/></svg>
+          </button>
+          <button class="ibtn" id="btnSet" type="button" title="设置" aria-label="设置">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.6 4.8h10.8M2.6 11.2h10.8"/><circle cx="6.2" cy="4.8" r="1.9" fill="currentColor" stroke="none"/><circle cx="10.4" cy="11.2" r="1.9" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <button class="ibtn" id="btnAbout" type="button" title="关于 / 更新日志" aria-label="关于与更新日志">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.3v4.1" stroke-linecap="round"/><path d="M8 4.7v.1" stroke-linecap="round"/></svg>
+          </button>
+        </nav>
+      </div>
       <h1>复习提醒</h1>
-      <p class="sub">09:00 空档 · 10:00 开工 · 听说每小时 · 写作每2h · 眼操 13/17/21 · 错题每30min · 周三六休</p>
+      <p class="sub" id="sub" aria-label="节奏速记"></p>
     </header>
 
     <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
@@ -421,7 +651,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <span class="d" id="clockDay">--</span>
     </div>
     <div class="offbar" id="offbar" role="status" aria-live="polite">🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃</div>
-    <div class="restbar" id="restbar" role="status" aria-live="polite">📅 今日休息日 · 周三/周六不工作</div>
+    <div class="restbar" id="restbar" role="status" aria-live="polite">📅 今日休息日</div>
 
     <div class="nowbar" id="nowbar" role="status" aria-live="polite">
       <i class="nd" id="nowDot"></i>
@@ -429,7 +659,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
-    <div class="legend" aria-hidden="true">
+    <div class="legend" role="img" aria-label="活动色图例：红 科目写作 / 黄 英语听说 / 绿 眼保健操 / 青 错题精炼 / 灰 空档">
       <span class="lg"><i style="background:#c14438"></i>科目写作</span>
       <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
       <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
@@ -451,14 +681,38 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
     </div>
 
     <footer class="credit">
-      <span id="stat">今日 0/20 · 0 进行中</span><span class="dot">·</span>
-      <span class="k">空格</span> 暂停<span class="dot">·</span>
-      <span class="k">Esc</span> 关闭<span class="dot">·</span>
-      <span class="k">v2.9.2</span>
+      <div class="frow"><span id="stat">今日 0/20 · 0 进行中</span></div>
+      <div class="frow">
+        <button class="vchip" id="btnVer" type="button" title="关于 / 更新日志">v—</button>
+        <span class="dot">·</span><span id="storeInfo">日志 0 条</span>
+        <span class="dot">·</span><span class="k">空格</span> 暂停
+        <span class="dot">·</span><span class="k">Esc</span> 关闭
+      </div>
     </footer>
 
   </div>
 </main>
+
+
+<div class="mask" id="mask" aria-hidden="true"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+  <div class="dhead">
+    <span class="dt" id="drawerTitle">设置</span>
+    <button class="dclose" id="drawerClose" type="button" aria-label="关闭面板">✕</button>
+  </div>
+  <div class="tabs" id="tabsBox" role="tablist" aria-label="面板切换">
+    <button class="tab on" id="tabSet" type="button" role="tab" aria-selected="true" aria-controls="paneSet" tabindex="0">设置</button>
+    <button class="tab" id="tabHist" type="button" role="tab" aria-selected="false" aria-controls="paneHist" tabindex="-1">历史</button>
+    <button class="tab" id="tabAbout" type="button" role="tab" aria-selected="false" aria-controls="paneAbout" tabindex="-1">关于</button>
+    <i class="tind" id="tind" aria-hidden="true"></i>
+  </div>
+  <div class="dbody" id="dbody">
+    <section class="pane" id="paneSet" role="tabpanel" aria-labelledby="tabSet"></section>
+    <section class="pane" id="paneHist" role="tabpanel" aria-labelledby="tabHist" hidden></section>
+    <section class="pane" id="paneAbout" role="tabpanel" aria-labelledby="tabAbout" hidden></section>
+  </div>
+</aside>
+<input type="file" id="fileImp" accept="application/json,.json" hidden>
 
 <div class="alert" id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle">
   <div class="abox">
@@ -485,8 +739,8 @@ var WIN_START = 9, WIN_END = 21;       // 活跃窗口 [09:00, 21:00)
 var GRACE     = 600000;               // 睡醒/重载后 10 分钟补响窗口
 var CHIME_EVERY = 25000;              // 弹窗未关时的重响间隔（25s）
 var CHIME_MAX   = 2;                  // 最多响几次（含首次共 2 次）
-var SNOOZE_MS   = 15 * 60 * 1000;     // 稍后提醒 = 15 分钟后重弹
-var OFF_DAYS  = [3, 6];               // 周三、周六休息不工作
+var SNOOZE_MS   = 15 * 60 * 1000;     // 稍后提醒默认值；v3.0.0 起实际取 snoozeMs()（设置里可改）
+/* 休息日默认值在 loadOffDays() 里（'3,6' = 周三、周六），存 localStorage rr_offdays */
 function pad(n){ return n<10?'0'+n:''+n; }
 
 /* 6 科目：数组顺序 = 写作顺序（10:00 语文 → 20:00 化学），六科每天各写一篇 */
@@ -604,11 +858,20 @@ var LS = {
   get:function(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } },
   set:function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 };
+/* ⚠️ v3.0.1：休息日**只能有一份真源**（就是这里的 state.offDays）。
+   曾经它是双份（state.offDays + 模块级 OFF_DAYS），靠 4 处手写同步维持 ——
+   漏一处就会「设置面板显示周日休、实际仍按周三休」，是典型的隐性撒谎。
+   现在 isOffDay() 直接读 state.offDays，OFF_DAYS 已删除。
+   loadOffDays() / clampInt() 都是函数声明，会提升，所以能在这里直接调用。 */
 var state = {
   paused: LS.get('rr_paused','0')==='1',
   sound:  LS.get('rr_sound','1')==='1',
   audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
-  errOn: LS.get('rr_err_on','1')==='1'   /* 错题精炼提醒独立开关（22 次/天，可单独关） */
+  errOn:  LS.get('rr_err_on','1')==='1',  /* 错题精炼提醒独立开关（22 次/天，可单独关） */
+  offDays:   loadOffDays(),
+  vol:       clampInt(LS.get('rr_vol','70'),0,100,70),
+  snoozeMin: clampInt(LS.get('rr_snooze','15'),1,120,15),
+  keepDays:  clampInt(LS.get('rr_keep','90'),0,3650,90)
 };
 var fired={}, done={}, prog={};
 /* v2.7.0：「补记」次数——按日期存，只留最近 3 天（与 fired/done/prog 同滚动窗口） */
@@ -670,7 +933,7 @@ function currentHourOff(now){
   if(isOffDay(now)) return -1;
   return hourBucket(now);
 }
-function isOffDay(now){ return OFF_DAYS.indexOf(now.getDay())>=0; }
+function isOffDay(now){ return state.offDays.indexOf(now.getDay())>=0; }
 /* ══════════ 状态机：pend → prog → done ══════════ */
 function slotKey(slot){ return slot.id+'@'+slotStartTs(slot); }
 function getSlotState(slot){
@@ -681,8 +944,8 @@ function getSlotState(slot){
 }
 function toggleDone(slot){
   var k=slotKey(slot);
-  if(done[k]){ delete done[k]; }
-  else { done[k]=true; prog[k]=true; }
+  if(done[k]){ delete done[k]; logEvent('undo', slot); }
+  else { done[k]=true; prog[k]=true; logEvent('done', slot); }
   saveDone(); saveProg();
 }
 function todayStats(){
@@ -886,13 +1149,15 @@ ROWS.forEach(function(row){
       updateStat();
     });
     gridEl.appendChild(box);
-    row.slotEls.push({el:box, slot:slot});
+    row.slotEls.push({el:box, slot:slot, btn:btn, lastSt:null});
   });
   row.nxEl=document.getElementById('nx-'+row.id);
+  row.lcEl=document.getElementById('lc-'+row.id);   /* v3.0.0：缓存引用，别每秒 getElementById */
   if(row.manual){
     row.exEl=document.getElementById('ex-'+row.id);
     document.getElementById('ad-'+row.id).addEventListener('click', function(){
-      errAddExtra(); updateLedger(new Date()); updateStat();
+      errAddExtra(); logEvent('extra', null, '错题精炼 · 补记一次');
+      updateLedger(new Date()); updateStat(); flash('已补记一次错题精炼');
     });
   }
 });
@@ -903,29 +1168,31 @@ function fmtNext(now, row){
   var sameDay=nx.getDate()===now.getDate() && nx.getMonth()===now.getMonth() && nx.getFullYear()===now.getFullYear();
   return sameDay ? {text:hhmm(nx), tom:false} : {text:'明日 '+hhmm(nx), tom:true};
 }
+/* v3.0.0：改增量重绘。原实现每秒对 42 个格子做 querySelector + 3 次 classList.toggle +
+   1 次 getAttribute，1Hz 下纯属浪费；状态没变就一个 DOM 写入都不做。 */
 function updateLedger(now){
   ROWS.forEach(function(row){
     if(row.nxEl){
       var f=fmtNext(now, row);
-      row.nxEl.textContent=f.text;
+      if(row.nxEl.textContent!==f.text) row.nxEl.textContent=f.text;
       row.nxEl.classList.toggle('tom', f.tom);
     }
-    var c=0;
-    row.slotEls.forEach(function(se){
-      var st=getSlotState(se.slot);
+    var c=0, i, se, st;
+    for(i=0;i<row.slotEls.length;i++){
+      se=row.slotEls[i];
+      st=getSlotState(se.slot);
+      if(st==='done') c++;
+      if(se.lastSt===st) continue;
+      se.lastSt=st;
       se.el.classList.toggle('pend', st==='pend');
       se.el.classList.toggle('prog', st==='prog');
       se.el.classList.toggle('done', st==='done');
       /* v2.6.0：屏幕阅读器同步三态——done=true，其余=false（prog 进行中用视觉脉冲表达） */
-      var btn=se.el.querySelector('.sbtn');
-      if(btn){
-        var ac=st==='done'?'true':'false';
-        if(btn.getAttribute('aria-checked')!==ac) btn.setAttribute('aria-checked', ac);
-      }
-      if(st==='done') c++;
-    });
-    document.getElementById('lc-'+row.id).textContent=c;
-    if(row.exEl){ var ex=todayErrExtra(); row.exEl.textContent=ex?(' · 补记 '+ex+' 次'):''; }
+      if(se.btn) se.btn.setAttribute('aria-checked', st==='done'?'true':'false');
+    }
+    if(row.lcEl && row.lcEl.textContent!==String(c)) row.lcEl.textContent=String(c);
+    if(row.exEl){ var ex=todayErrExtra(), tx=ex?(' · 补记 '+ex+' 次'):'';
+      if(row.exEl.textContent!==tx) row.exEl.textContent=tx; }
   });
 }
 /* ══════════ 声音（WebAudio 三音叮当） ══════════ */
@@ -938,12 +1205,12 @@ function ensureAudio(){
   }catch(e){ return null; }
 }
 function playChime(){
-  if(!state.sound) return;
+  if(!state.sound || state.vol<=0) return;   /* v3.0.1：音量 0 不再发 0.0004 的极轻声 */
   var ac=ensureAudio(); if(!ac) return;
   var notes=[659.25,987.77,1318.51], t0=ac.currentTime;  /* E6 → B6 → E7 */
   notes.forEach(function(f,ix){
     var st=t0+ix*0.16;
-    [{m:1,type:'triangle',peak:0.15},{m:2,type:'sine',peak:0.045}].forEach(function(v){
+    [{m:1,type:'triangle',peak:0.15*_vol()},{m:2,type:'sine',peak:0.045*_vol()}].forEach(function(v){
       var o=ac.createOscillator(), g=ac.createGain();
       o.type=v.type; o.frequency.value=f*v.m;
       g.gain.setValueAtTime(0.0001,st);
@@ -982,9 +1249,9 @@ btnPerm.addEventListener('click', function(){
   unlockAudio();
   if(!('Notification' in window)){ flash('当前环境不支持系统通知，将用页面弹窗 + 提示音'); return; }
   try{
-    var r=Notification.requestPermission(function(){ syncPermBtn(); });
-    if(r && r.then) r.then(function(){ syncPermBtn(); }, function(){ syncPermBtn(); });
-  }catch(e){ syncPermBtn(); }
+    var r=Notification.requestPermission(function(){ syncPermAll(); });
+    if(r && r.then) r.then(syncPermAll, syncPermAll);
+  }catch(e){ syncPermAll(); }
 });
 
 /* ══════════ 提醒弹窗 ══════════ */
@@ -1051,7 +1318,7 @@ function dismissAlert(){
 }
 /* 知道了：确认收到 → 标记进行中 → 停铃关弹窗 */
 document.getElementById('alertOk').addEventListener('click', function(){
-  currentItems.forEach(function(it){ prog[it.key]=true; });
+  currentItems.forEach(function(it){ prog[it.key]=true; logEvent('prog', it.slot); });
   saveProg();
   dismissAlert();
   updateLedger(new Date());
@@ -1064,12 +1331,14 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
   clearTimeout(snoozeTimer);
   snoozeTimer=setTimeout(function(){
     snoozeTimer=null;
+    /* v3.0.0：全局暂停优先于「稍后提醒」——原实现无视暂停直接弹，暂停后仍会被打断 */
+    if(state.paused){ flash('已暂停提醒 · 这条「稍后提醒」不再重弹'); return; }
     if(!alertOpen){ fireAlert(currentItems); }
-  }, SNOOZE_MS);
+  }, snoozeMs());
   dismissAlert();
-  flashUndo('15 分钟后重新提醒', '改为知道了', function(){
+  flashUndo(state.snoozeMin+' 分钟后重新提醒', '改为知道了', function(){
     clearTimeout(snoozeTimer); snoozeTimer=null;
-    currentItems.forEach(function(it){ prog[it.key]=true; });
+    currentItems.forEach(function(it){ prog[it.key]=true; logEvent('prog', it.slot); });
     saveProg();
     updateLedger(new Date());
     updateStat();
@@ -1077,6 +1346,15 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
   });
 });
 alertEl.addEventListener('click', function(e){ if(e.target===alertEl) dismissAlert(); });
+/* v3.0.1：弹窗也要焦点陷阱——抽屉有，弹窗原来没有，Tab 会跑到背后的账本上 */
+alertEl.addEventListener('keydown', function(e){
+  if(e.key!=='Tab') return;
+  var f=alertEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  if(!f.length) return;
+  var first=f[0], last=f[f.length-1];
+  if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+});
 function startTitleFlash(txt){
   stopTitleFlash();
   var on=false;
@@ -1134,9 +1412,9 @@ function unlockAudio(){
      只有 OS 级通知能在整点出声。必须在用户手势（pointerdown/keydown/click）内调用。 */
   if('Notification' in window && Notification.permission==='default'){
     try{
-      var _pr=Notification.requestPermission(function(){ syncPermBtn(); });
-      if(_pr && _pr.then) _pr.then(syncPermBtn, syncPermBtn);
-    }catch(e){ syncPermBtn(); }
+      var _pr=Notification.requestPermission(function(){ syncPermAll(); });
+      if(_pr && _pr.then) _pr.then(syncPermAll, syncPermAll);
+    }catch(e){ syncPermAll(); }
   }
 }
 gateEl.addEventListener('click', unlockAudio);
@@ -1185,12 +1463,12 @@ btnSound.addEventListener('click', function(){
   if(state.sound) playChime();
 });
 document.addEventListener('keydown', function(e){
-  if(e.key==='Escape'){ dismissAlert(); return; }
+  if(e.key==='Escape'){ if(drawerOpen){ closeDrawer(); } else { dismissAlert(); } return; }
   var tgt=e.target||{}, tag=(tgt.tagName||'').toUpperCase();
   if(tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT' || tgt.isContentEditable) return;
   /* 空格 = 暂停，但焦点落在按钮/链接上时要把空格交还给控件本身
      （否则「焦点在『提示音』上按空格」会去切暂停，与控件语义打架）。 */
-  if((e.code==='Space' || e.key===' ') && tag!=='BUTTON' && tag!=='A'){
+  if((e.code==='Space' || e.key===' ') && tag!=='BUTTON' && tag!=='A' && !drawerOpen){
     e.preventDefault(); btnPause.click();
   }
 });
@@ -1223,7 +1501,11 @@ function checkFire(now){
       if(t>=qb && t-qb<=GRACE && !fired[qk]){ fired[qk]=true; items.push({slot:q, key:qk}); }
     }
   }
-  if(items.length){ saveFired(); fireAlert(items); }
+  if(items.length){
+    saveFired();
+    items.forEach(function(it){ logEvent('fire', it.slot); });
+    fireAlert(items);
+  }
 }
 
 /* ══════════ 渲染 ══════════ */
@@ -1284,7 +1566,7 @@ function renderNow(now){
   var name, col, tm='', left='';
   var off=currentHourOff(now);
   if(isOffDay(now)){
-    name='今日休息日 · 周三/周六不工作'; col=REST_COLOR;
+    name='今日休息日 · '+offDaysSentence(); col=REST_COLOR;
   } else if(off<0){
     name='非提醒时段 · 表盘照走，不响铃'; col=REST_COLOR;
   } else {
@@ -1324,6 +1606,7 @@ function renderText(now){
   document.body.classList.toggle('is-rest', isOffDay(now));
   var offTxt=(!isOffDay(now) && now.getHours()===WIN_END) ? OFFBAR_WRAP : OFFBAR_OFF;
   if(elOffbar.textContent!==offTxt) elOffbar.textContent=offTxt;
+  renderRestBar();
 }
 /* v2.7.0：错题精炼今日完成数 = 网格打勾 + 补记次数（无上限） */
 function errStats(){
@@ -1350,7 +1633,7 @@ function tick(){
   var now=new Date();
   checkFire(now);
   var dk=dayKey(now);
-  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-1; }  /* 跨午夜：强制重绘活动环高亮 */
+  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; }  /* 跨午夜：强制重绘活动环高亮 */
   renderBand(now);
   updateLedger(now);
   updateStat();
@@ -1364,8 +1647,667 @@ function frame(){
   rafId=requestAnimationFrame(frame);
 }
 
+
+/* ══════════ v3.0.0 · 应用元信息 + 更新日志 ══════════ */
+/* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
+   ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
+   结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
+var APP={ name:'复习提醒', ver:'3.0.1', build:'2026-09-16' };
+var CL_KIND={
+  add:{l:'新增',c:'#d9a520'},
+  imp:{l:'改进',c:'#5f9e5a'},
+  fix:{l:'修复',c:'#c97a6d'},
+  doc:{l:'文档',c:'#4b93a8'}
+};
+var CHANGELOG=[
+ {v:'3.0.1',d:'2026-09-16',b:[
+  {k:'fix',t:'休息日文案硬编码「周三六休」：设置里改了休息日，副标题 / 休息日横幅 / 现在条三处仍在显示旧值（文案撒谎）→ 全部改为按设置实时生成'},
+  {k:'fix',t:'「稍后提醒」的 toast 写死「15 分钟后重新提醒」：时长改成 5/10/30 后提示与实际不符'},
+  {k:'fix',t:'音量拖到 0 仍会响一声（WebAudio 衰减下限 0.0004）→ 0 现在是真的静音'},
+  {k:'fix',t:'设置面板里「系统通知」的状态不跟着权限变化刷新，必须关掉抽屉重开才对'},
+  {k:'fix',t:'暂停期间点「稍后提醒」被静默吞掉，人以为 15 分钟后还会响 → 现在明确告诉你这条不再重弹'},
+  {k:'fix',t:'「清空数据」名不副实：原来只清 5 个键、设置全部留着 → 拆成「清空记录」与「恢复出厂」两个诚实的按钮'},
+  {k:'add',t:'「恢复出厂」：清掉全部 rr_* 键并把设置复原为默认（休息日回周三/周六、音量 70、保留 90 天）'},
+  {k:'imp',t:'更新日志改折叠式（最新版默认展开）+「新增 / 改进 / 修复 / 文档」分类标签，长列表不再一路铺到底'},
+  {k:'imp',t:'事件流加类型筛选（全部 / 完成 / 提醒 / 知道了 / 撤销 / 补记），每个筛选带条数，追溯时不用人眼扒 150 条'},
+  {k:'imp',t:'抽屉标签页加 2px 滑动墨条 + ←/→ 方向键切换（roving tabindex）；提醒弹窗补焦点陷阱，Tab 不再跑到弹窗外'},
+  {k:'imp',t:'页脚版本号改由 APP.ver 单一来源写入，不再手写第二份'},
+  {k:'imp',t:'设置里显示本地数据占用（KB）与保留策略，导出前心里有数'},
+  {k:'doc',t:'回归套件不再依赖真实星期：以前跑在周三/周六会因「今天休息」假红一片（本次实测 16 条假失败）'}]},
+ {v:'3.0.0',d:'2026-09-16',b:[
+  {k:'add',t:'「设置」面板：暂停 / 提示音 / 音量 / 稍后时长 / 错题提醒 / 休息日 / 数据保留期，全部持久化'},
+  {k:'add',t:'「历史」追溯：连续天数 · 今日完成 · 留存内累计 · 近 14 天柱状图 · 逐条事件流'},
+  {k:'add',t:'数据留存可追溯：完成 / 撤销 / 提醒 / 知道了 / 补记 全部写进本地事件日志，默认保留 90 天'},
+  {k:'add',t:'导出 JSON 全量备份 · 导出 CSV 事件日志 · 导入备份（合并模式）'},
+  {k:'imp',t:'UI 重构：顶部工具栏 + 节奏速记 chips + 右侧抽屉标签页，取法 TDesign 分组设置行与 Semi/Arco Drawer'},
+  {k:'fix',t:'休息日账本完全点不动（pointer-events:none）'},
+  {k:'fix',t:'每秒重绘 42 个格子（改成状态变了才写 DOM）'},
+  {k:'fix',t:'暂停时「稍后提醒」照样弹窗打断'},
+  {k:'fix',t:'窄屏 22 格错题网格溢出卡片；图例对读屏不可见；缺 theme-color / description'}]},
+ {v:'2.9.2',d:'2026-09-15',b:[
+  {k:'fix',t:'后台标签页整点没声：切回前台补播铃声'}]},
+ {v:'2.9.1',d:'2026-09-15',b:[
+  {k:'fix',t:'页脚分子不同源（听说打勾后纹丝不动）'},
+  {k:'fix',t:'21:00 收工小时横幅自相矛盾'},
+  {k:'fix',t:'弹窗未关时新提醒覆盖旧项、空格键抢控件语义'}]},
+ {v:'2.9.0',d:'2026-09-15',b:[
+  {k:'imp',t:'听说 / 错题起跑线后移到 10:00，09:00–10:00 成为纯空档'}]},
+ {v:'2.8.2',d:'2026-09-14',b:[
+  {k:'imp',t:'空档整点现在条由听说段领读（v2.9.0 已废除）'}]},
+ {v:'2.8.1',d:'2026-09-14',b:[
+  {k:'imp',t:'错题精炼改 30 分钟一格（22 格）'}]},
+ {v:'2.8.0',d:'2026-09-14',b:[
+  {k:'add',t:'英语听说改每小时一段（平行层 LSNS，11 段）'}]},
+ {v:'2.7.1',d:'2026-09-14',b:[
+  {k:'fix',t:'公开产物收进 public/，CI 改 pages deploy public，私有规范不再泄漏到 CDN'}]},
+ {v:'2.7.0',d:'2026-09-14',b:[
+  {k:'add',t:'错题精炼层（每 30 分钟一格）+ 「＋ 补记一次」+ 独立开关'}]}
+];
+
+/* ══════════ v3.0.0 · 设置持久化 ══════════ */
+function clampInt(v,lo,hi,d){ v=parseInt(v,10); if(isNaN(v)) return d; return Math.max(lo,Math.min(hi,v)); }
+function loadOffDays(){
+  var a=[], s=String(LS.get('rr_offdays','3,6'));
+  s.split(',').forEach(function(x){
+    x=parseInt(x,10); if(!isNaN(x)&&x>=0&&x<=6&&a.indexOf(x)<0) a.push(x);
+  });
+  return a;
+}
+function snoozeMs(){ return state.snoozeMin*60000; }
+function _vol(){ var v=(state&&typeof state.vol==='number')?state.vol/100:0.7; return Math.max(0.0004,v); }
+
+/* ══════════ v3.0.1 · 休息日文案唯一来源 ══════════
+   ⚠️ 休息日从 v3.0.0 起可在设置里改，所以「哪几天休」这类文案
+   **一个字都不许写死**——副标题 chip、休息日横幅、现在条三处原来都是硬编码，
+   用户改成周日休之后界面还在撒谎。三处统一走下面这几个函数。 */
+var WK_CN=['日','一','二','三','四','五','六'];
+/* 排序：周一…周六在前、周日垫后 → [0,3,6] 读作「周三六日休」而不是「周日三六休」 */
+function offDaysSorted(){
+  return state.offDays.slice().sort(function(a,b){ return ((a+6)%7)-((b+6)%7); });
+}
+function offDaysList(){ return offDaysSorted().map(function(x){ return '周'+WK_CN[x]; }); }
+/* chip 用紧凑写法：周[三][六]休 —— 与原版「周三六休」一致，不写成一串「周三周六」 */
+function offDaysChip(){
+  var a=offDaysSorted();
+  if(!a.length) return '每天都不休';
+  return '周'+a.map(function(x){ return WK_CN[x]; }).join('')+'休';
+}
+function offDaysSentence(){ var a=offDaysList(); return a.length?(a.join(' / ')+' 不工作'):'每天都不休'; }
+
+var elSub=document.getElementById('sub');
+function renderSub(){
+  if(!elSub) return;
+  var h='<span class="chip">09:00 空档</span><span class="chip">10:00 开工</span>'+
+    '<span class="chip">写作 每 2h</span><span class="chip">听说 每小时</span>'+
+    '<span class="chip">眼操 13/17/21</span><span class="chip">错题 每 30min</span>'+
+    '<span class="chip rest">'+offDaysChip()+'</span>';
+  if(elSub.innerHTML!==h) elSub.innerHTML=h;
+}
+var elRestBar=document.getElementById('restbar');
+function renderRestBar(){
+  if(!elRestBar) return;
+  var t='📅 今日休息日 · '+offDaysSentence();
+  if(elRestBar.textContent!==t) elRestBar.textContent=t;
+}
+
+/* ══════════ v3.0.0 · 事件日志（数据留存可追溯） ══════════ */
+var LOG=[];
+try{ var _rl=LS.get('rr_log',''); if(_rl){ LOG=JSON.parse(_rl)||[]; } }catch(e){ LOG=[]; }
+if(!LOG || Object.prototype.toString.call(LOG)!=='[object Array]') LOG=[];
+var LOG_CAP=12000;                       /* 约 90 天量（≈130 条/天）；超了丢最旧的 20% */
+var ACT_LABEL={ fire:'提醒', prog:'知道了', done:'完成', undo:'撤销', extra:'补记' };
+var TYPE_COLOR={ write:ACT.write.color, lsn:ACT.lsn.color, eye:ACT.eye.color,
+                 err:ACT.err.color, idle:ACT.idle.color, sys:REST_COLOR };
+function logEvent(act, slot, nameOverride){
+  var now=new Date();
+  LOG.push({ t:now.getTime(), d:dayKey(now), id:(slot&&slot.id)||'', ty:(slot&&slot.type)||'sys',
+             act:act, n:(slot&&(slot.a1||slot.name))||nameOverride||'' });
+  if(LOG.length>LOG_CAP) LOG=LOG.slice(LOG.length-Math.floor(LOG_CAP*0.8));
+  saveLog();
+}
+function saveLog(){
+  if(state.keepDays>0){
+    var cut=Date.now()-state.keepDays*86400000;
+    LOG=LOG.filter(function(e){ return e&&e.t>=cut; });
+  }
+  try{ LS.set('rr_log', JSON.stringify(LOG)); }
+  catch(e){
+    try{ LOG=LOG.slice(Math.floor(LOG.length/2)); LS.set('rr_log', JSON.stringify(LOG)); }
+    catch(e2){}
+  }
+  renderStoreInfo();
+}
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+  .replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* v3.0.1：本地数据占用（localStorage 按 UTF-16 计，1 字符 ≈ 2 字节） */
+function storeBytes(){
+  var n=0;
+  try{
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(k && k.indexOf('rr_')===0) n+=k.length+String(localStorage.getItem(k)||'').length;
+    }
+  }catch(e){}
+  return n*2;
+}
+function fmtBytes(b){ return b<1024 ? (b+' B') : ((b/1024).toFixed(1)+' KB'); }
+function renderStoreInfo(){
+  var el=document.getElementById('storeInfo');
+  var keep=state.keepDays>0?(state.keepDays+' 天'):'永久';
+  var sz=fmtBytes(storeBytes());          /* 只扫一次 localStorage */
+  if(el){ var t1='日志 '+LOG.length+' 条 · 保留 '+keep+' · '+sz;
+    if(el.textContent!==t1) el.textContent=t1; }
+  var sb=document.getElementById('storeBytes');
+  if(sb && sb.textContent!==sz) sb.textContent=sz;
+  var sh=document.getElementById('storeHint');
+  if(sh){ var t2='当前 '+LOG.length+' 条事件（上限 '+LOG_CAP+'）· 最早 '+(LOG.length?LOG[0].d:'—')+
+            ' · 保留 '+keep;
+          if(sh.textContent!==t2) sh.textContent=t2; }
+}
+
+/* ══════════ v3.0.0 · 导出 / 导入 / 清空 ══════════ */
+function dl(name, text, mime){
+  try{
+    var b=new Blob([text],{type:mime+';charset=utf-8'});
+    var u=URL.createObjectURL(b), a=document.createElement('a');
+    a.href=u; a.download=name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(u); if(a.parentNode) a.parentNode.removeChild(a); },0);
+    return true;
+  }catch(e){ return false; }
+}
+function snapshot(){
+  return { app:APP.name, ver:APP.ver, schema:1, exportedAt:new Date().toISOString(),
+    settings:{ paused:state.paused, sound:state.sound, vol:state.vol, snoozeMin:state.snoozeMin,
+               errOn:state.errOn, offDays:state.offDays.slice(), keepDays:state.keepDays },
+    done:Object.keys(done), prog:Object.keys(prog), errExtra:errExtra, log:LOG };
+}
+function exportJSON(){
+  var ok=dl('复习提醒-备份-'+dayKey(new Date())+'.json', JSON.stringify(snapshot(),null,2), 'application/json');
+  flash(ok?'已导出 JSON 全量备份':'导出失败：当前环境不支持下载');
+}
+function exportCSV(){
+  var head='时间,日期,类型,动作,事项\n';
+  var body=LOG.map(function(e){
+    var d=new Date(e.t);
+    return [hhmmss(d), e.d, (ACT[e.ty]&&ACT[e.ty].label)||e.ty, ACT_LABEL[e.act]||e.act,
+            '"'+String(e.n||'').replace(/"/g,'""')+'"'].join(',');
+  }).join('\n');
+  var ok=dl('复习提醒-日志-'+dayKey(new Date())+'.csv', '\ufeff'+head+body, 'text/csv');
+  flash(ok?('已导出 CSV · '+LOG.length+' 条'):'导出失败：当前环境不支持下载');
+}
+function importJSON(text){
+  var d;
+  try{ d=JSON.parse(text); }catch(e){ flash('导入失败：不是合法 JSON'); return; }
+  if(!d || typeof d!=='object'){ flash('导入失败：内容为空'); return; }
+  var n=0, i, k, s=d.settings;
+  if(s && typeof s==='object'){
+    if(typeof s.sound==='boolean'){ state.sound=s.sound; LS.set('rr_sound',s.sound?'1':'0'); }
+    if(typeof s.errOn==='boolean'){ state.errOn=s.errOn; LS.set('rr_err_on',s.errOn?'1':'0'); }
+    if(typeof s.paused==='boolean'){ state.paused=s.paused; LS.set('rr_paused',s.paused?'1':'0'); }
+    if(s.vol!=null){ state.vol=clampInt(s.vol,0,100,state.vol); LS.set('rr_vol',state.vol); }
+    if(s.snoozeMin!=null){ state.snoozeMin=clampInt(s.snoozeMin,1,120,state.snoozeMin); LS.set('rr_snooze',state.snoozeMin); }
+    if(s.keepDays!=null){ state.keepDays=clampInt(s.keepDays,0,3650,state.keepDays); LS.set('rr_keep',state.keepDays); }
+    if(Object.prototype.toString.call(s.offDays)==='[object Array]'){
+      state.offDays=s.offDays.slice();
+      LS.set('rr_offdays', state.offDays.join(','));
+    }
+  }
+  if(Object.prototype.toString.call(d.done)==='[object Array]')
+    for(i=0;i<d.done.length;i++){ k=d.done[i]; if(k&&!done[k]){ done[k]=true; n++; } }
+  if(Object.prototype.toString.call(d.prog)==='[object Array]')
+    for(i=0;i<d.prog.length;i++){ k=d.prog[i]; if(k) prog[k]=true; }
+  if(d.errExtra && typeof d.errExtra==='object'){
+    Object.keys(d.errExtra).forEach(function(x){ errExtra[x]=(errExtra[x]||0)+(+d.errExtra[x]||0); });
+  }
+  if(Object.prototype.toString.call(d.log)==='[object Array]'){
+    var have={}; LOG.forEach(function(e){ have[e.t+'|'+e.id+'|'+e.act]=1; });
+    d.log.forEach(function(e){
+      if(!e||e.t==null) return;
+      var kk=e.t+'|'+e.id+'|'+e.act;
+      if(have[kk]) return;
+      have[kk]=1; LOG.push(e); n++;
+    });
+    LOG.sort(function(a,b){ return (a.t||0)-(b.t||0); });
+    saveLog();
+  }
+  saveDone(); saveProg(); LS.set('rr_errextra', JSON.stringify(errExtra));
+  syncPause(); syncSound(); syncErr(); syncPermAll(); syncGate();
+  repaintAll();
+  flash('导入完成 · 合并 '+n+' 条记录（不覆盖现有数据）');
+}
+/* 刷新所有渲染缓存，清空/导入后必须调用，否则增量重绘认为「没变」而不重画 */
+function refreshCaches(){
+  lastStatKey=''; lastNowKey=''; lastSector=-99;
+  ROWS.forEach(function(r){ r.slotEls.forEach(function(se){ se.lastSt=null; }); });
+}
+function repaintAll(){
+  refreshCaches();
+  buildSettingsPane(); renderStoreInfo(); renderSub(); renderRestBar();
+  updateLedger(new Date()); updateStat();
+  renderText(new Date()); renderBand(new Date()); renderNow(new Date());
+}
+/* v3.0.1：「清空记录」只清记录，设置保留（原来叫「清空全部本地数据」却只清 5 个键，名不副实） */
+function clearRecords(){
+  LOG=[]; done={}; prog={}; fired={}; errExtra={};
+  ['rr_log','rr_done','rr_prog','rr_fired','rr_errextra'].forEach(function(k){ LS.set(k,''); });
+  try{ localStorage.removeItem('rr_errextra'); }catch(e){}
+  repaintAll();
+  flash('已清空记录 · 设置保留');
+}
+/* 「恢复出厂」：清掉全部 rr_* 键 + 设置复原默认 */
+function factoryReset(){
+  var ks=[];
+  try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('rr_')===0) ks.push(k); } }catch(e){}
+  ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
+  LOG=[]; done={}; prog={}; fired={}; errExtra={};
+  state.paused=false; state.sound=true; state.errOn=true; state.audioUnlocked=false;
+  state.vol=70; state.snoozeMin=15; state.keepDays=90; state.offDays=[3,6];
+  syncPause(); syncSound(); syncErr(); syncGate(); syncPermAll(); syncGate();
+  repaintAll();
+  flash('已恢复出厂 · 设置与记录全部清空');
+}
+
+/* ══════════ v3.0.0 · 历史追溯 ══════════ */
+/* v3.0.1：事件流可筛选——150 条一路铺到底，想找「哪天撤销过」只能人眼扒 */
+var HIST_FILTERS=[['all','全部'],['done','完成'],['fire','提醒'],['prog','知道了'],['undo','撤销'],['extra','补记']];
+var histF='all';
+function cntByAct(a){ var n=0; for(var i=0;i<LOG.length;i++){ if(LOG[i].act===a) n++; } return n; }
+function dayCount(k){
+  var n=0, i;
+  for(i=0;i<LOG.length;i++){ var e=LOG[i]; if(e.d===k&&(e.act==='done'||e.act==='extra')) n++; }
+  return n;
+}
+function renderHistory(){
+  var pane=document.getElementById('paneHist'); if(!pane) return;
+  var i, days=[], now=new Date();
+  for(i=13;i>=0;i--){
+    var dt=new Date(now.getTime()-i*86400000), k=dayKey(dt);
+    days.push({ k:k, lb:(dt.getMonth()+1)+'/'+dt.getDate(), isT:i===0, n:dayCount(k) });
+  }
+  var max=1, total=0;
+  for(i=0;i<days.length;i++){ if(days[i].n>max) max=days[i].n; }
+  for(i=0;i<LOG.length;i++){ if(LOG[i].act==='done'||LOG[i].act==='extra') total++; }
+  /* 连续天数：今天没记录就从昨天起算，别一上来就是 0 */
+  var streak=0, st0=days[13].n>0?13:12;
+  for(i=st0;i>=0;i--){ if(days[i].n>0) streak++; else break; }
+  var h='<div class="kpis">'+
+    '<div class="kpi"><div class="kv">'+streak+'</div><div class="kk">连续天数</div></div>'+
+    '<div class="kpi"><div class="kv">'+days[13].n+'</div><div class="kk">今日完成</div></div>'+
+    '<div class="kpi"><div class="kv">'+total+'</div><div class="kk">留存内累计</div></div>'+
+    '<div class="kpi"><div class="kv">'+LOG.length+'</div><div class="kk">事件条数</div></div></div>';
+  h+='<div class="sec"><h3>近 14 天完成量</h3><div class="bars">';
+  /* v3.0.1：14 个日期标签在 ~330px 的容器里会挤成一团（截图实测糊成一坨）→
+     隔天标一个，末位（今天）必标。完整日期仍在 title 里，鼠标悬停可看。 */
+  days.forEach(function(x,di){
+    var px=Math.max(2, Math.round(x.n/max*38));
+    var showLb=(di%2===1)||x.isT;
+    h+='<div class="bar'+(x.n===0?' zero':'')+(x.isT?' today':'')+'" title="'+x.k+' · '+x.n+' 项">'+
+       '<span class="bx" style="height:'+px+'px"></span><span class="bd">'+(showLb?x.lb:'')+'</span></div>';
+  });
+  h+='</div><div class="hint">柱高 = 当日完成（打勾 + 补记）相对峰值；灰色 = 当天没有记录</div></div>';
+  var fname='全部';
+  HIST_FILTERS.forEach(function(f){ if(f[0]===histF) fname=f[1]; });
+  h+='<div class="sec"><h3>事件流 · '+(histF==='all'?'最近 150 条':fname)+'</h3>';
+  h+='<div class="flt" role="group" aria-label="事件类型筛选">';
+  HIST_FILTERS.forEach(function(f){
+    var n=(f[0]==='all')?LOG.length:cntByAct(f[0]);
+    h+='<button class="fbtn'+(histF===f[0]?' on':'')+'" type="button" data-f="'+f[0]+
+       '" aria-pressed="'+(histF===f[0]?'true':'false')+'">'+f[1]+' '+n+'</button>';
+  });
+  h+='</div>';
+  var src=(histF==='all')?LOG:LOG.filter(function(e){ return e.act===histF; });
+  if(!src.length){
+    h+='<div class="stream"><div class="empty">'+(LOG.length?'这个类型还没有记录':'还没有记录 · 打勾 / 补记 / 到点提醒都会写进这里')+'</div></div>';
+  }else{
+    var arr=src.slice(-150).reverse(), cur='';
+    h+='<div class="stream">';
+    arr.forEach(function(e){
+      if(e.d!==cur){ cur=e.d; h+='<div class="sday">'+e.d+'</div>'; }
+      var d=new Date(e.t), col=TYPE_COLOR[e.ty]||REST_COLOR, lb=ACT_LABEL[e.act]||e.act;
+      h+='<div class="sev"><span class="st">'+hhmm(d)+'</span>'+
+         '<span class="sd" style="background:'+col+'"></span>'+
+         '<span class="sn">'+esc(e.n||lb)+'</span><span class="sa">'+lb+'</span></div>';
+    });
+    h+='</div>';
+  }
+  h+='<div class="hint">倒序展示最近 150 条（共 '+(histF==='all'?LOG.length:src.length)+' 条）；导出的 CSV 是全量，不受这个限制</div></div>';
+  h+='<div class="dbtns"><button class="dbtn" id="hExpJson" type="button">导出 JSON</button>'+
+     '<button class="dbtn" id="hExpCsv" type="button">导出 CSV</button></div>';
+  pane.innerHTML=h;
+  var a1=document.getElementById('hExpJson'); if(a1) a1.onclick=exportJSON;
+  var a2=document.getElementById('hExpCsv');  if(a2) a2.onclick=exportCSV;
+  var fl=document.querySelector('#paneHist .flt');
+  if(fl) fl.addEventListener('click', function(e){
+    var b=e.target&&e.target.closest?e.target.closest('.fbtn'):null; if(!b) return;
+    histF=b.getAttribute('data-f')||'all';
+    renderHistory();
+  });
+}
+function renderAbout(){
+  var pane=document.getElementById('paneAbout'); if(!pane) return;
+  var h='<div class="kpis">'+
+    '<div class="kpi"><div class="kv">v'+APP.ver+'</div><div class="kk">当前版本</div></div>'+
+    '<div class="kpi"><div class="kv" style="font-size:13px">'+APP.build+'</div><div class="kk">构建日期</div></div></div>';
+  h+='<div class="sec"><h3>技术栈</h3><div class="grp">'+
+     '<div class="row"><div class="rl"><div class="rn">单文件 HTML</div><div class="rd">零依赖 · 无构建 · 完全离线可用</div></div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">数据存储</div><div class="rd">浏览器 localStorage，只在这台设备上，不上传任何服务器</div></div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">提醒通道</div><div class="rd">WebAudio 提示音 + 标题闪烁 + Favicon 变色 + 系统通知（后台主力）</div></div></div></div></div>';
+  h+='<div class="sec"><h3>快捷键</h3><div class="grp">'+
+     '<div class="row"><div class="rl"><div class="rn">空格</div><div class="rd">暂停 / 恢复提醒（焦点在按钮上时交还控件）</div></div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">Esc</div><div class="rd">关闭弹窗 / 关闭面板</div></div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">拖动表盘</div><div class="rd">360° 旋转，双击复位</div></div></div></div></div>';
+  h+='<div class="sec"><h3>更新日志</h3><div class="grp" style="padding:2px 12px">';
+  CHANGELOG.forEach(function(c,ci){
+    h+='<details class="logv"'+(ci===0?' open':'')+'><summary class="lh">'+
+       '<span class="lv">v'+esc(c.v)+'</span><span class="ld">'+esc(c.d)+'</span>'+
+       '<span class="ld">'+c.b.length+' 条</span></summary><ul class="lb">';
+    c.b.forEach(function(x){
+      var k=CL_KIND[x.k]||{l:'其它',c:'#8a7d66'};
+      h+='<li><span class="klabel" style="color:'+k.c+'">'+k.l+'</span> '+esc(x.t)+'</li>';
+    });
+    h+='</ul></details>';
+  });
+  h+='</div><div class="hint">最新版默认展开，点版本行可折叠 · 完整记录见仓库 CHANGELOG.md</div></div>';
+  pane.innerHTML=h;
+}
+
+/* ══════════ v3.0.0 · 设置面板 ══════════ */
+function srow(name, desc, ctrl){
+  return '<div class="row"><div class="rl"><div class="rn">'+name+'</div><div class="rd">'+desc+
+         '</div></div><div class="rc">'+ctrl+'</div></div>';
+}
+function ssw(id,on){
+  return '<button class="sw'+(on?' on':'')+'" id="'+id+'" type="button" role="switch" aria-checked="'+
+         (on?'true':'false')+'" aria-label="'+id+'"></button>';
+}
+function sseg(id,vals,cur){
+  var s='<span class="seg" id="'+id+'">';
+  vals.forEach(function(v){ s+='<button type="button" data-v="'+v+'" class="'+(v===cur?'on':'')+'">'+v+'</button>'; });
+  return s+'</span>';
+}
+function ssel(id,opts,cur){
+  var s='<select class="sel" id="'+id+'">';
+  opts.forEach(function(o){ s+='<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+o[1]+'</option>'; });
+  return s+'</select>';
+}
+function volText(){ return state.vol<=0 ? '已静音（0%）' : ('当前 '+state.vol+'%'); }
+/* v3.0.1：权限按钮原来永远写「申请」，被拒绝后还写着「申请」但点不动（自相矛盾） */
+function permLabel(){
+  if(!('Notification' in window)) return '不支持';
+  var p=Notification.permission;
+  return p==='granted' ? '已开启' : (p==='denied' ? '已拒绝' : '申请');
+}
+function permCanAsk(){ return permLabel()==='申请'; }
+function syncPermDesc(txt){
+  var el=document.getElementById('permDesc'); if(!el) return;
+  var s;
+  if(txt) s=txt;
+  else if(!('Notification' in window)) s='当前环境不支持系统通知';
+  else if(Notification.permission==='granted') s='已开启 · 后台也能响铃';
+  else if(Notification.permission==='denied') s='已被浏览器拒绝 · 需到站点设置里放行';
+  else s='未开启 · 后台只靠页面提示';
+  el.textContent=s;
+}
+/* v3.0.1：原来只有工具栏按钮刷新，设置面板里的描述要重开抽屉才对 → 统一出口 */
+function syncPermAll(){
+  syncPermBtn(); syncPermDesc();
+  var b=document.getElementById('setPerm');
+  if(b){
+    b.textContent=permLabel();
+    var can=permCanAsk();
+    b.disabled=!can;
+    b.style.opacity=can?'':'.45';
+    b.style.cursor=can?'':'default';
+    b.title=can?'申请系统通知权限':'（' + permLabel() + ' — 需到浏览器站点设置里改）';
+  }
+}
+function buildSettingsPane(){
+  var pane=document.getElementById('paneSet'); if(!pane) return;
+  var h='';
+  h+='<div class="sec"><h3>提醒</h3><div class="grp">'+
+     srow('暂停提醒','表盘继续走，但到点不再响铃', ssw('setPaused', state.paused))+
+     srow('提示音','三音叮当；后台靠系统通知兜底', ssw('setSound', state.sound))+
+     srow('音量','<span id="volDesc">'+volText()+'</span>',
+          '<input type="range" id="setVol" min="0" max="100" step="5" value="'+state.vol+'" aria-label="音量">')+
+     srow('稍后提醒','点「稍后提醒」后隔几分钟重弹', sseg('setSnooze',[5,10,15,30],state.snoozeMin))+
+     srow('错题提醒','每 30 分钟一档的独立开关', ssw('setErrOn', state.errOn))+
+     '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
+     '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
+     '</div></div>';
+  h+='<div class="sec"><h3>日程</h3><div class="grp">'+
+     '<div class="row"><div class="rl"><div class="rn">休息日</div>'+
+     '<div class="rd">选中的日子不响铃，但仍可手动打勾补记</div>'+
+     '<div class="weeks" id="setWeeks"></div></div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
+     '<div class="rd">09:00 – 21:00 · 09:00–10:00 空档 · 21:00 收工眼操</div></div>'+
+     '<div class="rc"><span class="chip">固定</span></div></div>'+
+     '</div><div class="hint">写作 每 2h 一篇 × 6 · 听说 每小时 11 段 · 眼操 13/17/21 · 错题 每 30min 22 格</div></div>';
+  h+='<div class="sec"><h3>数据留存</h3><div class="grp">'+
+     srow('保留时长','超期的事件日志自动清理',
+          ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays))+
+     '<div class="row"><div class="rl"><div class="rn">导出 / 导入</div>'+
+     '<div class="rd">JSON 全量备份 · CSV 事件日志 · 导入是<b>合并</b>模式，不覆盖现有记录</div></div></div>'+
+     '<div class="row"><div class="dbtns">'+
+     '<button class="dbtn" id="setExpJson" type="button">导出 JSON</button>'+
+     '<button class="dbtn" id="setExpCsv" type="button">导出 CSV</button>'+
+     '<button class="dbtn" id="setImp" type="button">导入备份</button>'+
+     '</div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">清空记录</div>'+
+     '<div class="rd">清掉打勾记录与事件日志，设置保留</div></div>'+
+     '<div class="rc"><button class="dbtn" id="setClearRec" type="button">清空记录</button></div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">恢复出厂</div>'+
+     '<div class="rd">连设置一起复原（休息日 / 音量 / 保留期全部回默认）</div></div>'+
+     '<div class="rc"><button class="dbtn danger" id="setFactory" type="button">恢复出厂</button></div></div>'+
+     '</div>'+
+     '<div class="kvrow"><span>本地占用</span><b id="storeBytes">—</b></div>'+
+     '<div class="hint" id="storeHint">—</div></div>';
+  h+='<div class="sec"><h3>关于</h3><div class="grp">'+
+     srow('版本','v'+APP.ver+' · 构建 '+APP.build,
+          '<button class="dbtn" id="setAbout" type="button">更新日志</button>')+
+     '</div><div class="hint">单文件 HTML · 零依赖 · 完全离线。数据只存在这台设备的浏览器里，'+
+     '清缓存会丢，建议定期导出 JSON 备份。</div></div>';
+  pane.innerHTML=h;
+
+  /* 休息日 */
+  var wk=document.getElementById('setWeeks'), WKS=['日','一','二','三','四','五','六'];
+  if(wk){
+    wk.innerHTML=WKS.map(function(w,i){
+      var on=state.offDays.indexOf(i)>=0;
+      return '<button class="wd'+(on?' on':'')+'" type="button" data-d="'+i+'" aria-pressed="'+
+             (on?'true':'false')+'">'+w+'</button>';
+    }).join('');
+    wk.addEventListener('click', function(e){
+      var b=e.target&&e.target.closest?e.target.closest('.wd'):null; if(!b) return;
+      var d=parseInt(b.getAttribute('data-d'),10), ix=state.offDays.indexOf(d);
+      if(ix>=0) state.offDays.splice(ix,1); else state.offDays.push(d);
+      state.offDays.sort();
+      LS.set('rr_offdays', state.offDays.join(','));
+      buildSettingsPane();
+      lastSector=-99; lastNowKey='';
+      renderText(new Date()); renderBand(new Date()); renderNow(new Date());
+      renderSub();
+      updateLedger(new Date()); renderStoreInfo();
+      flash('休息日已更新 · '+(state.offDays.length?state.offDays.map(function(x){return '周'+WKS[x];}).join('/'):'每天都不休'));
+    });
+  }
+  /* 开关 */
+  function bindSw(id, get, set){
+    var el=document.getElementById(id); if(!el) return;
+    el.addEventListener('click', function(){
+      set(!get());
+      var on=get();
+      el.classList.toggle('on', on);
+      el.setAttribute('aria-checked', on?'true':'false');
+    });
+  }
+  bindSw('setPaused', function(){ return state.paused; }, function(v){
+    state.paused=v; LS.set('rr_paused', v?'1':'0'); syncPause();
+    flash(v?'已暂停提醒 · 表盘继续走，不再响铃':'已恢复提醒');
+  });
+  bindSw('setSound', function(){ return state.sound; }, function(v){
+    state.sound=v; LS.set('rr_sound', v?'1':'0'); syncSound();
+    if(v){ unlockAudio(); playChime(); }
+  });
+  bindSw('setErrOn', function(){ return state.errOn; }, function(v){
+    state.errOn=v; LS.set('rr_err_on', v?'1':'0'); syncErr();
+    flash(v?'错题精炼提醒已开启 · 每 30 分钟一档':'错题精炼提醒已关闭 · 复选框仍可打勾');
+  });
+  /* 音量 */
+  var ve=document.getElementById('setVol');
+  if(ve){
+    ve.addEventListener('input', function(){
+      state.vol=clampInt(ve.value,0,100,70); LS.set('rr_vol', state.vol);
+      var vd=document.getElementById('volDesc'); if(vd) vd.textContent=volText();
+    });
+    ve.addEventListener('change', function(){ unlockAudio(); playChime(); });
+  }
+  var bf=document.getElementById('setFactory');
+  if(bf) bf.onclick=function(){
+    flashUndo('恢复出厂会清掉全部设置与记录', '确认恢复', factoryReset);
+  };
+  var bc=document.getElementById('setClearRec');
+  if(bc) bc.onclick=function(){
+    flashUndo('清空全部打勾记录与事件日志？设置会保留', '确认清空', clearRecords);
+  };
+  /* 稍后提醒时长 */
+  var sg=document.getElementById('setSnooze');
+  if(sg) sg.addEventListener('click', function(e){
+    var b=e.target&&e.target.closest?e.target.closest('button[data-v]'):null; if(!b) return;
+    state.snoozeMin=clampInt(b.getAttribute('data-v'),1,120,15);
+    LS.set('rr_snooze', state.snoozeMin);
+    Array.prototype.forEach.call(sg.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===b); });
+    flash('稍后提醒改为 '+state.snoozeMin+' 分钟后');
+  });
+  /* 保留时长 */
+  var kp=document.getElementById('setKeep');
+  if(kp) kp.addEventListener('change', function(){
+    state.keepDays=clampInt(kp.value,0,3650,90); LS.set('rr_keep', state.keepDays);
+    saveLog(); flash('日志保留改为 '+(state.keepDays>0?state.keepDays+' 天':'永久'));
+  });
+  /* 数据按钮 */
+  var b1=document.getElementById('setExpJson'); if(b1) b1.onclick=exportJSON;
+  var b2=document.getElementById('setExpCsv');  if(b2) b2.onclick=exportCSV;
+  var b3=document.getElementById('setImp');
+  if(b3) b3.onclick=function(){ var f=document.getElementById('fileImp'); if(f) f.click(); };
+  var b5=document.getElementById('setAbout');
+  if(b5) b5.onclick=function(){ switchTab('about'); };
+  var bp=document.getElementById('setPerm');
+  if(bp) bp.onclick=function(){
+    unlockAudio();
+    if(!('Notification' in window)){ syncPermDesc('当前环境不支持系统通知'); return; }
+    try{
+      var r=Notification.requestPermission(syncPermAll);
+      if(r&&r.then) r.then(syncPermAll, syncPermAll);
+    }catch(e){ syncPermDesc(); }
+  };
+  syncPermAll(); renderStoreInfo();
+}
+
+/* ══════════ v3.0.0 · 抽屉（设置 / 历史 / 关于） ══════════ */
+var drawerEl=document.getElementById('drawer'), maskEl=document.getElementById('mask'),
+    dbodyEl=document.getElementById('dbody'), dTitleEl=document.getElementById('drawerTitle');
+var drawerOpen=false, drawerTab='set', lastFocusEl=null;
+var TABS={
+  set:  {btn:'tabSet',   pane:'paneSet',   title:'设置',            render:function(){ buildSettingsPane(); }},
+  hist: {btn:'tabHist',  pane:'paneHist',  title:'历史追溯',        render:function(){ renderHistory(); }},
+  about:{btn:'tabAbout', pane:'paneAbout', title:'关于 / 更新日志', render:function(){ renderAbout(); }}
+};
+/* v3.0.1：2px 墨条跟随选中 tab（Semi/Arco 惯例）。用 transform 位移，不触发布局。 */
+var tabsBox=document.getElementById('tabsBox'), tindEl=document.getElementById('tind'), inkReady=false;
+function moveTabInk(){
+  if(!tabsBox||!tindEl) return;
+  var on=tabsBox.querySelector('.tab.on'); if(!on) return;
+  var br=tabsBox.getBoundingClientRect(), r=on.getBoundingClientRect();
+  tindEl.style.width=r.width+'px';
+  tindEl.style.transform='translateX('+(r.left-br.left)+'px)';
+}
+function switchTab(k){
+  if(!TABS[k]) k='set';
+  drawerTab=k;
+  Object.keys(TABS).forEach(function(x){
+    var t=TABS[x], on=(x===k);
+    var b=document.getElementById(t.btn);
+    if(b){ b.classList.toggle('on', on); b.setAttribute('aria-selected', on?'true':'false');
+           b.tabIndex=on?0:-1; }
+    var p=document.getElementById(t.pane); if(p) p.hidden=!on;
+  });
+  if(dTitleEl) dTitleEl.textContent=TABS[k].title;
+  TABS[k].render();
+  if(!inkReady && tabsBox){ tabsBox.classList.add('noanim'); inkReady=true; }
+  moveTabInk();
+  if(tabsBox) setTimeout(function(){ tabsBox.classList.remove('noanim'); }, 60);
+  if(dbodyEl) dbodyEl.scrollTop=0;
+}
+/* role=tablist 的键盘约定：←/→ 切换、Home/End 跳首尾（roving tabindex） */
+var TAB_ORDER=['set','hist','about'];
+if(tabsBox) tabsBox.addEventListener('keydown', function(e){
+  var k=e.key;
+  if(k!=='ArrowLeft'&&k!=='ArrowRight'&&k!=='Home'&&k!=='End') return;
+  e.preventDefault();
+  var n=TAB_ORDER.length, i=TAB_ORDER.indexOf(drawerTab), j;
+  if(k==='Home') j=0; else if(k==='End') j=n-1;
+  else j=(i+(k==='ArrowRight'?1:-1)+n)%n;
+  switchTab(TAB_ORDER[j]);
+  var b=document.getElementById(TABS[TAB_ORDER[j]].btn); if(b) b.focus();
+});
+window.addEventListener('resize', moveTabInk);
+function openDrawer(tab){
+  lastFocusEl=document.activeElement;
+  drawerOpen=true;
+  maskEl.classList.add('show'); maskEl.setAttribute('aria-hidden','false');
+  drawerEl.classList.add('show'); drawerEl.setAttribute('aria-hidden','false');
+  switchTab(tab||'set');
+  setTimeout(function(){ var f=document.getElementById('drawerClose'); if(f) f.focus(); },80);
+}
+function closeDrawer(){
+  if(!drawerOpen) return;
+  drawerOpen=false;
+  maskEl.classList.remove('show'); maskEl.setAttribute('aria-hidden','true');
+  drawerEl.classList.remove('show'); drawerEl.setAttribute('aria-hidden','true');
+  if(lastFocusEl && lastFocusEl.focus){ try{ lastFocusEl.focus(); }catch(e){} }
+  lastFocusEl=null;
+}
+['btnSet','btnHist','btnAbout','btnVer'].forEach(function(id){
+  var el=document.getElementById(id);
+  if(el) el.addEventListener('click', function(){
+    unlockAudio();
+    openDrawer(id==='btnHist'?'hist':(id==='btnSet'?'set':'about'));
+  });
+});
+document.getElementById('drawerClose').addEventListener('click', closeDrawer);
+maskEl.addEventListener('click', closeDrawer);
+[['tabSet','set'],['tabHist','hist'],['tabAbout','about']].forEach(function(pair){
+  var el=document.getElementById(pair[0]);
+  if(el) el.addEventListener('click', function(){ switchTab(pair[1]); });
+});
+/* 焦点陷阱：抽屉打开时 Tab 只在面板内循环 */
+drawerEl.addEventListener('keydown', function(e){
+  if(e.key!=='Tab') return;
+  var f=drawerEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  if(!f.length) return;
+  var first=f[0], last=f[f.length-1];
+  if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+});
+/* 导入备份 */
+var fileImp=document.getElementById('fileImp');
+if(fileImp) fileImp.addEventListener('change', function(){
+  var f=fileImp.files&&fileImp.files[0]; if(!f) return;
+  var rd=new FileReader();
+  rd.onload=function(){ importJSON(String(rd.result||'')); fileImp.value=''; };
+  rd.onerror=function(){ flash('读取文件失败'); fileImp.value=''; };
+  rd.readAsText(f,'utf-8');
+});
+
+
 /* ══════════ 启动 ══════════ */
 syncPermBtn(); syncPause(); syncSound(); syncErr(); syncGate();
+buildSettingsPane(); renderAbout(); renderStoreInfo();
+/* v3.0.1：版本号 / 副标题 / 休息日横幅统一从数据源渲染，HTML 里不再写死第二份 */
+var elVer=document.getElementById('btnVer');
+if(elVer) elVer.textContent='v'+APP.ver;
+renderSub(); renderRestBar();
+(function(){ var t=document.title; document.title=t; })();
 layoutDial3d(); applySpin();
 renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderBand(new Date());
 renderNow(new Date()); updateLedger(new Date()); updateStat();
