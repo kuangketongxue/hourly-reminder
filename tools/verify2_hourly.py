@@ -41,9 +41,9 @@ print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e
                                           "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
 shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
-HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,renderNow:renderNow,state:state,fired:fired,"
+HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,renderNow:renderNow,state:state,fired:fired,"
         "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;}};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;}};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -90,23 +90,28 @@ TEST = r"""
   t('11:00 不出现「听说+听说」自乘', (n11.match(/英语听说/g)||[]).length===1, n11);
 
   // ① 09:00 空档整点：听说/错题都还没开工 → 必须完全静默
-  T.dismissAlert(); T.checkFire(at(0));
-  t('09:00 → 静默（空档，听说/错题均未开工）',
+  T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(0));
+  t('09:00 → 弹窗静默（空档，听说/错题均未开工）',
     !document.getElementById('alert').classList.contains('show'), items().join(' / '));
+  t('09:00 → 但休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
+  T.closeRestOverlay();
 
   // ② 09:30 也不在错题网格上（网格 10:00 起）→ 静默
-  T.dismissAlert(); T.checkFire(at(30));
+  T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(30));
   t('09:30 → 静默（网格 10:00 起）', !document.getElementById('alert').classList.contains('show'),
     items().join(' / '));
 
-  // ③ 10:00 开工：写作第 1 篇（语文）+ 听说第 1 段 + 错题第 1 格 → 合并成一个弹窗（3 项）
-  T.dismissAlert(); T.checkFire(at(60));
-  t('10:00 → 3 项合并', items().length===3, items().join(' / '));
+  // ③ 10:00 开工：写作第 1 篇（语文）+ 听说第 1 段 + 错题第 1 格 + 默写×3 → 合并成一个弹窗（6 项）
+  T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));
+  t('10:00 → 6 项合并', items().length===6, items().join(' / '));
   t('10:00 → 含科目写作 第1篇', cnt('科目写作 第1篇')===1, items().join(' / '));
   t('10:00 → 含英语听说训练 第1段', cnt('英语听说训练 第1段')===1, items().join(' / '));
   t('10:00 → 含错题精炼', cnt('错题精炼')===1, items().join(' / '));
-  t('10:00 → 标题 3 件事都到点了',
-    document.getElementById('alertTitle').textContent.indexOf('3 件事')>=0,
+  t('10:00 → 含默写·语文古诗词古文', cnt('默写 · 语文古诗词古文')===1, items().join(' / '));
+  t('10:00 → 含默写·政治知识点', cnt('默写 · 政治知识点')===1, items().join(' / '));
+  t('10:00 → 含默写·英语作文模板', cnt('默写 · 英语作文模板')===1, items().join(' / '));
+  t('10:00 → 标题 6 件事都到点了',
+    document.getElementById('alertTitle').textContent.indexOf('6 件事')>=0,
     document.getElementById('alertTitle').textContent);
   T.dismissAlert(); T.checkFire(at(60));
   t('10:00 重复调用 → 不重弹', !document.getElementById('alert').classList.contains('show'));
@@ -116,7 +121,7 @@ TEST = r"""
   t('10:30 → 只有 1 项错题', items().length===1 && cnt('错题精炼')===1, items().join(' / '));
 
   // ⑤ 20:00：写作第 6 篇 + 听说第 11 段（末段）+ 错题 → 3 项
-  T.dismissAlert(); T.checkFire(at(660));
+  T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(660));
   t('20:00 → 3 项（写作+听说第11段+错题）',
     items().length===3 && cnt('英语听说训练 第11段')===1, items().join(' / '));
 
@@ -150,10 +155,10 @@ TEST = r"""
   /* ⑩ v2.9.1：弹窗开着时又来新提醒 → 并入旧项（去重），而不是整体覆盖 */
   (function(){
     for(var kk2 in T.fired) delete T.fired[kk2];
-    T.dismissAlert(); T.checkFire(at(60));           // 10:00 → 写作第1篇 + 听说第1段 + 错题第1格
+    T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));   // 10:00 → 写作+听说+错题+默写×3
     var before=items().length;
     T.checkFire(at(90));                             // 弹窗没关，10:30 那档又到
-    t('弹窗开着 → 新提醒并入旧项（3+1=4）', items().length===before+1 && cnt('错题精炼')===2,
+    t('弹窗开着 → 新提醒并入旧项（6+1=7）', items().length===before+1 && cnt('错题精炼')===2,
       'before='+before+' after='+items().length+' | '+items().join(' / '));
     T.dismissAlert();
   })();
@@ -208,7 +213,7 @@ TEST = r"""
     t('后台触发 → firedWhileHidden 置真', flagged===true, String(flagged));
     t('后台触发 → 弹窗仍在（alertOpen）', shownBg===true, String(shownBg));
     t('切回前台 → 补播并清掉标记', flaggedAfter===false, String(flaggedAfter));
-    t('切回前台 → 弹窗不丢、不重弹（项数不变）', shownFg===true && n===3, 'shown='+shownFg+' n='+n);
+    t('切回前台 → 弹窗不丢、不重弹（项数不变）', shownFg===true && n===6, 'shown='+shownFg+' n='+n);
     T.dismissAlert();
   })();
 
@@ -276,6 +281,59 @@ TEST = r"""
     t('恢复出厂清掉全部 rr_*', gone===null, 'probe='+gone);
     t('恢复出厂复位休息日 = 周三/周六', T.state.offDays.join(',')==='3,6', T.state.offDays.join(','));
     t('恢复出厂复位音量 = 70', T.state.vol===70, String(T.state.vol));
+  })();
+
+  /* ⑰ v3.1.0：背诵默写层触发（dayMin 语义 —— 06:30 在 09:00 锚点之前也能响） */
+  (function(){
+    for(var kk4 in T.fired) delete T.fired[kk4];
+    T.dismissAlert(); T.closeRestOverlay();
+    T.checkFire(at(-150));                      // 06:30 早读
+    t('06:30 → 背诵卡片（早读）且只 1 项',
+      items().length===1 && cnt('背诵卡片笔记 · 早读')===1, items().join(' / '));
+    T.dismissAlert();
+    T.checkFire(at(245));                       // 13:05（可能与 13:00 眼操同窗，用 cnt 不数总数）
+    t('13:05 → 背诵（午后）', cnt('背诵卡片笔记 · 午后')===1, items().join(' / '));
+    T.dismissAlert();
+    T.checkFire(at(540));                       // 18:00
+    t('18:00 → 背诵（傍晚）', cnt('背诵卡片笔记 · 傍晚')===1, items().join(' / '));
+    T.dismissAlert();
+    T.checkFire(at(690));                       // 20:30：错题 + 背诵（睡前）→ 2 项
+    t('20:30 → 错题+背诵 2 项',
+      items().length===2 && cnt('背诵卡片笔记 · 睡前')===1 && cnt('错题精炼')===1,
+      items().join(' / '));
+    T.dismissAlert();
+    T.checkFire(at(60));                        // 10:00（默写三格并入整点弹窗）
+    t('10:00 → 默写三样并列', cnt('默写 · 语文古诗词古文')===1 && cnt('默写 · 政治知识点')===1
+      && cnt('默写 · 英语作文模板')===1, items().join(' / '));
+    T.dismissAlert();
+    T.checkFire(at(90));                        // 10:30：默写已过宽限，不再重弹
+    t('10:30 → 默写不重弹', cnt('默写')===0 && items().length===1, items().join(' / '));
+    T.dismissAlert(); T.closeRestOverlay();
+  })();
+
+  /* ⑱ v3.1.0：休息倒计时层（每 20min 一档 [09:00,21:00)，同档不重开，开关可关） */
+  (function(){
+    for(var kk5 in T.fired) delete T.fired[kk5];
+    T.dismissAlert(); T.closeRestOverlay();
+    T.checkFire(at(0));                         // 09:00 → 休息档
+    t('09:00 → 休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
+    t('09:00 → 休息不走提醒弹窗', !document.getElementById('alert').classList.contains('show'),
+      items().join(' / '));
+    T.closeRestOverlay();
+    T.checkFire(at(0));                         // 同档已响 → 不重开
+    t('09:00 重复 → 不重开', T.getRestOpen()===false, String(T.getRestOpen()));
+    T.checkFire(at(19));                        // 09:19 → 本档已响 → 不开
+    t('09:19 → 不开（本档已响过）', T.getRestOpen()===false, String(T.getRestOpen()));
+    T.checkFire(at(20));                        // 09:20 → 新档
+    t('09:20 → 新一档打开', T.getRestOpen()===true, String(T.getRestOpen()));
+    T.closeRestOverlay();
+    T.state.restOn=false;
+    T.checkFire(at(40));                        // 09:40 → 开关关了不开
+    t('休息开关关 → 09:40 不开', T.getRestOpen()===false, String(T.getRestOpen()));
+    T.state.restOn=true;
+    T.checkFire(at(730));                       // 21:10 → 窗口外（[540,1260) 分钟）
+    t('21:10 → 无休息（窗口外）', T.getRestOpen()===false, String(T.getRestOpen()));
+    T.dismissAlert(); T.closeRestOverlay();
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

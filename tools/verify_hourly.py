@@ -58,10 +58,18 @@ ASSERT = r"""
   function q(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
   var L=[];
   function t(n,c,x){ L.push((c?'PASS':'FAIL')+' | '+n+' | '+x); }
-  t('账本行数=4', q('.lrow').length===4, q('.lrow').length);
+  t('账本行数=6', q('.lrow').length===6, q('.lrow').length);
   var w=q('#lg-write .sbox').length, l=q('#lg-lsn .sbox').length,
-      e=q('#lg-eye .sbox').length, r=q('#lg-err .sbox').length;
-  t('格子 6/11/3/22', w===6&&l===11&&e===3&&r===22, [w,l,e,r].join('/'));
+      e=q('#lg-eye .sbox').length, r=q('#lg-err .sbox').length,
+      rc=q('#lg-rec .sbox').length, dc=q('#lg-dict .sbox').length;
+  t('格子 6/11/3/4/3/22', w===6&&l===11&&e===3&&r===22&&rc===4&&dc===3, [w,l,e,r,rc,dc].join('/'));
+  var rl2=q('#lg-rec .slabel'), dl2=q('#lg-dict .slabel');
+  t('背诵首/末 06:30 / 20:30', rl2.length===4 && rl2[0].textContent==='06:30'
+    && rl2[3].textContent==='20:30', rl2.map(function(x){return x.textContent;}).join('/'));
+  t('默写 3 格全 10:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='10:00';}),
+    dl2.map(function(x){return x.textContent;}).join('/'));
+  t('休息覆盖层存在', !!document.getElementById('restcov') && !!document.getElementById('restSkip'),
+    String(!!document.getElementById('restcov')));
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/ERS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
   var ll=q('#lg-lsn .slabel');
@@ -70,13 +78,13 @@ ASSERT = r"""
     ll.length+' 格: '+ll[0].textContent+' / '+ll[ll.length-1].textContent);
   var lx=document.getElementById('nx-lsn');
   t('nx-lsn 有值', !!lx && (lx.textContent||'').length>0, lx ? lx.textContent : 'missing');
-  t('stat 总数 20', document.getElementById('stat').textContent.indexOf('/20')>=0,
+  t('stat 总数 27', document.getElementById('stat').textContent.indexOf('/27')>=0,
     document.getElementById('stat').textContent);
   t('err 网格 compact', !!document.querySelector('.lgrid.compact'));
   t('补记按钮=1', q('.lcount .addbtn').length===1, q('.lcount .addbtn').length);
   t('btnErr 文案', document.getElementById('btnErr').textContent==='🔁 错题提醒',
     document.getElementById('btnErr').textContent);
-  t('legend=5', q('.legend .lg').length===5, q('.legend .lg').length);
+  t('legend=6', q('.legend .lg').length===6, q('.legend .lg').length);
   t('stat 含错题', document.getElementById('stat').textContent.indexOf('错题')>=0,
     document.getElementById('stat').textContent);
   var lb=q('#lg-err .slabel');
@@ -111,6 +119,8 @@ ASSERT = r"""
     sub ? sub.textContent : 'missing');
   t('副标题含「错题 每 30min」', !!sub && sub.textContent.indexOf('错题 每 30min')>=0,
     sub ? sub.textContent : 'missing');
+  t('副标题含「背诵 4 次」与「休息 每 20min」', !!sub && sub.textContent.indexOf('背诵 4 次')>=0
+    && sub.textContent.indexOf('休息 每 20min')>=0, sub ? sub.textContent : 'missing');
   /* v3.0.1：休息日文案不许再硬编码 */
   var rc=document.querySelector('.sub .chip.rest');
   t('副标题休息日 chip 有值', !!rc && /(周[日一二三四五六]+休|每天都不休)/.test(rc.textContent),
@@ -123,8 +133,8 @@ ASSERT = r"""
       var pe=getComputedStyle(document.querySelector('.ledger')).pointerEvents;
       document.body.classList.remove('is-rest'); return pe!=='none'; })(), '');
   var lgs=q('.legend .lg').map(function(e){ return e.textContent; });
-  t('图例含 写作/听说/眼操',
-    lgs.filter(function(x){ return /科目写作|英语听说|眼保健操/.test(x); }).length===3,
+  t('图例含 写作/听说/眼操/背诵默写',
+    lgs.filter(function(x){ return /科目写作|英语听说|眼保健操|背诵默写/.test(x); }).length===4,
     lgs.join('/'));
   /* 交互冒烟：勾第一格 → 行内计数 1 + done 态；再点一次撤销 */
   var box=document.querySelector('#lg-err .sbox'), b=box.querySelector('.sbtn');
@@ -149,12 +159,12 @@ ASSERT = r"""
   lbtn.click();
   t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
     document.getElementById('lc-lsn').textContent);
-  t('听说打勾 → 页脚 今日 <b>1</b>/20',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/20')>=0,
+  t('听说打勾 → 页脚 今日 <b>1</b>/27',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/27')>=0,
     document.getElementById('stat').innerHTML);
   lbtn.click();
-  t('听说撤销 → 页脚回 今日 <b>0</b>/20',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/20')>=0,
+  t('听说撤销 → 页脚回 今日 <b>0</b>/27',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/27')>=0,
     document.getElementById('stat').innerHTML);
   /* 独立开关 */
   document.getElementById('btnErr').click();
@@ -171,6 +181,8 @@ ASSERT = r"""
   t('设置面板休息日高亮 = 种子那天', q('#setWeeks .wd.on').length===1, q('#setWeeks .wd.on').length);
   t('设置面板有音量滑杆', !!document.getElementById('setVol'), String(!!document.getElementById('setVol')));
   t('设置面板有稍后提醒分段控件', q('#setSnooze button').length===4, q('#setSnooze button').length);
+  t('设置面板有休息提醒开关', !!document.getElementById('setRestOn'),
+    String(!!document.getElementById('setRestOn')));
   t('设置面板有保留时长下拉', !!document.getElementById('setKeep'), String(!!document.getElementById('setKeep')));
   t('「恢复出厂」按钮存在', !!document.getElementById('setFactory'), String(!!document.getElementById('setFactory')));
   t('旧「清空数据」已拆成「清空记录」', !document.getElementById('setClear') &&
@@ -182,7 +194,7 @@ ASSERT = r"""
   /* 事件流筛选 */
   document.getElementById('tabHist').click();
   var fbtns=q('#paneHist .fbtn');
-  t('事件流有 6 个筛选', fbtns.length===6, fbtns.map(function(b){return b.textContent;}).join('|'));
+  t('事件流有 7 个筛选', fbtns.length===7, fbtns.map(function(b){return b.textContent;}).join('|'));
   fbtns[1].click();
   var on=q('#paneHist .fbtn.on');
   t('点「完成」筛选后高亮且唯一', on.length===1 && on[0].getAttribute('data-f')==='done',

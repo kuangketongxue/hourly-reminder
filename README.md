@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.0.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.1.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -90,8 +90,10 @@ By task:
 | English listening | **Every hour, 10:00–20:00** (parallel layer) | 11 |
 | Eye exercises | 13:00 / 17:00 / 21:00 (always after your eyes have worked) | 3 |
 | Error-question drill | Every 30 minutes, 10:00–20:30 (parallel layer, unlimited) | 22 |
+| Card recitation | 06:30 / 13:05 / 18:00 / 20:30 (fixed-time layer) | 4 |
+| Dictation | 10:00, three subjects (Chinese classics / Politics key points / English essay templates) | 3 |
 
-**42 checkboxes in total** — 20 on the hourly-bucket wall (6 writing + 11 listening + 3 eye exercises; 09:00–10:00 is idle — no writing, listening or drill) plus 22 error-question slots from the parallel 30-minute drill layer.
+**49 checkboxes in total** — 20 on the hourly-bucket wall (6 writing + 11 listening + 3 eye exercises; 09:00–10:00 is idle — no writing, listening or drill), 22 error-question slots from the parallel 30-minute drill layer, and 7 fixed-time recitation/dictation slots (4 recite + 3 dictate).
 
 ### Rotating the clock
 
@@ -111,12 +113,13 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert (the drill layer fires every 30 min)
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (20 on the hourly wall — 6 writing + 11 listening + 3 eye exercises; the 22 drill slots sit on their own row)
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (20 on the hourly wall — 6 writing + 11 listening + 3 eye exercises; the 22 drill slots, 4 recite slots and 3 dictation slots each sit on their own row)
+- ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
-- ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / drill toggle / notification permission / rest days / retention — all persisted
+- ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / drill toggle / rest countdown / notification permission / rest days / retention — all persisted
 - 📊 **History & traceability**: streak · today · all-time totals · 14-day bar chart · per-event stream, every event written to a local log (`rr_log`, 90-day retention by default)
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_err_on`, `rr_errextra`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`; 3-day rolling cleanup for the tick state)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_err_on`, `rr_rest_on`, `rr_errextra`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
 - 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 tags
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
