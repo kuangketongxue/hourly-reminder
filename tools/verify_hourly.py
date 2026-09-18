@@ -64,12 +64,16 @@ ASSERT = r"""
       rc=q('#lg-rec .sbox').length, dc=q('#lg-dict .sbox').length;
   t('格子 6/11/3/4/3/22', w===6&&l===11&&e===3&&r===22&&rc===4&&dc===3, [w,l,e,r,rc,dc].join('/'));
   var rl2=q('#lg-rec .slabel'), dl2=q('#lg-dict .slabel');
-  t('背诵首/末 06:30 / 20:30', rl2.length===4 && rl2[0].textContent==='06:30'
+  t('背诵首/末 06:00 / 20:30', rl2.length===4 && rl2[0].textContent==='06:00'
     && rl2[3].textContent==='20:30', rl2.map(function(x){return x.textContent;}).join('/'));
   t('默写 3 格全 10:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='10:00';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
   t('休息覆盖层存在', !!document.getElementById('restcov') && !!document.getElementById('restSkip'),
     String(!!document.getElementById('restcov')));
+  t('toast 在抽屉之上(z>=150)', parseInt(getComputedStyle(document.getElementById('toast')).zIndex,10)>=150,
+    getComputedStyle(document.getElementById('toast')).zIndex);
+  t('早读账本行含 06:00', (document.getElementById('lg-rec').parentNode.textContent.indexOf('06:00')>=0),
+    'rec row text');
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/ERS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
   var ll=q('#lg-lsn .slabel');

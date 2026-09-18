@@ -43,7 +43,7 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,renderNow:renderNow,state:state,fired:fired,"
         "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;}};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;}};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -283,12 +283,12 @@ TEST = r"""
     t('恢复出厂复位音量 = 70', T.state.vol===70, String(T.state.vol));
   })();
 
-  /* ⑰ v3.1.0：背诵默写层触发（dayMin 语义 —— 06:30 在 09:00 锚点之前也能响） */
+  /* ⑰ v3.1.0：背诵默写层触发（dayMin 语义 —— 06:00 在 09:00 锚点之前也能响） */
   (function(){
     for(var kk4 in T.fired) delete T.fired[kk4];
     T.dismissAlert(); T.closeRestOverlay();
-    T.checkFire(at(-150));                      // 06:30 早读
-    t('06:30 → 背诵卡片（早读）且只 1 项',
+    T.checkFire(at(-180));                      // 06:00 早读
+    t('06:00 → 背诵卡片（早读）且只 1 项',
       items().length===1 && cnt('背诵卡片笔记 · 早读')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(245));                       // 13:05（可能与 13:00 眼操同窗，用 cnt 不数总数）
@@ -334,6 +334,26 @@ TEST = r"""
     T.checkFire(at(730));                       // 21:10 → 窗口外（[540,1260) 分钟）
     t('21:10 → 无休息（窗口外）', T.getRestOpen()===false, String(T.getRestOpen()));
     T.dismissAlert(); T.closeRestOverlay();
+  })();
+
+  /* ⑱b v3.2.0：休息滴答 —— 秒数每跳一格 restTickN 自增（滴/答交替在音频层，无法 headless 采声，
+     但「每秒恰好一响」的调度逻辑可用计数器确定性地断言），走完响结束音并关闭。 */
+  (function(){
+    for(var kk6 in T.fired) delete T.fired[kk6];
+    T.dismissAlert(); T.closeRestOverlay();
+    T.openRestOverlay();
+    var n0=T.getRestTickN();
+    t('休息打开 → 立即滴答一声', n0>=1, 'N='+n0);
+    T.setRestEndTs(Date.now()+9500); T.restTick();
+    t('秒数跳格 → 再滴答', T.getRestTickN()===n0+1, 'N='+T.getRestTickN()+' vs '+(n0+1));
+    T.setRestEndTs(Date.now()+400); T.restTick();
+    t('最后 1 秒仍滴答（不与上一秒同格）', T.getRestTickN()===n0+2, 'N='+T.getRestTickN());
+    T.setRestEndTs(Date.now()-5); T.restTick();
+    t('走完 → 结束音 + 覆盖层关闭 + 不再滴答',
+      T.getRestOpen()===false && T.getRestTickN()===n0+2, 'open='+T.getRestOpen()+' N='+T.getRestTickN());
+    T.setRestEndTs(Date.now()+900); T.restTick();
+    t('关闭后再 tick 不复活、不计数', T.getRestOpen()===false && T.getRestTickN()===n0+2,
+      'open='+T.getRestOpen()+' N='+T.getRestTickN());
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

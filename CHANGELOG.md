@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-09-18
+
+### Added
+
+- **休息倒计时秒表滴答声**：20 秒倒计时里每秒一响、滴/答双音交替（好数拍子），走完换上扬双音作结束信号——
+  闭眼休息也能听出进度、听得出结束。与提示音同走「提示音开关 + 音量」；提前结束随时停。
+
+### Changed
+
+- **背诵卡片笔记早读 06:30 → 06:00**：横幅 / 账本行 / 设置面板日程文案同步（节律只动 `RECS` 首格 `dayMin` 390 → 360）。
+
+### Fixed
+
+- **设置面板里的确认 toast 被抽屉压住**：toast z-index 120 低于遮罩 130 / 抽屉 140，
+  开着抽屉改设置时所有确认提示根本看不见 → 提到抽屉之上（150）。
+- **休息覆盖层没有焦点陷阱**：Tab 能跑到被盖住的页面后面 → 与提醒弹窗 / 抽屉同一纪律补上。
+
 ## [3.1.0] - 2026-09-17
 
 ### Added

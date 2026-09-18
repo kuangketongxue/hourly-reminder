@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.1.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.2.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -90,7 +90,7 @@ By task:
 | English listening | **Every hour, 10:00–20:00** (parallel layer) | 11 |
 | Eye exercises | 13:00 / 17:00 / 21:00 (always after your eyes have worked) | 3 |
 | Error-question drill | Every 30 minutes, 10:00–20:30 (parallel layer, unlimited) | 22 |
-| Card recitation | 06:30 / 13:05 / 18:00 / 20:30 (fixed-time layer) | 4 |
+| Card recitation | 06:00 / 13:05 / 18:00 / 20:30 (fixed-time layer) | 4 |
 | Dictation | 10:00, three subjects (Chinese classics / Politics key points / English essay templates) | 3 |
 
 **49 checkboxes in total** — 20 on the hourly-bucket wall (6 writing + 11 listening + 3 eye exercises; 09:00–10:00 is idle — no writing, listening or drill), 22 error-question slots from the parallel 30-minute drill layer, and 7 fixed-time recitation/dictation slots (4 recite + 3 dictate).
