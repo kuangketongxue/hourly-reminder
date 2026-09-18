@@ -43,7 +43,7 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,ERS:ERS,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,renderNow:renderNow,state:state,fired:fired,"
         "dismissAlert:dismissAlert,slotBoundaryMin:slotBoundaryMin,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;}};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},catchupMissed:catchupMissed,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -354,6 +354,26 @@ TEST = r"""
     T.setRestEndTs(Date.now()+900); T.restTick();
     t('关闭后再 tick 不复活、不计数', T.getRestOpen()===false && T.getRestTickN()===n0+2,
       'open='+T.getRestOpen()+' N='+T.getRestTickN());
+  })();
+
+  /* ⑱c v3.2.1：补响错过的提醒（GRACE 之外、30min 之内到点未响的合并弹「错过了」弹窗）
+     注意用 T.clearFired()：恢复出厂段落重绑了闭包 fired，T.fired 已是陈旧引用 */
+  (function(){
+    T.clearFired();   /* ⚠️ 必须操作真身：恢复出厂段落把闭包 fired 重新绑定为新对象，T.fired 是陈旧引用（v2.9.2 快照教训的变体） */
+    T.dismissAlert(); T.closeRestOverlay();
+    T.state.errOn=true;   /* 前面的段落可能关过错题开关，这里还原 */
+    T.catchupMissed(at(85));    // 10:25：10:00 那档已过 25min（>GRACE、≤30min）
+    t('10:25 → 补响 10:00 全档 6 项', items().length===6, items().join(' / '));
+    t('补响弹窗标题带「错过了」', document.getElementById('alertTitle').textContent.indexOf('错过')>=0,
+      document.getElementById('alertTitle').textContent);
+    T.dismissAlert();
+    T.catchupMissed(at(86));    // 已补响过（fired）→ 不再弹
+    t('补响去重 → 不重复弹', !document.getElementById('alert').classList.contains('show'),
+      document.getElementById('alertTitle').textContent);
+    T.catchupMissed(at(95));    // 10:35：10:00 已响、10:30 在 GRACE 内 → 不越界抢
+    t('补响不越界抢 GRACE 内的档', !document.getElementById('alert').classList.contains('show'),
+      document.getElementById('alertTitle').textContent);
+    T.dismissAlert();
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

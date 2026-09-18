@@ -753,7 +753,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <button class="btn pri" id="alertOk">知道了</button>
       <button class="btn sec" id="alertSnooze">稍后提醒</button>
     </div>
-    <div class="ahint">Esc 关闭 · 写到完成后再打勾 ✓</div>
+    <div class="ahint" id="alertHint">Esc 关闭 · 写到完成后再打勾 ✓</div>
   </div>
 </div>
 
@@ -781,6 +781,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 /* ══════════ 配置：改这里调节奏 ══════════ */
 var WIN_START = 9, WIN_END = 21;       // 活跃窗口 [09:00, 21:00)
 var GRACE     = 600000;               // 睡醒/重载后 10 分钟补响窗口
+var CATCHUP_MS = 30*60000;            // v3.2.1：错过的提醒补响窗口（GRACE 之外 30 分钟内）
 var CHIME_EVERY = 25000;              // 弹窗未关时的重响间隔（25s）
 var CHIME_MAX   = 2;                  // 最多响几次（含首次共 2 次）
 var SNOOZE_MS   = 15 * 60 * 1000;     // 稍后提醒默认值；v3.0.0 起实际取 snoozeMs()（设置里可改）
@@ -1369,12 +1370,13 @@ var alertEl=document.getElementById('alert'),
     alertList=document.getElementById('alertList'),
     alertTag=document.getElementById('alertTag'),
     alertHalo=document.getElementById('alertHalo'),
-    alertTitle=document.getElementById('alertTitle');
+    alertTitle=document.getElementById('alertTitle'),
+    alertHintEl=document.getElementById('alertHint');
 var alertOpen=false, chimeTimer=null, chimeN=0, flashTimer=null, firedWhileHidden=false;
 var snoozeTimer=null, currentItems=[];
 var BASE_TITLE=document.title;
 
-function fireAlert(items){
+function fireAlert(items, titleOverride){
   /* 弹窗没关时又到点（例：10:00 的弹窗一直没关，10:30 那档错题又到了）：
      把旧项按 key 去重后并进来，而不是用新列表整体覆盖——否则未处理的旧提醒会被静默吞掉。 */
   if(alertOpen && currentItems.length){
@@ -1398,7 +1400,7 @@ function fireAlert(items){
   var firstSlot=items[0].slot;
   var firstDisp=slotDisplay(firstSlot, new Date());
   alertHalo.textContent=(items.length>1)?'⏰':firstDisp.halo;
-  alertTitle.textContent=(items.length>1)?(items.length+' 件事都到点了'):'到点啦';
+  alertTitle.textContent=titleOverride||((items.length>1)?(items.length+' 件事都到点了'):'到点啦');
   alertTag.textContent="Time's Up";
 
   alertOpen=true;
@@ -1413,6 +1415,8 @@ function fireAlert(items){
     if(chimeN>=CHIME_MAX){ clearInterval(chimeTimer); chimeTimer=null; return; }
     playChime();
   }, CHIME_EVERY);
+  alertHintEl.textContent='Esc 关闭 · 写到完成后再打勾 ✓'+
+    (('Notification' in window && Notification.permission==='default')?' · 开通知权限，后台也能响铃':'');
   startTitleFlash('⏰ 到点啦 · 复习提醒');
   drawFavicon(true);
   notify(items);
@@ -1702,6 +1706,29 @@ function checkFire(now){
   }
 }
 
+/* 补响错过的提醒（v3.2.1）：睡醒 / 重开页面后，GRACE（10min）之外、30min 之内
+   到点但没响过的提醒，合并弹「错过了 N 条提醒 · 现在补上」——以前超过 GRACE 就静默漏掉。
+   休息档不补（20 秒的视觉盖屏，错过了没有补的意义）；错题层跟随 errOn 开关。
+   与 checkFire 不重叠：checkFire 管 ≤GRACE，这里管 (GRACE, CATCHUP_MS]。 */
+function catchupMissed(now){
+  if(state.paused || isOffDay(now)) return;
+  var t=now.getTime(), items=[];
+  function scan(list, gated){
+    if(gated && !state.errOn) return;
+    for(var i=0;i<list.length;i++){
+      var sl=list[i], b=slotStartTs(sl), k=sl.id+'@'+b;
+      if(fired[k]) continue;
+      if(t-b>GRACE && t-b<=CATCHUP_MS){ fired[k]=true; items.push({slot:sl,key:k}); }
+    }
+  }
+  scan(SLOTS,false); scan(LSNS,false); scan(ERS,true); scan(RECS,false); scan(DICTS,false);
+  if(items.length){
+    saveFired();
+    items.forEach(function(it){ logEvent('fire', it.slot); });
+    fireAlert(items, '错过了 '+items.length+' 条提醒 · 现在补上');
+  }
+}
+
 /* ══════════ 渲染 ══════════ */
 var elClock=document.getElementById('clock'),
     elDay=document.getElementById('clockDay'),
@@ -1846,7 +1873,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.2.0', build:'2026-09-18' };
+var APP={ name:'复习提醒', ver:'3.2.1', build:'2026-09-18' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -1854,6 +1881,10 @@ var CL_KIND={
   doc:{l:'文档',c:'#4b93a8'}
 };
 var CHANGELOG=[
+ {v:'3.2.1',d:'2026-09-18',b:[
+  {k:'fix',t:'错过的提醒静默漏掉：睡醒 / 重开页面后超过 10 分钟补响窗口的到点项，以前一声不吭就没了 → 30 分钟内醒来合并弹「错过了 N 条提醒 · 现在补上」（休息档不补，错题层跟随错题开关）'},
+  {k:'imp',t:'铃声只重响 2 次（约 50 秒）：人回到桌前弹窗还挂着就再补一声，不再干瞪眼不知道有提醒在等'},
+  {k:'imp',t:'提醒弹窗里顺带提示开系统通知（仅还没申请时显示）——后台标签页里只有 OS 级通知能出声'}]},
  {v:'3.2.0',d:'2026-09-18',b:[
   {k:'add',t:'休息倒计时加秒表滴答声：20 秒里每秒一响、滴/答双音交替，走完换上扬双音——闭眼休息也能听出进度、听得出结束'},
   {k:'imp',t:'背诵卡片笔记早读从 06:30 提前到 06:00（横幅 / 账本 / 设置里的日程文案同步）'},
@@ -2526,9 +2557,14 @@ layoutDial3d(); applySpin();
 renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderBand(new Date());
 renderNow(new Date()); updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
+catchupMissed(new Date());   /* 睡醒/重开页面：补响错过的提醒（v3.2.1） */
 rafId=requestAnimationFrame(frame);
 function replayChimeIfNeeded(){
-  if(document.hidden || !alertOpen || !firedWhileHidden) return;
+  if(document.hidden || !alertOpen) return;
+  if(!firedWhileHidden){
+    if(chimeTimer) return;   /* 25s 重响周期还在走，不用补 */
+    chimeN=0;                /* 人回到桌前弹窗还挂着（重响已用完）→ 补一声，别让人不知道有提醒在等 */
+  }
   firedWhileHidden=false;
   playChime();
   clearInterval(chimeTimer); chimeTimer=null; chimeN=0;
@@ -2539,9 +2575,9 @@ function replayChimeIfNeeded(){
   }, CHIME_EVERY);
 }
 document.addEventListener('visibilitychange', function(){
-  if(!document.hidden){ replayChimeIfNeeded(); checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); }
+  if(!document.hidden){ replayChimeIfNeeded(); checkFire(new Date()); catchupMissed(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); }
 });
-window.addEventListener('focus', function(){ replayChimeIfNeeded(); checkFire(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); });
+window.addEventListener('focus', function(){ replayChimeIfNeeded(); checkFire(new Date()); catchupMissed(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); });
 
 })();
 </script>

@@ -72,6 +72,8 @@ ASSERT = r"""
     String(!!document.getElementById('restcov')));
   t('toast 在抽屉之上(z>=150)', parseInt(getComputedStyle(document.getElementById('toast')).zIndex,10)>=150,
     getComputedStyle(document.getElementById('toast')).zIndex);
+  t('弹窗提示行存在(#alertHint)', !!document.getElementById('alertHint'),
+    String(!!document.getElementById('alertHint')));
   t('早读账本行含 06:00', (document.getElementById('lg-rec').parentNode.textContent.indexOf('06:00')>=0),
     'rec row text');
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/ERS 都不是全局，断言只能用 DOM；

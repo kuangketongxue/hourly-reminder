@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.1] - 2026-09-18
+
+### Fixed
+
+- **错过的提醒静默漏掉**：睡醒 / 重开页面后超过 10 分钟补响窗口（`GRACE`）的到点项，以前一声不吭就没了 →
+  30 分钟内（`CATCHUP_MS`）醒来/回到页面时合并弹「错过了 N 条提醒 · 现在补上」；
+  休息档不补（20 秒视觉盖屏没有补的意义），错题层跟随错题开关，与 `checkFire` 的 GRACE 窗口不重叠。
+
+### Changed
+
+- **铃声只重响 2 次（约 50 秒）**：人回到桌前弹窗还挂着（重响已用完）就再补一声。
+- 提醒弹窗里顺带提示开系统通知（仅权限还没申请时显示）——后台标签页里只有 OS 级通知能出声。
+
 ## [3.2.0] - 2026-09-18
 
 ### Added
