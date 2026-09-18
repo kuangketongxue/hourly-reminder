@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.3.0] - 2026-09-18
+
+### Added
+
+- **提示音按「当前页面的真实音频状态」工作**（`audioRunning()`）——不再看持久化标志；解锁后自动
+  保活音频通道（听不见的 60Hz 极低电平振荡器；本机实测后台标签页 75s 仍 `running`），
+  滚轮 / 触摸也算解锁手势，开页即尝试自愈；系统通知改 `requireInteraction`（常驻到处理）。
+
+### Changed
+
+- **删除「错题精炼」层**（用户要求）：22 格 30 分钟网格、`offMin` 基点、`errStats()`、
+  「＋ 补记一次」、`rr_err_on` 开关、青色 `#4b93a8`、`.lgrid.compact` 紧凑网格、`#btnErr` 全部移除；
+  账本 6 → 5 行、图例 6 → 5、事件筛选 7 → 6，页脚只留「今日 N/27 · M 进行中」。
+
+### Fixed
+
+- **「必须反复点击网站才提醒」**：`unlockAudio()` 原来以持久化的 `rr_audio_unlocked` 作闸门，
+  重开页面后它已置位 → 直接 early-return，既不重建 `AudioContext`（新文档必须重新拿一次用户手势），
+  也不再申请通知权限；同时 gate 按这个标志渲染，页面连提示都没有 → 用户只能反复点。
+  现在解锁永远尝试、gate 按真实状态如实显示，弹窗提示行在声音未就绪时直接给出指引。
+
 ## [3.2.1] - 2026-09-18
 
 ### Fixed

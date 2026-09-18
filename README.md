@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.2.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.3.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -89,11 +89,10 @@ By task:
 | Subject writing | One every 2 hours, 6 per day | 6 (Chinese / Math / English / Politics / Physics / Chemistry, one each) |
 | English listening | **Every hour, 10:00–20:00** (parallel layer) | 11 |
 | Eye exercises | 13:00 / 17:00 / 21:00 (always after your eyes have worked) | 3 |
-| Error-question drill | Every 30 minutes, 10:00–20:30 (parallel layer, unlimited) | 22 |
 | Card recitation | 06:00 / 13:05 / 18:00 / 20:30 (fixed-time layer) | 4 |
 | Dictation | 10:00, three subjects (Chinese classics / Politics key points / English essay templates) | 3 |
 
-**49 checkboxes in total** — 20 on the hourly-bucket wall (6 writing + 11 listening + 3 eye exercises; 09:00–10:00 is idle — no writing, listening or drill), 22 error-question slots from the parallel 30-minute drill layer, and 7 fixed-time recitation/dictation slots (4 recite + 3 dictate).
+**27 checkboxes in total** — 20 on the hourly-bucket wall (6 writing + 11 listening + 3 eye exercises; 09:00–10:00 is idle — no writing or listening), plus 7 fixed-time recitation/dictation slots (4 recite + 3 dictate).
 
 ### Rotating the clock
 
@@ -113,7 +112,7 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert (the drill layer fires every 30 min)
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (20 on the hourly wall — 6 writing + 11 listening + 3 eye exercises; the 22 drill slots, 4 recite slots and 3 dictation slots each sit on their own row)
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (20 on the hourly wall — 6 writing + 11 listening + 3 eye exercises; the 4 recite slots and 3 dictation slots sit on their own rows)
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
@@ -123,7 +122,6 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
 - 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 tags
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
-- 🔁 The drill layer can be muted on its own without touching the hourly reminders (`🔁 错题提醒` button)
 - ⌨️ Keyboard shortcuts: Space (pause — only while focus is not on a button), Esc (close)
 
 ## Roadmap
