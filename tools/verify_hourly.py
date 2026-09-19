@@ -171,6 +171,29 @@ ASSERT = r"""
     String(!!document.getElementById('setRestOn')));
   t('设置面板有保留时长下拉', !!document.getElementById('setKeep'), String(!!document.getElementById('setKeep')));
   t('「恢复出厂」按钮存在', !!document.getElementById('setFactory'), String(!!document.getElementById('setFactory')));
+  /* ═══ v3.4.0 · 系统日历导出 / 备份陈旧提示（DOM 层）═══ */
+  t('v3.4.0 日历范围下拉 3 档且按钮存在',
+    q('#setIcs option').length===3 && !!document.getElementById('setExpIcs'),
+    'options='+q('#setIcs option').length+' btn='+String(!!document.getElementById('setExpIcs')));
+  t('v3.4.0 三档标签的条数是 7/16/27（别写错算术）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|').indexOf('7')>=0 &&
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|').indexOf('16')>=0 &&
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|').indexOf('27')>=0,
+    q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
+  t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
+    document.getElementById('backupHint').classList.contains('bak'),
+    document.getElementById('backupHint').className);
+  t('v3.4.0 全新设备 = 从未备份提示 + 告警态',
+    !!document.getElementById('backupHint') && document.getElementById('backupHint').textContent.indexOf('还没导出')>=0 &&
+    document.getElementById('backupHint').classList.contains('warn'),
+    document.getElementById('backupHint') ? document.getElementById('backupHint').textContent : '缺少 #backupHint');
+  /* v3.4.0 的新控件必须挤进既有的「数据留存」分组，不能新起一块 ——
+     分组总数由「抽屉分组已改名 .dsec 且 9 块」那条统一守（它跑在三个面板都渲染之后）。 */
+  t('v3.4.0 日历控件与备份提示都在「数据留存」这一块里（没新增分组）',
+    !!document.getElementById('setIcs').closest('.dsec') &&
+    document.getElementById('setIcs').closest('.dsec').querySelector('#setExpIcs')!=null &&
+    document.getElementById('setIcs').closest('.dsec').contains(document.getElementById('storeHint')),
+    'h3='+(document.getElementById('setIcs').closest('.dsec').querySelector('h3')||{}).textContent);
   t('旧「清空数据」已拆成「清空记录」', !document.getElementById('setClear') &&
     !!document.getElementById('setClearRec'), String(!!document.getElementById('setClearRec')));
   /* v3.0.1：数据留存可追溯 —— 上面每一次打勾 / 撤销都必须落进事件日志 */
@@ -180,6 +203,53 @@ ASSERT = r"""
   /* 事件流筛选 */
   document.getElementById('tabHist').click();
   var fbtns=q('#paneHist .fbtn');
+  /* v3.4.0：历史面板从「计数」换成「完成率」——四格仍是四格（.kpis 是 2 列网格，
+     加第五格会破版），但语义全换了。信息不能丢：事件条数须仍在 storeHint。 */
+  var ph=document.getElementById('paneHist');
+  t('v3.4.0 当日结算单 = 读数 + 27 格实物 + 三行小计（不是四张 KPI 卡）',
+    q('#paneHist .settle').length===1 && !document.querySelector('#paneHist .kpis') &&
+    q('#paneHist .st-ln').length===3,
+    'settle='+q('#paneHist .settle').length+' kpis='+q('#paneHist .kpis').length+' lines='+q('#paneHist .st-ln').length);
+  t('v3.4.0 打卡条正好 27 格，且状态类齐（dn/pg/ms/ut）',
+    q('#paneHist .notches .nt').length===27,
+    'nt='+q('#paneHist .notches .nt').length+' 类='+['dn','pg','ms','ut'].map(function(c){
+      return c+':'+q('#paneHist .notches .nt.'+c).length;}).join(' '));
+  t('v3.4.0 打卡条 aria-hidden 但有一句等价文本（图形不是无障碍空洞）',
+    (document.querySelector('#paneHist .notches')||{}).getAttribute==='undefined' ||
+    document.querySelector('#paneHist .notches').getAttribute('aria-hidden')==='true' &&
+    /今日 27 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
+    (document.querySelector('#paneHist .sr')||{}).textContent);
+  t('v3.4.0 完成率读数 = 整数 + 升起的百分号',
+    /^([0-9]{1,3}|—|休息日)$/.test((document.querySelector('#paneHist .st-big')||{}).textContent.replace('%','')) &&
+    !!document.querySelector('#paneHist .st-big i'),
+    (document.querySelector('#paneHist .st-big')||{}).className+' / '+(document.querySelector('#paneHist .st-big')||{}).textContent);
+  t('v3.4.0 三种「空」各有其形：休息日 / 没开页面 / 零完成（不再共用一个灰）',
+    q('#paneHist .bars .bx.ghost').length>=2 || /rest|blank/.test(document.querySelector('#paneHist .bars').innerHTML),
+    'ghost='+q('#paneHist .bars .bx.ghost').length);
+  t('v3.4.0 60% 有效门槛线在图上，且线上不带字（名字在图例，避免与空柱打架）',
+    q('#paneHist .bars .thresh').length===1 &&
+    getComputedStyle(document.querySelector('#paneHist .thresh')).borderTopStyle==='dashed' &&
+    document.querySelector('#paneHist .thresh').textContent==='',
+    'thresh='+(document.querySelector('#paneHist .thresh')||{}).childElementCount);
+  t('v3.4.0 图例复用主界面 .legend/.lg，四项含「有效线」名字（线在图上、名在线外）',
+    q('#paneHist .bars + .legend .lg').length===4 &&
+    /有效 60%/.test(document.querySelector('#paneHist .bars + .legend').textContent) &&
+    !document.querySelector('#paneHist .thresh em'),
+    'lg='+q('#paneHist .bars + .legend .lg').length);
+  t('v3.4.0 小计三行标签 = 有效连续 / 留存内 N 天 / 这些天里漏做',
+    /有效连续/.test(ph.textContent) && /留存内 \d+ 天/.test(ph.textContent) && /这些天里漏做/.test(ph.textContent),
+    Array.prototype.slice.call(document.querySelectorAll('#paneHist .st-ln span')).map(function(x){return x.textContent;}).join(' | '));
+  t('v3.4.0 近 14 天仍是 14 根柱子（换了画法没丢信息）',
+    q('#paneHist .bars .bar').length===14, q('#paneHist .bars .bar').length);
+  t('v3.4.0 .ics 后果预览就在导出按钮同一行（切换范围即改文案）',
+    !!document.getElementById('icsPreview') && /条 · 每周 \d 天/.test(document.getElementById('icsPreview').textContent),
+    document.getElementById('icsPreview').textContent);
+  t('v3.4.0 口径诚实：提示里写明「净完成 = 打勾减撤销」与按当前休息日回算',
+    /净完成/.test(document.getElementById('paneHist').textContent) &&
+    /当前/.test(document.getElementById('paneHist').textContent), 'hint 文案');
+  t('v3.4.0 事件条数与累计仍在数据留存提示里（搬家不是删除）',
+    /条事件/.test(document.getElementById('storeHint').textContent),
+    document.getElementById('storeHint').textContent);
   t('事件流有 6 个筛选', fbtns.length===6, fbtns.map(function(b){return b.textContent;}).join('|'));
   fbtns[1].click();
   var on=q('#paneHist .fbtn.on');

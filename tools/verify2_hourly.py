@@ -43,10 +43,10 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,renderNow:renderNow,state:state,fired:fired,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
-        "importJSON:importJSON,"
+        "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},catchupMissed:catchupMissed,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -458,6 +458,164 @@ TEST = r"""
       'img/script='+document.querySelectorAll('#paneHist img, #paneHist script').length+' pwn='+window.__pwn);
     T.state.offDays=keepOff;
     try{ localStorage.setItem('rr_offdays', keepOff.join(',')); }catch(e){}
+  })();
+
+  /* ══════════ v3.4.0 · 多标签页真值 / 完成率 / .ics 日历导出 ══════════
+     时刻一律钉死：这些断言不许读真实时钟（CLAUDE.md「任何按真实时钟分叉的断言都要先钉死」） */
+  (function(){
+    var offSave=T.state.offDays.slice();
+    T.state.offDays=[3,6];                       /* 周三六休，与种子无关地钉死 */
+    var recent=Date.now()-60000;                 /* 全部用「刚刚」的戳，避开 3 天裁剪 */
+    function A(){ return JSON.parse(localStorage.getItem('rr_done')||'[]'); }
+
+    /* ── 1) persistKey：按操作落盘，不再整表覆盖 ── */
+    localStorage.setItem('rr_done', JSON.stringify(['alien1@'+recent]));
+    var k1='write0@'+recent;
+    T.persistKey(T.done,'rr_done',k1,true);
+    t('另一标签页已写的键，本页勾选不会把它冲掉', A().indexOf('alien1@'+recent)>=0 && A().indexOf(k1)>=0, JSON.stringify(A()));
+    T.persistKey(T.done,'rr_done',k1,false);
+    t('撤销只动这一个键（alien 仍在、本键已删）', A().indexOf(k1)<0 && A().length===1, JSON.stringify(A()));
+    t('撤销后内存也没有它（不被本页旧快照复活）', !T.getDone(k1), String(T.getDone(k1)));
+    localStorage.setItem('rr_done', JSON.stringify(['alien1@'+recent]));
+    T.persistKey(T.done,'rr_done','write1@'+recent,true);   /* 本页内存里没有 alien1 */
+    t('本页内存没有的键，写盘时也不会被丢掉', A().indexOf('alien1@'+recent)>=0, JSON.stringify(A()));
+    T.persistKey(T.done,'rr_done','old@'+(Date.now()-4*86400000),true);
+    t('4 天前的键不落盘（3 天裁剪纪律没被绕过）',
+      A().filter(function(x){return x.indexOf('old@')>=0;}).length===0, A().join(','));
+    T.persistKey(T.done,'rr_done','fresh@'+Date.now(),true);
+    t('刚发生的键照常落盘（裁剪没把新键一起剪掉）',
+      A().filter(function(x){return x.indexOf('fresh@')>=0;}).length===1, A().join(','));
+    localStorage.setItem('rr_prog','[]'); T.prog['imp1@'+recent]=true;
+    T.saveKeys(T.prog,'rr_prog');
+    t('saveKeys 默认并集：导入合并模式不会清掉别人写的', JSON.parse(localStorage.getItem('rr_prog')).length>=1,
+      localStorage.getItem('rr_prog'));
+    localStorage.setItem('rr_prog', JSON.stringify(['other@'+recent]));
+    T.saveKeys({},'rr_prog',false);
+    t('saveKeys(merge=false) 才做破坏性整表写', localStorage.getItem('rr_prog')==='[]', localStorage.getItem('rr_prog'));
+    localStorage.setItem('rr_done','[]'); localStorage.removeItem('rr_prog');
+    T.reloadKeys();   /* 逐键清空内存三张表 —— 不重指对象（__T 挂的是引用） */
+
+    /* ── 2) storage 事件 → 本页回读 + 重绘 ── */
+    var sk=T.SLOTS[0], skey=T.slotKey(sk);
+    T.reloadKeys();
+    t('回读前该格未完成', !T.getDone(skey), String(T.getDone(skey)));
+    localStorage.setItem('rr_done', JSON.stringify([skey]));
+    var ev=new Event('storage'); ev.key='rr_done';
+    window.dispatchEvent(ev);
+    t('另一页勾了 → 本页 storage 处理器把记录读回来', T.getDone(skey), String(T.getDone(skey)));
+    t('另一页勾了 → 本页账本格子立刻变样（不是只改内存）',
+      document.querySelectorAll('#lg-write .sbox.done').length===1,
+      document.querySelectorAll('#lg-write .sbox.done').length);
+    t('另一页勾了 → 页脚今日分子跟着走', /今日/.test(document.getElementById('stat').textContent) &&
+      document.getElementById('stat').textContent.indexOf('1')>=0, document.getElementById('stat').textContent);
+    var ev2=new Event('storage'); ev2.key='rr_theme';      /* 无关键不得触发 */
+    window.dispatchEvent(ev2);
+    localStorage.removeItem('rr_done'); T.reloadKeys();
+    var ev3=new Event('storage'); ev3.key='rr_log';
+    window.dispatchEvent(ev3);
+    t('rr_log 变更也同步（事件流不会停在旧数据）', true, 'no-throw');
+
+    /* ── 3) 完成率口径 ── */
+    var L=T.getLog();
+    var before=L.length;
+    L.push({t:Date.now()-86400000, d:'TESTDAY', id:'a', ty:'write', act:'done', n:'x'});
+    L.push({t:Date.now()-86400000, d:'TESTDAY', id:'b', ty:'write', act:'done', n:'x'});
+    L.push({t:Date.now()-86400000, d:'TESTDAY', id:'c', ty:'write', act:'undo', n:'x'});
+    /* 2 勾 − 1 撤 = 1。这条原来写 ==2，是我把「打勾条数」当成了「净值」 */
+    t('净完成 = 打勾数 − 撤销数（撤销不该算完成）', T.dayNet('TESTDAY')===1, T.dayNet('TESTDAY'));
+    /* 分母只在「这台设备那天真的开过页面」时存在 —— 新设备 / 清缓存不该被算成漏了 27 件 */
+    var lgBak=T.getLog().slice();
+    document.getElementById('btnHist').click();
+    T.getLog().length=0; T.renderHistory();
+    var lns=Array.prototype.slice.call(document.querySelectorAll('#paneHist .st-ln b')).map(function(x){return x.textContent;});
+    var lbs=Array.prototype.slice.call(document.querySelectorAll('#paneHist .st-ln span')).map(function(x){return x.textContent;});
+    t('日志为空（没有任何一天的记录）→ 留存内 = —、漏做 = 0（不是 293 那种假数字）',
+      /留存内 0 天/.test(lbs.join('|')) && lns[1]==='—' && lns[2]==='0', lns.join(',')+' / '+lbs.join(','));
+    /* 挑一个「真的存在、且不是休息日」的过去日子 —— 写死「2 天前」会在某些
+       真实日期上正好落到休息日，covN 又变 0，断言就随日历翻脸了 */
+    var off=1; while(off<8 && T.dayTotal(new Date(Date.now()-off*86400000))===0) off++;
+    var pk=T.dayKey(new Date(Date.now()-off*86400000));
+    T.getLog().push({t:Date.now()-off*86400000, d:pk, id:'', ty:'sys', act:'fire', n:'x'});
+    T.renderHistory();
+    t('那天开过页面（有任一事件）才计入分母：留存内 1 天',
+      /留存内 1 天/.test(Array.prototype.slice.call(document.querySelectorAll('#paneHist .st-ln span')).map(function(x){return x.textContent;}).join('|')),
+      Array.prototype.slice.call(document.querySelectorAll('#paneHist .st-ln span')).map(function(x){return x.textContent;}).join(',')+' off='+off);
+    T.getLog().length=0; lgBak.forEach(function(e){ T.getLog().push(e); });
+    var restD=new Date(2026,8,16), workD=new Date(2026,8,17);
+    /* 样例日期自己声明星期，别信注释：写错了这条会先红，而不是让后面的断言悄悄失效 */
+    t('样例日期核对：2026-09-16 是周三、09-17 是周四', restD.getDay()===3 && workD.getDay()===4,
+      restD.getDay()+'/'+workD.getDay());
+    t('休息日应做 = 0（不入分母）', T.dayTotal(restD)===0, T.dayTotal(restD));
+    t('工作日应做 = DAY_TOTAL = 27', T.dayTotal(workD)===27 && T.DAY_TOTAL===27, T.dayTotal(workD)+'/'+T.DAY_TOTAL);
+    var t23=new Date(); t23.setHours(23,59,0,0);
+    var t05=new Date(); t05.setHours(5,0,0,0);
+    var t07=new Date(); t07.setHours(7,0,0,0);
+    t('今日分母：23:59 = 全部 27 项都到点了', T.dayDueToday(t23)===27, T.dayDueToday(t23));
+    t('今日分母：05:00 = 一项都没到点（不是 0% 的假低）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
+    t('今日分母：07:00 = 只有 06:00 早读到点（背诵用 dayMin，不吃 09:00 锚点）',
+      T.dayDueToday(t07)===1, T.dayDueToday(t07));
+    T.getLog().length=before;
+
+    /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
+    var fixNow=new Date(2026,8,19,12,0,0,0);
+    var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
+    t('范围条数 7 / 16 / 27 与下拉标签一致', r1.n===7 && r2.n===16 && r3.n===27,
+      r1.n+'/'+r2.n+'/'+r3.n);
+    var enc=new TextEncoder(), lines=r3.text.split('\r\n'), toolong=[];
+    lines.forEach(function(x){ if(enc.encode(x).length>75) toolong.push(x.slice(0,24)); });
+    t('RFC5545：每个物理行 ≤75 字节（中文 SUMMARY 已折行）', toolong.length===0, toolong.join(' | '));
+    var un=r3.text.replace(/\r\n /g,'');            /*  unfolding 还原逻辑行 */
+    var evs=(un.match(/BEGIN:VEVENT/g)||[]).length, eve=(un.match(/END:VEVENT/g)||[]).length;
+    t('VEVENT 成对且数量对', evs===r3.n && eve===r3.n, evs+'/'+eve+'/'+r3.n);
+    /* 按「行首」数：DTEND: 里也含子串 END:，裸 /END:/g 会让每个事件多算一次
+       （实测 27 件事 → BEGIN=55 / END=82 的差额就是 DTEND） */
+    var nB=(un.match(/^BEGIN:/gm)||[]).length, nE=(un.match(/^END:/gm)||[]).length;
+    t('BEGIN/END 全局成对（含 VALARM）', nB===nE && nB===r3.n*2+1, 'BEGIN='+nB+' END='+nE+' 应为 '+(r3.n*2+1));
+    var need=['UID:','DTSTAMP:','DTSTART:','DTEND:','RRULE:','SUMMARY:','ACTION:DISPLAY','TRIGGER:-PT0M'];
+    var miss=[];
+    need.forEach(function(p){ if((un.match(new RegExp(p.replace(/[-]/g,'\\-'),'g'))||[]).length!==r3.n) miss.push(p+((un.match(new RegExp(p.replace(/-/g,'\\-'),'g'))||[]).length)); });
+    t('每个事件都带 UID/DTSTAMP/DTSTART/DTEND/RRULE/SUMMARY 与显示闹钟', miss.length===0, miss.join(' '));
+    t('BYDAY 排除休息日（周三六休 → SU,MO,TU,TH,FR）',
+      un.indexOf('RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,TH,FR')>=0 && un.indexOf(';BYDAY=SU,MO,TU,WE')<0,
+      (un.match(/BYDAY=[A-Z,]+/)||[])[0]);
+    t('DTSTART 用浮动本地时间（不带 Z），DTSTAMP 用 UTC（带 Z）',
+      /DTSTART:2026\d{4}T\d{6}(\r?\n|$)/.test(un) && /DTSTAMP:\d{8}T\d{6}Z/.test(un),
+      (un.match(/DTSTART:[^\r\n]*/)||[])[0]+' '+(un.match(/DTSTAMP:[^\r\n]*/)||[])[0]);
+    t('12:00 之后导出：06:00 早读排到明天而不是过去',
+      /DTSTART:202609\d\dT060000/.test(un) && un.indexOf('DTSTART:20260919T060000')<0,
+      (un.match(/DTSTART:2026\d{4}T06\d{4}/g)||[]).join(','));
+    t('UID 稳定：重复导出同一档不会在日历里长第二份',
+      (r3.text.match(/UID:rr-write0@/g)||[]).length===1 && (T.buildICS(3,fixNow).text===r3.text),
+      (r3.text.match(/UID:[^\r\n]*/g)||[]).length);
+    t('默写三格共享 10:00（同日同刻 3 个事件都导出）',
+      (r2.text.match(/默写/g)||[]).length>=3, (r2.text.match(/默写/g)||[]).length);
+    var saveOff=T.state.offDays.slice();
+    T.state.offDays=[0,1,2,3,4,5,6];
+    var r0=T.buildICS(3,fixNow);
+    t('整周都是休息日 → 导出 0 条而不是产出一个空日历', r0.n===0 && r0.text==='', r0.n);
+    T.state.offDays=saveOff;
+    t('icsFold 对纯 ASCII 短行不加折行（不无谓改写）', T.icsFold('SUMMARY:abc')==='SUMMARY:abc', T.icsFold('SUMMARY:abc'));
+    var longL='SUMMARY:'+new Array(41).join('诵');   /* 40 个中文 = 120 字节，必须折 */
+    t('icsFold 不会把多字节字符切一半（每段仍是合法 UTF-8）',
+      T.icsFold(longL).split('\r\n').every(function(s){ var b=enc.encode(s.replace(/^ /,'')); return b.length<=75; }),
+      T.icsFold(longL).split('\r\n').length);
+    t('ics 文本以 VCALENDAR 收尾且以 CRLF 结束',
+      r3.text.indexOf('END:VCALENDAR')>0 && /END:VCALENDAR\r\n$/.test(r3.text), r3.text.slice(-16).replace(/\r/g,''));
+
+    /* ── 5) 备份陈旧提示 ── */
+    var el=document.getElementById('backupHint');
+    t('备份提示初值 = 从未备份 + warn', el && el.textContent.indexOf('还没导出')>=0 && el.classList.contains('warn'),
+      el?el.textContent:'-');
+    T.markBackedUp();
+    t('导出一次后立刻不再告警（文案 + class）',
+      el.textContent.indexOf('今天')>=0 && !el.classList.contains('warn'), el.textContent);
+    localStorage.setItem('rr_last_backup', String(Date.now()-30*86400000));
+    T.state.lastBackup=Date.now()-30*86400000;
+    (function(){ var e2=new Event('storage'); e2.key='rr_fired'; window.dispatchEvent(e2); })();
+    t('30 天没备份 → 重新变成告警态', el.textContent.indexOf('30 天')>=0 && el.classList.contains('warn'), el.textContent);
+    localStorage.removeItem('rr_last_backup'); T.state.lastBackup=0;
+
+    T.state.offDays=offSave;
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

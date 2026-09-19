@@ -416,6 +416,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .row .rd{font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.4px;line-height:1.5}
 .row .rc{flex:0 0 auto;display:flex;align-items:center;gap:8px}
 .hint{font-size:10px;color:var(--muted-2);letter-spacing:.4px;line-height:1.6;margin-top:6px}
+/* v3.4.0：备份陈旧提示的告警色沿用 .dbtn.danger 的 #e08b7c（抽屉底色实测过对比度）*/
+.hint.warn{color:#e08b7c}
 
 /* Switch */
 .sw{position:relative;width:42px;height:24px;flex:0 0 42px;border-radius:999px;cursor:pointer;padding:0;
@@ -465,6 +467,59 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .dbtn.danger{color:#e08b7c;border-color:rgba(176,58,43,.45);background:rgba(176,58,43,.14)}
 .dbtn.danger:hover{background:rgba(176,58,43,.26)}
 
+/* ══════════ v3.4.0 · 当日结算单（历史面板头部）══════════
+   刻意不做「四张 KPI 卡」：那是任何数据面板的通用答案，而这里的分母是有形状的东西 ——
+   27 个格子。所以读数下面那条 27 格打卡条才是主体：把表盘外圈那 12 段活动环
+   沿圆周剪开、放平成一条，一格 = 一个槽，填没填、什么活动、漏没漏，一眼对得上。 */
+.settle{border:1px solid rgba(244,236,217,.10);border-radius:12px;
+  /* 刻意不给卡片底色：多一层羊皮纸叠色就把 --muted-2 从 4.66:1 拉到 4.19:1（9.5px 文字不达 AA）。
+     结算单靠边框与分隔线立住，不靠第四层底 —— 少一层底也少一处「同色不同比」的坑 */
+  background:none;padding:11px 12px 9px;margin-bottom:12px}
+.st-top{display:flex;align-items:baseline;gap:8px}
+.st-eyeb{font-family:var(--cjk);font-size:10px;font-weight:800;letter-spacing:2.2px;color:var(--brass);opacity:.9}
+.st-sub{font-family:var(--mono);font-size:9.5px;letter-spacing:.6px;color:var(--muted-2)}
+.st-big{font-family:var(--mono);font-size:34px;font-weight:700;line-height:1;letter-spacing:-1.5px;
+  color:var(--parch);font-variant-numeric:tabular-nums;margin-top:4px}
+/* 百分号升起、缩小、染黄铜 —— 仪表读数的写法，不是把「%」当正文 */
+.st-big i{font-style:normal;font-size:.42em;font-weight:700;letter-spacing:.5px;
+  vertical-align:.62em;margin-left:1px;color:var(--brass)}
+.st-big.rest{font-size:22px;letter-spacing:1px;color:var(--c-rest)}
+.notches{display:flex;gap:1.5px;margin-top:7px;height:16px}
+.nt{flex:1 1 0;min-width:0;height:100%;border-radius:1.5px;border:1px solid rgba(244,236,217,.13)}
+.nt.dn{background:var(--nc);border-color:var(--nc)}
+/* 进行中 = 半满，像沙漏倒了 절반 —— 与格子 .sbox.prog 的「脉冲」同一语义，不同强度 */
+.nt.pg{background:linear-gradient(180deg,var(--nc) 0 52%,rgba(244,236,217,.05) 52% 100%);border-color:var(--nc)}
+.nt.ms{border-color:rgba(176,58,43,.9);background:rgba(176,58,43,.26)}
+.nt.ut{border-style:dashed;border-color:rgba(244,236,217,.16);background:none;opacity:.9}
+/* 休息日的空槽： dotted 暖琥珀 —— 「今天不要求」和「要求了没做」必须一眼分开 */
+.nt.rs{border-style:dotted;border-color:rgba(196,138,62,.5);opacity:.8}
+.st-lines{display:flex;margin-top:10px;border-top:1px solid rgba(244,236,217,.09);padding-top:8px}
+.st-ln{flex:1 1 0;min-width:0;padding-left:9px;border-left:1px solid rgba(244,236,217,.07)}
+.st-ln:first-child{padding-left:0;border-left:none}
+.st-ln b{display:block;font-family:var(--mono);font-size:14px;font-weight:700;color:var(--parch);
+  letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.st-ln span{display:block;font-size:9.5px;color:var(--muted-2);letter-spacing:.4px;margin-top:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 打卡条的屏幕阅读器替身：图形本身 aria-hidden，信息全在这一句里 */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 备份状态：沿用 nowDot 的圆点语言（黄铜 = 正常，朱砂 = 太久没备份） */
+.hint.bak{display:flex;align-items:center;gap:6px}
+.hint.bak::before{content:'';flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:var(--brass)}
+.hint.bak.warn{color:#e08b7c}
+.hint.bak.warn::before{background:var(--cinnabar)}
+/* .ics 的后果预览：切换范围就告诉你「会导出什么」，控件自己解释自己 */
+.icsout .rd{font-family:var(--mono);font-size:10px;letter-spacing:.3px;color:var(--brass-lt);line-height:1.5}
+/* 近 14 天：60% 有效线（横切柱子，让「有效连续」的门槛在图上看得见） */
+.bars{position:relative}
+.thresh{position:absolute;left:10px;right:10px;bottom:44.8px;border-top:1px dashed rgba(201,162,39,.42);
+  pointer-events:none}
+/* 门槛线的名字放图例里，不放图上 —— 8.5px 的标签压在柱区右侧会和空柱打架（截图实测） */
+/* 三种「空」必须长得不一样：休息日斜纹整轨 / 那天没开页面虚线空心整轨 / 真的零完成矮柱 */
+.bx.ghost{height:100% !important;border-radius:3px;min-height:0}
+.bar.rest .bx.ghost{background:repeating-linear-gradient(45deg,rgba(196,138,62,.34) 0 2px,rgba(196,138,62,.05) 2px 4px);
+  border:1px solid rgba(196,138,62,.34)}
+.bar.blank .bx.ghost{background:transparent;border:1px dashed rgba(244,236,217,.20)}
+/* 老结构保留给「事件条数」等次要读数，不再当主体用 */
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
 .kpi{padding:10px 12px;border-radius:12px;background:rgba(244,236,217,.045);
   border:1px solid rgba(244,236,217,.09)}
@@ -898,17 +953,53 @@ var state = {
   offDays:   loadOffDays(),
   vol:       clampInt(LS.get('rr_vol','70'),0,100,70),
   snoozeMin: clampInt(LS.get('rr_snooze','15'),1,120,15),
-  keepDays:  clampInt(LS.get('rr_keep','90'),0,3650,90)
+  keepDays:  clampInt(LS.get('rr_keep','90'),0,3650,90),
+  icsScope:  clampInt(LS.get('rr_ics_scope','1'),1,3,1),   /* v3.4.0：.ics 导出范围 */
+  lastBackup: (function(){ var v=Number(LS.get('rr_last_backup','0')); return (isFinite(v)&&v>0)?v:0; })()
 };
 var fired={}, done={}, prog={};
 
-try{ var rf=LS.get('rr_fired',''); if(rf){ JSON.parse(rf).forEach(function(k){ fired[k]=true; }); } }catch(e){}
-try{ var rd=LS.get('rr_done','');  if(rd){ JSON.parse(rd).forEach(function(k){ done[k]=true; }); } }catch(e){}
-try{ var rp=LS.get('rr_prog','');  if(rp){ JSON.parse(rp).forEach(function(k){ prog[k]=true; }); } }catch(e){}
-function saveKeys(obj,lsKey){
+/* 从 localStorage 回读三张表。v3.4.0 起它是「函数」而不是三行 try —— 另一个标签页
+   写过之后本页要能跟上（见文末「多标签页同步」）。
+   ⚠️ 清空用逐键 delete，不能 `done={}` 重指对象：测试钩子 window.__T 里挂的
+   `fired:fired` 是初始对象引用，重指会让断言读到过期快照。 */
+function reloadKeys(){
+  var maps=[['rr_fired',fired],['rr_done',done],['rr_prog',prog]], mi, ki;
+  for(mi=0;mi<maps.length;mi++){
+    var m=maps[mi][1];
+    for(ki in m){ if(Object.prototype.hasOwnProperty.call(m,ki)) delete m[ki]; }
+    try{ var arr=JSON.parse(LS.get(maps[mi][0],''));
+         if(Object.prototype.toString.call(arr)==='[object Array]')
+           arr.forEach(function(k){ if(k) m[k]=true; }); }catch(e){}
+  }
+}
+reloadKeys();
+
+function pruneKeys(a){
   var cut=Date.now()-3*86400000;
-  var ks=Object.keys(obj).filter(function(k){ var ts=+k.split('@')[1]; return isNaN(ts)||ts>cut; });
-  LS.set(lsKey,JSON.stringify(ks));
+  return a.filter(function(k){ var ts=+String(k).split('@')[1]; return isNaN(ts)||ts>cut; });
+}
+function readKeysArr(lsKey){
+  try{ var a=JSON.parse(LS.get(lsKey,''));
+       return Object.prototype.toString.call(a)==='[object Array]' ? a : []; }catch(e){ return []; }
+}
+/* v3.4.0：落盘按「操作」而不是按「快照」。
+   旧写法把本标签页内存里那份整包写回 —— 两个标签页各持一份时谁后写谁赢，
+   另一个标签页刚打的勾（或刚撤销的勾）会凭空消失，而用户只会看到「我明明勾了」。
+   带删除的变更一律走 persistKey：先回读磁盘真相，只动这一个键。
+   ⚠️ 别把 persistKey 改成「两表求并集」——并集会让另一页的「撤销」被旧快照复活。 */
+function persistKey(map,lsKey,k,on){
+  if(on) map[k]=true; else delete map[k];
+  var arr=readKeysArr(lsKey), i=arr.indexOf(k);
+  if(on){ if(i<0) arr.push(k); } else if(i>=0){ arr.splice(i,1); }
+  LS.set(lsKey, JSON.stringify(pruneKeys(arr)));
+}
+/* 整表落盘（导入备份这类批量写）：默认与磁盘现状求并集 —— 只对「只增不减」安全。
+   清空记录 / 恢复出厂走的是 LS.set(k,'') 直删，不经过这里。 */
+function saveKeys(obj,lsKey,merge){
+  var arr=pruneKeys(Object.keys(obj));
+  if(merge!==false){ readKeysArr(lsKey).forEach(function(k){ if(k&&arr.indexOf(k)<0) arr.push(k); }); }
+  LS.set(lsKey, JSON.stringify(arr));
 }
 function saveFired(){ saveKeys(fired,'rr_fired'); }
 function saveDone(){  saveKeys(done, 'rr_done'); }
@@ -965,9 +1056,9 @@ function getSlotState(slot){
 }
 function toggleDone(slot){
   var k=slotKey(slot);
-  if(done[k]){ delete done[k]; logEvent('undo', slot); }
-  else { done[k]=true; prog[k]=true; logEvent('done', slot); }
-  saveDone(); saveProg();
+  /* v3.4.0：一勾一撤销都按单键落盘（persistKey），不再整表覆盖另一个标签页的改动 */
+  if(done[k]){ persistKey(done,'rr_done',k,false); logEvent('undo', slot); }
+  else { persistKey(done,'rr_done',k,true); persistKey(prog,'rr_prog',k,true); logEvent('done', slot); }
 }
 function todayStats(){
   var ds=dayStartTs(), d=0, p=0, i;
@@ -1387,8 +1478,7 @@ function dismissAlert(){
 }
 /* 知道了：确认收到 → 标记进行中 → 停铃关弹窗 */
 document.getElementById('alertOk').addEventListener('click', function(){
-  currentItems.forEach(function(it){ prog[it.key]=true; logEvent('prog', it.slot); });
-  saveProg();
+  currentItems.forEach(function(it){ persistKey(prog,'rr_prog',it.key,true); logEvent('prog', it.slot); });
   dismissAlert();
   updateLedger(new Date());
   updateStat();
@@ -1411,8 +1501,7 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
   dismissAlert();
   flashUndo(state.snoozeMin+' 分钟后重新提醒', '改为知道了', function(){
     clearTimeout(snoozeTimer); snoozeTimer=null;
-    currentItems.forEach(function(it){ prog[it.key]=true; logEvent('prog', it.slot); });
-    saveProg();
+    currentItems.forEach(function(it){ persistKey(prog,'rr_prog',it.key,true); logEvent('prog', it.slot); });
     updateLedger(new Date());
     updateStat();
     flash('已改为知道了 · 写到完成后再打勾 ✓');
@@ -1824,7 +1913,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.3.1', build:'2026-09-19' };
+var APP={ name:'复习提醒', ver:'3.4.0', build:'2026-09-19' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -1832,6 +1921,14 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.4.0',d:'2026-09-19',b:[
+  {k:'fix',t:'两个标签页互相吃掉对方的打勾：落盘是把本页内存整包写回，谁后写谁赢，另一页刚勾的格子会凭空消失。现在按「单个格子」回读磁盘再改，撤销也不会被旧快照复活'},
+  {k:'fix',t:'另一个标签页改了记录，这边不重绘：格子状态、今日 N/27、历史面板都还停在旧值 → 现在跟着重读重画'},
+  {k:'add',t:'历史面板从计数改成完成率：今日 / 近 14 天完成率、近 14 天漏做，柱高按当日完成率；净完成 = 打勾数减撤销数，休息日不入分母'},
+  {k:'add',t:'导出系统日历 .ics：导进手机/电脑日历后标签页没开也能响，零权限零后端（代价如实写着：日历不知道你打没打勾）· 三档范围 7 / 16 / 27 条'},
+  {k:'add',t:'备份陈旧提示：超过 7 天没导出过就在数据留存里提醒，导出 JSON/CSV/.ics 任一种都算已备份'},
+  {k:'imp',t:'连续天数改成「有效连续」：完成率 ≥60% 才算一天，只勾一格撑不起 streak；休息日既不断也不计'},
+  {k:'doc',t:'明确不做清单：弹窗内不打勾（保持「无 ✓ 按钮」不变量）、作息表保持改代码即改配置（面板上那颗「固定」不是没做完）、后台提醒不上 Service Worker（SW 读不到打勾记录，会提醒已完成的事）'}]},
  {v:'3.3.1',d:'2026-09-19',b:[
   {k:'fix',t:'整点提醒被「休息 20 秒」盖住：每个整点同时也是一档休息，盖屏压在弹窗上面，提醒看不见也点不到 → 弹窗开着时这一档顺延，处理完立刻补上，两边都不丢'},
   {k:'fix',t:'设置抽屉开着时来提醒：弹窗被抽屉和遮罩压在下面，要连点两下才关得掉（第一下被遮罩吃掉）→ 来提醒自动收起抽屉，弹窗始终在最上层'},
@@ -2008,7 +2105,18 @@ function renderStoreInfo(){
   if(sh){ var t2='当前 '+LOG.length+' 条事件（上限 '+LOG_CAP+'）· 最早 '+(LOG.length?LOG[0].d:'—')+
             ' · 保留 '+keep;
           if(sh.textContent!==t2) sh.textContent=t2; }
+  /* v3.4.0：备份陈旧提示。数据只有浏览器里这一份，「记得导出」这件事不该靠记性 ——
+     超过 7 天没导出就把话写在面板上。 */
+  var bh=document.getElementById('backupHint');
+  if(bh){ var dd=Math.floor((Date.now()-state.lastBackup)/86400000), t3;
+    if(!state.lastBackup) t3='还没导出过备份 · 清缓存就全没了，建议现在导一份 JSON';
+    else if(dd>7) t3='上次备份 '+dd+' 天前 · 太久没备份了，建议导一份';
+    else t3='上次备份 '+(dd<=0?'今天':dd+' 天前');
+    bh.classList.toggle('warn', dd>7 || !state.lastBackup);
+    if(bh.textContent!==t3) bh.textContent=t3; }
 }
+/* 任何一次成功导出都算「备份过了」（JSON / CSV / .ics 同等对待） */
+function markBackedUp(){ state.lastBackup=Date.now(); LS.set('rr_last_backup', String(state.lastBackup)); renderStoreInfo(); }
 
 /* ══════════ v3.0.0 · 导出 / 导入 / 清空 ══════════ */
 function dl(name, text, mime){
@@ -2023,11 +2131,13 @@ function dl(name, text, mime){
 function snapshot(){
   return { app:APP.name, ver:APP.ver, schema:1, exportedAt:new Date().toISOString(),
     settings:{ paused:state.paused, sound:state.sound, vol:state.vol, snoozeMin:state.snoozeMin,
-               restOn:state.restOn, offDays:state.offDays.slice(), keepDays:state.keepDays },
+               restOn:state.restOn, offDays:state.offDays.slice(), keepDays:state.keepDays,
+               icsScope:state.icsScope },
     done:Object.keys(done), prog:Object.keys(prog), log:LOG };
 }
 function exportJSON(){
   var ok=dl('复习提醒-备份-'+dayKey(new Date())+'.json', JSON.stringify(snapshot(),null,2), 'application/json');
+  if(ok) markBackedUp();
   flash(ok?'已导出 JSON 全量备份':'导出失败：当前环境不支持下载');
 }
 function exportCSV(){
@@ -2038,8 +2148,131 @@ function exportCSV(){
             '"'+String(e.n||'').replace(/"/g,'""')+'"'].join(',');
   }).join('\n');
   var ok=dl('复习提醒-日志-'+dayKey(new Date())+'.csv', '\ufeff'+head+body, 'text/csv');
+  if(ok) markBackedUp();
   flash(ok?('已导出 CSV · '+LOG.length+' 条'):'导出失败：当前环境不支持下载');
 }
+/* ══════════ v3.4.0 · 系统日历导出（.ics）══════════
+   为什么走日历而不是 Service Worker：后台提醒的硬约束是「标签页不能关」。
+   SW 确实能把通知做到页面之外，但 SW 作用域读不到 localStorage —— 拿不到 rr_done，
+   会去提醒你已经做完的事；作息表还得在 SW 里再实现一遍，等于多一个真值源
+   （本仓一贯单真源，见 CLAUDE.md「休息日单真源」）。.ics 是同一目标下的零授权解：
+   导进手机/电脑日历后，标签页没开、锁屏、换设备都照样响，不申请任何权限。
+   代价如实写在设置里：日历不知道你打没打勾，所以默认只导到点必到的那几档。 */
+var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
+var ICS_SCOPES=[
+  [1,'精简 · 背诵 + 眼操 7 条', function(s){ return s.type==='eye'||s.type==='rec'; }],
+  [2,'标准 · 再加写作与默写 16 条', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='dict'||s.type==='write'; }],
+  [3,'全部 · 含每小时听说 27 条', function(){ return true; }]
+];
+/* 槽的当日分钟数：背诵默写用 dayMin（距午夜），整点桶 / 听说用 hourOff（距 09:00 锚点）
+   —— 与 slotStartTs 同一套语义，别自己再发明第三种。 */
+function icsSlotMin(s){ return (s.dayMin!==undefined) ? s.dayMin : (WIN_START+s.hourOff)*60; }
+function icsSlotDur(s){ return (s.type==='write'||s.type==='lsn') ? 60 : 20; }
+/* 浮动本地时间：考生不跨时区，写 TZID 反而要背一份 VTIMEZONE（且各客户端实现不一）。
+   换到别的时区设备，事件会跟着本地钟点走 —— 这正是「09:00 开始」想要的语义。 */
+function icsStamp(d, local){
+  var s=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
+  return local ? s : s+'Z';
+}
+function icsEsc(t){
+  return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,')
+    .replace(/\r?\n/g,'\\n');
+}
+/* RFC 5545 3.1：物理行 ≤ 75 字节，续行以空格开头。中文是 3 字节/字，
+   所以 SUMMARY 一长就必须折行 —— 按 UTF-8 字节数切，且不把多字节字符切一半。 */
+function icsFold(line){
+  var enc=(typeof TextEncoder!=='undefined') ? new TextEncoder() : null;
+  if(!enc || enc.encode(line).length<=75) return line;
+  var chars=(typeof Array.from==='function') ? Array.from(line) : line.split('');
+  var out=[], s='', used=0, limit=75, i;
+  for(i=0;i<chars.length;i++){
+    var ch=chars[i], cb=enc.encode(ch).length;
+    if(used+cb>limit){ out.push(s); s=ch; used=cb; limit=74; }
+    else { s+=ch; used+=cb; }
+  }
+  if(s) out.push(s);
+  return out.join('\r\n ');
+}
+/* 下一次落在这串星期上的日期：时间已过 → 从明天起找；一周内必命中（除非全周都设成休息日） */
+function icsFirstOccur(mins, incSet, now){
+  if(!incSet.length) return null;
+  var base=new Date(now.getFullYear(),now.getMonth(),now.getDate(),0,0,0,0);
+  for(var d=0;d<=7;d++){
+    var cand=new Date(base.getTime()+d*86400000);
+    cand.setHours(Math.floor(mins/60), mins%60, 0, 0);
+    if(cand>=now && incSet.indexOf(cand.getDay())>=0) return cand;
+  }
+  return null;
+}
+function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉时刻用 */
+  var sc=null, i;
+  for(i=0;i<ICS_SCOPES.length;i++){ if(String(ICS_SCOPES[i][0])===String(scopeVal==null?state.icsScope:scopeVal)) sc=ICS_SCOPES[i]; }
+  if(!sc) sc=ICS_SCOPES[0];
+  var incWeek=[], d;
+  for(d=0;d<=6;d++){ if(state.offDays.indexOf(d)<0) incWeek.push(d); }
+  var byday=incWeek.map(function(x){ return ICS_DAY[x]; }).join(',');
+  var now=nowOverride instanceof Date ? nowOverride : new Date();
+  var all=SLOTS.concat(LSNS,RECS,DICTS), L=[], n=0;
+  L.push('BEGIN:VCALENDAR');
+  L.push('VERSION:2.0');
+  L.push('PRODID:-//复习提醒//hourly-reminder.pages.dev//CN');
+  L.push('CALSCALE:GREGORIAN');
+  L.push('METHOD:PUBLISH');
+  L.push(icsFold('X-WR-CALNAME:复习提醒 · 作息'));
+  L.push(icsFold('X-WR-CALDESC:由 hourly-reminder.pages.dev v'+APP.ver+' 生成 · 休息日已排除 · 时间为导出设备的本地钟点'));
+  for(i=0;i<all.length;i++){
+    var s=all[i];
+    if(!sc[2](s)) continue;
+    var start=icsFirstOccur(icsSlotMin(s), incWeek, now);
+    if(!start) continue;                      /* 整周都是休息日 → 不导 */
+    var end=new Date(start.getTime()+icsSlotDur(s)*60000);
+    var disp=slotDisplay(s);
+    var note=String(s.a2||'')+'\n在网页里打勾记录完成，日历只负责把你叫回来。';
+    L.push('BEGIN:VEVENT');
+    L.push('UID:'+icsEsc('rr-'+s.id+'@hourly-reminder.pages.dev'));
+    L.push('DTSTAMP:'+icsStamp(now,false));
+    L.push('DTSTART:'+icsStamp(start,true));
+    L.push('DTEND:'+icsStamp(end,true));
+    /* 每周重复、按星期白名单排除休息日：改休息日后要重新导出一份覆盖 */
+    L.push('RRULE:FREQ=WEEKLY;BYDAY='+byday);
+    L.push(icsFold('SUMMARY:'+icsEsc(disp.halo+' '+disp.a1)));
+    L.push(icsFold('DESCRIPTION:'+icsEsc(note)));
+    /* CATEGORIES 用活动类别（科目写作/英语听说/眼保健操/背诵默写），不是槽名「第1组」 */
+    L.push('CATEGORIES:'+icsEsc((ACT[s.type]||ACT.rec).label));
+    L.push('BEGIN:VALARM');
+    L.push('ACTION:DISPLAY');
+    L.push(icsFold('DESCRIPTION:'+icsEsc(disp.a1)));
+    L.push('TRIGGER:-PT0M');
+    L.push('END:VALARM');
+    L.push('END:VEVENT');
+    n++;
+  }
+  L.push('END:VCALENDAR');
+  if(!n) return { text:'', n:0 };
+  return { text:L.join('\r\n')+'\r\n', n:n };
+}
+/* 范围/休息日一变就把「将会导出什么」写在按钮旁边 —— 预览是 buildICS 的真实结果，
+   不是另一套文案（避免标签说 7 条、实际导出 8 条那种两层真值） */
+function renderIcsPreview(){
+  var el=document.getElementById('icsPreview'); if(!el) return;
+  var r;
+  try{ r=buildICS(state.icsScope); }catch(e){ r={n:0}; }
+  var wd=0, d;
+  for(d=0;d<=6;d++){ if(state.offDays.indexOf(d)<0) wd++; }
+  var t=r.n ? (r.n+' 条 · 每周 '+wd+' 天'+(state.offDays.length?'（'+offDaysChip()+'）':'')+' · 本机钟点')
+            : '整周都是休息日 · 现在没有可导出的档';
+  if(el.textContent!==t) el.textContent=t;
+}
+function exportICS(){
+  var r;
+  try{ r=buildICS(); }catch(e){ flash('日历导出失败：'+(e&&e.message||e)); return; }
+  if(!r.n){ flash('没有可导出的档 · 整周都被设成了休息日'); return; }
+  var ok=dl('复习提醒-作息.ics', r.text, 'text/calendar');
+  if(ok) markBackedUp();
+  flash(ok?('已导出日历 '+r.n+' 条 · 导进手机/电脑日历即可，改作息或休息日后重新导一次')
+           :'导出失败：当前环境不支持下载');
+}
+
 function importJSON(text){
   var d;
   try{ d=JSON.parse(text); }catch(e){ flash('导入失败：不是合法 JSON'); return; }
@@ -2052,6 +2285,7 @@ function importJSON(text){
     if(s.vol!=null){ state.vol=clampInt(s.vol,0,100,state.vol); LS.set('rr_vol',state.vol); }
     if(s.snoozeMin!=null){ state.snoozeMin=clampInt(s.snoozeMin,1,120,state.snoozeMin); LS.set('rr_snooze',state.snoozeMin); }
     if(s.keepDays!=null){ state.keepDays=clampInt(s.keepDays,0,3650,state.keepDays); LS.set('rr_keep',state.keepDays); }
+    if(s.icsScope!=null){ state.icsScope=clampInt(s.icsScope,1,3,state.icsScope); LS.set('rr_ics_scope',state.icsScope); }
     if(Object.prototype.toString.call(s.offDays)==='[object Array]'){
       /* v3.3.1：导入的是外部数据 —— 与 loadOffDays() 同口径逐个校验（0…6 整数、去重）。
          原来整包 slice()：[9] / ['x'] 会让 offDaysChip() 印出「周undefined休」、
@@ -2105,8 +2339,11 @@ function repaintAll(){
   renderText(new Date()); renderBand(new Date()); renderNow(new Date());
 }
 /* v3.0.1：「清空记录」只清记录，设置保留（原来叫「清空全部本地数据」却只清 5 个键，名不副实） */
+/* v3.4.0：三张表逐键清空，不 `done={}` 重指对象 —— 重指会让任何长期引用
+   （测试钩子 window.__T 挂的就是引用）瞬间变成陈旧快照，与 CLAUDE.md「__T 挂快照值」同源 */
+function clearMap(m){ for(var ck in m){ if(Object.prototype.hasOwnProperty.call(m,ck)) delete m[ck]; } }
 function clearRecords(){
-  LOG=[]; done={}; prog={}; fired={};
+  LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
   ['rr_log','rr_done','rr_prog','rr_fired'].forEach(function(k){ LS.set(k,''); });
   repaintAll();
   flash('已清空记录 · 设置保留');
@@ -2116,9 +2353,10 @@ function factoryReset(){
   var ks=[];
   try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('rr_')===0) ks.push(k); } }catch(e){}
   ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
-  LOG=[]; done={}; prog={}; fired={};
+  LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
   state.paused=false; state.sound=true; state.restOn=true; state.audioUnlocked=false;
   state.vol=70; state.snoozeMin=15; state.keepDays=90; state.offDays=[3,6];
+  state.icsScope=1; state.lastBackup=0;   /* v3.4.0：备份范围与「上次备份」也回默认 */
   syncPause(); syncSound(); syncGate(); syncPermAll();
   repaintAll();
   flash('已恢复出厂 · 设置与记录全部清空');
@@ -2129,39 +2367,125 @@ function factoryReset(){
 var HIST_FILTERS=[['all','全部'],['done','完成'],['fire','提醒'],['prog','知道了'],['undo','撤销'],['rest','休息']];
 var histF='all';
 function cntByAct(a){ var n=0; for(var i=0;i<LOG.length;i++){ if(LOG[i].act===a) n++; } return n; }
-function dayCount(k){
+/* ══════════ v3.4.0 · 完成率与漏做 —— 纯计算，不新增事件类型 ══════════
+   「漏做」不需要记事件：应做集合每天是确定的 27 项，实做从事件日志回算，
+   差的就是一个减法。反过来「21:00 结算记 miss」在页面没开的夜里根本不会执行，
+   等于用一个会漏的机制去统计漏 —— 所以不做。
+   ⚠️ 分母三处同源：todayStats().total、DAY_TOTAL、以及 .ics 全量导出的事件数。 */
+var DAY_TOTAL=SLOTS.length+LSNS.length+RECS.length+DICTS.length;   /* 9+11+4+3 = 27 */
+/* 净完成 = done − undo：勾了又撤销的不算完成（原来 dayCount 只数 done，会虚高） */
+function dayNet(k){
   var n=0, i;
-  for(i=0;i<LOG.length;i++){ var e=LOG[i]; if(e.d===k&&e.act==='done') n++; }
+  for(i=0;i<LOG.length;i++){ var e=LOG[i]; if(e.d!==k) continue;
+    if(e.act==='done') n++; else if(e.act==='undo') n--; }
+  return n<0?0:n;
+}
+function dayTotal(dt){ return isOffDay(dt) ? 0 : DAY_TOTAL; }   /* 休息日整日不入分母 */
+/* 今天还没过完：分母只算「已经到点的那些」，否则中午打开看到「今日完成率 12%」是假的低 */
+function dayDueToday(now){
+  var all=SLOTS.concat(LSNS,RECS,DICTS), n=0, i, t=now.getTime();
+  for(i=0;i<all.length;i++){ if(slotStartTs(all[i])<=t) n++; }
   return n;
 }
+function pctStr(a,b){ return b>0 ? Math.round(a/b*100)+'%' : '—'; }
+/* 今日 27 格：把槽按当日时刻排好，逐格给状态 —— 这条是「分母」的实物 */
+function todayNotches(now){
+  var all=SLOTS.concat(LSNS,RECS,DICTS), t=now.getTime(), out=[], c={dn:0,pg:0,ms:0,ut:0,rs:0}, i;
+  var restDay=isOffDay(now);          /* 休息日整日没有分母 */
+  all.sort(function(a,b){ return slotStartTs(a)-slotStartTs(b); });   /* 排的是副本，不动原表 */
+  for(i=0;i<all.length;i++){
+    var s=all[i], st=getSlotState(s), due=slotStartTs(s)<=t, cls;
+    /* 休息日没有「应做」这一说 —— 把没勾的格子画成朱砂「到点没做」是撒谎（实测休假日会画出 21 格红） */
+    if(st==='done') cls='dn'; else if(st==='prog') cls='pg';
+    else cls=restDay?'rs':(due?'ms':'ut');
+    c[cls]++;
+    out.push('<i class="nt '+cls+'" style="--nc:'+s.color+'"></i>');
+  }
+  return { html:out.join(''), n:c.dn, pg:c.pg, ms:c.ms, ut:c.ut, rs:c.rs, rest:restDay, total:all.length };
+}
+var STREAK_MIN=0.6;   /* 「有效一天」的完成率门槛：只勾一格不该撑起连续天数 */
+
 function renderHistory(){
   var pane=document.getElementById('paneHist'); if(!pane) return;
   var i, days=[], now=new Date();
+  /* 当天有没有留下任何事件 = 这台设备那天到底开过页面。
+     ⚠️ 没有它就没有分母：拿「近 14 天」当口径去数漏做，会把「装了新设备 / 清了缓存 /
+     那天根本没开机」一律算成漏了 27 件 —— 实测新 profile 上就这样印出过「漏做 293」。
+     同理，没开过页面的一天不该断掉连续，也不该拉低留存内完成率。 */
+  var haveDay={};
+  for(i=0;i<LOG.length;i++){ if(LOG[i]&&LOG[i].d) haveDay[LOG[i].d]=1; }
   for(i=13;i>=0;i--){
     var dt=new Date(now.getTime()-i*86400000), k=dayKey(dt);
-    days.push({ k:k, lb:(dt.getMonth()+1)+'/'+dt.getDate(), isT:i===0, n:dayCount(k) });
+    var tot=i===0 ? dayDueToday(now) : dayTotal(dt);
+    var net=dayNet(k);
+    days.push({ k:k, lb:(dt.getMonth()+1)+'/'+dt.getDate(), isT:i===0,
+                n:net, tot:tot, rest:isOffDay(dt), covered:(i===0)||!!haveDay[k],
+                miss:(tot>0&&net<tot)?tot-net:0 });
   }
-  var max=1, total=0;
-  for(i=0;i<days.length;i++){ if(days[i].n>max) max=days[i].n; }
-  for(i=0;i<LOG.length;i++){ if(LOG[i].act==='done') total++; }
-  /* 连续天数：今天没记录就从昨天起算，别一上来就是 0 */
-  var streak=0, st0=days[13].n>0?13:12;
-  for(i=st0;i>=0;i--){ if(days[i].n>0) streak++; else break; }
-  var h='<div class="kpis">'+
-    '<div class="kpi"><div class="kv">'+streak+'</div><div class="kk">连续天数</div></div>'+
-    '<div class="kpi"><div class="kv">'+days[13].n+'</div><div class="kk">今日完成</div></div>'+
-    '<div class="kpi"><div class="kv">'+total+'</div><div class="kk">留存内累计</div></div>'+
-    '<div class="kpi"><div class="kv">'+LOG.length+'</div><div class="kk">事件条数</div></div></div>';
-  h+='<div class="dsec"><h3>近 14 天完成量</h3><div class="bars">';
+  /* v3.4.0：四个 KPI 原来全是加法（今日完成 / 留存累计 / 事件条数）——
+     勾 1 格和勾 27 格的区别只是数字大小，看不出「我在滑坡」。改成完成率口径。
+     事件条数与累计仍在「数据留存」的 storeHint 里，不在这里重复占格。 */
+  var sumNet=0, sumTot=0, sumMiss=0, covN=0;
+  /* 聚合口径只数「有记录、且非休息日、且已经过完」的那些天；今天单独占一格，
+     否则中午看「留存内完成率」会被一个过完一半的日子拖低 */
+  for(i=0;i<days.length;i++){
+    if(!days[i].covered || days[i].rest || days[i].isT) continue;
+    covN++; sumNet+=days[i].n; sumTot+=days[i].tot; sumMiss+=days[i].miss;
+  }
+  /* 有效连续：完成率 ≥ 门槛才算一天；休息日既不断也不计（否则「周三六休」会人为断 streak）；
+     今天没记录时从昨天起算，别一上来就是 0 */
+  var streak=0, st0=(days[13].covered && days[13].tot>0 && days[13].n/days[13].tot>=STREAK_MIN)?13:12;
+  for(i=st0;i>=0;i--){
+    if(days[i].rest || !days[i].covered) continue;   /* 休息日与「没开过页面」都不断线也不计入 */
+    if(days[i].tot>0 && days[i].n/days[i].tot>=STREAK_MIN) streak++;
+    else break;
+  }
+  /* ── 当日结算单：读数 + 27 格实物 + 三行小计（原来这里是四张 KPI 卡）── */
+  var nd=todayNotches(now), big=days[13].tot>0?Math.round(days[13].n/days[13].tot*100):null;
+  if(days[13].rest) big=null;
+  var h='<div class="settle">'+
+    '<div class="st-top"><span class="st-eyeb">今日结算</span>'+
+      '<span class="st-sub">'+(nd.rest?'休息日 · 不排应做':hhmm(now)+' · 已到 '+(nd.total-nd.ut)+'/'+nd.total+' 格')+'</span></div>'+
+    (days[13].rest
+      ? '<div class="st-big rest">休息日</div>'
+      : '<div class="st-big">'+(big===null?'—':big)+'<i>'+(big===null?'':'%')+'</i></div>')+
+    '<div class="notches" aria-hidden="true">'+nd.html+'</div>'+
+    '<div class="sr">'+(nd.rest
+        ? '今日休息日，不排应做；手动完成 '+nd.n+' 格，进行中 '+nd.pg+' 格。'
+        : '今日 27 格：完成 '+nd.n+' 格，进行中 '+nd.pg+' 格，到点没做 '+nd.ms+' 格，还没到点 '+nd.ut+' 格。')+'</div>'+
+    '<div class="st-lines">'+
+      '<div class="st-ln"><b>'+streak+'</b><span>有效连续 ≥'+Math.round(STREAK_MIN*100)+'%</span></div>'+
+      '<div class="st-ln"><b>'+(covN?pctStr(sumNet,sumTot):'—')+'</b><span>留存内 '+covN+' 天</span></div>'+
+      '<div class="st-ln"><b>'+sumMiss+'</b><span>这些天里漏做</span></div>'+
+    '</div></div>';
+  h+='<div class="dsec"><h3>近 14 天完成率</h3><div class="bars">'+
+     '<span class="thresh" aria-hidden="true"></span>';
   /* v3.0.1：14 个日期标签在 ~330px 的容器里会挤成一团（截图实测糊成一坨）→
      隔天标一个，末位（今天）必标。完整日期仍在 title 里，鼠标悬停可看。 */
+  /* 柱高改「完成率」而不是「完成量 ÷ 峰值」：后者会让「今天只做了 3 件事」
+     和「今天该做 27 件只做了 3 件」画得一样高。休息日整条压灰、不参与高度。 */
   days.forEach(function(x,di){
-    var px=Math.max(2, Math.round(x.n/max*38));
     var showLb=(di%2===1)||x.isT;
-    h+='<div class="bar'+(x.n===0?' zero':'')+(x.isT?' today':'')+'" title="'+x.k+' · '+x.n+' 项">'+
-       '<span class="bx" style="height:'+px+'px"></span><span class="bd">'+(showLb?x.lb:'')+'</span></div>';
+    /* 三种「空」分开画：休息日 / 那天没开页面 / 开了页面但零完成 ——
+       原来共用一个灰色矮柱，等于把「没要求」和「没做到」说成同一件事 */
+    var tip=x.rest ? x.k+' · 休息日 · 不计入完成率'
+          : !x.covered ? x.k+' · 这台设备那天没开过页面 · 不计入（不是漏做）'
+                       : x.k+' · 完成 '+x.n+'/'+x.tot+(x.miss?' · 漏 '+x.miss:'');
+    var cls='bar'+(x.isT?' today':'')+(x.rest?' rest':(!x.covered?' blank':(x.n===0?' zero':'')));
+    var bx=(x.rest||!x.covered) ? '<span class="bx ghost"></span>'
+         : '<span class="bx" style="height:'+Math.max(2, Math.round(x.n/x.tot*38))+'px"></span>';
+    h+='<div class="'+cls+'" title="'+tip+'">'+bx+'<span class="bd">'+(showLb?x.lb:'')+'</span></div>';
   });
-  h+='</div><div class="hint">柱高 = 当日完成（打勾）相对峰值；灰色 = 当天没有记录</div></div>';
+  /* 图例复用表盘下方那套 .legend/.lg（同一味胶囊 + 圆点），不另造一份一次性样式 */
+  h+='</div><div class="legend">'+
+     '<span class="lg"><i style="background:#c9a227"></i>完成率</span>'+
+     '<span class="lg"><i style="background:repeating-linear-gradient(45deg,rgba(196,138,62,.6) 0 2px,transparent 2px 4px)"></i>休息日</span>'+
+     '<span class="lg"><i style="background:transparent;outline:1px dashed rgba(244,236,217,.4)"></i>没开页面</span>'+
+     '<span class="lg"><i style="background:transparent;border-top:1px dashed var(--brass);border-radius:0;height:0;margin-top:2px"></i>有效 '+Math.round(STREAK_MIN*100)+'%</span>'+
+     '</div>'+
+     '<div class="hint">柱高 = 当日完成率（净完成 ÷ 应做 27），虚线是 ≥'+Math.round(STREAK_MIN*100)+'% 的「有效」门槛。'+
+     '只有开过页面的那天才有分母 —— 漏做只统计留存内有记录的 '+covN+' 天。'+
+     '净完成 = 打勾数 − 撤销数；休息日按<b>当前</b>设置回算，改过休息日历史会跟着变。</div></div>';
   var fname='全部';
   HIST_FILTERS.forEach(function(f){ if(f[0]===histF) fname=f[1]; });
   h+='<div class="dsec"><h3>事件流 · '+(histF==='all'?'最近 150 条':fname)+'</h3>';
@@ -2309,6 +2633,11 @@ function buildSettingsPane(){
      '<button class="dbtn" id="setExpCsv" type="button">导出 CSV</button>'+
      '<button class="dbtn" id="setImp" type="button">导入备份</button>'+
      '</div></div>'+
+     '<div class="row"><div class="rl"><div class="rn">系统日历</div>'+
+     '<div class="rd">导进手机/电脑日历后<b>标签页没开也能响</b> · 按当前作息与休息日生成 · 日历不知道你打没打勾</div></div>'+
+     '<div class="rc">'+ssel('setIcs',[[1,'精简 7 条'],[2,'标准 16 条'],[3,'全部 27 条']],state.icsScope)+'</div></div>'+
+     '<div class="row icsout"><div class="rl"><div class="rd" id="icsPreview">—</div></div>'+
+     '<div class="rc"><button class="dbtn" id="setExpIcs" type="button">导出 .ics</button></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">清空记录</div>'+
      '<div class="rd">清掉打勾记录与事件日志，设置保留</div></div>'+
      '<div class="rc"><button class="dbtn" id="setClearRec" type="button">清空记录</button></div></div>'+
@@ -2317,7 +2646,8 @@ function buildSettingsPane(){
      '<div class="rc"><button class="dbtn danger" id="setFactory" type="button">恢复出厂</button></div></div>'+
      '</div>'+
      '<div class="kvrow"><span>本地占用</span><b id="storeBytes">—</b></div>'+
-     '<div class="hint" id="storeHint">—</div></div>';
+     '<div class="hint" id="storeHint">—</div>'+
+     '<div class="hint bak" id="backupHint">—</div></div>';
   h+='<div class="dsec"><h3>关于</h3><div class="grp">'+
      srow('版本','v'+APP.ver+' · 构建 '+APP.build,
           '<button class="dbtn" id="setAbout" type="button">更新日志</button>')+
@@ -2404,6 +2734,13 @@ function buildSettingsPane(){
   /* 数据按钮 */
   var b1=document.getElementById('setExpJson'); if(b1) b1.onclick=exportJSON;
   var b2=document.getElementById('setExpCsv');  if(b2) b2.onclick=exportCSV;
+  var bi=document.getElementById('setExpIcs'); if(bi) bi.onclick=exportICS;
+  var isc=document.getElementById('setIcs');
+  if(isc) isc.addEventListener('change', function(){
+    state.icsScope=clampInt(isc.value,1,3,state.icsScope); LS.set('rr_ics_scope', state.icsScope);
+    renderIcsPreview();
+  });
+  renderIcsPreview();
   var b3=document.getElementById('setImp');
   if(b3) b3.onclick=function(){ var f=document.getElementById('fileImp'); if(f) f.click(); };
   var b5=document.getElementById('setAbout');
@@ -2553,6 +2890,24 @@ document.addEventListener('visibilitychange', function(){
   if(!document.hidden){ replayChimeIfNeeded(); checkFire(new Date()); catchupMissed(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); }
 });
 window.addEventListener('focus', function(){ replayChimeIfNeeded(); checkFire(new Date()); catchupMissed(new Date()); if(!rafId) rafId=requestAnimationFrame(frame); });
+
+/* ══════════ v3.4.0 · 多标签页同步 ══════════
+   storage 事件只在**其他**文档里触发（本页自己写的不会回调自己），不存在自激回环。
+   只同步记录与日志这四把键：设置类（音量 / 暂停 / 休息日）是「这台设备此刻的偏好」，
+   跟着另一个标签页翻容易被误改，故意不同步。 */
+window.addEventListener('storage', function(ev){
+  var k=ev&&ev.key;
+  if(k!=='rr_done' && k!=='rr_prog' && k!=='rr_fired' && k!=='rr_log') return;
+  reloadKeys();
+  if(k==='rr_log'){
+    try{ var a=JSON.parse(LS.get('rr_log',''));
+         if(Object.prototype.toString.call(a)==='[object Array]') LOG=a; }catch(e){}
+  }
+  refreshCaches();
+  updateLedger(new Date()); updateStat(); renderText(new Date()); renderNow(new Date());
+  renderStoreInfo();
+  if(drawerOpen) renderHistory();
+});
 
 })();
 </script>

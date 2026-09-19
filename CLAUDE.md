@@ -217,6 +217,14 @@ var ROWS = [
 - **系统通知（后台主力线索）**：`Notification` API 需要授权。**v2.9.2 起首次解锁即在用户手势内顺带 `requestPermission`**（不再只靠 `开通知权限` 按钮）。granted 后整点在后台也能 OS 级响铃 + 弹通知；若拒绝/不支持，退回页面内提示。按钮 `开通知权限` 仅在 permission=default 时显示，granted/denied 后自动隐藏。
 - **切回前台补播（v2.9.2）**：`fireAlert` 在 `document.hidden` 时触发会把 `firedWhileHidden` 置真；`visibilitychange`/`focus` 回到可见时调 `replayChimeIfNeeded()`——清掉标记并重播一遍铃声（不新增弹窗项、不重弹）。这样后台那个「响过了但没声」的整点，人切回来能立刻听到。
 - **使用纪律**：标签页不能关；建议右键标签 →「固定」。系统休眠 = 全停（10 分钟 GRACE 内可补响）。
+- **为什么不上 Service Worker（v3.4.0 决策，别再翻案）**：SW 作用域**读不到 localStorage**，
+  拿不到 `rr_done` → 它会提醒你已经做完的事；作息表还得在 SW 里再实现一遍，等于第二个真值源
+  （本仓一贯单真源，见「休息日单真源」）。Push 还要后端 + 订阅授权，正面撞「尽量零授权」。
+- **`.ics` 才是「标签页没开也要到达」的正解（v3.4.0）**：设置 → 数据留存 → 系统日历，
+  导进手机/电脑日历即可，零权限零后端。`buildICS(scope, nowOverride)` 第二参数只给套件钉时刻。
+  ⚠️ 三档条数（**精简 7 = 眼操 3 + 背诵 4 / 标准 16 = 再加写作 6 + 默写 3 / 全部 27**）
+  必须与下拉标签、`ICS_SCOPES`、套件断言四处同源，写错一处就是一条假绿。
+  日历**不知道你是否打勾**，所以默认只导到点必到的档 —— 这句诚实话要留在设置面板里。
 
 ### 表盘几何（12 小时制座钟，**勿回退 24h**）
 
@@ -295,7 +303,7 @@ var ROWS = [
 
 ### 验证（确定性，不靠看图）
 
-**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（**66** 条 DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的**触发集成 87 条**）。临时产物只进系统临时目录，不落仓库。
+**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（**75** 条 DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的**触发集成 124 条**）。临时产物只进系统临时目录，不落仓库。
 
 > ⚠️ **套件必须钉死「今天不是休息日」（v3.0.1 惨痛教训）**：休息日默认周三/周六，且任何断言都建立在
 > 「现在是工作日」之上。套件若跑在周三或周六，`isOffDay()` 会整日短路 —— `checkFire` 不响、现在条说「休息日」、
@@ -360,6 +368,32 @@ var ROWS = [
 - 删除项必查（v2.4.0）：全仓 grep `英语一轮` / `ENG_COLOR` / `todaySubjects` / `rotationSubjects` / `todayWriteEnds` / `rr_pick` / `#picks` / `pchip` 应**零命中**（`rr_pick` 仅允许出现在本文件的「遗留键」说明里）。
 - **3D 必查（v2.5.0）**：`.d3-side` 子元素数 = **48**；`--r` 由 JS 写入且 ≈ `.dial-wrap` 宽度的一半；`.dial-wrap` / `.dial3d` / `.d3-side` 的 CSS 里**不得出现 `filter:` 或 `opacity:`**（grep 校验，否则 3D 会塌）；`layoutDial3d()` 在 `resize` 时有重算；`--rx` 有 ±72 夹紧。
 - 页脚 / 按钮文案改完 grep 一遍 `Test Run|TODO|FIXME|预览提醒|后台测试|每周必刷` 确认无残留旧话术。
+- **落盘按「操作」不按「快照」（v3.4.0）**：带删除的变更（打勾 / 撤销）一律走 `persistKey(map, lsKey, key, on)` ——
+  先回读 localStorage，只动这一个键。`saveKeys(obj, lsKey, merge)` 默认**并集**（给导入合并用），
+  只有显式 `false` 才整表覆盖。⚠️ 别把 `persistKey` 改成「两表求并集」：并集会让另一页的**撤销**被旧快照复活。
+- **`done` / `prog` / `fired` 不许重指对象（v3.4.0）**：清空一律 `clearMap()` 逐键 delete。
+  重指会让 `window.__T` 挂的引用变成陈旧快照（`clearRecords` / `factoryReset` 曾踩）。
+  读实时状态用 getter：`getDone(k)`，别 `T.done[k]`。
+- **多标签页同步必查**：注入 `rr_done` 后 `dispatchEvent(new Event('storage'))`（手工挂 `.key`）→
+  `getDone(key)` 为真、`#lg-write .sbox.done` 数到 1、页脚 `#stat` 分子跟上；`rr_theme` 这类无关键不得触发。
+- **完成率必查（v3.4.0）**：`dayNet()` = done − undo（2 勾 1 撤应得 **1**，别写成 2）；
+  `dayTotal()` 休息日 = 0、工作日 = `DAY_TOTAL` = 27；`dayDueToday()` 在 05:00 = 0、07:00 = **1**
+  （06:00 早读用 dayMin，不吃 09:00 锚点）、23:59 = 27。分母三处同源：`todayStats().total` / `DAY_TOTAL` / `.ics` 全部档。
+- **`.ics` 必查（v3.4.0）**：钉死 `new Date(2026,8,19,12,0,0)` 后 `buildICS(1..3).n` = 7 / 16 / 27；
+  每个物理行 ≤75 字节（`X-WR-CALNAME` / `X-WR-CALDESC` 也要 `icsFold`）；`DTSTART` 浮动本地（不带 Z）、
+  `DTSTAMP` 带 Z；`BYDAY` 排除休息日；重复导出文本逐字节相同（UID 稳定）；整周都休 → `n===0` 且 text 空。
+  ⚠️ 数 `BEGIN/END` 成对必须**按行首**（`/^END:/gm`）——`DTEND:` 里含子串 `END:`，裸匹配每个事件多算一次。
+- **结算单不许加底色（v3.4.0 实测）**：`.settle` 只有边框、`background:none`。给它叠一层
+  `rgba(244,236,217,.045)` 会把 `--muted-2` 从抽屉底上的 **4.66:1 拉到 4.19:1**，9.5px 的 `.st-sub` /
+  `.st-ln span` 当场掉出 AA —— 与 v3.0.1「同一段中性色每多一层底就掉一档」同源。加底色前必须重测对比度。
+- **27 格打卡条必查（v3.4.0）**：`.notches .nt` 恒为 **27** 格；四态类 `dn / pg / ms / ut` 之外，
+  **休息日必须走 `rs`（dotted 琥珀）**，不许画成 `ms`（朱砂 = 要求了没做到）。图形 `aria-hidden="true"`
+  且 `.sr` 里有一句等价文本。门槛线的名字在 `.bars + .legend` 第 4 项，`.thresh` 内部**不得有文字节点**。
+- **完成率分母只数「开过页面的那天」**：`days[i].covered = 当天在 LOG 里留过任何一条事件`；
+  没覆盖的天既不进 `sumTot`（否则新设备一开机就印出「近 14 天漏做 293」），也不断 `streak`。
+  今天从聚合里剔除（它还没过完，单独占读数格）。
+- **备份提示必查**：全新设备 → `#backupHint` 含「还没导出」且带 `.warn`；`markBackedUp()` 后转「今天」且去 warn。
+  `.warn` 色沿用 `#e08b7c`（抽屉底色实测过），别引入新色值。
 
 ### v3.0 面板层必查（设置 / 历史 / 关于 / 数据留存）
 
@@ -370,6 +404,7 @@ var ROWS = [
 - **休息日账本仍可点**：`body.is-rest` 下 `.ledger` 的 `pointer-events !== 'none'` 且 `opacity` 是 `.6`
   （原来是 `pointer-events:none`，休息日完全点不动）。
 - **数据留存可追溯**：每点一次格子（打勾 / 撤销）必须各写一条 `rr_log`；事件动作按顺序是 `done,undo`；
+  v3.4.0 的事件流筛选**仍是 6 个** —— 漏做走「应做 − 实做」纯计算，**没有也不该有 `miss` 事件类型**。
   每条事件带 `t`（时间戳）、`d`（`YYYY-MM-DD`）、`ty`、`act`、`n`。
 - **两个清空按钮语义不同**：`clearRecords()` 清记录但 `rr_offdays` 必须还在；`factoryReset()` 清掉全部 `rr_*`
   并把 `state.offDays` 复位 `3,6`、`state.vol` 复位 70。**不要合并回一个「清空数据」**（原来那个名字在撒谎）。
@@ -379,6 +414,8 @@ var ROWS = [
   纯 `translateX` 的祖先变换不影响差值；首帧走 `.tabs.noanim` 免动画）。
 - **设置面板结构**：`#setWeeks .wd` 7 个、`.on` 数 = `state.offDays.length`、`#setSnooze button` 4 个、
   有 `#setVol` / `#setKeep` / `#setFactory` / `#setClearRec` / `#setRestOn`，**没有** `#setClear`。
+     v3.4.0 起另有 `#setIcs`（3 个 `option`）/ `#setExpIcs` / `#backupHint`，**全部塞进既有「数据留存」那一块**
+     —— 抽屉分组数仍是 9 块，新控件不许新起一个 `.dsec`，也不许复用 `.sec` 类名（v3.3.1 撞车教训）。
 - **版本号唯一来源**：页脚 `#btnVer` 的文本必须等于 `v + APP.ver`（断言用 `/^v\d+\.\d+\.\d+$/`，
   别再写死具体版本 —— v3.0.0 → v3.0.1 时写死的那条一直在假红）。
 - **账本格子与休息日可读性（v3.3.1）**：错题层删除后紧凑网格（`#lg-err` / `.lgrid.compact`）已不存在，

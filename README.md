@@ -116,10 +116,13 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
-- ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / rest countdown / notification permission / rest days / retention — all persisted
-- 📊 **History & traceability**: streak · today · all-time totals · 14-day bar chart · per-event stream, every event written to a local log (`rr_log`, 90-day retention by default)
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`; 3-day rolling cleanup for the tick state)
+- ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / rest countdown / notification permission / rest days / retention / calendar scope — all persisted
+- 📊 **History & traceability**: **completion-rate first** (today / 14-day / missed items / valid streak ≥60%), 14-day bars scaled by rate, per-event stream — every tick / undo / alert / "got it" / rest break is written to a local log (`rr_log`, 90-day retention). Net done = ticks − undos; rest days are excluded from the denominator
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`, `rr_ics_scope`, `rr_last_backup`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
+- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: 7 / 16 / 27 events. The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
+- 🔄 **Multi-tab safe**: state is persisted one checkbox at a time and the page listens for `storage` events, so two tabs no longer overwrite each other's ticks (settings are deliberately not synced)
+- 💾 **Stale-backup nudge**: settings warn once no export is older than 7 days (any export format resets it)
 - 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 / 文档 tags
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
 - ⌨️ Keyboard shortcuts: Space (pause — ignored while focus is on a button/link/input, and while the drawer is open), Esc (closes rest overlay → drawer → alert, in that order)
