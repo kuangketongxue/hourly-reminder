@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.3.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.3.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -105,24 +105,24 @@ By task:
 
 ### Rest days
 
-Wednesdays and Saturdays are **default** rest days — no reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated. Since v3.0.0 the rest days are **configurable** in Settings (any combination of the seven weekdays), and the ledger **stays clickable** so you can still tick things off or add a manual entry.
+Wednesdays and Saturdays are **default** rest days — no reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated. Since v3.0.0 the rest days are **configurable** in Settings (any combination of the seven weekdays), and the ledger **stays clickable** so you can still tick things off by hand.
 
 **Features:**
 - 🔮 **3D clock**: a brass body with real thickness you can drag to spin 360° (pure CSS 3D — no dependencies, works offline)
-- 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert (the drill layer fires every 30 min)
+- 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (20 on the hourly wall — 6 writing + 11 listening + 3 eye exercises; the 4 recite slots and 3 dictation slots sit on their own rows)
+- ✅ Three-state checkboxes: pending → in-progress (pulsing) → done (**27** total: 6 writing + 11 listening + 3 eye exercises + 4 recite + 3 dictation, laid out as 5 ledger rows)
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
-- 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (15-min snooze, undoable within 8s)
+- 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
-- ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / drill toggle / rest countdown / notification permission / rest days / retention — all persisted
+- ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / rest countdown / notification permission / rest days / retention — all persisted
 - 📊 **History & traceability**: streak · today · all-time totals · 14-day bar chart · per-event stream, every event written to a local log (`rr_log`, 90-day retention by default)
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_err_on`, `rr_rest_on`, `rr_errextra`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`; 3-day rolling cleanup for the tick state)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
-- 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 tags
+- 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 / 文档 tags
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
-- ⌨️ Keyboard shortcuts: Space (pause — only while focus is not on a button), Esc (close)
+- ⌨️ Keyboard shortcuts: Space (pause — ignored while focus is on a button/link/input, and while the drawer is open), Esc (closes rest overlay → drawer → alert, in that order)
 
 ## Roadmap
 

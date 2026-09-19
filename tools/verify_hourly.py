@@ -194,6 +194,85 @@ ASSERT = r"""
   t('其余版本默认折叠', det.slice(1).every(function(d){ return !d.open; }),
     det.slice(1).filter(function(d){ return d.open; }).length+' 个未折叠');
   t('日志有分类标签', q('#paneAbout .klabel').length>0, q('#paneAbout .klabel').length);
+  /* ═══ v3.3.1 全量扫描修复：层级 / 类名撞车 / 不可聚焦 / 小字与触控目标 ═══ */
+  function z(sel){ return parseInt(getComputedStyle(document.querySelector(sel)).zIndex,10); }
+  var zMask=z('.mask'), zDrawer=z('.drawer'), zRest=z('.restcov'), zAlert=z('.alert'), zToast=z('.toast');
+  t('层级：遮罩<抽屉<休息盖屏<提醒弹窗<轻提示',
+    zMask<zDrawer && zDrawer<zRest && zRest<zAlert && zAlert<zToast,
+    [zMask,zDrawer,zRest,zAlert,zToast].join('<'));
+  /* .sec（抽屉分组）与 .btn.sec（次按钮）同名 → 16px 下边距串到按钮上，控件行高矮不一 */
+  var bPri=document.querySelector('.ctrl .btn.pri').getBoundingClientRect(),
+      bSec=document.querySelector('.ctrl .btn.sec').getBoundingClientRect();
+  t('控件行按钮等高（.sec 类名不再撞车）',
+    Math.abs(bPri.height-bSec.height)<=1 && Math.abs(bPri.top-bSec.top)<=1,
+    'pri='+bPri.height.toFixed(1)+' sec='+bSec.height.toFixed(1));
+  var aOk=document.getElementById('alertOk').getBoundingClientRect(),
+      aSn=document.getElementById('alertSnooze').getBoundingClientRect();
+  t('弹窗两按钮顶边对齐', Math.abs(aOk.top-aSn.top)<=1, aOk.top.toFixed(1)+' / '+aSn.top.toFixed(1));
+  t('抽屉分组已改名 .dsec 且 9 块', q('.dbody .dsec').length===9 && q('.dbody .sec').length===0,
+    'dsec='+q('.dbody .dsec').length);
+  /* 关掉的弹窗 / 盖屏不能还留在 Tab 序列里（原来只把 opacity 归零） */
+  t('未弹出的弹窗不可聚焦',
+    getComputedStyle(document.getElementById('alertOk')).visibility==='hidden'
+    && getComputedStyle(document.querySelector('.alert')).visibility==='hidden',
+    getComputedStyle(document.getElementById('alertOk')).visibility);
+  t('未打开的休息盖屏不可聚焦',
+    getComputedStyle(document.getElementById('restSkip')).visibility==='hidden',
+    getComputedStyle(document.getElementById('restSkip')).visibility);
+  /* 小字与触控目标下限（实测：NEXT 8px / 图表日期 8px / 滑杆 4px 高）
+     ⚠️ 触控目标要量 getBoundingClientRect → 元素必须在活动标签页里，hidden 的面板没有布局 */
+  (function(){
+    var tiny=[];
+    document.querySelectorAll('.card *,.drawer *').forEach(function(el){
+      if(!el.textContent || el.children.length) return;
+      var fs=parseFloat(getComputedStyle(el).fontSize);
+      if(el.textContent.trim() && fs>0 && fs<8.5) tiny.push(el.tagName+'.'+el.className+' '+fs);
+    });
+    t('无 <8.5px 文字', tiny.length===0, tiny.slice(0,4).join(','));
+    document.getElementById('tabSet').click();
+    var vol=document.getElementById('setVol').getBoundingClientRect();
+    t('音量滑杆可点区域 ≥24px', vol.height>=24, vol.height);
+    var small=[];
+    document.querySelectorAll('button').forEach(function(b){
+      var r=b.getBoundingClientRect();
+      if(r.width>0 && r.height>0 && (r.width<24||r.height<24)) small.push((b.id||b.className)+' '+Math.round(r.width)+'x'+Math.round(r.height));
+    });
+    t('按钮触控目标 ≥24px', small.length===0, small.slice(0,4).join(','));
+    document.getElementById('tabAbout').click();
+  })();
+  /* 休息日压暗不能再把文字拉到不达 AA：opacity 下限 .8 */
+  t('休息日账本压暗不超过 .8（否则时间标签不达 AA）',
+      (function(){ var css='';
+        for(var i=0;i<document.styleSheets[0].cssRules.length;i++){
+          var r=document.styleSheets[0].cssRules[i];
+          if(r.selectorText && r.selectorText.indexOf('body.is-rest .ledger')>=0) css+=r.style.opacity+' ';
+        }
+        return parseFloat(css)>0 && parseFloat(css)>=0.8; })(),
+      (function(){ for(var i=0;i<document.styleSheets[0].cssRules.length;i++){
+          var r=document.styleSheets[0].cssRules[i];
+          if(r.selectorText && r.selectorText.indexOf('body.is-rest .ledger')>=0) return String(r.style.opacity); }
+        return 'missing'; })());
+  /* 更新日志折叠箭头：展开态 ▸ 被 rotate(90deg) 撑宽，曾被 .grp{overflow:hidden} 裁掉 3px */
+  (function(){
+    var d=document.querySelector('#paneAbout details.logv');
+    t('更新日志行不溢出', d && d.scrollWidth-d.clientWidth<=1,
+      d ? (d.scrollWidth-d.clientWidth) : 'missing');
+  })();
+  /* 错题层删除后的残留：紧凑网格类名不该再出现在模板里 */
+  t('账本网格不再带 compact 尾巴',
+    q('.lgrid').length===5 && q('.lgrid').every(function(g){ return g.className==='lgrid'; }),
+    q('.lgrid').map(function(g){ return g.className; }).join('|'));
+  /* 现役代码（应用自己的 style + 最长那段 script，不含种子与本断言脚本）
+     不该再出现错题层那枚青 / 紧凑网格类名 */
+  (function(){
+    function appSrc(){ var best='';
+      document.querySelectorAll('script').forEach(function(s){ if(s.textContent.length>best.length) best=s.textContent; });
+      var st=document.querySelector('style'); return (st?st.textContent:'')+best; }
+    var src=appSrc();
+    t('现役代码不再出现错题层青色 / 紧凑网格',
+      src.indexOf('4b93a8')<0 && src.indexOf('lgrid.compact')<0 && src.length>60000,
+      '应用源码 '+(src.length/1024).toFixed(0)+'KB · 4b93a8@'+src.indexOf('4b93a8')+' · compact@'+src.indexOf('lgrid.compact'));
+  })();
     var d=document.createElement('div'); d.id='TESTOUT';
   d.textContent='\n@@'+L.join('\n@@')+'\n';
   document.body.appendChild(d);

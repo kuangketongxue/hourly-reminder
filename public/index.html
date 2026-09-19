@@ -21,7 +21,7 @@
   --cinnabar:#b03a2b;
   /* v3.0.1：原来 --muted-2 #6f6455 对卡片底只有 3.11:1，小字（.hint 10px / .empty 11px /
      .logv .ld 9.5px）不达 WCAG AA。现 --muted 5.68:1、--muted-2 4.64:1，层级关系不变。 */
-  --muted:#9c8f7c; --muted-2:#8b8070;
+  --muted:#9c8f7c; --muted-2:#908474;   /* v3.3.1：抽屉底色实测 rgb(33,27,20)，#8b8070 只有 4.4:1（.hint / .logv .ld / .empty / .bd 全中）*/
   /* 三类活动色（真身在 JS ACT，这里只是同值镜像）：红写作 / 黄听说 / 绿眼操 */
   --c-write:#c14438;  /* 红 · 科目写作 */
   --c-lsn:#d9a520;    /* 黄 · 英语听说 */
@@ -141,11 +141,11 @@ body.is-off .offbar{display:block}
    不再叠「非提醒时段」造成语义冲突（场景：周三 08:00、周三 21:00–24:00、周六同样） */
 body.is-rest .offbar{display:none}
 body.is-off .readout .t{opacity:.72}
-.restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--c-rest);
-  opacity:.85;text-align:center}
+.restbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;text-align:center;
+  color:color-mix(in srgb,var(--c-rest) 78%,var(--parch));opacity:1}   /* v3.3.1：纯色 + .85 透明度实测 4.04:1 */
 body.is-rest .restbar{display:block}
 /* v3.0.0：休息日也允许手动打勾（原来 pointer-events:none 让人完全点不动） */
-body.is-rest .ledger{opacity:.6}
+body.is-rest .ledger{opacity:.85}   /* v3.3.1：.6 时时间标签实测 2.85:1，休息日也要看得清才谈得上手动打勾 */
 /* v2.5.0：休息日的降饱和度已移到 .dial3d 的 --clock-dim（在 .dial-wrap 上加 filter 会塌掉 3D） */
 
 /* ============ 现在做什么（v2.4.0） ============ */
@@ -162,10 +162,13 @@ body.is-rest .ledger{opacity:.6}
 .nowbar .nn{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;
   color:#fff6e2;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nowbar .nt{font-family:var(--mono);font-size:10px;letter-spacing:.3px;
-  color:var(--nc);font-variant-numeric:tabular-nums;white-space:nowrap}
+  /* v3.3.1：这里曾经直接写 --nc（纯活动色）—— 写作红那一小时实测只有 3.54:1。
+     与 .sbox.prog .sic 同一纪律：活动色上文字必须混羊皮纸。 */
+  color:color-mix(in srgb,var(--nc) 74%,var(--parch));font-variant-numeric:tabular-nums;white-space:nowrap}
 .nowbar .nl{font-family:var(--mono);font-size:10.5px;letter-spacing:.3px;
   color:#cfc3aa;font-variant-numeric:tabular-nums;white-space:nowrap}
 body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
+@media (max-width:430px){.dial .dial-note{display:none}}   /* v3.3.1：表盘随容器缩放，窄屏等效字号 <6px；同样信息下方图例里有 */
 .legend{margin-top:8px;display:flex;align-items:center;justify-content:center;
   gap:12px;flex-wrap:wrap}
 .legend .lg{display:inline-flex;align-items:center;gap:5px;
@@ -192,7 +195,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .lhead .name{font-size:13px;font-weight:700;color:var(--parch);letter-spacing:.4px}
 .lhead .d{font-size:10px;color:var(--muted);margin-top:1px;letter-spacing:.6px}
 .lhead .nx{font-family:var(--mono);flex:0 0 auto;text-align:right}
-.lhead .nx .lbl{display:block;font-size:8px;letter-spacing:2.4px;color:var(--muted-2);margin-bottom:1px}
+.lhead .nx .lbl{display:block;font-size:9px;letter-spacing:1.8px;color:var(--muted-2);margin-bottom:1px}
 .lhead .nx .tm{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
   color:color-mix(in srgb,var(--row-ic) 72%,var(--parch))}
 .lhead .nx .tm.tom{font-size:10px;letter-spacing:1px}
@@ -267,10 +270,10 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .credit b{color:var(--parch);font-family:var(--mono);font-weight:600}
 
 /* ============ 提醒弹窗 ============ */
-.alert{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:20px;
+.alert{position:fixed;inset:0;z-index:210;display:grid;place-items:center;padding:20px;
   background:rgba(8,6,4,.66);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
-  opacity:0;pointer-events:none;transition:opacity .3s ease}
-.alert.show{opacity:1;pointer-events:auto}
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility .3s}
+.alert.show{opacity:1;visibility:visible;pointer-events:auto}
 .abox{width:min(94vw,392px);text-align:center;position:relative;
   padding:26px 24px 20px;border-radius:18px;
   border:1px solid rgba(201,162,39,.42);
@@ -296,15 +299,15 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .a1{font-size:13.5px;font-weight:700;color:var(--parch);letter-spacing:.4px}
 .a2{font-size:11px;color:var(--muted);margin-top:3px}
 .afoot{margin-top:18px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
-.ahint{margin-top:10px;font-size:9.5px;color:var(--muted-2);letter-spacing:1px}
+.ahint{margin-top:10px;font-size:9.5px;color:var(--muted);letter-spacing:1px}   /* v3.3.1：muted-2 在弹窗底色上 4.38:1，差一口气 */
 
 /* ============ 休息倒计时覆盖层（v3.1.0） ============ */
 /* 每 20 分钟一档（09:00–21:00）：整屏盖住 20 秒，倒计时走完自动消失，直到下一档。
    设计取法番茄钟类高星项目（Pomotroid / Focused 一系）的环形倒计时 + 全屏沉浸。 */
 .restcov{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;
   background:rgba(8,6,4,.90);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  opacity:0;pointer-events:none;transition:opacity .35s ease}
-.restcov.show{opacity:1;pointer-events:auto}
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s ease,visibility .35s}
+.restcov.show{opacity:1;visibility:visible;pointer-events:auto}
 .rbox{text-align:center;transform:translateY(10px);transition:transform .35s ease}
 .restcov.show .rbox{transform:none}
 .rlabel{font-family:var(--display);font-size:clamp(20px,4vw,26px);font-weight:900;letter-spacing:4px;
@@ -325,8 +328,9 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .rskip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
 /* ============ 轻提示 ============ */
-.toast{position:fixed;top:20px;left:50%;z-index:150;
-  transform:translateX(-50%) translateY(-160%);
+.toast{position:fixed;top:20px;left:50%;z-index:220;
+  /* v3.3.1：-160% 按自身高度算，空 toast（约 27px 高）会在屏幕顶上留几像素露一条 */
+  transform:translateX(-50%) translateY(calc(-100% - 24px));
   background:rgba(24,19,13,.96);color:var(--parch);padding:11px 18px;border-radius:11px;
   border:1px solid rgba(201,162,39,.34);font-size:11.5px;letter-spacing:.6px;
   box-shadow:0 14px 34px rgba(0,0,0,.6);
@@ -399,8 +403,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tabs.noanim .tind{transition:none}
 .dbody{flex:1;overflow-y:auto;padding:12px 14px 22px;-webkit-overflow-scrolling:touch}
 
-.sec{margin-bottom:16px}
-.sec>h3{font-family:var(--cjk);font-size:10px;font-weight:800;letter-spacing:2.6px;
+.dsec{margin-bottom:16px}
+.dsec>h3{font-family:var(--cjk);font-size:10px;font-weight:800;letter-spacing:2.6px;
   color:var(--brass);opacity:.9;margin:0 0 7px}
 .grp{border-radius:12px;overflow:hidden;border:1px solid rgba(244,236,217,.09);
   background:rgba(244,236,217,.035)}
@@ -430,8 +434,10 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .seg button.on{background:rgba(201,162,39,.22);color:var(--brass-lt);font-weight:700}
 .seg button:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 
-input[type=range]{-webkit-appearance:none;appearance:none;width:100px;height:4px;border-radius:999px;
-  background:rgba(244,236,217,.18);outline:none}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100px;height:24px;outline:none;
+  /* v3.3.1：原来整枚 input 只有 4px 高，手机上按不准（WCAG 2.5.8 要 ≥24px）。
+     改成 24px 的盒子、用渐变在正中画一条 4px 的轨道，视觉不变、可点区域×6。 */
+  background:linear-gradient(rgba(244,236,217,.18),rgba(244,236,217,.18)) center/100% 4px no-repeat}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
   background:linear-gradient(180deg,#e8c95f,#c9a227);border:1px solid rgba(0,0,0,.3);cursor:pointer}
 input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.3);
@@ -466,14 +472,16 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
   letter-spacing:.5px;font-variant-numeric:tabular-nums}
 .kpi .kk{font-size:10px;color:var(--muted);letter-spacing:.8px;margin-top:2px}
 
-.bars{display:flex;align-items:flex-end;gap:4px;height:66px;padding:8px 10px;border-radius:12px;
+/* v3.3.1：容器高度要容得下「38 柱 + 3 间距 + 11 标签 = 52」，原来 66-16-2=48 会把日期标签顶掉一截 */
+.bars{display:flex;align-items:flex-end;gap:4px;height:74px;padding:8px 10px;border-radius:12px;
   background:rgba(244,236,217,.045);border:1px solid rgba(244,236,217,.09)}
-.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+.bar{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
   gap:3px;height:100%}
 .bar .bx{width:100%;max-width:16px;border-radius:3px 3px 1px 1px;min-height:2px;
   background:linear-gradient(180deg,#c9a227,#8a6d1f)}
 .bar.zero .bx{background:rgba(244,236,217,.10)}
-.bar .bd{font-family:var(--mono);font-size:8px;color:var(--muted-2);height:10px;line-height:10px}
+.bar .bd{font-family:var(--mono);font-size:8.5px;color:var(--muted-2);height:11px;line-height:11px;
+  white-space:nowrap}
 .bar.today .bd{color:var(--brass)}
 
 .stream{margin-top:12px;border-radius:12px;border:1px solid rgba(244,236,217,.09);
@@ -499,7 +507,9 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .logv .lb{margin:4px 0 0 0;padding-left:17px;list-style:disc;font-size:11px;color:#c9bda4;
   line-height:1.7;letter-spacing:.3px}
 /* v3.0.1 · 更新日志折叠 + 分类标签 + 事件流筛选 */
-details.logv>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:8px}
+details.logv>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:8px;
+  /* v3.3.1：展开态的 ▸ 被 rotate(90deg) 撑宽约 3px，被 .grp{overflow:hidden} 裁掉一截 */
+  padding-right:8px}
 details.logv>summary::-webkit-details-marker{display:none}
 details.logv>summary::after{content:"▸";margin-left:auto;color:var(--muted-2);font-size:10px;
   transition:transform .18s}
@@ -550,7 +560,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 </div>
 
 <main class="stage">
-  <div class="card" role="main" aria-label="复习提醒">
+  <div class="card" role="region" aria-label="复习提醒">
 
     <header>
       <div class="topbar">
@@ -621,8 +631,8 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 
         <text x="230" y="170" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="12"
               fill="#8a6d1f" font-weight="700" letter-spacing="6">复习节奏</text>
-        <text x="230" y="294" text-anchor="middle" font-family="ui-monospace, Courier New, monospace" font-size="9"
-              fill="#8a7a5e" letter-spacing="2.4">红写作 · 黄听说 · 绿眼操 · 紫背诵</text>
+        <text class="dial-note" x="230" y="294" text-anchor="middle" font-family="ui-monospace, Courier New, monospace" font-size="10.5"
+              fill="#8a7a5e" letter-spacing="2">红写作 · 黄听说 · 绿眼操 · 紫背诵</text>
 
         <g filter="url(#handSh)">
           <line id="hHour" x1="230" y1="230" x2="230" y2="126" stroke="url(#gHour)" stroke-width="11" stroke-linecap="round"/>
@@ -662,9 +672,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
 
     <nav class="ctrl">
-      <button class="btn pri" id="btnPause" aria-pressed="false">暂停提醒</button>
-      <button class="btn sec" id="btnSound" aria-pressed="true">🔔 提示音</button>
-      <button class="btn sec" id="btnPerm">开通知权限</button>
+      <button class="btn pri" id="btnPause" type="button" aria-pressed="false">暂停提醒</button>
+      <button class="btn sec" id="btnSound" type="button" aria-pressed="true">🔔 提示音</button>
+      <button class="btn sec" id="btnPerm" type="button">开通知权限</button>
     </nav>
 
     <div class="gate" id="gate" role="status">
@@ -712,8 +722,8 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     <h2 id="alertTitle">到点啦</h2>
     <ul class="alist" id="alertList"></ul>
     <div class="afoot">
-      <button class="btn pri" id="alertOk">知道了</button>
-      <button class="btn sec" id="alertSnooze">稍后提醒</button>
+      <button class="btn pri" id="alertOk" type="button">知道了</button>
+      <button class="btn sec" id="alertSnooze" type="button">稍后提醒</button>
     </div>
     <div class="ahint" id="alertHint">Esc 关闭 · 写到完成后再打勾 ✓</div>
   </div>
@@ -850,7 +860,7 @@ var REST_FROM_MIN = WIN_START*60, REST_TO_MIN = WIN_END*60;   /* [540, 1260) —
 
 function dayStartTs(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
 /* 槽起点：背诵默写用 dayMin（距午夜），整点桶 / 听说用 hourOff（距 09:00 锚点的小时数）。
-   v3.3.0 删掉错题层后，offMin（距锚点分钟数）这个基点已无使用者，一并移除。 */
+   v3.3.0 删掉错题层后，「距 09:00 锚点的分钟数」这个基点已无使用者，一并移除。 */
 function slotStartTs(slot){
   return (slot.dayMin!==undefined) ? dayStartTs()+slot.dayMin*60000 : slotBoundary(slot.hourOff);
 }
@@ -1133,13 +1143,13 @@ ROWS.forEach(function(row){
       '<div class="txt"><div class="name">'+row.name+'</div><div class="d">'+row.d+'</div></div>'+
       '<div class="nx"><span class="lbl">NEXT</span><span class="tm" id="nx-'+row.id+'">--:--</span></div>'+
     '</div>'+
-    '<div class="lgrid'+(row.compact?' compact':'')+'" id="lg-'+row.id+'"></div>'+
+    '<div class="lgrid" id="lg-'+row.id+'"></div>'+
     '<div class="lcount">今日 <b id="lc-'+row.id+'">0</b>/'+row.slots.length+'</div>';
   tasksEl.appendChild(rEl);
   var gridEl=document.getElementById('lg-'+row.id);
   row.slotEls=[];
   row.slots.forEach(function(slot){
-    var disp=slotDisplay(slot, new Date());
+    var disp=slotDisplay(slot);
     var box=document.createElement('div');
     box.className='sbox pend';
     box.setAttribute('style','--box-c:'+disp.color);
@@ -1275,12 +1285,13 @@ function notify(items){
   try{
     if(!('Notification' in window)) return;
     if(Notification.permission!=='granted') return;
-    var now=new Date();
     var body=items.map(function(it){
-      var disp=slotDisplay(it.slot, now);
+      var disp=slotDisplay(it.slot);
       return disp.a1+' · '+it.slot.a2;
     }).join('\n');
-    new Notification('复习提醒', {body:body, tag:'review-reminder', requireInteraction:true});
+    var nn=new Notification('复习提醒', {body:body, tag:'review-reminder', requireInteraction:true});
+    /* v3.3.1：点通知回到这个标签页并关掉通知（原来通知只能自己划掉） */
+    nn.onclick=function(){ try{ window.focus(); nn.close(); }catch(e){} };
   }catch(e){}
 }
 var btnPerm=document.getElementById('btnPerm');
@@ -1291,7 +1302,9 @@ function syncPermBtn(){
   btnPerm.hidden=false;
   btnPerm.textContent=(p==='denied')?'通知被拒绝':'开通知权限';
   btnPerm.disabled=(p==='denied');
-  if(btnPerm.disabled){ btnPerm.style.opacity='.45'; btnPerm.style.cursor='default'; }
+  /* v3.3.1：原来只在 disabled 时挂样式、从不复位（与 setPerm 的对称写法不一致） */
+  btnPerm.style.opacity=(p==='denied')?'.45':'';
+  btnPerm.style.cursor=(p==='denied')?'default':'';
 }
 btnPerm.addEventListener('click', function(){
   unlockAudio();
@@ -1310,7 +1323,7 @@ var alertEl=document.getElementById('alert'),
     alertTitle=document.getElementById('alertTitle'),
     alertHintEl=document.getElementById('alertHint');
 var alertOpen=false, chimeTimer=null, chimeN=0, flashTimer=null, firedWhileHidden=false;
-var snoozeTimer=null, currentItems=[];
+var snoozeTimer=null, currentItems=[], snoozeItems=[];
 var BASE_TITLE=document.title;
 
 function fireAlert(items, titleOverride){
@@ -1328,14 +1341,14 @@ function fireAlert(items, titleOverride){
   alertList.innerHTML='';
   items.forEach(function(it){
     var s=it.slot;
-    var disp=slotDisplay(s, new Date());
+    var disp=slotDisplay(s);
     var li=document.createElement('li');
     li.setAttribute('style','--item-c:'+disp.color);
     li.innerHTML='<div class="a1">'+disp.a1+'</div><div class="a2">'+s.a2+'</div>';
     alertList.appendChild(li);
   });
   var firstSlot=items[0].slot;
-  var firstDisp=slotDisplay(firstSlot, new Date());
+  var firstDisp=slotDisplay(firstSlot);
   alertHalo.textContent=(items.length>1)?'⏰':firstDisp.halo;
   alertTitle.textContent=titleOverride||((items.length>1)?(items.length+' 件事都到点了'):'到点啦');
   alertTag.textContent="Time's Up";
@@ -1343,6 +1356,9 @@ function fireAlert(items, titleOverride){
   alertOpen=true;
   firedWhileHidden=document.hidden;   /* 后台响的，切回前台要补播 */
   alertEl.classList.add('show');
+  /* v3.3.1：抽屉(z140)+遮罩(z130) 原来压在弹窗(z99) 上面 —— 遮罩还会把第一下点击吃掉，
+     表现为「提醒弹了但要连点两下才关得掉」。现在来提醒时先收抽屉，弹窗永远在最上层。 */
+  if(drawerOpen) closeDrawer();
   document.getElementById('alertOk').focus();
   chimeN=0;
   playChime();
@@ -1382,11 +1398,15 @@ document.getElementById('alertOk').addEventListener('click', function(){
 document.getElementById('alertSnooze').addEventListener('click', function(){
   clearInterval(chimeTimer); chimeTimer=null;
   clearTimeout(snoozeTimer);
+  /* v3.3.1：稍后的必须是「刚才这几条」。原来定时器读的是 currentItems，
+     如果这 15 分钟里又响过一档（或补响过一次），到点重弹的是最后那批，
+     被稍后的那几条就永远没人确认了。 */
+  snoozeItems=currentItems.slice();
   snoozeTimer=setTimeout(function(){
     snoozeTimer=null;
     /* v3.0.0：全局暂停优先于「稍后提醒」——原实现无视暂停直接弹，暂停后仍会被打断 */
     if(state.paused){ flash('已暂停提醒 · 这条「稍后提醒」不再重弹'); return; }
-    if(!alertOpen){ fireAlert(currentItems); }
+    if(!alertOpen){ fireAlert(snoozeItems); }
   }, snoozeMs());
   dismissAlert();
   flashUndo(state.snoozeMin+' 分钟后重新提醒', '改为知道了', function(){
@@ -1629,7 +1649,10 @@ function checkFire(now){
   }
   /* 休息倒计时（v3.1.0）：每 20 分钟一档 [09:00,21:00)，整屏盖 20 秒后自动消失。
      不进弹窗 items —— 它没有复选框、也不是任务，走自己的覆盖层；正在显示时不重复触发。 */
-  if(state.restOn && !restOpen){
+  /* v3.3.1：每一个整点都同时是 20 分钟休息档，而盖屏(z200)压在弹窗(z99)上面
+     → 10/12/14/16/18/20:00 的提醒每次都被盖住 20 秒。弹窗开着时这一档**顺延**（不记 fired），
+     点了「知道了」立刻补上，两个都不丢。 */
+  if(state.restOn && !restOpen && !alertOpen){
     var rds=dayStartTs(), rmn=Math.floor((t-rds)/60000), rgm=Math.floor(rmn/REST_STEP_MIN)*REST_STEP_MIN;
     if(rgm>=REST_FROM_MIN && rgm<REST_TO_MIN){
       var reb=rds+rgm*60000, rek='rest@'+reb;
@@ -1801,14 +1824,25 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.3.0', build:'2026-09-18' };
+var APP={ name:'复习提醒', ver:'3.3.1', build:'2026-09-19' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
   fix:{l:'修复',c:'#c97a6d'},
-  doc:{l:'文档',c:'#4b93a8'}
+  doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.3.1',d:'2026-09-19',b:[
+  {k:'fix',t:'整点提醒被「休息 20 秒」盖住：每个整点同时也是一档休息，盖屏压在弹窗上面，提醒看不见也点不到 → 弹窗开着时这一档顺延，处理完立刻补上，两边都不丢'},
+  {k:'fix',t:'设置抽屉开着时来提醒：弹窗被抽屉和遮罩压在下面，要连点两下才关得掉（第一下被遮罩吃掉）→ 来提醒自动收起抽屉，弹窗始终在最上层'},
+  {k:'fix',t:'控件行三个按钮高矮不一（暂停提醒比提示音高 16px）、弹窗里「知道了 / 稍后提醒」上下错开 —— 抽屉分组的 .sec 与按钮的 .btn.sec 类名撞车，已改名拆开'},
+  {k:'fix',t:'「稍后提醒」到点重弹的可能是别的事：稍后时把那几条钉住，不再被中途新弹的提醒顶掉'},
+  {k:'fix',t:'音量滑杆只有 4px 可点区域（手机上按不准）→ 24px；NEXT 与近 14 天日期标签 8px 小字 → 9px / 8.5px；表盘里那行色注在手机上等效 4~6px，窄屏改由下方图例承担'},
+  {k:'fix',t:'休息日整页压暗把文字一起压没：账本时间标签实测只剩 2.85:1、休息日横幅 4.04:1 → 压暗减到 .85、横幅与现在条的时间段改混羊皮纸（写作红那一小时原来只有 3.54:1）'},
+  {k:'fix',t:'弹窗与休息盖屏关闭后仍能被 Tab 选中，读屏会念出一个看不见的对话框 → 关闭即移出可聚焦列表'},
+  {k:'imp',t:'导入备份逐条消毒：休息日只接受 0…6 的整数、事件字段压成短字符串并转义，坏数据不再把界面写成「周undefined休」'},
+  {k:'imp',t:'系统通知可以点了：点通知直接跳回这个标签页；通知权限被拒后按钮状态也能如实复位'},
+  {k:'doc',t:'回归套件不再随日历 / 跑批时刻翻脸：恢复出厂会把休息日打回周三六，周六跑套件时 8 条断言集体假红；后台补播那条改为与真实时刻无关的相对断言'}]},
  {v:'3.3.0',d:'2026-09-18',b:[
   {k:'add',t:'「挂着页面就会提醒」：提示音按**当前页面的真实音频状态**判断，不再被持久化标志骗；解锁后自动保活音频通道（实测后台 75s 仍 running），滚动/触摸也算解锁手势，开页即尝试自愈；系统通知改常驻直到处理'},
   {k:'fix',t:'「必须反复点击才提醒」：原来 rr_audio_unlocked 一置位就不再尝试解锁、页面也不提示，而浏览器的手势授权是每个页面文档各一次 —— 现在每个新页面都会如实提示并重新解锁；弹窗提示行在声音未就绪时直接告诉你点一下'},
@@ -2019,8 +2053,14 @@ function importJSON(text){
     if(s.snoozeMin!=null){ state.snoozeMin=clampInt(s.snoozeMin,1,120,state.snoozeMin); LS.set('rr_snooze',state.snoozeMin); }
     if(s.keepDays!=null){ state.keepDays=clampInt(s.keepDays,0,3650,state.keepDays); LS.set('rr_keep',state.keepDays); }
     if(Object.prototype.toString.call(s.offDays)==='[object Array]'){
-      state.offDays=s.offDays.slice();
-      LS.set('rr_offdays', state.offDays.join(','));
+      /* v3.3.1：导入的是外部数据 —— 与 loadOffDays() 同口径逐个校验（0…6 整数、去重）。
+         原来整包 slice()：[9] / ['x'] 会让 offDaysChip() 印出「周undefined休」、
+         isOffDay() 从此永不成立，界面继续说「周三六休」。 */
+      var od=[], oi;
+      for(oi=0;oi<s.offDays.length;oi++){ var ov=parseInt(s.offDays[oi],10);
+        if(ov>=0&&ov<=6&&od.indexOf(ov)<0) od.push(ov); }
+      state.offDays=od;
+      LS.set('rr_offdays', od.join(','));
     }
   }
   if(Object.prototype.toString.call(d.done)==='[object Array]')
@@ -2033,7 +2073,17 @@ function importJSON(text){
       if(!e||e.t==null) return;
       var kk=e.t+'|'+e.id+'|'+e.act;
       if(have[kk]) return;
-      have[kk]=1; LOG.push(e); n++;
+      /* v3.3.1：条目逐个消毒 —— 时间戳必须是正数；字段一律压成短字符串，
+         日期键不合式就用时间戳当天重算。历史事件流是 innerHTML 拼出来的，
+         不清洗等于给一个手改过的备份文件开了注入的口子。 */
+      var et=Number(e.t); if(!isFinite(et)||et<=0) return;
+      var ed=String(e.d||'');
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(ed)){ var dte=new Date(et); ed=dte.getFullYear()+'-'+pad(dte.getMonth()+1)+'-'+pad(dte.getDate()); }
+      var ne={ t:et, d:ed,
+               id:String(e.id||'').slice(0,24), ty:/^[a-z]{1,10}$/.test(String(e.ty||''))?String(e.ty):'sys',
+               act:/^[a-z]{1,10}$/.test(String(e.act||''))?String(e.act):'sys',
+               n:String(e.n||'').slice(0,60) };
+      have[kk]=1; LOG.push(ne); n++;
     });
     LOG.sort(function(a,b){ return (a.t||0)-(b.t||0); });
     saveLog();
@@ -2102,7 +2152,7 @@ function renderHistory(){
     '<div class="kpi"><div class="kv">'+days[13].n+'</div><div class="kk">今日完成</div></div>'+
     '<div class="kpi"><div class="kv">'+total+'</div><div class="kk">留存内累计</div></div>'+
     '<div class="kpi"><div class="kv">'+LOG.length+'</div><div class="kk">事件条数</div></div></div>';
-  h+='<div class="sec"><h3>近 14 天完成量</h3><div class="bars">';
+  h+='<div class="dsec"><h3>近 14 天完成量</h3><div class="bars">';
   /* v3.0.1：14 个日期标签在 ~330px 的容器里会挤成一团（截图实测糊成一坨）→
      隔天标一个，末位（今天）必标。完整日期仍在 title 里，鼠标悬停可看。 */
   days.forEach(function(x,di){
@@ -2114,7 +2164,7 @@ function renderHistory(){
   h+='</div><div class="hint">柱高 = 当日完成（打勾）相对峰值；灰色 = 当天没有记录</div></div>';
   var fname='全部';
   HIST_FILTERS.forEach(function(f){ if(f[0]===histF) fname=f[1]; });
-  h+='<div class="sec"><h3>事件流 · '+(histF==='all'?'最近 150 条':fname)+'</h3>';
+  h+='<div class="dsec"><h3>事件流 · '+(histF==='all'?'最近 150 条':fname)+'</h3>';
   h+='<div class="flt" role="group" aria-label="事件类型筛选">';
   HIST_FILTERS.forEach(function(f){
     var n=(f[0]==='all')?LOG.length:cntByAct(f[0]);
@@ -2129,7 +2179,7 @@ function renderHistory(){
     var arr=src.slice(-150).reverse(), cur='';
     h+='<div class="stream">';
     arr.forEach(function(e){
-      if(e.d!==cur){ cur=e.d; h+='<div class="sday">'+e.d+'</div>'; }
+      if(e.d!==cur){ cur=e.d; h+='<div class="sday">'+esc(e.d)+'</div>'; }   /* v3.3.1：导入数据也要转义 */
       var d=new Date(e.t), col=TYPE_COLOR[e.ty]||REST_COLOR, lb=ACT_LABEL[e.act]||e.act;
       h+='<div class="sev"><span class="st">'+hhmm(d)+'</span>'+
          '<span class="sd" style="background:'+col+'"></span>'+
@@ -2155,15 +2205,15 @@ function renderAbout(){
   var h='<div class="kpis">'+
     '<div class="kpi"><div class="kv">v'+APP.ver+'</div><div class="kk">当前版本</div></div>'+
     '<div class="kpi"><div class="kv" style="font-size:13px">'+APP.build+'</div><div class="kk">构建日期</div></div></div>';
-  h+='<div class="sec"><h3>技术栈</h3><div class="grp">'+
+  h+='<div class="dsec"><h3>技术栈</h3><div class="grp">'+
      '<div class="row"><div class="rl"><div class="rn">单文件 HTML</div><div class="rd">零依赖 · 无构建 · 完全离线可用</div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">数据存储</div><div class="rd">浏览器 localStorage，只在这台设备上，不上传任何服务器</div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">提醒通道</div><div class="rd">WebAudio 提示音 + 标题闪烁 + Favicon 变色 + 系统通知（后台主力）</div></div></div></div></div>';
-  h+='<div class="sec"><h3>快捷键</h3><div class="grp">'+
+  h+='<div class="dsec"><h3>快捷键</h3><div class="grp">'+
      '<div class="row"><div class="rl"><div class="rn">空格</div><div class="rd">暂停 / 恢复提醒（焦点在按钮上时交还控件）</div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">Esc</div><div class="rd">关闭弹窗 / 关闭面板</div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">拖动表盘</div><div class="rd">360° 旋转，双击复位</div></div></div></div></div>';
-  h+='<div class="sec"><h3>更新日志</h3><div class="grp" style="padding:2px 12px">';
+  h+='<div class="dsec"><h3>更新日志</h3><div class="grp" style="padding:2px 12px">';
   CHANGELOG.forEach(function(c,ci){
     h+='<details class="logv"'+(ci===0?' open':'')+'><summary class="lh">'+
        '<span class="lv">v'+esc(c.v)+'</span><span class="ld">'+esc(c.d)+'</span>'+
@@ -2231,7 +2281,7 @@ function syncPermAll(){
 function buildSettingsPane(){
   var pane=document.getElementById('paneSet'); if(!pane) return;
   var h='';
-  h+='<div class="sec"><h3>提醒</h3><div class="grp">'+
+  h+='<div class="dsec"><h3>提醒</h3><div class="grp">'+
      srow('暂停提醒','表盘继续走，但到点不再响铃', ssw('setPaused', state.paused))+
      srow('提示音','三音叮当；后台靠系统通知兜底', ssw('setSound', state.sound))+
      srow('音量','<span id="volDesc">'+volText()+'</span>',
@@ -2241,7 +2291,7 @@ function buildSettingsPane(){
      '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
      '</div></div>';
-  h+='<div class="sec"><h3>日程</h3><div class="grp">'+
+  h+='<div class="dsec"><h3>日程</h3><div class="grp">'+
      '<div class="row"><div class="rl"><div class="rn">休息日</div>'+
      '<div class="rd">选中的日子不响铃，但仍可手动打勾</div>'+
      '<div class="weeks" id="setWeeks"></div></div></div>'+
@@ -2249,7 +2299,7 @@ function buildSettingsPane(){
      '<div class="rd">09:00 – 21:00 · 09:00–10:00 空档 · 21:00 收工眼操</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
      '</div><div class="hint">写作 每 2h × 6 · 听说 每小时 11 段 · 眼操 13/17/21 · 背诵 06:00/13:05/18:00/20:30 · 默写 10:00 × 3 · 休息 每 20min 盖 20s</div></div>';
-  h+='<div class="sec"><h3>数据留存</h3><div class="grp">'+
+  h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays))+
      '<div class="row"><div class="rl"><div class="rn">导出 / 导入</div>'+
@@ -2268,7 +2318,7 @@ function buildSettingsPane(){
      '</div>'+
      '<div class="kvrow"><span>本地占用</span><b id="storeBytes">—</b></div>'+
      '<div class="hint" id="storeHint">—</div></div>';
-  h+='<div class="sec"><h3>关于</h3><div class="grp">'+
+  h+='<div class="dsec"><h3>关于</h3><div class="grp">'+
      srow('版本','v'+APP.ver+' · 构建 '+APP.build,
           '<button class="dbtn" id="setAbout" type="button">更新日志</button>')+
      '</div><div class="hint">单文件 HTML · 零依赖 · 完全离线。数据只存在这台设备的浏览器里，'+
@@ -2478,7 +2528,6 @@ buildSettingsPane(); renderAbout(); renderStoreInfo();
 var elVer=document.getElementById('btnVer');
 if(elVer) elVer.textContent='v'+APP.ver;
 renderSub(); renderRestBar();
-(function(){ var t=document.title; document.title=t; })();
 layoutDial3d(); applySpin();
 renderText(new Date()); renderHands(new Date()); renderArcs(new Date()); renderBand(new Date());
 renderNow(new Date()); updateLedger(new Date()); updateStat();

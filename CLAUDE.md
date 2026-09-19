@@ -78,11 +78,11 @@
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-## 工具：复习提醒.html（黄铜座钟 v3.0）
+## 工具：`public/index.html`（黄铜座钟 v3.3.1）
 
 单文件 HTML 提醒工具：**可 360° 旋转的 3D 黄铜座钟** + 到点全屏弹窗 + 提示音 + **尽量零授权的后台提醒**（首次解锁顺带申请系统通知作后台主力线索，可拒绝）。浏览器常开一个 tab 当复习节奏钟。
 
-### 提醒节奏（改 `SLOTS` + `SUBJECTS` + `ACT` 数组即可，UI/弹窗/通知自动同步）
+### 提醒节奏（改 `SUBJECTS` / `SLOTS` / `LSNS` / `RECS` / `DICTS` + `ACT` + `ROWS` 即可，UI/弹窗/通知自动同步）
 
 **整点桶制**：09:00 起每整点一个桶（09–10 / 10–11 / … / 20–21），共 12 桶，**每桶只做一件事**（表盘一眼可判当前该干什么）。三类活动用**红 / 黄 / 绿**区分，再加一个"什么都不排"的**空档灰**；**另有平行的第 4/5 层「背诵默写」（紫 · 固定时刻），外加每 20 分钟一档的「休息倒计时」覆盖层（v3.1.0）；（v3.3.0 已删除原先的第 4 层「错题精炼」青层）**——同一套色贯穿表盘活动环、账本行、弹窗项、表盘下方「现在」条：
 
@@ -109,8 +109,8 @@
 - **英语听说训练（每小时一段）** = **10:00 起每整点一段、共 11 段**（10:00 … 20:00，末段 20:00–21:00）→ 独立数组 `LSNS`，`hourOff` **1…11**（`LSNS_OFF = 1`，段数 `LSNS_LEN = WIN_END - 1 - (WIN_START + 1) + 1`）。**09:00–10:00 空档不排听说**；第 N 段就是「10:00 起第 N 个整点」。**不占整点桶**（不进 `SLOTS`）——它是一条**并行层**（同后来「背诵默写」层的范式），所以同一整点可能既是写作/眼操桶、又有听说那一段，两者合并进同一个弹窗。`SLOTS_BY_HOUR` 里「整点桶优先、没桶的整点由听说补齐」→ 表盘活动环 12 段颜色与 v2.7 **逐段相同**。
 - **眼保健操** = **13:00 / 17:00 / 21:00**（都在「已经用过眼睛」之后；21:00 那组是收工前最后一组）→ `hourOff` 4,8,12。**21:00 必须能触发**，所以 `checkFire` 的闸门是 `hourBucket(now)<0`，**不能改回 `inWindow()`**（`inWindow` 是 `[09:00, 21:00)` 半开区间，会把 21:00 排除掉）
 - ~~**错题精炼（原第 4 层，每 30 分钟一格 × 22 格）**~~：**v3.3.0 已整体删除**（2026-09-18 用户要求）——`ERS` / `offMin` 基点 / `ERR_*` 常量 / `errStats()` / 「＋ 补记一次」/ `rr_err_on` / `rr_errextra` / `.lgrid.compact` / `#btnErr` / 青色 `#4b93a8` 全部移除；账本行 6 → 5、图例 6 → 5、事件筛选 7 → 6、页脚去掉「错题 N」。**不要再把它加回来**（用户明确不要这一层）。历史实现见 git（v2.7.0–v3.2.1）
-- **背诵默写（第 5/6 层，v3.1.0）** = **固定时刻**，用 **`dayMin`（距当日午夜的分钟数）** 而不是 `offMin`（距 09:00 锚点）——06:00 早读在锚点之前。背诵卡片笔记 4 次（06:00 早读 / 13:05 午后 / 18:00 傍晚 / 20:30 睡前，`RECS`）；默写 3 格同在 10:00（语文古诗词古文 / 政治知识点 / 英语作文模板，`DICTS`）。不进 `SLOTS`、不上表盘活动环，账本两行（`cls:'rec'`，紫 `#8d7ad6`）；到点与当桶任务合并进同一个弹窗（10:00 那个弹窗是 **6 项**）；计入 `todayStats()` 分母（20 → **27**）。
-- **休息倒计时（v3.1.0）** = 09:00–21:00 **每 20 分钟一档**（`[540,1260)` 分钟网格），到点**整屏盖 20 秒**环形倒计时（`.restcov`，z-index 200，时间戳驱动），走完自动消失、同档不重开（`fired` 记 `rest@ts`）；不走弹窗体系、无复选框；独立开关 `rr_rest_on`（`state.restOn`），设置里可关；事件写 `rr_log`（act=`rest`，历史筛选 6 → **7** 档）。`paused` / 休息日 / 窗口外都不触发。**v3.2.0 起倒计时带秒表滴答声**：每秒一响、滴/答双音交替，走完上扬双音结束（`playRestTick` / `playRestEnd`，跟 `state.sound` / `state.vol`；秒数跳格才响，游标 `restLastSec` 开/关覆盖层都要复位）。
+- **背诵默写（第 4/5 层，v3.1.0）** = **固定时刻**，用 **`dayMin`（距当日午夜的分钟数）** 而不是 `offMin`（距 09:00 锚点）——06:00 早读在锚点之前。背诵卡片笔记 4 次（06:00 早读 / 13:05 午后 / 18:00 傍晚 / 20:30 睡前，`RECS`）；默写 3 格同在 10:00（语文古诗词古文 / 政治知识点 / 英语作文模板，`DICTS`）。不进 `SLOTS`、不上表盘活动环，账本两行（`cls:'rec'`，紫 `#8d7ad6`）；到点与当桶任务合并进同一个弹窗（10:00 那个弹窗是 **5 项**：写作第 1 篇 + 听说第 1 段 + 默写 ×3）；计入 `todayStats()` 分母（20 → **27**）。
+- **休息倒计时（v3.1.0）** = 09:00–21:00 **每 20 分钟一档**（`[540,1260)` 分钟网格），到点**整屏盖 20 秒**环形倒计时（`.restcov`，z-index 200，时间戳驱动），走完自动消失、同档不重开（`fired` 记 `rest@ts`）；不走弹窗体系、无复选框；独立开关 `rr_rest_on`（`state.restOn`），设置里可关；事件写 `rr_log`（act=`rest`，历史筛选 6 → 7 档；**v3.3.0 随错题层删除回到 6 档**）。`paused` / 休息日 / 窗口外都不触发。**v3.2.0 起倒计时带秒表滴答声**：每秒一响、滴/答双音交替，走完上扬双音结束（`playRestTick` / `playRestEnd`，跟 `state.sound` / `state.vol`；秒数跳格才响，游标 `restLastSec` 开/关覆盖层都要复位）。
 
 ```js
 /* v3.0.1：休息日**只有一份真源** —— state.offDays（`isOffDay()` 直接读它）。
@@ -133,7 +133,8 @@ var ACT = {
   write: { label:'科目写作', color:'#c14438' },   // 红 · 朱砂
   lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
   eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
-  idle:  { label:'空档',     color:'#8a7d66' }    // 灰 · 刚到／安顿
+  idle:  { label:'空档',     color:'#8a7d66' },   // 灰 · 刚到／安顿
+  rec:   { label:'背诵默写', color:'#8d7ad6' }    // 紫 · 背诵卡片 + 默写（v3.1.0）
 };
 var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
 
@@ -178,7 +179,10 @@ var ROWS = [
   { id:'write', name:'科目写作',     d:'每 2 小时 · 写一科',   ico:'📝', cls:'write', slots:SLOTS.filter(function(s){return s.type==='write';}) },
   { id:'lsn',   name:'英语听说训练', d:'每小时 · 一段（10:00 – 20:00）', ico:'🎧', cls:'lsn', slots:LSNS },
   { id:'eye',   name:'眼保健操',     d:'13:00 / 17:00 / 21:00', ico:'👀', cls:'eye',   slots:SLOTS.filter(function(s){return s.type==='eye';}) },
+  { id:'rec',   name:'背诵卡片笔记', d:'06:00 / 13:05 / 18:00 / 20:30', ico:'🃏', cls:'rec', slots:RECS },
+  { id:'dict',  name:'默写',         d:'10:00 · 语文古诗词古文 / 政治知识点 / 英语作文模板', ico:'✒️', cls:'rec', slots:DICTS }
 ];
+/* 5 行；每行的 d 文案就是账本小标题下那一行说明，改节奏必须同步改它 */
 ```
 
 - **活跃窗口**：`WIN_START=9, WIN_END=21`，锚点 = **每日 09:00**（不是午夜）。12 个整点桶铺满 09:00–21:00（桶 0 是空档、桶 11 是 20–21 的写作），另有桶 12 = **21:00 收工那组眼操**。窗口外不响。休息日（周三/周六 `isOffDay()`）不响。
@@ -191,10 +195,10 @@ var ROWS = [
   - `pend`（待办）：默认状态，空心方框 + 活动色边框
   - `prog`（进行中）：弹窗「知道了」标记 → 边框变活动色 + 脉冲动画
   - `done`（完成）：主页打勾 → 实心填充活动色渐变 + 阴影
-  - `toggleDone(slot)` 切换 `done[slotKey]`，打勾时同时设 `prog[slotKey]=true`。`getSlotState(slot)` 返回三态。键 = `slot.id+'@'+slotBoundary(slot.hourOff)`。
+  - `toggleDone(slot)` 切换 `done[slotKey]`，打勾时同时设 `prog[slotKey]=true`。`getSlotState(slot)` 返回三态。键 = `slot.id+'@'+slotStartTs(slot)` —— 整点桶 / 听说按 `hourOff`（距 09:00 锚点），背诵默写按 `dayMin`（距当日午夜）。
 - **弹窗设计**（v2.0 核心改进）：
   - 「知道了」主按钮：停止铃声 + 标记所有当前项为 `prog`（进行中），**不标记完成** → 解决"刚开始写无法打勾"困境
-  - 「稍后提醒」按钮：15 分钟后（`SNOOZE_MS`）重新弹窗；**v2.1.1 误触可撤销**：toast 显示「15 分钟后重新提醒」+「改为知道了」按钮（8 秒窗口），点击即取消 snooze 并按「知道了」处理
+  - 「稍后提醒」按钮：`snoozeMs()` 后重新弹窗（默认 15 分钟，设置里 5/10/15/30 可选）；**v3.3.1：按下去的那一刻就把「稍后的是哪几条」快照进 `snoozeItems`**，中途新响的提醒不会顶掉它；**v2.1.1 误触可撤销**：toast 显示「15 分钟后重新提醒」+「改为知道了」按钮（8 秒窗口），点击即取消 snooze 并按「知道了」处理
   - 弹窗**无 ✓ 按钮**（完成打勾只在主页）
   - 提示音每 25s 重响、最多 2 次（`CHIME_EVERY=25000, CHIME_MAX=2`）
 - **去重**：`fired` 记 `slotId@boundaryTs`，localStorage `rr_fired` 持久化，3 天滚动清理。`rr_prog` 存进行中状态，`rr_done` 存完成状态。（`rr_err_on` / `rr_errextra` 是 v2.7.0–v3.2.1 错题层的遗留键、`rr_pick` 是 v2.3.0 遗留键，v3.3.0 起都不再读写，残留数据无害。）
@@ -209,7 +213,7 @@ var ROWS = [
   1. **声音**：WebAudio 三音叮当（E6→B6→E7），弹窗未关每 25s 重响、最多 2 次（≈50s 可听见窗口）。**⚠️ 后台标签页里 AudioContext 被浏览器强制 `suspended`，听不到声音**——这是提醒类应用的通病，不是 bug。**后台可靠出声靠②系统通知 + ③切回前台补播**（见下）。
   2. **Tab 标题闪烁**：`BASE_TITLE` ↔ `⏰ 到点啦 · 复习提醒`，每 1.1s 切换。
   3. **Favicon 变色**：canvas 画图标，告警时整枚转朱砂红（16px 下比小红点可见），关弹窗还原黄铜。
-- **声音解锁**：Chrome 要求一次真实交互才允许 AudioContext 出声 → 未解锁时显示底部 `.gate` 提示条「点一下页面任意位置」，任意 pointerdown/keydown 即解锁（WebAudio 解锁，**不是授权**）。`audioUnlocked` 已持久化到 `rr_audio_unlocked`，重开页面不再重复提示。
+- **声音解锁**：Chrome 要求一次真实交互才允许 AudioContext 出声 → 未解锁时显示底部 `.gate` 提示条「点一下页面任意位置」，任意 pointerdown/keydown 即解锁（WebAudio 解锁，**不是授权**）。`rr_audio_unlocked` 只是「这台设备曾经解锁过」的历史标记 —— **v3.3.0 起闸门改看当前文档真实状态`audioRunning()`，每个新开的页面都需要一次手势**（浏览器的手势授权本来就是逐文档的），所以 gate 该提示就提示、绝不因为标志位提前 return。
 - **系统通知（后台主力线索）**：`Notification` API 需要授权。**v2.9.2 起首次解锁即在用户手势内顺带 `requestPermission`**（不再只靠 `开通知权限` 按钮）。granted 后整点在后台也能 OS 级响铃 + 弹通知；若拒绝/不支持，退回页面内提示。按钮 `开通知权限` 仅在 permission=default 时显示，granted/denied 后自动隐藏。
 - **切回前台补播（v2.9.2）**：`fireAlert` 在 `document.hidden` 时触发会把 `firedWhileHidden` 置真；`visibilitychange`/`focus` 回到可见时调 `replayChimeIfNeeded()`——清掉标记并重播一遍铃声（不新增弹窗项、不重弹）。这样后台那个「响过了但没声」的整点，人切回来能立刻听到。
 - **使用纪律**：标签页不能关；建议右键标签 →「固定」。系统休眠 = 全停（10 分钟 GRACE 内可补响）。
@@ -219,7 +223,7 @@ var ROWS = [
 - 12 在上(北) / 3 在右(东) / 6 在下(南) / 9 在左(西)，时针一天转两圈。`rad(h) = h/12 * 360°`，`h ∈ [0,12)`，0 = 正上方。
 - **09:00 锚点的映射**：09:00 ↔ 位置 9，13:00 ↔ 1，17:00 ↔ 5，21:00 ↔ 9（12h 表盘一天两轮）。第 `k` 段（hourOff=k）在表盘的起始位 = `(WIN_START+k) % 12`。
 - **活动环 `#band`（v2.4.0 的新时钟主体）**：12 段等宽圆弧（半径 156、`stroke-width:20`，落在 12 个数字 186 与进度弧 138 之间），**每段 = 1 小时**，按该段活动色着色（红 / 黄 / 绿）。当前段 `stroke-width:24` + `opacity:1`，其余 `opacity:.42`；段两端各留 `GAP=0.02`（小时单位）的视觉间隙。`renderBand(now)` 每 tick 只改 `stroke` / `stroke-width` / `opacity`。
-- **现在的活动（v2.4.0）**：表盘下方 `.nowbar` 条（`#nowDot`/`#nowName`/`#nowTime`/`#nowLeft`）显示「当前活动 · 起止时间 · 还剩 MM:SS」，颜色 = 当前段活动色；非提醒时段 / 休息日显示对应提示 + 暖琥珀。另有 `.legend` 三色图例（红 科目写作 / 黄 英语听说 / 绿 眼保健操）。
+- **现在的活动（v2.4.0）**：表盘下方 `.nowbar` 条（`#nowDot`/`#nowName`/`#nowTime`/`#nowLeft`）显示「当前活动 · 起止时间 · 还剩 MM:SS」，颜色 = 当前段活动色；非提醒时段 / 休息日显示对应提示 + 暖琥珀。另有 `.legend` 五格图例（红 科目写作 / 黄 英语听说 / 绿 眼保健操 / 紫 背诵默写 / 灰 空档）。
 - 进度弧：外圈 `arcDay`（黄铜，当日总进度）+ 内圈 `arcHour`（**当前段活动色**，当前段进度）。
 - 指针：时 104 / 分 152 / 秒 186（秒针带 34 尾），`setHand(len, tail, deg)`。
 - 数字：12/3/6/9 大号 17px 700，其余 12px 400。60 个分钟刻度，整点加粗。
@@ -244,12 +248,12 @@ var ROWS = [
 
 ### 交互
 
-- 按钮：`暂停提醒` / `🔔 提示音` / `开通知权限`（v2.0 删除了 `预览提醒` / `后台测试` 按钮 + T/N 快捷键）
+- 按钮：控件行 `暂停提醒` / `🔔 提示音` / `开通知权限`；工具栏 `历史` / `设置` / `关于`（内联 SVG 图标）；页脚 `#btnVer` 版本 chip；弹窗 `知道了` / `稍后提醒`；休息盖屏 `提前结束`（v2.0 删除了 `预览提醒` / `后台测试` + T/N 快捷键）
 - **表盘拖拽**（v2.5.0）：横向拖动绕 Y 轴 360° 旋转，纵向拖动最多俯仰 ±72°；**双击表盘复位**到正面
-- 快捷键：`空格`=暂停，`Esc`=关休息覆盖层 / 弹窗 / 面板
-- 弹窗：「知道了」（停铃+标记进行中）/「稍后提醒」（15min 后重弹，toast 内 8s 窗口可撤销改为知道了），无 ✓ 按钮
+- 快捷键：`空格`=暂停（焦点在 `BUTTON`/`A`/输入类控件或 `contentEditable` 上时交还给控件，抽屉打开时也不响应），`Esc`=按「休息覆盖层 → 抽屉 → 提醒弹窗」的优先级逐个关闭
+- 弹窗：「知道了」（停铃+标记进行中）/「稍后提醒」（`snoozeMs()` 后重弹，toast 内 8s 窗口可撤销改为知道了），无 ✓ 按钮；**v3.3.1：弹窗永远在最上层（z 210 > 抽屉 140 / 休息盖屏 200），弹出来时自动收起抽屉**
 - 数字读数：24h 制 `HH:MM:SS · 周X · M月D日`（表盘是 12h，数字读数用 24h 消歧 AM/PM）
-- 窗口外 `body.is-off` 显示 `🌙 非提醒时段 21:00–09:00 · 表盘照走，不响铃`
+- 窗口外 `body.is-off` 显示横幅，文案两个口径（都是 `renderText()` 里的常量）：`OFFBAR_OFF`「🌙 非提醒时段 21:00–09:00 · 表盘照走 · 06:00 背诵照常响」与`OFFBAR_WRAP`「🌙 21:00 收工 · 做最后一组眼保健操 · 之后不再响铃」（21:00–21:59 用后者，那一小时仍会响收工眼操）
 - **v2.4.0 删除了 `#picks` 今日 3 科点选区** —— 现在六科每天全写、无选择余地，点选机制整体移除（连带 `todaySubjects` / `rotationSubjects` / `pickCount` / `btnRot` / `rr_pick`）。**不要重新引入「自动/手动决定今日科目」**。
 
 ### 视觉系统
@@ -262,6 +266,7 @@ var ROWS = [
 | `--c-lsn`   | `#d9a520` | 黄 · 英语听说 |
 | `--c-eye`   | `#5f9e5a` | 绿 · 眼保健操 |
 | `--c-rest`  | `#c48a3e` | 暖琥珀 · 休息日 / 非提醒时段提示 |
+| `--c-rec`   | `#8d7ad6` | 紫 · 背诵默写（`ACT.rec`，v3.1.0） |
 
 **六科不再各有专色**（v2.4.0 起；原 `SUBJECTS[].color` 与 `--c-cn/--c-en/--c-pol` 已删除）——颜色只按**活动类型**编码，科目名只出现在文案里（写语文 / 写数学 …）。字体系统回退（PingFang SC / Songti SC / Georgia / Courier New）。详见记忆 `review-reminder-visual-system`。
 
@@ -277,10 +282,20 @@ var ROWS = [
    活动色只用于**边框 / 填充 / 色块**；要在文字上用，必须混羊皮纸（`color-mix(in srgb,var(--box-c) 78%,var(--parch))`）；
 ⑳ **用 emoji 当图标**（依赖系统字体，缺字时渲染成实心圆点 —— 本机 headless 实测 📊 变成了一个圆）。工具栏图标走内联 SVG；
 ㉑ **把「错题精炼」层加回来**（v3.3.0 按用户要求整体删除，见上「错题层已删除」条）。
+㉒ **再给「遮罩 / 抽屉 / 休息盖屏 / 提醒弹窗 / 轻提示」这五层随便排层级**（v3.3.1 踩过两套：弹窗压在
+    休息盖屏与抽屉之下 → 整点提醒看不见、要点两下）。现役唯一顺序：**遮罩 130 < 抽屉 140 < 休息盖屏 200
+    < 提醒弹窗 210 < 轻提示 220**，且 `fireAlert` / `openRestOverlay` 都会先收抽屉、
+    `checkFire` 在弹窗开着时让休息档顺延（不记 `fired`）。
+㉓ **让两个语义无关的元素共用同一个类名**（`.sec` 既是抽屉分组又是次按钮修饰符，实测把「暂停提醒」
+    撑得比邻居高 16px、弹窗两个按钮错开 8px，两轮截图复核都没看出来）。抽屉系一律 `d*` 前缀（`.dsec/.dbody/.dhead/.dbtns`）。
+㉔ **把外部数据直接拼进 `innerHTML` 或直接当配置用**（导入的 JSON 是外部输入：`offDays:[9]` 会让界面
+    印「周undefined休」，未转义的 `e.d` 是注入口子）。凡 `innerHTML` 拼接一律 `esc()`，凡导入一律逐字段校验。
+㉕ **只把「弹窗关掉」当成「它不存在」**：`.alert` / `.restcov` 必须 `visibility:hidden`（不是只把 opacity 归零），
+    否则关闭状态仍能被 Tab 选中、读屏会念出一个看不见的 `alertdialog`。
 
 ### 验证（确定性，不靠看图）
 
-**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的触发集成）。临时产物只进系统临时目录，不落仓库。
+**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（**66** 条 DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的**触发集成 87 条**）。临时产物只进系统临时目录，不落仓库。
 
 > ⚠️ **套件必须钉死「今天不是休息日」（v3.0.1 惨痛教训）**：休息日默认周三/周六，且任何断言都建立在
 > 「现在是工作日」之上。套件若跑在周三或周六，`isOffDay()` 会整日短路 —— `checkFire` 不响、现在条说「休息日」、
@@ -311,9 +326,14 @@ var ROWS = [
 4. **内容裁切**：标签元素宽度 ≤ 所在格子宽度；字号 ≥ 8.5px（低于这个在手机上是读不清）。
 
 > 本机实测底色 `rgb(32,24,14)`（最亮处）—— 改任何中性色/活动色的文字用法后，重跑一次这个脚本即可回归。
+> **v3.3.1 实测底色**：卡片 `rgb(33,24,15)`、抽屉 `rgb(33,27,20)`、弹窗 `rgb(33,26,19)`、
+> 休息盖屏 `rgb(9,6,4)`。**同一段中性色在抽屉里比在卡片上低约 0.2 个比值**——`--muted-2` 定档要按抽屉量。
+> ⚠️ 两处**测量假象**，不要去「修」：① 自绘不透明底色的元素（`.btn.pri` 深字压黄铜）拿容器条带算对比度必然得 1:1；
+> ② `.bar .bd` 日期标签在 ≤341px 会把 `.bar` 的 scrollWidth 撑出 +2px——标签居中、邻位是空档，
+>    既不裁切也不重叠，`.bars` 容器本身不溢出。断言只查**容器**，别查格子。
 
 - `chrome --headless --dump-dom --virtual-time-budget=2000 http://127.0.0.1:PORT/public/index.html` → grep `#nums` 里 text 内容应为 `1 2 3 4 5 6 7 8 9 10 11 12`。
-- **桶制必查**：`SLOTS.length === 9`（写作 6 + 眼操 3）、`LSNS.length === 11`、`SLOTS_BY_HOUR` 覆盖 hourOff **0–12**（0 = 空档 `IDLE_SLOT`；2/6/10 由听说项补齐）；**写作 6 段落在 10/12/14/16/18/20，眼操 3 段落在 13/17/21，听说 11 段落在 10/11/…/20**；账本四行格子数分别为 6 / 11 / 3 / 22；活动环仍是 12 段、颜色逐段与 v2.7 相同。
+- **桶制必查**：`SLOTS.length === 9`（写作 6 + 眼操 3）、`LSNS.length === 11`、`SLOTS_BY_HOUR` 覆盖 hourOff **0–12**（0 = 空档 `IDLE_SLOT`；2/6/10 由听说项补齐）；**写作 6 段落在 10/12/14/16/18/20，眼操 3 段落在 13/17/21，听说 11 段落在 10/11/…/20**；账本**五**行格子数分别为 6 / 11 / 3 / 4 / 3（写作 / 听说 / 眼操 / 背诵 / 默写）；活动环仍是 12 段、颜色逐段与 v2.7 相同。
 - **21:00 必查**：`hourBucket()` 在 21:00–21:59 返回 **12**（不是 -1）；`checkFire` 的闸门是 `hourBucket(now)<0` 而**不是** `inWindow(now)`；表盘活动环只有 12 段（桶 12 不在环上，由眼操菱形点亮）。
 - **运行时错误必查（本次踩过）**：headless 渲染时加 `--enable-logging=stderr --log-level=0`，grep `CONSOLE` 里有无 `Uncaught / ReferenceError / TypeError`。**纯语法检查 `node --check` 抓不到函数被整块删掉**——本次 `isOffDay` 被误删，语法照样通过，只在浏览器里炸。改完几何/渲染区块后必须跑这一步。
 - **测试钩子纪律（v2.8.0 补）**：主脚本是 `(function(){…})()` 的 **IIFE**，`SLOTS` / `LSNS` / `RECS` / `DICTS` / `ACT` 都**不是全局**——断言里直接写 `SLOTS.length` 会 `Uncaught ReferenceError`，整段断言脚本被打断，**表现为「一条 @@ 输出都没有」**。纯 DOM 断言放 `verify_hourly.py`；要断言内部状态必须在测试副本里注入 `window.__T` 钩子（`verify2_hourly.py` 的做法）——**改内部变量后同步钩子的暴露清单**（v2.8.0 起含 `LSNS`）。
@@ -322,7 +342,7 @@ var ROWS = [
 - **错题层已删除（v3.3.0）**：`ERS` / `offMin` / `slotBoundaryMin` / `errStats()` / `todayErrExtra()` / `rr_err_on` / `rr_errextra` / `.lgrid.compact` / `#btnErr` / `#lg-err` **在现役代码与文档里应零命中**（历史版本日志除外）。对应断言已从两套套件移除，改为「页面里不该再有它的任何痕迹」。
 - **触发合并必查（v3.3.0 计数已更新）**：**09:00 / 09:30 / 10:30 / 11:30 都静默**（空档或无任务）；10:00 只弹**一个**弹窗、内含 **5 项**（写作第 1 篇 · 语文 + 听说第 1 段 + 默写×3）、标题「5 件事都到点了」；11:00 只有听说第 2 段 1 项；20:00 是 2 项（写作第 6 篇 + 听说**第 11 段**末段）；同一分钟重复调用不重弹；**21:00 只弹眼保健操**（不排第 12 段听说），21:20 静默。
 - **背诵默写必查（v3.1.0）**：06:00 早读在 09:00 锚点之前也必须响（dayMin 语义，不能被 hourBucket 闸门拦掉）；13:05 / 18:00 各响背诵一次；20:30 只有背诵一项（睡前）；10:30 默写不重弹且本档静默。
-- **补响必查（v3.2.1）**：清空 `fired` 后 `catchupMissed(10:25)` 应弹 10:00 全档 **6 项**且标题含「错过了」；
+- **补响必查（v3.2.1 / v3.3.1 计数）**：清空 `fired` 后 `catchupMissed(10:25)` 应弹 10:00 全档 **5 项**且标题含「错过了」；**断言前必须先判弹窗 `show` —— `dismissAlert()` 不清 `#alertList`，只数列表长度会把上一段的残留算成本次补响（假绿）**；
   再调不重复弹（fired 去重）；10:35 不弹（10:00 已响、10:30 在 GRACE 内不越界抢）。
 - **休息倒计时必查（v3.1.0）**：09:00 打开覆盖层且**不走弹窗**、同档不重开、09:20 新档、开关关掉不开、21:10（窗口外）不开；覆盖层触发记 `rest@ts` 进 `fired`、事件日志 act=`rest`。
 - 颜色必查：表盘活动环 12 段 `stroke` 只取 `#c14438 / #d9a520 / #5f9e5a / #8a7d66` **四值**（红写作 / 黄听说 / 绿眼操 / 灰空档）；`ACT` 与 CSS 变量的对应是 `--c-write / --c-lsn / --c-eye`，空档灰 `#8a7d66` 只存在于 `ACT.idle`（无 CSS 变量）。
@@ -331,11 +351,11 @@ var ROWS = [
 - rAF 平滑秒针必查：grep `requestAnimationFrame(frame)` ≥1 确认 rAF 循环已落地；`checkFire` 必须在 `setInterval(tick, 1000)` 内（不在 `frame()` 内），否则后台标签页 rAF 暂停会导致提醒静音。
 - 毫秒精度必查：`renderHands` 和 `renderArcs` 均含 `getMilliseconds()`；`renderText` 有 `elClock.textContent!==s` 防护（避免 60fps 冗余 DOM 写入）。
 - 三态必查：`getSlotState()` 返回 `pend`/`prog`/`done`；`rr_prog` localStorage 键存在且可读写。
-- **页脚分子必查（v2.9.1）**：勾一个「英语听说」格 → `#lc-lsn` 变 1 且页脚出现 `今日 <b>1</b>/20`。**`todayStats()` 必须遍历 `SLOTS.concat(LSNS)`** —— 只遍历 `SLOTS`（v2.8.0–v2.9.0 的实际写法）会让分母 20 的分子**封顶 9**，听说那 11 格打勾后页脚纹丝不动。（v3.3.0：错题层删除后页脚只剩「今日 N/27 · M 进行中」，不再单列错题。）
+- **页脚分子必查（v2.9.1）**：勾一个「英语听说」格 → `#lc-lsn` 变 1 且页脚出现 `今日 <b>1</b>/27`。**`todayStats()` 必须遍历 `SLOTS.concat(LSNS)`** —— 只遍历 `SLOTS`（v2.8.0–v2.9.0 的实际写法）会让分母 20 的分子**封顶 9**，听说那 11 格打勾后页脚纹丝不动。（v3.3.0：错题层删除后页脚只剩「今日 N/27 · M 进行中」，不再单列错题。）
 - **21:00 横幅必查（v2.9.1）**：21:00–21:59 的 `.offbar` 必须是**收工口径**（「21:00 收工 · 做最后一组眼保健操 · 之后不再响铃」）—— 这一小时 `hourBucket()` 返回 12，`checkFire` **仍会响**收工那组眼操，所以原文案「非提醒时段 · 不响铃」是假话（与 v2.6.0 修掉的「休息日 + 非提醒时段」叠 banner 同类）。22:00 之后回到「非提醒时段」口径；休息日由 `body.is-rest .offbar{display:none}` 整日压倒。
 - **空格键必查（v2.9.1）**：焦点在 `button` / `a` 上时空格**不能**触发暂停（要交还给控件本身）——`keydown` 处理器必须放行 `BUTTON`/`A`；焦点在页面空白处（`body`）时才当快捷键。断言方式：`btnSound.focus()` 后派发 `keydown{code:'Space'}`，`state.paused` 不应变化。
 - **弹窗合并必查（v2.9.1）**：弹窗**没关**时下一档提醒到点 → 新项按 `key` 去重后**并入**旧项（`fireAlert` 开头那段 `alertOpen && currentItems.length` 分支），不是用新列表整体覆盖。断言：10:00 弹窗（5 项）不关，再 `checkFire(11:00)` → 列表变 6 项。
-- **后台补播必查（v2.9.2）**：`window.__T.getFiredWhileHidden()` 在 `document.hidden=true` 下 `checkFire(10:00)` 后应为 `true`、弹窗仍在；`dispatchEvent(new Event('visibilitychange'))` 切回前台后应为 `false` 且弹窗不丢、项数不变（3）。`audioUnlocked` 持久化到 `rr_audio_unlocked`；`unlockAudio` 在 permission=default 时应 `requestPermission`。
+- **后台补播必查（v2.9.2）**：`window.__T.getFiredWhileHidden()` 在 `document.hidden=true` 下 `checkFire(10:00)` 后应为 `true`、弹窗仍在；`dispatchEvent(new Event('visibilitychange'))` 切回前台后应为 `false` 且弹窗不丢、**项数与切走前一致**（v3.3.1：别再写死具体项数 —— 处理器里还有一次按真实时钟的 `checkFire`/`catchupMissed` 再入，写死数字等于让断言随「套件是几点跑的」翻脸；测试里 dispatch 前 `paused=true` 把它挡掉）。`audioUnlocked` 只是历史标记，**闸门是 `audioRunning()`**；`unlockAudio` 在 permission=default 时应 `requestPermission`。
 - 弹窗必查：弹窗有「知道了」和「稍后提醒」两个按钮，无 ✓ 按钮；稍后提醒 toast 有「改为知道了」撤销按钮（`undo-btn` 类，8s 自动消失）。
 - 删除项必查（v2.4.0）：全仓 grep `英语一轮` / `ENG_COLOR` / `todaySubjects` / `rotationSubjects` / `todayWriteEnds` / `rr_pick` / `#picks` / `pchip` 应**零命中**（`rr_pick` 仅允许出现在本文件的「遗留键」说明里）。
 - **3D 必查（v2.5.0）**：`.d3-side` 子元素数 = **48**；`--r` 由 JS 写入且 ≈ `.dial-wrap` 宽度的一半；`.dial-wrap` / `.dial3d` / `.d3-side` 的 CSS 里**不得出现 `filter:` 或 `opacity:`**（grep 校验，否则 3D 会塌）；`layoutDial3d()` 在 `resize` 时有重算；`--rx` 有 ±72 夹紧。
@@ -354,15 +374,16 @@ var ROWS = [
 - **两个清空按钮语义不同**：`clearRecords()` 清记录但 `rr_offdays` 必须还在；`factoryReset()` 清掉全部 `rr_*`
   并把 `state.offDays` 复位 `3,6`、`state.vol` 复位 70。**不要合并回一个「清空数据」**（原来那个名字在撒谎）。
 - **更新日志**：`#paneAbout details.logv` 每版一条、第一条 `open===true`、其余 `open===false`、`.klabel` 有分类标签。
-- **事件流筛选**：`#paneHist .fbtn` 6 个（全部/完成/提醒/知道了/撤销/休息），点击后高亮的唯一且 `data-f` 正确。
+- **事件流筛选**：`#paneHist .fbtn` 6 个（全部/完成/提醒/知道了/撤销/休息）；`clearRecords()` / `factoryReset()` 会把 `state.offDays` 打回 `[3,6]`，**跑在周三/周六的后续断言会被 `isOffDay()` 整日短路**（套件里必须恢复种子），点击后高亮的唯一且 `data-f` 正确。
 - **墨条**：抽屉打开后 `#tind` 的 `style.width > 0`（`moveTabInk()` 用 `getBoundingClientRect` 差值算位移，
   纯 `translateX` 的祖先变换不影响差值；首帧走 `.tabs.noanim` 免动画）。
 - **设置面板结构**：`#setWeeks .wd` 7 个、`.on` 数 = `state.offDays.length`、`#setSnooze button` 4 个、
   有 `#setVol` / `#setKeep` / `#setFactory` / `#setClearRec` / `#setRestOn`，**没有** `#setClear`。
 - **版本号唯一来源**：页脚 `#btnVer` 的文本必须等于 `v + APP.ver`（断言用 `/^v\d+\.\d+\.\d+$/`，
   别再写死具体版本 —— v3.0.0 → v3.0.1 时写死的那条一直在假红）。
-- **紧凑网格**：>460px `#lg-err` 的 `gridTemplateColumns` 是 12 列；≤460px 是 8 列（格子由 `1fr` 撑开）；
-  两档都断言「标签宽度 ≤ 格子宽度」。改这两档后必须重跑多宽度溢出扫描。
+- **账本格子与休息日可读性（v3.3.1）**：错题层删除后紧凑网格（`#lg-err` / `.lgrid.compact`）已不存在，
+  `ROWS` 模板里也不该再出现 `row.compact`。格子是 `.lgrid` flex-wrap + 40px `.sbox`（≤380px 收到 36px）；
+  休息日整行压暗只能用 `opacity:.85` —— `.6` 会把 `.slabel` 拉到实测 2.85:1，「休息日还能打勾」就变成空话。
 - **通知权限按钮**：`.setPerm` 的文案随 `Notification.permission` 在 `申请 / 已开启 / 已拒绝` 之间变，
   非「申请」时必须 `disabled`（原来永远写「申请」却点不动，自相矛盾）。
 - 兼容性：`clampInt()` / `loadOffDays()` 是函数声明（会提升），所以能在 `var state = {...}` 字面量里直接调用

@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""v2.9.0 集成测试：把内部函数挂到 window.__T，模拟到点时刻验证
+"""v3.3.0 集成测试：把内部函数挂到 window.__T，模拟到点时刻验证
    ① 09:00 / 09:30 完全静默（空档 —— 听说 10:00 起）  ② 10:00 五件事合并成一个弹窗
    ③ 去重不重复弹  ④ 关开关后不响  ⑤ 21:00 只有眼操（20:30 那格已过 grace）
-   ⑥ 30 分钟网格 22 档（10:00 … 20:30）逐档可响
+   ⑥ 背诵默写（dayMin）/ 休息 20min 档 / 错过补响
+   ⚠️ 全篇不得依赖真实星期与真实时刻：见文末「钉死环境」的两条纪律。
 """
 import io, os, re, shutil, subprocess, sys, tempfile, time
 
@@ -27,7 +28,6 @@ NODE = _first(r"C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-3/node.
 CHROME = _first(r"C:/Program Files/Google/Chrome/Application/chrome.exe",
                 r"C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
                 "chrome", "msedge")
-CHROME = r"C:/Program Files/Google/Chrome/Application/chrome.exe"
 
 # ── 确定性（v3.0.1）：休息日设成今天以外的某一天 ──
 _JS_TODAY = (time.localtime().tm_wday + 1) % 7
@@ -43,6 +43,9 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,renderNow:renderNow,state:state,fired:fired,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
+        "importJSON:importJSON,"
+        "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
+        "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},catchupMissed:catchupMissed,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
@@ -147,7 +150,7 @@ TEST = r"""
 
   /* ⑩ v2.9.1：弹窗开着时又来新提醒 → 并入旧项（去重），而不是整体覆盖 */
   (function(){
-    for(var kk2 in T.fired) delete T.fired[kk2];
+    T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));   // 10:00 → 写作+听说+默写×3 = 5 项
     var before=items().length;
     T.checkFire(at(120));                            // 弹窗没关，11:00 那档听说又到
@@ -189,22 +192,30 @@ TEST = r"""
      模拟：document.hidden=true 时 checkFire 触发（后台），再切回前台（dispatch visibilitychange）。
      不变量：fireAlert 在后台把 firedWhileHidden 置真；回前台 replayChimeIfNeeded 清掉它并重播。 */
   (function(){
-    for(var kk3 in T.fired) delete T.fired[kk3];
+    T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert();
     var _hidden=true;
     try{ Object.defineProperty(document,'hidden',{get:function(){return _hidden;},configurable:true}); }catch(e){}
     T.checkFire(at(60));                       // 后台：10:00 触发，但声音被浏览器挂起
     var flagged=T.getFiredWhileHidden();
     var shownBg=document.getElementById('alert').classList.contains('show');
+    var nBg=items().length;
+    /* ⚠️ visibilitychange 处理器除了补播，还会按**真实时钟**再跑一次 checkFire/catchupMissed，
+       项数就会随「套件是几点跑的」变化（v3.3.0 之前那条写死 n===6，周四晚 19:2x 恰好对、
+       换个时间就跑脸）。补播本身不看 paused，所以这里用暂停把真实时钟那次挡掉。 */
+    var p0=T.state.paused; T.state.paused=true;
     _hidden=false;                            // 切回前台
     document.dispatchEvent(new Event('visibilitychange'));
+    T.state.paused=p0;
     var flaggedAfter=T.getFiredWhileHidden();
     var shownFg=document.getElementById('alert').classList.contains('show');
     var n=items().length;
     t('后台触发 → firedWhileHidden 置真', flagged===true, String(flagged));
     t('后台触发 → 弹窗仍在（alertOpen）', shownBg===true, String(shownBg));
+    t('后台触发 → 10:00 全档 5 项', nBg===5, 'n='+nBg+' | '+items().join(' / '));
     t('切回前台 → 补播并清掉标记', flaggedAfter===false, String(flaggedAfter));
-    t('切回前台 → 弹窗不丢、不重弹（项数不变）', shownFg===true && n===6, 'shown='+shownFg+' n='+n);
+    t('切回前台 → 弹窗不丢、不重弹（与真实时刻无关）', shownFg===true && n===nBg,
+      'shown='+shownFg+' n='+nBg+'→'+n);
     T.dismissAlert();
   })();
 
@@ -257,8 +268,12 @@ TEST = r"""
       arr[arr.length-1].d+' / '+arr[arr.length-1].n);
   })();
 
-  /* ⑯ v3.0.1：clearRecords 保留设置；factoryReset 清全部 rr_* 并复位 */
+  /* ⑯ v3.0.1：clearRecords 保留设置；factoryReset 清全部 rr_* 并复位
+     ⚠️ v3.3.1 钉环境：factoryReset 会把休息日打回默认 [3,6]。今天要是周三或周六，
+        后面 ⑰⑱⑱c 的每一句 checkFire / catchupMissed 都会被 isOffDay() 整日短路
+        （2026-09-19 周六实测假红 8 条）。所以本段结束后必须把「今天不是休息日」还原。 */
   (function(){
+    var seedOff=null; try{ seedOff=localStorage.getItem('rr_offdays'); }catch(e){}
     try{ localStorage.setItem('rr_probe','x'); }catch(e){}
     T.clearRecords();
     var kept=null;
@@ -272,11 +287,18 @@ TEST = r"""
     t('恢复出厂清掉全部 rr_*', gone===null, 'probe='+gone);
     t('恢复出厂复位休息日 = 周三/周六', T.state.offDays.join(',')==='3,6', T.state.offDays.join(','));
     t('恢复出厂复位音量 = 70', T.state.vol===70, String(T.state.vol));
+    /* —— 还原「今天不休息」：优先回到 <head> 里那颗种子，种子没了就用「今天 +4 天」 —— */
+    var back=seedOff!==null && seedOff!=='' ? seedOff : String((new Date().getDay()+4)%7);
+    try{ localStorage.setItem('rr_offdays', back); }catch(e){}
+    T.state.offDays=back.split(',').map(function(x){ return parseInt(x,10); })
+                     .filter(function(x){ return x>=0 && x<=6; });
+    t('还原后后续断言不再受休息日短路影响', T.isOffDay(new Date())===false,
+      'offDays='+T.state.offDays.join(','));
   })();
 
   /* ⑰ v3.1.0：背诵默写层触发（dayMin 语义 —— 06:00 在 09:00 锚点之前也能响） */
   (function(){
-    for(var kk4 in T.fired) delete T.fired[kk4];
+    T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert(); T.closeRestOverlay();
     T.checkFire(at(-180));                      // 06:00 早读
     t('06:00 → 背诵卡片（早读）且只 1 项',
@@ -307,7 +329,7 @@ TEST = r"""
 
   /* ⑱ v3.1.0：休息倒计时层（每 20min 一档 [09:00,21:00)，同档不重开，开关可关） */
   (function(){
-    for(var kk5 in T.fired) delete T.fired[kk5];
+    T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert(); T.closeRestOverlay();
     T.checkFire(at(0));                         // 09:00 → 休息档
     t('09:00 → 休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
@@ -333,7 +355,7 @@ TEST = r"""
   /* ⑱b v3.2.0：休息滴答 —— 秒数每跳一格 restTickN 自增（滴/答交替在音频层，无法 headless 采声，
      但「每秒恰好一响」的调度逻辑可用计数器确定性地断言），走完响结束音并关闭。 */
   (function(){
-    for(var kk6 in T.fired) delete T.fired[kk6];
+    T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert(); T.closeRestOverlay();
     T.openRestOverlay();
     var n0=T.getRestTickN();
@@ -356,7 +378,11 @@ TEST = r"""
     T.clearFired();   /* ⚠️ 必须操作真身：恢复出厂段落把闭包 fired 重新绑定为新对象，T.fired 是陈旧引用（v2.9.2 快照教训的变体） */
     T.dismissAlert(); T.closeRestOverlay();
     T.catchupMissed(at(85));    // 10:25：10:00 那档已过 25min（>GRACE、≤30min）
-    t('10:25 → 补响 10:00 全档 5 项', items().length===5, items().join(' / '));
+    /* ⚠️ 数项数之前必须先判弹窗是否真的开着：dismissAlert() 不清 #alertList，
+       上一段的旧 5 项会一直挂在那里，只数 items().length 会「什么都不响也算通过」（假绿） */
+    var upAt85=document.getElementById('alert').classList.contains('show');
+    t('10:25 → 弹窗真的开了（补响确实发生）', upAt85===true, 'show='+upAt85);
+    t('10:25 → 补响 10:00 全档 5 项', upAt85===true && items().length===5, items().join(' / '));
     t('补响弹窗标题带「错过了」', document.getElementById('alertTitle').textContent.indexOf('错过')>=0,
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
@@ -367,6 +393,71 @@ TEST = r"""
     t('补响不越界抢 GRACE 内的档', !document.getElementById('alert').classList.contains('show'),
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
+  })();
+
+  /* ⑲ v3.3.1：弹窗 / 休息盖屏 / 抽屉的层让位规则 */
+  (function(){
+    T.clearFired(); T.dismissAlert(); T.closeRestOverlay();
+    /* 每个整点恰好同时是一档休息：弹窗开着时休息档必须**顺延**（不记 fired），
+       而不是把弹窗盖住 20 秒（v3.3.0 及以前：10/12/14… 点的提醒每次都被盖住） */
+    T.checkFire(at(60));
+    t('10:00 → 弹窗开着', document.getElementById('alert').classList.contains('show')===true, 'items='+items().length);
+    t('10:00 → 休息档让位（不盖弹窗）', T.getRestOpen()===false, String(T.getRestOpen()));
+    T.dismissAlert();
+    T.checkFire(at(61));
+    t('10:01 处理完提醒 → 顺延的休息档补上', T.getRestOpen()===true, String(T.getRestOpen()));
+    T.closeRestOverlay();
+    /* 抽屉开着来提醒：遮罩会把第一下点击吃掉 → fireAlert 必须自己收抽屉 */
+    document.getElementById('btnSet').click();
+    var opened=document.getElementById('drawer').classList.contains('show');
+    T.clearFired(); T.dismissAlert();
+    T.checkFire(at(120));
+    t('抽屉开着 → 提醒弹出来时抽屉已收起',
+      opened===true && document.getElementById('alert').classList.contains('show')===true
+      && document.getElementById('drawer').classList.contains('show')===false,
+      '先开抽屉='+opened+' 抽屉='+document.getElementById('drawer').classList.contains('show'));
+    T.dismissAlert();
+  })();
+
+  /* ⑳ v3.3.1：「稍后提醒」按下去那一刻就把是哪几条钉住，中途新响的不能顶掉 */
+  (function(){
+    T.clearFired(); T.dismissAlert(); T.closeRestOverlay();
+    T.checkFire(at(60));                                  // 10:00 → 5 项
+    var keys10=T.getCurrentKeys().slice();
+    document.getElementById('alertSnooze').click();        // 稍后 → 快照 + 关弹窗
+    T.clearFired();
+    T.checkFire(at(120));                                  // 11:00 又响一档（1 项）
+    var sk=T.getSnoozeKeys(), ck=T.getCurrentKeys();
+    t('稍后提醒快照 = 10:00 那 5 条', sk.length===5 && sk.join(',')===keys10.join(','),
+      'snooze='+sk.length+' current='+ck.length);
+    t('中途新响不污染快照（current 已变成 11:00 那 1 条）', ck.length===1 && ck[0]!==sk[0],
+      'current='+ck.join(','));
+    T.dismissAlert();
+  })();
+
+  /* ㉑ v3.3.1：导入备份逐条消毒（放在最后 —— 它会把 offDays 改写成 [3]） */
+  (function(){
+    var keepOff=T.state.offDays.slice();
+    var payload={ app:'复习提醒', ver:'3.3.0', schema:1,
+      settings:{ sound:true, vol:150, snoozeMin:9999, keepDays:-5, offDays:[9,'x',3,3,null] },
+      log:[ {t:'abc', d:'2026-01-01', act:'done', n:'坏时间戳'},
+            {t:Date.now(), d:'<img src=x onerror="window.__pwn=1">', act:'<script>', n:'x'.repeat(500)} ] };
+    T.importJSON(JSON.stringify(payload));
+    t('导入：offDays 只留 0…6 的整数并去重', T.state.offDays.join(',')==='3', T.state.offDays.join(','));
+    t('导入：vol / snooze / keep 都夹回合法区间',
+      T.state.vol===100 && T.state.snoozeMin===120 && T.state.keepDays===0,
+      'vol='+T.state.vol+' snooze='+T.state.snoozeMin+' keep='+T.state.keepDays);
+    var lg=T.getLog(), last=lg[lg.length-1];
+    t('导入：坏时间戳条目被丢掉', lg.filter(function(e){ return e.t==='abc'; }).length===0, 'log='+lg.length);
+    t('导入：事件字段被消毒（日期键 / act / 长度）',
+      /^\d{4}-\d{2}-\d{2}$/.test(last.d) && /^[a-z]{1,10}$/.test(last.act) && last.n.length<=60,
+      'd='+last.d+' act='+last.act+' n='+last.n.length);
+    document.getElementById('tabHist').click();
+    t('导入：事件流渲染不产生注入节点',
+      document.querySelectorAll('#paneHist img, #paneHist script').length===0 && window.__pwn===undefined,
+      'img/script='+document.querySelectorAll('#paneHist img, #paneHist script').length+' pwn='+window.__pwn);
+    T.state.offDays=keepOff;
+    try{ localStorage.setItem('rr_offdays', keepOff.join(',')); }catch(e){}
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';
