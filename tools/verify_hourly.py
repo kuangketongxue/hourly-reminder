@@ -58,35 +58,45 @@ ASSERT = r"""
   function q(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
   var L=[];
   function t(n,c,x){ L.push((c?'PASS':'FAIL')+' | '+n+' | '+x); }
-  t('账本行数=5', q('.lrow').length===5, q('.lrow').length);
-  var w=q('#lg-write .sbox').length, l=q('#lg-lsn .sbox').length,
+  t('v3.5.0 账本行数=4（写作层已下线）', q('.lrow').length===4, q('.lrow').length);
+  t('v3.5.0 账本行顺序 = 听说/背诵/眼操/默写',
+    q('.lgrid').map(function(g){ return g.id.slice(3); }).join(',')==='lsn,rec,eye,dict',
+    q('.lgrid').map(function(g){ return g.id; }).join(','));
+  var wr=q('#lg-write .sbox').length, l=q('#lg-lsn .sbox').length,
       e=q('#lg-eye .sbox').length,
       rc=q('#lg-rec .sbox').length, dc=q('#lg-dict .sbox').length;
-  t('格子 6/11/3/4/3', w===6&&l===11&&e===3&&rc===4&&dc===3, [w,l,e,rc,dc].join('/'));
+  t('v3.5.0 格子 听说6/背诵5/眼操3/默写3 = 17，且无写作行',
+    wr===0&&l===6&&e===3&&rc===5&&dc===3, [wr,l,e,rc,dc].join('/')+' 合计='+(l+e+rc+dc));
   var rl2=q('#lg-rec .slabel'), dl2=q('#lg-dict .slabel');
-  t('背诵首/末 06:00 / 20:30', rl2.length===4 && rl2[0].textContent==='06:00'
-    && rl2[3].textContent==='20:30', rl2.map(function(x){return x.textContent;}).join('/'));
-  t('默写 3 格全 10:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='10:00';}),
+  /* v3.5.0：背诵与听说整点交替；撞眼操整点（11/15/17）的那三格退到 :30 */
+  t('v3.5.0 背诵五格 11:30/13:00/15:30/17:30/19:00',
+    rl2.map(function(x){return x.textContent;}).join('/')==='11:30/13:00/15:30/17:30/19:00',
+    rl2.map(function(x){return x.textContent;}).join('/'));
+  t('v3.5.0 默写 3 格全 06:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='06:00';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
+  var el2=q('#lg-eye .slabel');
+  t('v3.5.0 眼操三组 11:00/15:00/17:00（不再挂 21:00 收工）',
+    el2.map(function(x){return x.textContent;}).join('/')==='11:00/15:00/17:00',
+    el2.map(function(x){return x.textContent;}).join('/'));
   t('休息覆盖层存在', !!document.getElementById('restcov') && !!document.getElementById('restSkip'),
     String(!!document.getElementById('restcov')));
   t('toast 在抽屉之上(z>=150)', parseInt(getComputedStyle(document.getElementById('toast')).zIndex,10)>=150,
     getComputedStyle(document.getElementById('toast')).zIndex);
   t('弹窗提示行存在(#alertHint)', !!document.getElementById('alertHint'),
     String(!!document.getElementById('alertHint')));
-  t('早读账本行含 06:00', (document.getElementById('lg-rec').parentNode.textContent.indexOf('06:00')>=0),
-    'rec row text');
+  t('v3.5.0 默写账本行含 06:00', (document.getElementById('lg-dict').parentNode.textContent.indexOf('06:00')>=0),
+    'dict row text');
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/RECS/DICTS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
   var ll=q('#lg-lsn .slabel');
-  t('听说首/末格 10:00 / 20:00', ll.length===11 && ll[0].textContent==='10:00'
-    && ll[ll.length-1].textContent==='20:00',
-    ll.length+' 格: '+ll[0].textContent+' / '+ll[ll.length-1].textContent);
+  t('v3.5.0 听说六格 = 10/12/14/16/18/20 整点（09 点仍是空档）',
+    ll.map(function(x){return x.textContent;}).join('/')==='10:00/12:00/14:00/16:00/18:00/20:00',
+    ll.length+' 格: '+ll.map(function(x){return x.textContent;}).join('/'));
   var lx=document.getElementById('nx-lsn');
   t('nx-lsn 有值', !!lx && (lx.textContent||'').length>0, lx ? lx.textContent : 'missing');
-  t('stat 总数 27', document.getElementById('stat').textContent.indexOf('/27')>=0,
+  t('v3.5.0 stat 总数 17', document.getElementById('stat').textContent.indexOf('/17')>=0,
     document.getElementById('stat').textContent);
-  t('legend=5', q('.legend .lg').length===5, q('.legend .lg').length);
+  t('v3.5.0 legend=4（红色写作已除名）', q('.legend .lg').length===4, q('.legend .lg').length);
   t('now', true, new Date().toString());
   /* v3.3.0：错题精炼层已整体删除 —— 页面里不该再有它的任何痕迹 */
   t('错题层已移除（无网格/补记/开关/统计）',
@@ -114,12 +124,16 @@ ASSERT = r"""
     !!verEl && document.getElementById('paneAbout').textContent.indexOf(verEl.textContent.trim())>=0,
     verEl ? verEl.textContent : 'missing');
   var sub=document.querySelector('.sub');
-  t('副标题含「听说 每小时」', !!sub && sub.textContent.indexOf('听说 每小时')>=0,
+  t('v3.5.0 副标题含「听说⇄背诵 每小时交替」', !!sub && sub.textContent.indexOf('听说⇄背诵 每小时交替')>=0,
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
-  t('副标题含「背诵 4 次」与「休息 每 20min」', !!sub && sub.textContent.indexOf('背诵 4 次')>=0
+  t('v3.5.0 副标题含「眼操 11/15/17」「默写 06:00」「休息 每 20min」',
+    !!sub && sub.textContent.indexOf('眼操 11/15/17')>=0
+    && sub.textContent.indexOf('默写 06:00')>=0
     && sub.textContent.indexOf('休息 每 20min')>=0, sub ? sub.textContent : 'missing');
+  t('v3.5.0 副标题不再提写作（chip 不许留着已下线的层）', !!sub && sub.textContent.indexOf('写作')<0,
+    sub ? sub.textContent : 'missing');
   /* v3.0.1：休息日文案不许再硬编码 */
   var rc=document.querySelector('.sub .chip.rest');
   t('副标题休息日 chip 有值', !!rc && /(周[日一二三四五六]+休|每天都不休)/.test(rc.textContent),
@@ -132,8 +146,9 @@ ASSERT = r"""
       var pe=getComputedStyle(document.querySelector('.ledger')).pointerEvents;
       document.body.classList.remove('is-rest'); return pe!=='none'; })(), '');
   var lgs=q('.legend .lg').map(function(e){ return e.textContent; });
-  t('图例含 写作/听说/眼操/背诵默写',
-    lgs.filter(function(x){ return /科目写作|英语听说|眼保健操|背诵默写/.test(x); }).length===4,
+  t('图例含 听说/眼操/背诵默写 且再无科目写作',
+    lgs.filter(function(x){ return /英语听说|眼保健操|背诵默写/.test(x); }).length===3 &&
+    lgs.filter(function(x){ return /写作/.test(x); }).length===0,
     lgs.join('/'));
   /* 交互冒烟：勾第一格（默写行）→ 行内计数 1 + done 态；再点一次撤销 */
   var box=document.querySelector('#lg-dict .sbox'), b=box.querySelector('.sbtn');
@@ -144,18 +159,19 @@ ASSERT = r"""
   b.click();
   t('再点撤销 → lc-dict=0', document.getElementById('lc-dict').textContent==='0',
     document.getElementById('lc-dict').textContent);
-  /* v2.9.1 回归：页脚分子必须把「英语听说」算进去
-     （分母 20 = 写作 6 + 眼操 3 + 听说 11；todayStats() 只遍历 SLOTS 时分子封顶 9） */
+  /* v2.9.1 回归：页脚分子必须把每一层都算进去（当年分母 20 = 写作 6 + 眼操 3 + 听说 11，
+     todayStats() 只遍历 SLOTS 时分子封顶 9）。
+     v3.5.0 起分母 = ALL.length = 17，分子与分母同读一张表。 */
   var lbox=document.querySelector('#lg-lsn .sbox'), lbtn=lbox.querySelector('.sbtn');
   lbtn.click();
   t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
     document.getElementById('lc-lsn').textContent);
-  t('听说打勾 → 页脚 今日 <b>1</b>/27',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/27')>=0,
+  t('听说打勾 → 页脚 今日 <b>1</b>/17',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/17')>=0,
     document.getElementById('stat').innerHTML);
   lbtn.click();
-  t('听说撤销 → 页脚回 今日 <b>0</b>/27',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/27')>=0,
+  t('听说撤销 → 页脚回今日 <b>0</b>/17',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/17')>=0,
     document.getElementById('stat').innerHTML);
   /* ═══ v3.0.1 · 设置 / 更新日志 / 数据追溯 ═══ */
   document.getElementById('btnSet').click();
@@ -175,10 +191,10 @@ ASSERT = r"""
   t('v3.4.0 日历范围下拉 3 档且按钮存在',
     q('#setIcs option').length===3 && !!document.getElementById('setExpIcs'),
     'options='+q('#setIcs option').length+' btn='+String(!!document.getElementById('setExpIcs')));
-  t('v3.4.0 三档标签的条数是 7/16/27（别写错算术）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|').indexOf('7')>=0 &&
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|').indexOf('16')>=0 &&
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|').indexOf('27')>=0,
+  /* v3.5.0：原来这三个断言用 indexOf('7')，而「17」里就含「7」—— 换档数时数错了也照样绿。
+     改成整串精确比对（条数在 verify2 里与 buildICS 的真实导出条数交叉核对）。 */
+  t('v3.5.0 三档标签的条数是 8/11/17（精确比对，别再用 indexOf 蒙）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 8 条|标准 11 条|全部 17 条',
     q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
@@ -206,19 +222,28 @@ ASSERT = r"""
   /* v3.4.0：历史面板从「计数」换成「完成率」——四格仍是四格（.kpis 是 2 列网格，
      加第五格会破版），但语义全换了。信息不能丢：事件条数须仍在 storeHint。 */
   var ph=document.getElementById('paneHist');
-  t('v3.4.0 当日结算单 = 读数 + 27 格实物 + 三行小计（不是四张 KPI 卡）',
+  t('v3.4.0 当日结算单 = 读数 + 17 格实物 + 三行小计（不是四张 KPI 卡）',
     q('#paneHist .settle').length===1 && !document.querySelector('#paneHist .kpis') &&
     q('#paneHist .st-ln').length===3,
     'settle='+q('#paneHist .settle').length+' kpis='+q('#paneHist .kpis').length+' lines='+q('#paneHist .st-ln').length);
-  t('v3.4.0 打卡条正好 27 格，且状态类齐（dn/pg/ms/ut）',
-    q('#paneHist .notches .nt').length===27,
+  t('v3.5.0 打卡条正好 17 格，且状态类齐（dn/pg/ms/ut）',
+    q('#paneHist .notches .nt').length===17,
     'nt='+q('#paneHist .notches .nt').length+' 类='+['dn','pg','ms','ut'].map(function(c){
       return c+':'+q('#paneHist .notches .nt.'+c).length;}).join(' '));
   t('v3.4.0 打卡条 aria-hidden 但有一句等价文本（图形不是无障碍空洞）',
     (document.querySelector('#paneHist .notches')||{}).getAttribute==='undefined' ||
     document.querySelector('#paneHist .notches').getAttribute('aria-hidden')==='true' &&
-    /今日 27 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
+    /今日 17 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
     (document.querySelector('#paneHist .sr')||{}).textContent);
+  /* v3.5.0：脚注里的「应做 N」必须跟着 DAY_TOTAL 走，不许再写死 27 */
+  t('v3.5.0 完成率脚注写的是「应做 17」（动态，随分母）',
+    (function(){
+      var hs=Array.prototype.slice.call(ph.querySelectorAll('.hint'));
+      var h=hs.filter(function(e){ return e.textContent.indexOf('柱高')>=0; })[0];
+      return !!h && /应做 17/.test(h.textContent) && !/应做 27/.test(ph.innerHTML);
+    })(),
+    (function(){ var hs=Array.prototype.slice.call(ph.querySelectorAll('.hint'));
+      return (hs.filter(function(e){ return e.textContent.indexOf('柱高')>=0; })[0]||{}).textContent || 'missing'; })());
   t('v3.4.0 完成率读数 = 整数 + 升起的百分号',
     /^([0-9]{1,3}|—|休息日)$/.test((document.querySelector('#paneHist .st-big')||{}).textContent.replace('%','')) &&
     !!document.querySelector('#paneHist .st-big i'),
@@ -329,8 +354,8 @@ ASSERT = r"""
       d ? (d.scrollWidth-d.clientWidth) : 'missing');
   })();
   /* 错题层删除后的残留：紧凑网格类名不该再出现在模板里 */
-  t('账本网格不再带 compact 尾巴',
-    q('.lgrid').length===5 && q('.lgrid').every(function(g){ return g.className==='lgrid'; }),
+  t('账本网格不再带 compact 尾巴（v3.5.0 起行数 = 4）',
+    q('.lgrid').length===4 && q('.lgrid').every(function(g){ return g.className==='lgrid'; }),
     q('.lgrid').map(function(g){ return g.className; }).join('|'));
   /* 现役代码（应用自己的 style + 最长那段 script，不含种子与本断言脚本）
      不该再出现错题层那枚青 / 紧凑网格类名 */
