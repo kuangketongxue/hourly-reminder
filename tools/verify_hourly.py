@@ -173,6 +173,52 @@ ASSERT = r"""
   t('听说撤销 → 页脚回今日 <b>0</b>/17',
     document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/17')>=0,
     document.getElementById('stat').innerHTML);
+  /* ═══ v3.6.0 · 到点未完成（miss）═══
+     miss 的判据就是「真实 now 已过点」，套件没法像休息日那样把时钟钉死，
+     所以期望值**按当前时刻现推**，别写死「06:00 应该 miss」—— 凌晨跑就是假红（规则⑯）。 */
+  var _mb=q('.sbox');
+  (function(){
+    var nm=(new Date()).getHours()*60+(new Date()).getMinutes();
+    var wrong=[], exp=0, got=0;
+    _mb.forEach(function(b){
+      var p=b.querySelector('.slabel').textContent.split(':');
+      var dm=parseInt(p[0],10)*60+parseInt(p[1],10);
+      var should=dm<=nm, is=b.classList.contains('miss');
+      if(should) exp++;
+      if(is) got++;
+      if(should!==is) wrong.push(b.querySelector('.slabel').textContent+(should?'(应miss)':'(不该miss)'));
+    });
+    /* 06:00 之前 exp 天然为 0，那时只校验「一个都不许 miss」 */
+    t('v3.6.0 到点未打勾=miss（现推 '+exp+' 格到点）',
+      wrong.length===0 && (exp>0 || nm<360),
+      'now='+nm+'min exp='+exp+' got='+got+(wrong.length?' 偏差: '+wrong.join(','):''));
+  })();
+  t('v3.6.0 miss 角点存在（不只靠颜色，WCAG 1.4.1）',
+    (function(){ var m=document.querySelector('.sbox.miss'); if(!m) return true;   /* 凌晨无到点格 */
+      var cs=getComputedStyle(m.querySelector('.sbtn'),'::after');
+      return cs.width==='7px' && cs.borderRadius==='50%'; })(), '');
+  (function(){
+    var nm=(new Date()).getHours()*60+(new Date()).getMinutes(), target=null;
+    _mb.forEach(function(b){
+      if(target) return;
+      var p=b.querySelector('.slabel').textContent.split(':');
+      if(parseInt(p[0],10)*60+parseInt(p[1],10)<=nm) target=b;
+    });
+    if(!target){ t('v3.6.0 打勾后 miss 消失', true, '06:00 前无到点格，跳过'); return; }
+    var bt=target.querySelector('.sbtn'), lb=target.querySelector('.slabel').textContent;
+    t('v3.6.0 miss 格 aria-label 带「已到点，还没打勾」',
+      (bt.getAttribute('aria-label')||'').indexOf('已到点，还没打勾')>=0, bt.getAttribute('aria-label'));
+    t('v3.6.0 miss 格有 title 提示', (bt.getAttribute('title')||'').indexOf('还没打勾')>=0,
+      String(bt.getAttribute('title')));
+    bt.click();
+    t('v3.6.0 打勾后 miss 消失 · '+lb, !target.classList.contains('miss') && target.classList.contains('done'),
+      target.className);
+    t('v3.6.0 打勾后 aria-label 去掉「已到点」',
+      (bt.getAttribute('aria-label')||'').indexOf('已到点')<0, bt.getAttribute('aria-label'));
+    bt.click();
+    t('v3.6.0 撤销后 miss 回来 · '+lb, target.classList.contains('miss') && !target.classList.contains('done'),
+      target.className);
+  })();
   /* ═══ v3.0.1 · 设置 / 更新日志 / 数据追溯 ═══ */
   document.getElementById('btnSet').click();
   t('抽屉可打开', document.getElementById('drawer').classList.contains('show'),

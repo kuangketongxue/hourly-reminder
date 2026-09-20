@@ -43,7 +43,7 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 
 HOOK = ("\nwindow.__T={checkFire:checkFire,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,ALL:ALL,"
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
-        "renderNow:renderNow,state:state,fired:fired,"
+        "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
@@ -98,6 +98,27 @@ TEST = r"""
     [4,10].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='rec'; }) &&
     [2,6,8].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='eye'; }),
     (function(){ var a=[]; for(var i=0;i<12;i++) a.push(T.SLOTS_BY_HOUR[i].type.charAt(0)); return a.join(''); })());
+
+  /* ═══ v3.6.0 · 到点未完成（miss）═══
+     12:05（09:00 锚点 + 185min）：已到点 = 06:00×3 + 10:00 + 11:00 + 11:30 + 12:00 = 7 格。
+     期望值不写死，按 done 表现推（套件前段若先打过勾也不会假红）。 */
+  (function(){
+    var cells=document.querySelectorAll('.sbox').length;
+    T.updateLedger(at(185));
+    var exp=0;
+    T.ALL.forEach(function(s){ if(T.slotStartTs(s)<=at(185).getTime() && !T.done[T.slotKey(s)]) exp++; });
+    var got=document.querySelectorAll('.sbox.miss').length;
+    t('v3.6.0 12:05 到点未打勾 = miss（现推 '+exp+' 格 / 共 '+cells+'）', got===exp && cells===17,
+      'miss='+got+' exp='+exp+' cells='+cells);
+    /* 休息日整日没有「应做」—— 把没勾的格子画红是撒谎（同 todayNotches 的口径） */
+    var old=T.state.offDays.slice();
+    T.state.offDays=[new Date().getDay()];
+    T.updateLedger(at(185));
+    var nrest=document.querySelectorAll('.sbox.miss').length;
+    T.state.offDays=old;
+    T.updateLedger(at(185));
+    t('v3.6.0 休息日一格都不标 miss', nrest===0, 'rest-day miss='+nrest);
+  })();
 
   /* v2.9.0 起保留：空档整点（09:00）真的什么都不排 —— 现在条只显示空档语义 */
   T.renderNow(at(5));

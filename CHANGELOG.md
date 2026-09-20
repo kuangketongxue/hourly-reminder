@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-09-20
+
+账本新增「到点还没打勾」的独立视觉态（用户 2026-09-20 需求：「已经要完成的任务但是没有打勾的就特殊显示来区分」）。
+
+### Added
+
+- **`miss`（到点未打勾）第 4 个视觉态**：判据 `!done && slotStartTs(slot) <= now && !isOffDay(now)`，
+  与历史抽屉里 `.nt.ms`「到点没做」同一口径 —— 主账本上终于能一眼分出两种「没打勾」：
+  **还没到点**（原来的淡格子）与**已经到点还没做**（朱砂）。
+  视觉 = 朱砂边框 + 朱砂淡底 + **右上角朱砂圆点** + 时间标签转暖红；若该格同时是 `prog`（弹过提醒），
+  脉冲动画保留但换成朱砂（`@keyframes sboxPulseMiss`），不再闪着行色装作没事。
+- 无障碍补齐：`aria-label` 追加「（已到点，还没打勾）」、`title` 给出同一句 —— 不只靠颜色（WCAG 1.4.1）。
+
+### Changed
+
+- `updateLedger()` 的增量缓存键从 `st` 改成 `st + (ms?'*':'')`，miss 变化也能触发重绘（仍然只在状态真变了时才写 DOM）。
+- 账本每格多缓存一个 `ariaBase`（生成时就拼好的基础 aria-label），状态变化时只做追加/回退，不再重拼。
+
+### Notes
+
+- **`miss` 是派生视觉态，不落盘、不进 `getSlotState()`**：它只读「时钟 + `done`」，
+  `getSlotState` 仍只返回 `pend/prog/done`（那是用户进度）。导出 JSON / 历史统计 / 多标签页语义都不受影响。
+- **休息日整日不标**（休息日没有「应做」，把没勾的格子画红是撒谎 —— 与 `todayNotches()` 的 `rs` 口径一致）；
+  06:00 之前的凌晨也没有可标的目标。
+- `.sbox` 的 `--box-c` 是 inline style，类规则覆写无效 —— miss 的朱砂一律写字面值。
+- 套件回归：DOM 87 → **94** 条、触发集成 131 → **133** 条（新增 7 + 2 条 miss 断言；DOM 那 7 条按真实时刻现推期望值，不写死「06:00 应该 miss」）。
+
 ## [3.5.0] - 2026-09-20
 
 作息整体重排（用户 2026-09-20 口述需求）：**6 点默写语/英/政 · 删掉科目写作 · 听说与背诵整点互相交替 · 眼操 11/15/17 · 每 20 分钟休息保留**。

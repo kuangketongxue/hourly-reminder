@@ -235,6 +235,31 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .sbox.done .sic{color:#1a130c;opacity:0}
 .sbox.done .smk{opacity:1;transform:scale(1)}
 .sbox.done .slabel{color:color-mix(in srgb,var(--box-c) 30%,var(--muted))}   /* v3.0.1：45% 时实测 4.37:1，差一口气 */
+/* ══ v3.6.0 · 到点未完成（miss）——「时间到了但还没打勾」的第 4 个视觉态 ══
+   与历史抽屉里 .nt.ms「到点没做」同一朱砂口径，主账本上也得一眼分得开。
+   判据在 updateLedger()：!done && 已到点 && 非休息日 —— 休息日没有「应做」，
+   把没勾的格子画红是撒谎（todayNotches 早就立过这条）。优先级 done > miss > prog > pend。
+   ⚠️ 朱砂写字面值、不借 --box-c：--box-c 是 inline style 挂在 .sbox 上的，
+      类规则里的 --box-c 覆盖不了它，写 var(--box-c) 会一行都不生效。
+   ⚠️ 不只靠颜色（WCAG 1.4.1）：实线朱砂框 + 右上角朱砂圆点 + 读屏 aria-label 三处同时表达。 */
+.sbox.miss .sbtn{
+  border-color:rgba(176,58,43,.86);
+  background:linear-gradient(180deg,rgba(176,58,43,.26),rgba(176,58,43,.09));
+  box-shadow:inset 0 0 0 1px rgba(176,58,43,.16)}
+.sbox.miss .sbtn::after{
+  content:'';position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;
+  background:#c9503d;box-shadow:0 0 0 1.5px rgba(16,12,8,.9)}
+.sbox.miss .sbtn:hover{border-color:#c9503d;
+  background:linear-gradient(180deg,rgba(176,58,43,.36),rgba(176,58,43,.13))}
+.sbox.miss .sbtn:focus-visible{outline-color:#c9503d}
+/* 文字用朱砂必须混羊皮纸（视觉系统规则⑲：纯活动色对卡片底只有 3.5:1 上下） */
+.sbox.miss .sic{color:color-mix(in srgb,#b03a2b 20%,var(--parch))}
+.sbox.miss .slabel{color:color-mix(in srgb,#b03a2b 32%,var(--parch))}
+/* 已弹过提醒（prog）却仍没打勾 → 脉冲留着，但换成朱砂，别闪着行色装作没事 */
+.sbox.miss.prog .sbtn{animation-name:sboxPulseMiss}
+@keyframes sboxPulseMiss{
+  0%,100%{box-shadow:inset 0 0 0 1px rgba(176,58,43,.16),0 0 0 0 rgba(176,58,43,.44)}
+  50%{box-shadow:inset 0 0 0 1px rgba(176,58,43,.16),0 0 0 6px rgba(176,58,43,.07)}}
 .lcount{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);
   font-variant-numeric:tabular-nums;letter-spacing:.5px}
 .lcount b{color:var(--parch);font-weight:600;font-size:12px}
@@ -1253,7 +1278,7 @@ ROWS.forEach(function(row){
       updateStat();
     });
     gridEl.appendChild(box);
-    row.slotEls.push({el:box, slot:slot, btn:btn, lastSt:null});
+    row.slotEls.push({el:box, slot:slot, btn:btn, ariaBase:disp.a1+' '+tm, lastSt:null});
   });
   row.nxEl=document.getElementById('nx-'+row.id);
   row.lcEl=document.getElementById('lc-'+row.id);   /* v3.0.0：缓存引用，别每秒 getElementById */
@@ -1268,24 +1293,39 @@ function fmtNext(now, row){
 /* v3.0.0：改增量重绘。原实现每秒对 42 个格子做 querySelector + 3 次 classList.toggle +
    1 次 getAttribute，1Hz 下纯属浪费；状态没变就一个 DOM 写入都不做。 */
 function updateLedger(now){
+  /* v3.6.0：休息日整日没有「应做」——miss 不成立（与 todayNotches 的 rs 口径一致） */
+  var restDay=isOffDay(now), tNow=now.getTime();
   ROWS.forEach(function(row){
     if(row.nxEl){
       var f=fmtNext(now, row);
       if(row.nxEl.textContent!==f.text) row.nxEl.textContent=f.text;
       row.nxEl.classList.toggle('tom', f.tom);
     }
-    var c=0, i, se, st;
+    var c=0, i, se, st, ms, stk;
     for(i=0;i<row.slotEls.length;i++){
       se=row.slotEls[i];
       st=getSlotState(se.slot);
       if(st==='done') c++;
-      if(se.lastSt===st) continue;
-      se.lastSt=st;
+      /* v3.6.0：第 4 个视觉态 —— 「已到点但还没打勾」。它与 done/prog 正交：
+         既不是用户进度（不落盘、不进 getSlotState），也不改键盘/复选框语义，
+         纯粹是「现在这一刻该看见什么」。判据与抽屉里 .nt.ms 同源。 */
+      ms = !restDay && st!=='done' && slotStartTs(se.slot)<=tNow;
+      stk = st + (ms?'*':'');
+      if(se.lastSt===stk) continue;
+      se.lastSt=stk;
       se.el.classList.toggle('pend', st==='pend');
       se.el.classList.toggle('prog', st==='prog');
       se.el.classList.toggle('done', st==='done');
-      /* v2.6.0：屏幕阅读器同步三态——done=true，其余=false（prog 进行中用视觉脉冲表达） */
-      if(se.btn) se.btn.setAttribute('aria-checked', st==='done'?'true':'false');
+      se.el.classList.toggle('miss', ms);
+      /* v2.6.0：屏幕阅读器同步三态——done=true，其余=false（prog 进行中用视觉脉冲表达）
+         v3.6.0：miss 的线索是颜色+角点，读屏拿不到 → 必须靠文案补齐（WCAG 1.4.1） */
+      if(se.btn){
+        se.btn.setAttribute('aria-checked', st==='done'?'true':'false');
+        var al=ms ? se.ariaBase+'（已到点，还没打勾）' : se.ariaBase;
+        if(se.btn.getAttribute('aria-label')!==al) se.btn.setAttribute('aria-label', al);
+        if(ms){ var ti='已到点 · 还没打勾'; if(se.btn.title!==ti) se.btn.title=ti; }
+        else if(se.btn.hasAttribute('title')) se.btn.removeAttribute('title');
+      }
     }
     if(row.lcEl && row.lcEl.textContent!==String(c)) row.lcEl.textContent=String(c);
   });
@@ -1893,7 +1933,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.5.0', build:'2026-09-20' };
+var APP={ name:'复习提醒', ver:'3.6.0', build:'2026-09-20' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
