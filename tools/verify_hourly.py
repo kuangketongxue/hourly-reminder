@@ -65,18 +65,18 @@ ASSERT = r"""
   var wr=q('#lg-write .sbox').length, l=q('#lg-lsn .sbox').length,
       e=q('#lg-eye .sbox').length,
       rc=q('#lg-rec .sbox').length, dc=q('#lg-dict .sbox').length;
-  t('v3.5.0 格子 听说6/背诵5/眼操3/默写3 = 17，且无写作行',
-    wr===0&&l===6&&e===3&&rc===5&&dc===3, [wr,l,e,rc,dc].join('/')+' 合计='+(l+e+rc+dc));
+  t('v3.7.0 格子 听说6/背诵5/眼操2/默写3 = 16，且无写作行',
+    wr===0&&l===6&&e===2&&rc===5&&dc===3, [wr,l,e,rc,dc].join('/')+' 合计='+(l+e+rc+dc));
   var rl2=q('#lg-rec .slabel'), dl2=q('#lg-dict .slabel');
-  /* v3.5.0：背诵与听说整点交替；撞眼操整点（11/15/17）的那三格退到 :30 */
-  t('v3.5.0 背诵五格 11:30/13:00/15:30/17:30/19:00',
-    rl2.map(function(x){return x.textContent;}).join('/')==='11:30/13:00/15:30/17:30/19:00',
+  /* v3.7.0：背诵与听说整点交替；撞眼操整点（14/20）的那段退到 :30（这次轮到听说） */
+  t('v3.7.0 背诵五格 11:00/13:00/15:00/17:00/19:00',
+    rl2.map(function(x){return x.textContent;}).join('/')==='11:00/13:00/15:00/17:00/19:00',
     rl2.map(function(x){return x.textContent;}).join('/'));
   t('v3.5.0 默写 3 格全 06:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='06:00';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
   var el2=q('#lg-eye .slabel');
-  t('v3.5.0 眼操三组 11:00/15:00/17:00（不再挂 21:00 收工）',
-    el2.map(function(x){return x.textContent;}).join('/')==='11:00/15:00/17:00',
+  t('v3.7.0 眼操两组 14:00/20:00（不再挂 21:00 收工）',
+    el2.map(function(x){return x.textContent;}).join('/')==='14:00/20:00',
     el2.map(function(x){return x.textContent;}).join('/'));
   t('休息覆盖层存在', !!document.getElementById('restcov') && !!document.getElementById('restSkip'),
     String(!!document.getElementById('restcov')));
@@ -89,12 +89,12 @@ ASSERT = r"""
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/RECS/DICTS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
   var ll=q('#lg-lsn .slabel');
-  t('v3.5.0 听说六格 = 10/12/14/16/18/20 整点（09 点仍是空档）',
-    ll.map(function(x){return x.textContent;}).join('/')==='10:00/12:00/14:00/16:00/18:00/20:00',
+  t('v3.7.0 听说六格 = 10:00/12:00/14:30/16:00/18:00/20:30（09 点仍是空档）',
+    ll.map(function(x){return x.textContent;}).join('/')==='10:00/12:00/14:30/16:00/18:00/20:30',
     ll.length+' 格: '+ll.map(function(x){return x.textContent;}).join('/'));
   var lx=document.getElementById('nx-lsn');
   t('nx-lsn 有值', !!lx && (lx.textContent||'').length>0, lx ? lx.textContent : 'missing');
-  t('v3.5.0 stat 总数 17', document.getElementById('stat').textContent.indexOf('/17')>=0,
+  t('v3.7.0 stat 总数 16', document.getElementById('stat').textContent.indexOf('/16')>=0,
     document.getElementById('stat').textContent);
   t('v3.5.0 legend=4（红色写作已除名）', q('.legend .lg').length===4, q('.legend .lg').length);
   t('now', true, new Date().toString());
@@ -112,7 +112,7 @@ ASSERT = r"""
     (function(){ var s={}; q('#band > path').forEach(function(p){s[p.getAttribute('stroke')]=1;});
       var k=Object.keys(s); return k.length<=4; })(),
     q('#band > path').map(function(p){return p.getAttribute('stroke');}).join(','));
-  t('eyes 菱形=3', q('#eyes > g').length===3, q('#eyes > g').length);
+  t('eyes 菱形=2', q('#eyes > g').length===2, q('#eyes > g').length);
   t('d3-side=48', q('#d3side > *').length===48, q('#d3side > *').length);
   /* v3.0.1 收紧：版本号改成「必须是 vX.Y.Z 且与 APP.ver 同源」，
      原来写死 'v2.9.2'，升到 v3.0.0 后这条就一直在假红。 */
@@ -128,8 +128,8 @@ ASSERT = r"""
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
-  t('v3.5.0 副标题含「眼操 11/15/17」「默写 06:00」「休息 每 20min」',
-    !!sub && sub.textContent.indexOf('眼操 11/15/17')>=0
+  t('v3.7.0 副标题含「眼操 14/20」「默写 06:00」「休息 每 20min」',
+    !!sub && sub.textContent.indexOf('眼操 14/20')>=0
     && sub.textContent.indexOf('默写 06:00')>=0
     && sub.textContent.indexOf('休息 每 20min')>=0, sub ? sub.textContent : 'missing');
   t('v3.5.0 副标题不再提写作（chip 不许留着已下线的层）', !!sub && sub.textContent.indexOf('写作')<0,
@@ -161,17 +161,17 @@ ASSERT = r"""
     document.getElementById('lc-dict').textContent);
   /* v2.9.1 回归：页脚分子必须把每一层都算进去（当年分母 20 = 写作 6 + 眼操 3 + 听说 11，
      todayStats() 只遍历 SLOTS 时分子封顶 9）。
-     v3.5.0 起分母 = ALL.length = 17，分子与分母同读一张表。 */
+     v3.7.0 起分母 = ALL.length = 16，分子与分母同读一张表。 */
   var lbox=document.querySelector('#lg-lsn .sbox'), lbtn=lbox.querySelector('.sbtn');
   lbtn.click();
   t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
     document.getElementById('lc-lsn').textContent);
-  t('听说打勾 → 页脚 今日 <b>1</b>/17',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/17')>=0,
+  t('听说打勾 → 页脚 今日 <b>1</b>/16',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/16')>=0,
     document.getElementById('stat').innerHTML);
   lbtn.click();
-  t('听说撤销 → 页脚回今日 <b>0</b>/17',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/17')>=0,
+  t('听说撤销 → 页脚回今日 <b>0</b>/16',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/16')>=0,
     document.getElementById('stat').innerHTML);
   /* ═══ v3.6.0 · 到点未完成（miss）═══
      miss 的判据就是「真实 now 已过点」，套件没法像休息日那样把时钟钉死，
@@ -239,8 +239,8 @@ ASSERT = r"""
     'options='+q('#setIcs option').length+' btn='+String(!!document.getElementById('setExpIcs')));
   /* v3.5.0：原来这三个断言用 indexOf('7')，而「17」里就含「7」—— 换档数时数错了也照样绿。
      改成整串精确比对（条数在 verify2 里与 buildICS 的真实导出条数交叉核对）。 */
-  t('v3.5.0 三档标签的条数是 8/11/17（精确比对，别再用 indexOf 蒙）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 8 条|标准 11 条|全部 17 条',
+  t('v3.7.0 三档标签的条数是 7/10/16（精确比对，别再用 indexOf 蒙）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 7 条|标准 10 条|全部 16 条',
     q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
@@ -268,25 +268,25 @@ ASSERT = r"""
   /* v3.4.0：历史面板从「计数」换成「完成率」——四格仍是四格（.kpis 是 2 列网格，
      加第五格会破版），但语义全换了。信息不能丢：事件条数须仍在 storeHint。 */
   var ph=document.getElementById('paneHist');
-  t('v3.4.0 当日结算单 = 读数 + 17 格实物 + 三行小计（不是四张 KPI 卡）',
+  t('v3.4.0 当日结算单 = 读数 + 16 格实物 + 三行小计（不是四张 KPI 卡）',
     q('#paneHist .settle').length===1 && !document.querySelector('#paneHist .kpis') &&
     q('#paneHist .st-ln').length===3,
     'settle='+q('#paneHist .settle').length+' kpis='+q('#paneHist .kpis').length+' lines='+q('#paneHist .st-ln').length);
-  t('v3.5.0 打卡条正好 17 格，且状态类齐（dn/pg/ms/ut）',
-    q('#paneHist .notches .nt').length===17,
+  t('v3.7.0 打卡条正好 16 格，且状态类齐（dn/pg/ms/ut）',
+    q('#paneHist .notches .nt').length===16,
     'nt='+q('#paneHist .notches .nt').length+' 类='+['dn','pg','ms','ut'].map(function(c){
       return c+':'+q('#paneHist .notches .nt.'+c).length;}).join(' '));
   t('v3.4.0 打卡条 aria-hidden 但有一句等价文本（图形不是无障碍空洞）',
     (document.querySelector('#paneHist .notches')||{}).getAttribute==='undefined' ||
     document.querySelector('#paneHist .notches').getAttribute('aria-hidden')==='true' &&
-    /今日 17 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
+    /今日 16 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
     (document.querySelector('#paneHist .sr')||{}).textContent);
   /* v3.5.0：脚注里的「应做 N」必须跟着 DAY_TOTAL 走，不许再写死 27 */
-  t('v3.5.0 完成率脚注写的是「应做 17」（动态，随分母）',
+  t('v3.7.0 完成率脚注写的是「应做 16」（动态，随分母）',
     (function(){
       var hs=Array.prototype.slice.call(ph.querySelectorAll('.hint'));
       var h=hs.filter(function(e){ return e.textContent.indexOf('柱高')>=0; })[0];
-      return !!h && /应做 17/.test(h.textContent) && !/应做 27/.test(ph.innerHTML);
+      return !!h && /应做 16/.test(h.textContent) && !/应做 27/.test(ph.innerHTML);
     })(),
     (function(){ var hs=Array.prototype.slice.call(ph.querySelectorAll('.hint'));
       return (hs.filter(function(e){ return e.textContent.indexOf('柱高')>=0; })[0]||{}).textContent || 'missing'; })());
