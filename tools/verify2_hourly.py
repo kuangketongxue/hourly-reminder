@@ -307,7 +307,7 @@ TEST = r"""
   /* ⑮ v3.0.1：事件日志 —— 打勾 / 撤销必须可追溯 */
   (function(){
     var n0=T.getLog().length;
-    var b=document.querySelector('#lg-lsn .sbox .sbtn');
+    var b=document.querySelector('.sbox.g-lsn .sbtn');
     b.click(); b.click();                       /* done + undo 各一条 */
     var arr=T.getLog();
     t('打勾/撤销各写一条事件', arr.length-n0===2, 'Δ='+(arr.length-n0));
@@ -563,8 +563,8 @@ TEST = r"""
     window.dispatchEvent(ev);
     t('另一页勾了 → 本页 storage 处理器把记录读回来', T.getDone(skey), String(T.getDone(skey)));
     t('另一页勾了 → 本页账本格子立刻变样（不是只改内存）',
-      document.querySelectorAll('#lg-eye .sbox.done').length===1,
-      document.querySelectorAll('#lg-eye .sbox.done').length);
+      document.querySelectorAll('.sbox.g-eye.done').length===1,
+      document.querySelectorAll('.sbox.g-eye.done').length);
     t('另一页勾了 → 页脚今日分子跟着走', /今日/.test(document.getElementById('stat').textContent) &&
       document.getElementById('stat').textContent.indexOf('1')>=0, document.getElementById('stat').textContent);
     var ev2=new Event('storage'); ev2.key='rr_theme';      /* 无关键不得触发 */

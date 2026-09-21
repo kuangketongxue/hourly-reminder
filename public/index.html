@@ -175,34 +175,61 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   font-family:var(--cjk);font-size:10px;letter-spacing:.8px;color:#cfc3aa}
 .legend .lg i{width:11px;height:5px;border-radius:3px;display:block}
 
-/* ============ 今日进度账本 ============ */
-.ledger{margin-top:13px;display:flex;flex-direction:column;gap:9px}
-.lrow{padding:10px 12px 12px;border-radius:12px;
-  background:linear-gradient(180deg,rgba(244,236,217,.055),rgba(244,236,217,.018));
-  border:1px solid rgba(244,236,217,.08);
-  box-shadow:inset 3px 0 0 var(--row-c,rgba(201,162,39,.55))}
-.lrow.lsn{--row-c:rgba(217,165,32,.62);--row-ic:var(--c-lsn)}
-.lrow.eye{--row-c:rgba(95,158,90,.62);--row-ic:var(--c-eye)}
-.lrow.rec{--row-c:rgba(141,122,214,.62);--row-ic:var(--c-rec)}
-.lhead{display:flex;align-items:center;gap:9px}
-.lhead .ico{width:27px;height:27px;flex:0 0 27px;border-radius:8px;display:grid;place-items:center;
-  font-size:14px;font-weight:700;
-  background:color-mix(in srgb,var(--row-ic) 18%,transparent);
-  color:color-mix(in srgb,var(--row-ic) 88%,#fff);
-  border:1px solid color-mix(in srgb,var(--row-ic) 40%,transparent)}
-.lhead .txt{flex:1;min-width:0;text-align:left}
-.lhead .name{font-size:13px;font-weight:700;color:var(--parch);letter-spacing:.4px}
-.lhead .d{font-size:10px;color:var(--muted);margin-top:1px;letter-spacing:.6px}
-.lhead .nx{font-family:var(--mono);flex:0 0 auto;text-align:right}
-.lhead .nx .lbl{display:block;font-size:9px;letter-spacing:1.8px;color:var(--muted-2);margin-bottom:1px}
-.lhead .nx .tm{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
-  color:color-mix(in srgb,var(--row-ic) 72%,var(--parch))}
-.lhead .nx .tm.tom{font-size:10px;letter-spacing:1px}
+/* ============ 今日进度账本（v3.8.0：竖向时间轴 06:00–21:00） ============ */
+.ledger{margin-top:13px}
+/* 4 组任务按时刻混排到同一条轴上 → 分组进度与「下一个」在轴上没有落脚处，
+   提到顶部一组一枚 chip（计数仍走 #lc-* ，与 updateLedger 的缓存引用同源）。 */
+.tlhead{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;justify-content:center}
+.sgi{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
+  font-family:var(--cjk);font-size:11px;letter-spacing:.4px;
+  background:linear-gradient(180deg,rgba(244,236,217,.06),rgba(244,236,217,.02));
+  border:1px solid rgba(244,236,217,.09);
+  color:color-mix(in srgb,var(--row-ic) 26%,var(--muted))}
+.sgi.lsn{--row-ic:var(--c-lsn)}
+.sgi.eye{--row-ic:var(--c-eye)}
+.sgi.rec{--row-ic:var(--c-rec)}
+.sgi .gi{font-size:12px;line-height:1}
+.sgi .gn{color:color-mix(in srgb,var(--row-ic) 30%,var(--parch))}
+.sgi .gv{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--parch-2)}
+.sgi .gv b{color:var(--parch);font-weight:700}
+.sgi .gv i{font-style:normal;opacity:.55}
+.sgi .gnx{font-family:var(--mono);font-size:10px;font-variant-numeric:tabular-nums;
+  color:color-mix(in srgb,var(--row-ic) 62%,var(--parch))}
+.sgi .gnx::before{content:'\25b8 ';opacity:.55}
 
-/* 带标签三态复选框 */
-.lgrid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;justify-content:center}
-.sbox{display:flex;flex-direction:column;align-items:center;gap:4px;--box-c:var(--row-ic)}
-.sbtn{width:40px;height:40px;border-radius:10px;cursor:pointer;position:relative;
+/* 时间轴：一行 = 一个时刻。左「时间」/ 中轴线 / 右「任务名 + 复选框」 */
+.tl{position:relative;display:flex;flex-direction:column}
+.sbox,.tlrow{display:grid;grid-template-columns:44px 20px minmax(0,1fr) 34px;
+  align-items:center;padding:2px 0}
+.sbox{--box-c:var(--c-rec)}
+.slabel{font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.2px;
+  font-variant-numeric:tabular-nums;text-align:right;padding-right:1px;white-space:nowrap;
+  transition:color .18s}
+/* 轴线只画每行的下半段（top:50% + height:100%）—— 正好接上下一行的心，末行不留尾巴 */
+.taxis{position:relative;align-self:stretch;width:100%}
+.taxis::before{content:'';position:absolute;left:50%;top:50%;height:100%;width:1px;
+  margin-left:-.5px;background:rgba(244,236,217,.22)}
+.tl>*:last-child .taxis::before{display:none}
+.tnode{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
+  transform:translate(-50%,-50%);background:color-mix(in srgb,var(--box-c) 88%,transparent);
+  box-shadow:0 0 0 2.5px rgba(14,10,7,.92)}
+.stitle{display:flex;align-items:center;gap:7px;min-width:0;padding:0 6px 0 9px;
+  font-family:var(--cjk);font-size:12.5px;color:var(--parch);letter-spacing:.3px;text-align:left}
+.stitle .sico{flex:0 0 auto;width:19px;height:19px;border-radius:6px;display:grid;place-items:center;
+  font-size:11px;line-height:1;
+  background:color-mix(in srgb,var(--box-c) 18%,transparent);
+  color:color-mix(in srgb,var(--box-c) 30%,var(--parch));
+  border:1px solid color-mix(in srgb,var(--box-c) 34%,transparent)}
+.stitle .stx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 空档刻度：07 / 08 / 09 / 21 点没有任务 —— 只留一个空心点，不给复选框，也不冒充任务 */
+.tlrow .stitle{color:var(--muted)}
+.tlrow .slabel{color:var(--muted-2)}
+.tlrow .tnode{width:7px;height:7px;background:transparent;
+  border:1px solid rgba(244,236,217,.28)}
+.tnone{width:34px}
+
+/* 复选框：位置从「格子里」挪到「行右端」，四态一律不动 */
+.sbtn{width:34px;height:34px;border-radius:10px;cursor:pointer;position:relative;
   border:1.5px solid color-mix(in srgb,var(--box-c) 38%,rgba(201,162,39,.22));
   background:linear-gradient(180deg,rgba(244,236,217,.07),rgba(244,236,217,.02));
   display:grid;place-items:center;
@@ -211,18 +238,18 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .sbtn:hover{border-color:var(--box-c);background:color-mix(in srgb,var(--box-c) 14%,rgba(244,236,217,.06))}
 .sbtn:active{transform:scale(.93)}
 .sbtn:focus-visible{outline:2px solid var(--box-c);outline-offset:2px}
-.sic{font-size:16px;font-weight:700;color:color-mix(in srgb,var(--box-c) 65%,var(--parch));
+.sic{font-size:14px;font-weight:700;color:color-mix(in srgb,var(--box-c) 65%,var(--parch));
   transition:color .18s,opacity .18s}
-.smk{position:absolute;font-size:20px;font-weight:800;color:#1a130c;
+.smk{position:absolute;font-size:18px;font-weight:800;color:#1a130c;
   opacity:0;transform:scale(.4);transition:opacity .2s,transform .2s}
-.slabel{font-family:var(--mono);font-size:9.5px;color:var(--muted);letter-spacing:.8px;
-  font-variant-numeric:tabular-nums;transition:color .18s}
 .sbox.prog .sbtn{border-color:var(--box-c);
   background:color-mix(in srgb,var(--box-c) 16%,rgba(244,236,217,.04));
   animation:sboxPulse 2.4s ease-in-out infinite}
 /* v3.0.1：原来直接用纯活动色。实测 #c14438（当时的写作红）对卡片底只有 3.54:1（AA 小字要 4.5）——
    混 22% 羊皮纸后约 4.9:1。其余三色本来够，混色后更稳。 */
 .sbox.prog .sic{color:color-mix(in srgb,var(--box-c) 78%,var(--parch))}
+.sbox.prog .tnode{background:var(--box-c);
+  box-shadow:0 0 0 2.5px rgba(14,10,7,.92),0 0 9px color-mix(in srgb,var(--box-c) 78%,transparent)}
 @keyframes sboxPulse{
   0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--box-c) 35%,transparent)}
   50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--box-c) 6%,transparent)}}
@@ -234,14 +261,19 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   box-shadow:0 2px 10px color-mix(in srgb,var(--box-c) 30%,transparent)}
 .sbox.done .sic{color:#1a130c;opacity:0}
 .sbox.done .smk{opacity:1;transform:scale(1)}
-.sbox.done .slabel{color:color-mix(in srgb,var(--box-c) 30%,var(--muted))}   /* v3.0.1：45% 时实测 4.37:1，差一口气 */
+.sbox.done .slabel{color:color-mix(in srgb,var(--box-c) 30%,var(--muted))}
+.sbox.done .tnode{background:var(--box-c)}
+/* 完成的行动名收敛到 --muted（卡片底实测 5.68:1，弱化但不掉出 AA） */
+.sbox.done .stitle .stx{color:var(--muted)}
+.sbox.done .stitle .sico{opacity:.6}
 /* ══ v3.6.0 · 到点未完成（miss）——「时间到了但还没打勾」的第 4 个视觉态 ══
    与历史抽屉里 .nt.ms「到点没做」同一朱砂口径，主账本上也得一眼分得开。
    判据在 updateLedger()：!done && 已到点 && 非休息日 —— 休息日没有「应做」，
    把没勾的格子画红是撒谎（todayNotches 早就立过这条）。优先级 done > miss > prog > pend。
    ⚠️ 朱砂写字面值、不借 --box-c：--box-c 是 inline style 挂在 .sbox 上的，
       类规则里的 --box-c 覆盖不了它，写 var(--box-c) 会一行都不生效。
-   ⚠️ 不只靠颜色（WCAG 1.4.1）：实线朱砂框 + 右上角朱砂圆点 + 读屏 aria-label 三处同时表达。 */
+   ⚠️ 不只靠颜色（WCAG 1.4.1）：实线朱砂框 + 右上角朱砂圆点 + 读屏 aria-label 三处同时表达。
+   v3.8.0 补第四处：轴上那个节点也转朱砂 —— 竖排之后「哪一格漏了」得能在轴线上扫到。 */
 .sbox.miss .sbtn{
   border-color:rgba(176,58,43,.86);
   background:linear-gradient(180deg,rgba(176,58,43,.26),rgba(176,58,43,.09));
@@ -255,14 +287,14 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* 文字用朱砂必须混羊皮纸（视觉系统规则⑲：纯活动色对卡片底只有 3.5:1 上下） */
 .sbox.miss .sic{color:color-mix(in srgb,#b03a2b 20%,var(--parch))}
 .sbox.miss .slabel{color:color-mix(in srgb,#b03a2b 32%,var(--parch))}
+.sbox.miss .tnode{background:#b03a2b;
+  box-shadow:0 0 0 2.5px rgba(14,10,7,.92),0 0 8px rgba(201,80,61,.55)}
 /* 已弹过提醒（prog）却仍没打勾 → 脉冲留着，但换成朱砂，别闪着行色装作没事 */
 .sbox.miss.prog .sbtn{animation-name:sboxPulseMiss}
 @keyframes sboxPulseMiss{
   0%,100%{box-shadow:inset 0 0 0 1px rgba(176,58,43,.16),0 0 0 0 rgba(176,58,43,.44)}
   50%{box-shadow:inset 0 0 0 1px rgba(176,58,43,.16),0 0 0 6px rgba(176,58,43,.07)}}
-.lcount{margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);
-  font-variant-numeric:tabular-nums;letter-spacing:.5px}
-.lcount b{color:var(--parch);font-weight:600;font-size:12px}
+
 
 
 /* ============ 控件 ============ */
@@ -622,9 +654,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   .sub{font-size:10px;letter-spacing:1.2px;line-height:1.45}
 }
 @media (max-width:380px){
-  .lrow{padding:8px 10px}
-  .lhead .ico{width:25px;height:25px;flex-basis:25px}
-  .sbtn{width:36px;height:36px}
+  .sbox,.tlrow{grid-template-columns:38px 16px minmax(0,1fr) 34px}
+  .sbtn{width:32px;height:32px}
+  .stitle{font-size:11.5px;padding-left:7px}
   .btn{padding:7px 11px;font-size:11.5px}
 }
 </style>
@@ -946,12 +978,16 @@ SLOTS.concat(LSNS, RECS).forEach(function(s){
   if(s.dayMin % 60 === 0) SLOTS_BY_HOUR[slotHourOff(s)] = s;
 });
 
-/* 账本行：4 组任务（顺序 = 黄听说 / 紫背诵 / 绿眼操 / 紫默写） */
+/* 账本分组：4 组任务（顺序 = 黄听说 / 紫背诵 / 绿眼操 / 紫默写）。
+   v3.8.0：账本从「一行一组 + 横向 wrap 的方格」改成「一条竖向时间轴」，
+   这里退化成**分组元数据**（图标 / 短名 / 颜色 / 计数分母 / NEXT），
+   轴上的顺序由 slot.dayMin 现排，不再由本数组的次序决定。
+   sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
 var ROWS = [
-  { id:'lsn',  name:'英语听说训练', d:'10:00 / 12:00 / 14:30 / 16:00 / 18:00 / 20:30', ico:'🎧', cls:'lsn', slots:LSNS },
-  { id:'rec',  name:'背诵卡片笔记', d:'11:00 / 13:00 / 15:00 / 17:00 / 19:00', ico:'🃏', cls:'rec', slots:RECS },
-  { id:'eye',  name:'眼保健操',     d:'14:00 / 20:00',                  ico:'👀', cls:'eye', slots:SLOTS },
-  { id:'dict', name:'默写',         d:'06:00 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS }
+  { id:'lsn',  sname:'听说', name:'英语听说训练', d:'10:00 / 12:00 / 14:30 / 16:00 / 18:00 / 20:30', ico:'🎧', cls:'lsn', slots:LSNS },
+  { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'11:00 / 13:00 / 15:00 / 17:00 / 19:00', ico:'🃏', cls:'rec', slots:RECS },
+  { id:'eye',  sname:'眼操', name:'眼保健操',     d:'14:00 / 20:00',                  ico:'👀', cls:'eye', slots:SLOTS },
+  { id:'dict', sname:'默写', name:'默写',         d:'06:00 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS }
 ];
 
 /* slot → 展示字段。科目/时段信息在生成时就烘焙进 slot 本身，
@@ -1244,46 +1280,95 @@ dialWrap.addEventListener('pointerup', endSpin);
 dialWrap.addEventListener('pointercancel', endSpin);
 dialWrap.addEventListener('dblclick', function(){ spin.x=0; spin.y=0; applySpin(); });
 
-/* ══════════ 账本生成（带标签三态复选框） ══════════ */
+/* ══════════ 账本生成（v3.8.0：竖向时间轴 06:00–21:00） ══════════
+   一行 = 一个时刻：左边时间列、中间轴线、右边「任务名 + 复选框」。
+   四组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
+   「10:00 听说 → 11:00 背诵 → 12:00 听说」这种交错不再需要靠脑补。
+   没有任务的整点（07/08/09/21）留成空档刻度：只画空心点，不给复选框、不进分母。
+   ⚠️ 时刻口径仍是唯一的 dayMin（不变量㉖）；这里只做排序与归并，不做任何换算。 */
 var tasksEl=document.getElementById('tasks');
+var TL_FROM=6, TL_TO=21;                     /* 轴的可见范围：06:00 – 21:00 整点 */
+var TL_IDLE_TXT={420:'空档',480:'空档',540:'空档 · 刚到 · 安顿',1260:'收工'};
+
+/* ① 顶部：4 枚分组 chip —— 计数 #lc-* / 下一个 #nx-* 仍是原 id，updateLedger 原样驱动 */
+var headEl=document.createElement('div');
+headEl.className='tlhead';
 ROWS.forEach(function(row){
-  var rEl=document.createElement('div');
-  rEl.className='lrow '+row.cls;
-  rEl.innerHTML=
-    '<div class="lhead">'+
-      '<div class="ico">'+row.ico+'</div>'+
-      '<div class="txt"><div class="name">'+row.name+'</div><div class="d">'+row.d+'</div></div>'+
-      '<div class="nx"><span class="lbl">NEXT</span><span class="tm" id="nx-'+row.id+'">--:--</span></div>'+
-    '</div>'+
-    '<div class="lgrid" id="lg-'+row.id+'"></div>'+
-    '<div class="lcount">今日 <b id="lc-'+row.id+'">0</b>/'+row.slots.length+'</div>';
-  tasksEl.appendChild(rEl);
-  var gridEl=document.getElementById('lg-'+row.id);
-  row.slotEls=[];
-  row.slots.forEach(function(slot){
-    var disp=slotDisplay(slot);
-    var box=document.createElement('div');
-    box.className='sbox pend';
-    box.setAttribute('style','--box-c:'+disp.color);
-    var tm=hhmm(new Date(slotStartTs(slot)));
-    box.innerHTML=
-      '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+disp.a1+' '+tm+'">'+
-        '<span class="sic">'+disp.ico+'</span>'+
-        '<span class="smk">✓</span>'+
-      '</button>'+
-      '<span class="slabel">'+tm+'</span>';
-    var btn=box.querySelector('.sbtn');
-    btn.addEventListener('click', function(){
-      toggleDone(slot);
-      updateLedger(new Date());
-      updateStat();
-    });
-    gridEl.appendChild(box);
-    row.slotEls.push({el:box, slot:slot, btn:btn, ariaBase:disp.a1+' '+tm, lastSt:null});
-  });
-  row.nxEl=document.getElementById('nx-'+row.id);
-  row.lcEl=document.getElementById('lc-'+row.id);   /* v3.0.0：缓存引用，别每秒 getElementById */
+  var chip=document.createElement('span');
+  chip.className='sgi '+row.cls;
+  chip.innerHTML=
+    '<i class="gi">'+row.ico+'</i>'+
+    '<span class="gn">'+(row.sname||row.name)+'</span>'+
+    '<span class="gv"><b id="lc-'+row.id+'">0</b><i>/'+row.slots.length+'</i></span>'+
+    '<span class="gnx" id="nx-'+row.id+'">--:--</span>';
+  headEl.appendChild(chip);
+  /* ⚠️ 这里只能用 chip.querySelector：此刻 headEl 还游离在文档之外，
+     document.getElementById 一律返回 null —— lcEl / nxEl 挂成空对象后
+     updateLedger 的 `if(row.nxEl)` / `if(row.lcEl)` 全部短路，行内计数与 NEXT 永远不动。
+     （v3.8.0 实踩：页脚分子变了、`#lc-*` 还停在 0；且「NEXT 有值」那条断言因为 `--:--`
+      本身非空而假绿。缓存引用这件事（v3.0.0）不变，只是取的时机要等它进文档。） */
+  row.nxEl=chip.querySelector('#nx-'+row.id);
+  row.lcEl=chip.querySelector('#lc-'+row.id);
 });
+tasksEl.appendChild(headEl);
+
+/* ② 归并序列：整点刻度 + 落在该小时里的 :30 任务（14:30 / 20:30）
+   排序用 dayMin，同刻的多条（06:00 三科默写）保持 ROWS 先后 —— Array#sort 在现代引擎里稳定。 */
+var flatSlots=[];
+ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:s,row:row}); }); });
+flatSlots.sort(function(a,b){ return a.slot.dayMin-b.slot.dayMin; });
+var tlSeq=[], _fi=0, _h, _hm;
+for(_h=TL_FROM;_h<=TL_TO;_h++){
+  _hm=_h*60;
+  while(_fi<flatSlots.length && flatSlots[_fi].slot.dayMin<_hm){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
+  if(_fi<flatSlots.length && flatSlots[_fi].slot.dayMin===_hm){
+    while(_fi<flatSlots.length && flatSlots[_fi].slot.dayMin===_hm){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
+  } else {
+    tlSeq.push({t:0,min:_hm});
+  }
+  while(_fi<flatSlots.length && flatSlots[_fi].slot.dayMin<_hm+60){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
+}
+while(_fi<flatSlots.length){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
+
+var tlEl=document.createElement('div');
+tlEl.className='tl';
+ROWS.forEach(function(row){ row.slotEls=[]; });
+tlSeq.forEach(function(seq){
+  var el=document.createElement('div');
+  if(!seq.t){
+    /* 空档刻度：不是任务、没有复选框、不在 ALL 里，只在轴上占一个时刻 */
+    el.className='tlrow';
+    el.setAttribute('style','--box-c:'+ACT.idle.color);
+    el.innerHTML=
+      '<span class="slabel">'+hhmm(new Date(slotStartTs({dayMin:seq.min})))+'</span>'+
+      '<span class="taxis" aria-hidden="true"><i class="tnode"></i></span>'+
+      '<span class="stitle"><span class="stx">'+(TL_IDLE_TXT[seq.min]||'空档')+'</span></span>'+
+      '<span class="tnone" aria-hidden="true"></span>';
+    tlEl.appendChild(el);
+    return;
+  }
+  var row=seq.it.row, slot=seq.it.slot, disp=slotDisplay(slot);
+  el.className='sbox g-'+row.id+' pend';
+  el.setAttribute('style','--box-c:'+disp.color);
+  var tm=hhmm(new Date(slotStartTs(slot)));
+  el.innerHTML=
+    '<span class="slabel">'+tm+'</span>'+
+    '<span class="taxis" aria-hidden="true"><i class="tnode"></i></span>'+
+    '<span class="stitle"><i class="sico">'+row.ico+'</i><span class="stx">'+disp.a1+'</span></span>'+
+    '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+disp.a1+' '+tm+'">'+
+      '<span class="sic">'+disp.ico+'</span>'+
+      '<span class="smk">✓</span>'+
+    '</button>';
+  var btn=el.querySelector('.sbtn');
+  btn.addEventListener('click', function(){
+    toggleDone(slot);
+    updateLedger(new Date());
+    updateStat();
+  });
+  tlEl.appendChild(el);
+  row.slotEls.push({el:el, slot:slot, btn:btn, ariaBase:disp.a1+' '+tm, lastSt:null});
+});
+tasksEl.appendChild(tlEl);
 
 function fmtNext(now, row){
   if(isOffDay(now)){ return {text:'休息日', tom:true}; }
@@ -1934,7 +2019,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.7.0', build:'2026-09-21' };
+var APP={ name:'复习提醒', ver:'3.8.0', build:'2026-09-21' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -1942,6 +2027,11 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.8.0',d:'2026-09-21',b:[
+  {k:'imp',t:'账本从「四张卡片 + 横排方格」改成一条竖向时间轴（06:00–21:00）：每行左边时间、右边任务名，复选框落到行尾 —— 四组任务按时刻混排，一天的交错顺序一眼看全'},
+  {k:'imp',t:'没有任务的整点（07:00 / 08:00 / 09:00 / 21:00）在轴上留成空档刻度：空心节点 + 「空档 / 收工」，不给复选框、不进分母'},
+  {k:'imp',t:'分组计数（今日 x/n）与「下一个」搬到轴顶的 4 枚 chip；任务名改用完整说法（「英语听说训练 第1段」而不是一个「听」字）'},
+  {k:'add',t:'到点未打勾（miss）在轴线上也转朱砂 —— 竖排之后漏掉哪一格，扫一眼轴就能找到（原来只靠方框和角点）'}]},
  {v:'3.7.0',d:'2026-09-21',b:[
   {k:'imp',t:'眼保健操改为只在 14:00 / 20:00 各一组（原 11/15/17 三组）：撞上眼操整点的那段自动退到 :30 —— 这次轮到听说（14:30 / 20:30），背诵五次全部回到整点（11:00 / 13:00 / 15:00 / 17:00 / 19:00）'},
   {k:'imp',t:'今日应做 17 → 16 格；账本行、页头 chip、.ics 三档（8/11/17 → 7/10/16）与表盘桶色同步（桶 5/11 归眼操绿，菱形 2 枚落位 2/8）'}]},

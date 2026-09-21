@@ -58,23 +58,30 @@ ASSERT = r"""
   function q(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
   var L=[];
   function t(n,c,x){ L.push((c?'PASS':'FAIL')+' | '+n+' | '+x); }
-  t('v3.5.0 账本行数=4（写作层已下线）', q('.lrow').length===4, q('.lrow').length);
-  t('v3.5.0 账本行顺序 = 听说/背诵/眼操/默写',
-    q('.lgrid').map(function(g){ return g.id.slice(3); }).join(',')==='lsn,rec,eye,dict',
-    q('.lgrid').map(function(g){ return g.id; }).join(','));
-  var wr=q('#lg-write .sbox').length, l=q('#lg-lsn .sbox').length,
-      e=q('#lg-eye .sbox').length,
-      rc=q('#lg-rec .sbox').length, dc=q('#lg-dict .sbox').length;
+  /* v3.8.0：账本从「四张分组卡片 + 横排方格」改成一条竖向时间轴（06:00–21:00）。
+     结构断言换成：任务行 16 + 空档刻度 4 + 轴顶 4 枚分组 chip，以及轴的时序本身。 */
+  t('v3.8.0 时间轴 = 16 个任务行 + 4 个空档刻度（07/08/09/21）',
+    q('.tl > .sbox').length===16 && q('.tl > .tlrow').length===4,
+    'sbox='+q('.tl > .sbox').length+' tlrow='+q('.tl > .tlrow').length);
+  /* 行了：轴 20 行 = 16 个任务行（含 14:30 / 20:30 两个半点任务）+ 4 个空档刻度。
+     别把 14:30 / 20:30 再算一遍 —— 它们本来就是那 16 个任务里的两个（v3.8.0 实踩）。 */
+  t('v3.8.0 轴顶 4 枚分组 chip（计数 #lc-* 与 NEXT #nx-* 都还在）',
+    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-lsn,lc-rec,lc-eye,lc-dict' &&
+    q('.tlhead .gnx').length===4,
+    q('.tlhead .gv b').map(function(b){ return b.id; }).join(','));
+  var l=q('.sbox.g-lsn').length, e=q('.sbox.g-eye').length,
+      rc=q('.sbox.g-rec').length, dc=q('.sbox.g-dict').length,
+      wr=q('.sbox.g-write').length;
   t('v3.7.0 格子 听说6/背诵5/眼操2/默写3 = 16，且无写作行',
     wr===0&&l===6&&e===2&&rc===5&&dc===3, [wr,l,e,rc,dc].join('/')+' 合计='+(l+e+rc+dc));
-  var rl2=q('#lg-rec .slabel'), dl2=q('#lg-dict .slabel');
+  var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel');
   /* v3.7.0：背诵与听说整点交替；撞眼操整点（14/20）的那段退到 :30（这次轮到听说） */
   t('v3.7.0 背诵五格 11:00/13:00/15:00/17:00/19:00',
     rl2.map(function(x){return x.textContent;}).join('/')==='11:00/13:00/15:00/17:00/19:00',
     rl2.map(function(x){return x.textContent;}).join('/'));
   t('v3.5.0 默写 3 格全 06:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='06:00';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
-  var el2=q('#lg-eye .slabel');
+  var el2=q('.sbox.g-eye .slabel');
   t('v3.7.0 眼操两组 14:00/20:00（不再挂 21:00 收工）',
     el2.map(function(x){return x.textContent;}).join('/')==='14:00/20:00',
     el2.map(function(x){return x.textContent;}).join('/'));
@@ -84,16 +91,44 @@ ASSERT = r"""
     getComputedStyle(document.getElementById('toast')).zIndex);
   t('弹窗提示行存在(#alertHint)', !!document.getElementById('alertHint'),
     String(!!document.getElementById('alertHint')));
-  t('v3.5.0 默写账本行含 06:00', (document.getElementById('lg-dict').parentNode.textContent.indexOf('06:00')>=0),
-    'dict row text');
+  /* 行为联动（不是静态文案）：轴上第一行必须是 06:00 —— 默写在 09:00 锚点之前也得排在最上 */
+  t('v3.8.0 时间轴首行 = 06:00 默写，末行 = 21:00（轴范围 06:00–21:00）',
+    (function(){ var a=q('.tl > *');
+      if(a.length!==20) return false;
+      var s=a[0].querySelector('.slabel'), z=a[a.length-1].querySelector('.slabel');
+      return s.textContent==='06:00' && z.textContent==='21:00'; })(),
+    q('.tl > *').length+' 行 · 首='+((q('.tl > *')[0]||{}).textContent||'?').slice(0,5));
+  t('v3.8.0 时间轴时刻单调不减（四组混排后顺序就是一天的顺序）',
+    (function(){ var a=q('.tl > *').map(function(r){
+        var p=r.querySelector('.slabel').textContent.split(':');
+        return parseInt(p[0],10)*60+parseInt(p[1],10); });
+      for(var i=1;i<a.length;i++){ if(a[i]<a[i-1]) return false; }
+      return a.length===20 && a[0]===360 && a[a.length-1]===1260; })(),
+    q('.tl > *').map(function(r){ return r.querySelector('.slabel').textContent; }).join(' '));
+  t('v3.8.0 任务行右端都有复选框、空档行一个都没有',
+    q('.tl > .sbox').every(function(r){ return !!r.querySelector('.sbtn'); }) &&
+    q('.tl > .tlrow').every(function(r){ return !r.querySelector('.sbtn'); }),
+    'sbox='+q('.tl > .sbox').length+' tlrow='+q('.tl > .tlrow').length);
+  t('v3.8.0 轴上不残留旧分组卡片（.lrow / .lhead / .lgrid 全数除名）',
+    q('.lrow').length===0 && q('.lhead').length===0 && q('.lgrid').length===0,
+    'lrow='+q('.lrow').length+' lhead='+q('.lhead').length+' lgrid='+q('.lgrid').length);
+  t('v3.8.0 空档刻度只说空档，不冒充任务',
+    q('.tl > .tlrow').every(function(r){ return /空档|收工/.test(r.textContent); }),
+    q('.tl > .tlrow').map(function(r){ return r.querySelector('.stx').textContent; }).join('/'));
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/RECS/DICTS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
-  var ll=q('#lg-lsn .slabel');
+  var ll=q('.sbox.g-lsn .slabel');
   t('v3.7.0 听说六格 = 10:00/12:00/14:30/16:00/18:00/20:30（09 点仍是空档）',
     ll.map(function(x){return x.textContent;}).join('/')==='10:00/12:00/14:30/16:00/18:00/20:30',
     ll.length+' 格: '+ll.map(function(x){return x.textContent;}).join('/'));
+  /* 强化（v3.8.0 实踩）：原来只查 `length>0`，而 `--:--` 也非空 →
+     lcEl/nxEl 挂成 null（headEl 游离时 getElementById 取不到）时这条照样假绿。
+     现在要求它长得像一个时刻，并把四个 chip 一起查。 */
   var lx=document.getElementById('nx-lsn');
-  t('nx-lsn 有值', !!lx && (lx.textContent||'').length>0, lx ? lx.textContent : 'missing');
+  t('v3.8.0 四枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
+    q('.tlhead .gnx').length===4 && q('.tlhead .gnx').every(function(e){
+      return /^(休息日|明日 \d{2}:\d{2}|\d{2}:\d{2})$/.test(e.textContent.trim()); }),
+    q('.tlhead .gnx').map(function(e){ return e.textContent; }).join('|'));
   t('v3.7.0 stat 总数 16', document.getElementById('stat').textContent.indexOf('/16')>=0,
     document.getElementById('stat').textContent);
   t('v3.5.0 legend=4（红色写作已除名）', q('.legend .lg').length===4, q('.legend .lg').length);
@@ -151,7 +186,7 @@ ASSERT = r"""
     lgs.filter(function(x){ return /写作/.test(x); }).length===0,
     lgs.join('/'));
   /* 交互冒烟：勾第一格（默写行）→ 行内计数 1 + done 态；再点一次撤销 */
-  var box=document.querySelector('#lg-dict .sbox'), b=box.querySelector('.sbtn');
+  var box=document.querySelector('.sbox.g-dict'), b=box.querySelector('.sbtn');
   b.click();
   t('勾第一格 → lc-dict=1', document.getElementById('lc-dict').textContent==='1',
     document.getElementById('lc-dict').textContent);
@@ -162,7 +197,7 @@ ASSERT = r"""
   /* v2.9.1 回归：页脚分子必须把每一层都算进去（当年分母 20 = 写作 6 + 眼操 3 + 听说 11，
      todayStats() 只遍历 SLOTS 时分子封顶 9）。
      v3.7.0 起分母 = ALL.length = 16，分子与分母同读一张表。 */
-  var lbox=document.querySelector('#lg-lsn .sbox'), lbtn=lbox.querySelector('.sbtn');
+  var lbox=document.querySelector('.sbox.g-lsn'), lbtn=lbox.querySelector('.sbtn');
   lbtn.click();
   t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
     document.getElementById('lc-lsn').textContent);
@@ -400,9 +435,10 @@ ASSERT = r"""
       d ? (d.scrollWidth-d.clientWidth) : 'missing');
   })();
   /* 错题层删除后的残留：紧凑网格类名不该再出现在模板里 */
-  t('账本网格不再带 compact 尾巴（v3.5.0 起行数 = 4）',
-    q('.lgrid').length===4 && q('.lgrid').every(function(g){ return g.className==='lgrid'; }),
-    q('.lgrid').map(function(g){ return g.className; }).join('|'));
+  t('v3.8.0 账本只有一个时间轴容器（.lgrid 已除名，compact 尾巴无从附着）',
+    q('.tl').length===1 && q('.tl').every(function(g){ return g.className==='tl'; }) &&
+    q('.lgrid').length===0,
+    q('.tl').map(function(g){ return g.className; }).join('|')+' / lgrid='+q('.lgrid').length);
   /* 现役代码（应用自己的 style + 最长那段 script，不含种子与本断言脚本）
      不该再出现错题层那枚青 / 紧凑网格类名 */
   (function(){
@@ -411,8 +447,8 @@ ASSERT = r"""
       var st=document.querySelector('style'); return (st?st.textContent:'')+best; }
     var src=appSrc();
     t('现役代码不再出现错题层青色 / 紧凑网格',
-      src.indexOf('4b93a8')<0 && src.indexOf('lgrid.compact')<0 && src.length>60000,
-      '应用源码 '+(src.length/1024).toFixed(0)+'KB · 4b93a8@'+src.indexOf('4b93a8')+' · compact@'+src.indexOf('lgrid.compact'));
+      src.indexOf('4b93a8')<0 && src.indexOf('lgrid')<0 && src.length>60000,
+      '应用源码 '+(src.length/1024).toFixed(0)+'KB · 4b93a8@'+src.indexOf('4b93a8')+' · lgrid@'+src.indexOf('lgrid'));
   })();
     var d=document.createElement('div'); d.id='TESTOUT';
   d.textContent='\n@@'+L.join('\n@@')+'\n';
