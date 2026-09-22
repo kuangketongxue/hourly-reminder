@@ -24,11 +24,11 @@
 
 **Hourly Reminder** is a single-file HTML study reminder tool designed for high school seniors preparing for the Gaokao. Unlike countdown timers, it uses a **boundary-triggered** model: 09:00–21:00 is split into **12 hourly slots**, one activity per slot — not triggered after elapsed time.
 
-The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, as a **3D brass body you can drag to spin 360°**, with a **12-segment activity ring** using **yellow / purple / green** for English listening / recitation & dictation / eye exercises, plus **grey** for the idle hour. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
+The visual is a **12-hour brass desk clock** — the hour hand makes two full rotations per day, as a **3D brass body you can drag to spin 360°**, with a **12-segment activity ring** using **yellow / purple / teal / green** for English listening / recitation & dictation / word breakout / eye exercises, plus **grey** for the idle hour. The current segment is highlighted, and a "now" readout under the dial tells you exactly what to do this hour. Built as a single HTML file with zero dependencies, it works fully offline.
 
 | Status | Notes |
 |---|---|
-| Version | v3.10.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.10.1 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,22 +60,22 @@ Then open `public/index.html` in your browser. Or visit the [live site](https://
 
 ## Usage
 
-The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **yellow / purple / green**, plus a grey **idle** colour for "nothing scheduled". The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Since v3.5.0 **English listening and card recitation alternate on the hour** (10:00 listening, 11:00 recite, 12:00 listening …); when a slot lands on an eye-exercise hour it steps back to `:30` (since v3.7.0 the eye exercises sit at 14:00 / 20:00, so the 14:30 / 20:30 listening slots are the ones that step back):
+The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **yellow / purple / teal / green**, plus a grey **idle** colour for "nothing scheduled". The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Since v3.10.0 the three hour-filling activities **rotate in a fixed order — recitation → listening → word breakout** (10:00 recitation, 11:00 listening, 12:00 word breakout, 13:00 recitation …); when a slot lands on an eye-exercise hour it steps back to `:30` (the eye exercises sit at 14:00 / 20:00, so the 14:30 / 20:30 listening slots are the ones that step back):
 
 | Time | Activity | Color |
 |------|----------|-------|
 | 09:00 – 10:00 | **Idle** · just arrived / settle in / prep — no listening, recitation or drill | Grey `#8a7d66` |
-| 10:00 – 11:00 | English listening #1 | Yellow `#d9a520` |
-| 11:00 – 12:00 | Card recitation · late morning | Purple `#8d7ad6` |
-| 12:00 – 13:00 | English listening #2 | Yellow |
+| 10:00 – 11:00 | Card recitation · morning | Purple `#8d7ad6` |
+| 11:00 – 12:00 | English listening #1 | Yellow `#d9a520` |
+| 12:00 – 13:00 | Word breakout · midday | Teal `#5a9ec9` |
 | 13:00 – 14:00 | Card recitation · afternoon | Purple |
-| 14:00 – 15:00 | Eye exercises, set 1 (plus **14:30** English listening #3) | Green `#5f9e5a` |
-| 15:00 – 16:00 | Card recitation · mid-afternoon | Purple |
-| 16:00 – 17:00 | English listening #4 | Yellow |
-| 17:00 – 18:00 | Card recitation · early evening | Purple |
-| 18:00 – 19:00 | English listening #5 | Yellow |
+| 14:00 – 15:00 | Eye exercises, set 1 (plus **14:30** English listening #2) | Green `#5f9e5a` |
+| 15:00 – 16:00 | Word breakout · afternoon | Teal |
+| 16:00 – 17:00 | Card recitation · late afternoon | Purple |
+| 17:00 – 18:00 | English listening #3 | Yellow |
+| 18:00 – 19:00 | Word breakout · evening | Teal |
 | 19:00 – 20:00 | Card recitation · evening | Purple |
-| 20:00 – 21:00 | Eye exercises, set 2 (plus **20:30** listening #6, last) | Green |
+| 20:00 – 21:00 | Eye exercises, set 2 (plus **20:30** listening #4, last) | Green |
 
 **Outside the window there is one fixed moment**: **06:00 dictation** of three subjects (Chinese classics /
 English essay templates / Politics key points) — all three arrive in the same alert (3 items).
@@ -113,10 +113,10 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 **Features:**
 - 🔮 **3D clock**: a brass body with real thickness you can drag to spin 360° (pure CSS 3D — no dependencies, works offline)
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert
-- 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
+- 🕰️ 12-hour brass clock with a 12-segment five-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
 - ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**16** total: 4 listening + 4 recitation + 3 word breakout + 2 eye exercises + 3 dictation, laid out on one vertical 06:00–21:00 timeline since v3.8.0)
-- 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 16-tick ruler (done / due-but-missed / not-yet-due), four group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal, which fires at the same minute) and any time from the footer. Toggleable in Settings
+- 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 16-tick ruler (done / due-but-missed / not-yet-due), five group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal, which fires at the same minute) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
@@ -124,12 +124,12 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 📊 **History & traceability**: **completion-rate first** (today / 14-day / missed items / valid streak ≥60%), 14-day bars scaled by rate, per-event stream — every tick / undo / alert / "got it" / rest break is written to a local log (`rr_log`, 90-day retention). Net done = ticks − undos; rest days are excluded from the denominator
 - 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`, `rr_ics_scope`, `rr_report_on`, `rr_last_backup`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
-- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: 7 / 10 / 16 events. The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
+- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: 6 / 9 / 16 events. The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
 - 🔄 **Multi-tab safe**: state is persisted one checkbox at a time and the page listens for `storage` events, so two tabs no longer overwrite each other's ticks (settings are deliberately not synced)
 - 💾 **Stale-backup nudge**: settings warn once no export is older than 7 days (any export format resets it)
 - 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 / 文档 tags
 - 🔊 WebAudio three-tone chime (E6→B6→E7), repeats every 25s up to 2×
-- ⌨️ Keyboard shortcuts: Space (pause — ignored while focus is on a button/link/input, and while the drawer is open), Esc (closes rest overlay → drawer → alert, in that order)
+- ⌨️ Keyboard shortcuts: Space (pause — ignored while focus is on a button/link/input, and while the drawer is open), Esc (closes settlement → rest overlay → drawer → alert, in that order)
 
 ## Roadmap
 

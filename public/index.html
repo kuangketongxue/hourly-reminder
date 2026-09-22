@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：听说与背诵整点交替、眼操 14:00 / 20:00、06:00 三科默写，20 分钟休息倒计时，本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：背诵 / 听说 / 单词突围三方整点轮换、眼操 14:00 / 20:00、06:00 三科默写，20 分钟休息倒计时，本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -65,19 +65,25 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
   backdrop-filter:blur(16px) saturate(1.14);-webkit-backdrop-filter:blur(16px) saturate(1.14);
   box-shadow:0 42px 92px -32px rgba(0,0,0,.88),inset 0 1px 0 rgba(255,255,255,.06);
   text-align:center}
-.card>*{opacity:0;animation:rise .72s cubic-bezier(.22,.68,.24,1) forwards}
-.card>*:nth-child(1){animation-delay:.05s}
-.card>*:nth-child(2){animation-delay:.14s}
-.card>*:nth-child(3){animation-delay:.23s}
-.card>*:nth-child(4){animation-delay:.32s}
-.card>*:nth-child(5){animation-delay:.40s}
-.card>*:nth-child(6){animation-delay:.48s}
-.card>*:nth-child(7){animation-delay:.56s}
-.card>*:nth-child(8){animation-delay:.64s}
-.card>*:nth-child(9){animation-delay:.72s}
-.card>*:nth-child(10){animation-delay:.80s}
-.card>*:nth-child(11){animation-delay:.88s}
-.card>*:nth-child(12){animation-delay:.96s}
+/* v3.10.1：入场是**一次编排好的序列**，不是每个区块各自表演一遍。
+   原来步进 .08~.09s、动画 .72s —— 第 12 个区块要等 0.96s 才出现，加上动画本身
+   共 1.68s 才完全就位：页面加载后近 1 秒是残缺的，而这是一天要瞄几十次的一屏。
+   现在步进 .045s、动画 .56s，整段 0.60s 内到齐 —— 自上而下的次序感留着，等待砍掉。
+   ⚠️ 枚举到 12 是**卡片当前的孩子数**；将来新增的孩子默认 animation-delay:0，
+      会立刻出现而不是消失（不会重演 v2.9.1「只写到 nth-child(9)，账本/页脚先冒出来」）。 */
+.card>*{opacity:0;animation:rise .56s cubic-bezier(.22,.68,.24,1) forwards}
+.card>*:nth-child(1){animation-delay:.045s}
+.card>*:nth-child(2){animation-delay:.09s}
+.card>*:nth-child(3){animation-delay:.135s}
+.card>*:nth-child(4){animation-delay:.18s}
+.card>*:nth-child(5){animation-delay:.225s}
+.card>*:nth-child(6){animation-delay:.27s}
+.card>*:nth-child(7){animation-delay:.315s}
+.card>*:nth-child(8){animation-delay:.36s}
+.card>*:nth-child(9){animation-delay:.405s}
+.card>*:nth-child(10){animation-delay:.45s}
+.card>*:nth-child(11){animation-delay:.495s}
+.card>*:nth-child(12){animation-delay:.54s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
 .eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:5.5px;
@@ -178,7 +184,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 
 /* ============ 今日进度账本（v3.8.0：竖向时间轴 06:00–21:00） ============ */
 .ledger{margin-top:13px}
-/* 4 组任务按时刻混排到同一条轴上 → 分组进度与「下一个」在轴上没有落脚处，
+/* 5 组任务按时刻混排到同一条轴上 → 分组进度与「下一个」在轴上没有落脚处，
    提到顶部一组一枚 chip（计数仍走 #lc-* ，与 updateLedger 的缓存引用同源）。 */
 .tlhead{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;justify-content:center}
 .sgi{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
@@ -399,7 +405,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   font-variant-numeric:tabular-nums;letter-spacing:.2px;margin-left:4px}
 /* 漏做用朱砂必须混羊皮纸（视觉系统规则⑲：纯活动色对深底只有 3.5:1 上下） */
 .repread .v.ms{color:color-mix(in srgb,#b03a2b 26%,var(--parch))}
-/* 四组小计：色点 / 组名 / 比例条 / 分数 —— 一列名字一列数字，读起来是账不是卡片 */
+/* 五组小计：色点 / 组名 / 比例条 / 分数 —— 一列名字一列数字，读起来是账不是卡片 */
 .replist{list-style:none;margin:14px 0 0;display:flex;flex-direction:column;gap:8px}
 .replist li{display:grid;grid-template-columns:9px 36px 1fr 34px;align-items:center;gap:9px}
 .replist .rd{width:9px;height:9px;border-radius:3px;background:var(--rc)}
@@ -706,11 +712,27 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 
 @media (max-width:420px){ .drawer{width:100vw} }
 
+/* v3.10.1 · 动效纪律不是锦上添花，是 WCAG 2.3.3 的质量地板。
+   原来只关了 4 处，漏网的都补在这里：
+   · 朱砂态那个**持续脉冲**（.sbox.miss.prog）—— 与 .sbox.prog 同族却漏了，而且它是 infinite
+   · 声音解锁提示条的 rise（.gate.show）
+   · 三层覆盖层 / 抽屉 / toast 的**位移**（淡入保留，位移去掉）
+   · 墨条的 transform+width、3D 座钟的回弹、秒针的连续扫动
+   ⚠️ 关 `.card>*` 的动画时**必须同时把 opacity 顶回 1** —— 它的初值是 opacity:0，
+      只写 animation:none 会让整张卡片永远不显示。这是最容易被漏掉的半句。
+   ⚠️ `.drawer` 的关闭态靠 transform:translateX(102%) 移出屏幕 —— reduce 下只能砍 transition，
+      **绝不能**覆写 transform，否则抽屉关不上屏。 */
 @media (prefers-reduced-motion:reduce){
   .card>*{animation:none;opacity:1}
+  .gate.show{animation:none}
   .halo::after{animation:none}
-  .sbox.prog .sbtn{animation:none}
+  .sbox.prog .sbtn,.sbox.miss.prog .sbtn{animation:none}
   .replist .rbar i{animation:none}
+  .tabs .tind{transition:none}
+  .dial3d{transition:none}
+  .drawer{transition:visibility .01s}
+  .abox,.repbox,.rbox{transition:opacity .01s}
+  .toast{transition:transform .01s}
 }
 @media (max-height:720px){
   .dial-wrap{width:min(56vh,300px)}
@@ -807,7 +829,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
         <text x="230" y="170" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="12"
               fill="#8a6d1f" font-weight="700" letter-spacing="6">复习节奏</text>
         <text class="dial-note" x="230" y="294" text-anchor="middle" font-family="ui-monospace, Courier New, monospace" font-size="10.5"
-              fill="#8a7a5e" letter-spacing="2">黄听说 · 紫背诵 · 绿眼操</text>
+              fill="#8a7a5e" letter-spacing="2">黄听说 · 紫背诵 · 青突围 · 绿眼操</text>
 
         <g filter="url(#handSh)">
           <line id="hHour" x1="230" y1="230" x2="230" y2="126" stroke="url(#gHour)" stroke-width="11" stroke-linecap="round"/>
@@ -993,13 +1015,14 @@ EYE_HOURS.forEach(function(h, i){
   });
 });
 
-/* 整点交替循环：10:00 – 20:00 每整点一件事，英语听说与背诵卡片笔记**互相错开** ——
-   听说 10/12/16/18 整点 + 14:30 / 20:30（6 段），背诵 11/13/15/17/19（5 次，全整点）。
+/* 整点三方轮换（v3.10.0）：10:00 – 20:00 每整点一件事，按用户点名的顺序
+   **背诵 → 听说 → 单词突围**循环（`_kind = _k % 3`），分派进 LSNS / RECS / WDS 三张表。
    ⚠️ 09:00–10:00 仍是空档（不变量⑫），循环从 10:00 开跑、到 20:00 收尾，不延到 21:00。
-   ⚠️ 任何一段撞上眼操整点（14 / 20，v3.7.0 起）时**退到该小时的 :30**，谁也不抢谁的整点。
-       休息盖屏落在 :00/:20/:40，:30 天然不会被盖住（v3.3.1 那类「提醒被盖 20 秒」不再发生）。
-   ⚠️ 听说/背诵**不进对方那张表**，也不塞回整点桶 SLOTS：SLOTS 现在只有眼操。
-       表盘桶色由下面的 SLOTS_BY_HOUR 派生，:30 的听说不占桶。 */
+   ⚠️ 任何一段撞上眼操整点（14 / 20，v3.7.0 起）时**退到该小时的 :30**，谁也不抢谁的整点
+       （v3.10.0 起三方同规，撞上的是听说 14:30 / 20:30）。休息盖屏落在 :00/:20/:40，
+       :30 天然不会被盖住（v3.3.1 那类「提醒被盖 20 秒」不再发生）。
+   ⚠️ 三张表各占一色（黄听说 / 紫背诵 / 青突围），既不合并、也不塞回整点桶 SLOTS：
+       SLOTS 现在只有眼操。表盘桶色由下面的 SLOTS_BY_HOUR 派生，:30 的听说不占桶。 */
 var CYCLE_START = WIN_START + 1, CYCLE_N = WIN_END - 1 - CYCLE_START + 1;   /* 10:00 … 20:00 → 11 格 */
 /* v3.10.0 三方轮换：每小时一个，按用户点名的顺序 背诵 → 听说 → 单词突围 循环。
    11 格 = 背诵 4（10/13/16/19）+ 听说 4（11/14:30/17/20:30）+ 突围 3（12/15/18）；
@@ -1044,7 +1067,7 @@ var DICTS = [];
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
 var ALL = SLOTS.concat(LSNS, RECS, WDS, DICTS);
-var DAY_TOTAL = ALL.length;   /* 2 眼操 + 6 听说 + 5 背诵 + 3 默写 = 16 */
+var DAY_TOTAL = ALL.length;   /* 2 眼操 + 4 听说 + 4 背诵 + 3 突围 + 3 默写 = 16 */
 
 /* ══════════ 休息倒计时 —— 每 20 分钟一档（09:00–21:00，[540,1260) 分钟）══════════
    不打弹窗体系：整屏盖 20 秒倒计时，走完自动消失。独立开关 rr_rest_on（state.restOn）。 */
@@ -1071,11 +1094,11 @@ SLOTS.concat(LSNS, RECS, WDS).forEach(function(s){
   if(s.dayMin % 60 === 0) SLOTS_BY_HOUR[slotHourOff(s)] = s;
 });
 
-/* 账本分组：4 组任务（顺序 = 黄听说 / 紫背诵 / 绿眼操 / 紫默写）。
+/* 账本分组：5 组任务（黄听说 / 紫背诵 / 青突围 / 绿眼操 / 紫默写）。
    v3.8.0：账本从「一行一组 + 横向 wrap 的方格」改成「一条竖向时间轴」，
    这里退化成**分组元数据**（图标 / 短名 / 颜色 / 计数分母 / NEXT），
    轴上的顺序由 slot.dayMin 现排，不再由本数组的次序决定。
-   sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
+   sname 是顶部 chip 用的短名（正式名太长，5 枚 chip 挤不进 472px 的卡片）。 */
 var ROWS = [
   { id:'lsn',  sname:'听说', name:'英语听说训练', d:'11:00 / 14:30 / 17:00 / 20:30', ico:'🎧', cls:'lsn', slots:LSNS },
   { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'10:00 / 13:00 / 16:00 / 19:00', ico:'🃏', cls:'rec', slots:RECS },
@@ -1131,9 +1154,15 @@ function reloadKeys(){
 }
 reloadKeys();
 
+/* v3.10.1：解析不出时间戳的键 = 本仓从未写过的格式，必须**丢弃**。
+   旧写法 `isNaN(ts)||ts>cut` 里那个 isNaN(ts) 是「保留」分支 —— 于是任何垃圾键（无 `@`、
+   或 `@` 后面不是数字）进去就永生不死，pruneKeys 这个「清理器」反而成了它的保险箱。
+   更狠的是它能顶爆 localStorage 配额：saveKeys 里那句 LS.set 抛 QuotaExceeded 被 try 吞掉，
+   于是**之后每一次打勾都静默不落盘** —— 界面上勾上了，刷新就没了，且没有任何提示。
+   本仓所有键都是 `槽id@当日毫秒时间戳`（slotKey / `report@` / `rest@` 同构），所以过滤是安全的。 */
 function pruneKeys(a){
   var cut=Date.now()-3*86400000;
-  return a.filter(function(k){ var ts=+String(k).split('@')[1]; return isNaN(ts)||ts>cut; });
+  return a.filter(function(k){ var ts=+String(k).split('@')[1]; return !isNaN(ts) && ts>cut; });
 }
 function readKeysArr(lsKey){
   try{ var a=JSON.parse(LS.get(lsKey,''));
@@ -1377,7 +1406,7 @@ dialWrap.addEventListener('dblclick', function(){ spin.x=0; spin.y=0; applySpin(
 
 /* ══════════ 账本生成（v3.8.0：竖向时间轴 06:00–21:00） ══════════
    一行 = 一个时刻：左边时间列、中间轴线、右边「任务名 + 复选框」。
-   四组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
+   五组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
    「10:00 听说 → 11:00 背诵 → 12:00 听说」这种交错不再需要靠脑补。
    没有任务的整点（07/08/09/21）留成空档刻度：只画空心点，不给复选框、不进分母。
    ⚠️ 时刻口径仍是唯一的 dayMin（不变量㉖）；这里只做排序与归并，不做任何换算。 */
@@ -1385,7 +1414,7 @@ var tasksEl=document.getElementById('tasks');
 var TL_FROM=6, TL_TO=21;                     /* 轴的可见范围：06:00 – 21:00 整点 */
 var TL_IDLE_TXT={420:'空档',480:'空档',540:'空档 · 刚到 · 安顿',1260:'收工'};
 
-/* ① 顶部：4 枚分组 chip —— 计数 #lc-* / 下一个 #nx-* 仍是原 id，updateLedger 原样驱动 */
+/* ① 顶部：5 枚分组 chip —— 计数 #lc-* / 下一个 #nx-* 仍是原 id，updateLedger 原样驱动 */
 var headEl=document.createElement('div');
 headEl.className='tlhead';
 ROWS.forEach(function(row){
@@ -1810,7 +1839,7 @@ restSkipEl.addEventListener('click', function(){
    纯派生视图（与账本上的 miss 态同一条纪律：它只读「时钟 + done」）。
    触发复用 fired 那张表（键 report@<当日 20:30>），于是跨天自动失效、重启后不重弹、
    休息日整日不响、暂停时不响 —— 全是既有规则，没有第二套时间逻辑。
-   ⚠️ 20:30 恰好也是听说第 6 段的时刻，所以它跟休息档一样**让位**：
+   ⚠️ 20:30 恰好也是听说第 4 段的时刻，所以它跟休息档一样**让位**：
       提醒弹窗挂着时不弹、且不记 fired（点完「知道了」下一秒它自己就上来）。
    ⚠️ 层级放在提醒弹窗(z210)之上、轻提示(z220)之下：**自动**弹靠让位规则不打扰，
       **手动**从页脚翻开时是用户主动要看，不该被还挂着的提醒压住。 */
@@ -1838,7 +1867,7 @@ function reportLine(ns, due, done, total){
   if(ns.rest) return '今天是休息日，这一页不计分。';
   if(due===0) return '今天还没到第一个时刻 —— 06:00 的默写一响，这一天就算开始。';
   if(done===0) return '今天还一件都没打勾。';
-  if(done>=total) return '十六件都做完了。';
+  if(done>=total) return '今天的 '+total+' 件都做完了。';
   if(done>=due) return '到点的都做完了 —— 后面还有 '+(total-due)+' 件。';
   if(done/due>=STREAK_MIN) return '到点 '+due+' 件，做了 '+done+' 件 —— 今天过了线。';
   return '到点 '+due+' 件，做了 '+done+' 件，漏了 '+(due-done)+' 件。';
@@ -1889,9 +1918,27 @@ function closeReport(){
 }
 repCloseEl.addEventListener('click', function(){ closeReport(); flash('结算收好了 · 明早 06:00 照常'); });
 repEl.addEventListener('click', function(e){ if(e.target===repEl) closeReport(); });
+/* v3.10.1：结算层写的是 role=dialog + aria-modal=true，就得和提醒弹窗 / 抽屉 / 休息盖屏
+   同一纪律 —— 原来没有焦点陷阱，Tab 会穿到背后被盖住的账本与控件上（读屏也会念出看不见的页面）。 */
+repEl.addEventListener('keydown', function(e){
+  if(e.key!=='Tab') return;
+  var f=repEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  if(!f.length) return;
+  var first=f[0], last=f[f.length-1];
+  if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+});
 /* 页脚入口：战报不该只在 20:30 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
 document.getElementById('btnReport').addEventListener('click', function(){
-  if(reportOpen) closeReport(); else openReport(new Date());
+  if(reportOpen){ closeReport(); return; }
+  openReport(new Date());
+  /* v3.10.1：20:30 之后自己翻开过 = 这一档「已经看过了」，别再自动弹第二遍。
+     原来只看 `!alertOpen`，于是手动翻看 → 关掉 → 下一秒 checkFire 又把同一张战报推上来。
+     ⚠️ 只在 ≥20:30 时记 fired（更早的手动翻看不算「看过今天的战报」，20:30 照常自动汇报）；
+     自动触发那条路径**不记**，是为了保住文档里那条让位纪律 ——「让位不是丢弃」，
+     提醒弹窗挂着时它仍要自己补上来。 */
+  var rb=dayStartTs()+REPORT_MIN*60000, rk='report@'+rb;
+  if(Date.now()>=rb && !fired[rk]){ fired[rk]=true; saveFired(); }
 });
 
 /* 焦点陷阱：休息覆盖层盖屏时 Tab 别跑到盖住的页面后面（与弹窗/抽屉同一纪律） */
@@ -1992,7 +2039,11 @@ btnSound.addEventListener('click', function(){
 });
 document.addEventListener('keydown', function(e){
   if(e.key==='Escape'){
-    if(restOpen){ closeRestOverlay(); }
+    /* v3.10.1：按「最上层先关」逐个兜底 —— 今日结算(z215) → 休息盖屏(z200) → 抽屉(z140)
+       → 提醒弹窗（它有「知道了 / 稍后提醒」承担主操作，Esc 只兜底）。
+       原来漏了 reportOpen：结算翻开后按 Esc 不但关不掉，还会顺手关掉背后那个提醒弹窗。 */
+    if(reportOpen){ closeReport(); }
+    else if(restOpen){ closeRestOverlay(); }
     else if(drawerOpen){ closeDrawer(); }
     else { dismissAlert(); }
     return;
@@ -2034,7 +2085,7 @@ function checkFire(now){
      → 整点提醒每次都被盖住 20 秒。弹窗开着时这一档**顺延**（不记 fired），
      点了「知道了」立刻补上，两个都不丢。v3.5.0 的背诵退到 :30 也是同一类避让。 */
   /* 今日结算（v3.9.0）：20:30 自动汇报当天完成情况。
-     与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired（20:30 正好也是听说第 6 段）。 */
+     与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired（20:30 正好也是听说第 4 段）。 */
   if(state.reportOn && !reportOpen && !alertOpen){
     var rbm=dayStartTs()+REPORT_MIN*60000, rbk='report@'+rbm;
     if(t>=rbm && t-rbm<=REPORT_GRACE && !fired[rbk]){
@@ -2092,7 +2143,9 @@ var lastDayKey=dayKey(new Date());
 
 var lastH12Deg=-1, lastMFracDeg=-1;     /* v2.6.0：时/分针缓存——60fps 下角度变化 < 0.005° 不重写属性 */
 function renderHands(now){
-  var ms=now.getMilliseconds();
+  /* v3.10.1：降级模式把毫秒归零，让秒针正好落在整秒刻度上 —— 不归零的话，
+     每秒 tick 抓到的毫秒是随机的，指针会在两格之间随机抖 ±1/60 圈，比跳秒更难看。 */
+  var ms=reduceMotion() ? 0 : now.getMilliseconds();
   var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
   var mFrac=now.getMinutes()+now.getSeconds()/60+ms/60000;
   var sFrac=now.getSeconds()+ms/1000;
@@ -2104,7 +2157,7 @@ function renderHands(now){
 function renderArcs(now){
   if(!inWindow(now)||isOffDay(now)){ arcHour.setAttribute('d',''); arcDay.setAttribute('d',''); return; }
   var a=todayAnchor().getTime();
-  var ms=now.getMilliseconds();
+  var ms=reduceMotion() ? 0 : now.getMilliseconds();   /* v3.10.1：与秒针同一口径 */
   var h12=(now.getHours()%12)+now.getMinutes()/60+now.getSeconds()/3600+ms/3600000;
   var off=Math.floor((now.getTime()-a)/3600000);   /* inWindow 保证 0..11 */
   var segStart=(WIN_START+off)%12;
@@ -2141,9 +2194,9 @@ function renderNow(now){
   } else {
     var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
-    /* v2.9.0：空档整点（09:00）什么都不排 —— 听说/背诵交替也从 10:00 起，
+    /* v2.9.0：空档整点（09:00）什么都不排 —— 三方轮换也从 10:00 起跑，
        所以现在条直接显示空档语义。其他整点以该整点 :00 那件事为准
-       （颜色 = 活动环段色不变；:30 的背诵不占桶，只在账本 NEXT 里露出来）。 */
+       （颜色 = 活动环段色不变；退到 :30 的听说不占桶，只在账本 NEXT 里露出来）。 */
     {
       tm=pad(WIN_START+off)+':00 – '+pad(WIN_START+off+1)+':00';
       var lm=todayAnchor().getTime()+(off+1)*3600000-now.getTime();
@@ -2186,7 +2239,13 @@ function updateStat(){
 }
 
 /* ══════════ 主循环 ══════════ */
-/* setInterval 驱动逻辑（后台安全），rAF 驱动可见时的平滑渲染 */
+/* setInterval 驱动逻辑（后台安全），rAF 驱动可见时的平滑渲染。
+   v3.10.1：prefers-reduced-motion 下把「平滑」降级成「跳格」 —— 秒针的连续扫动
+   对前庭敏感的用户是实打实的负担（WCAG 2.3.3），而这一页的秒针是 60fps 的
+   （renderHands / renderArcs 都吃毫秒）。CSS 的 @media 管不到 rAF，只能在这里判。
+   每次现读、不缓存：用户中途改系统设置也要跟上。 */
+var mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+function reduceMotion(){ return !!(mqReduce && mqReduce.matches); }
 var rafId=null;
 function tick(){
   var now=new Date();
@@ -2198,14 +2257,23 @@ function tick(){
   renderBand(now);
   updateLedger(now);
   updateStat();
+  /* v3.10.1：降级模式下 rAF 已经停了，时钟改由这每秒一次的 tick 驱动 ——
+     不补这一句，指针和读数会当场冻住。 */
+  if(reduceMotion()) paintClock(now);
 }
-function frame(){
-  var now=new Date();
+/* 一帧的时钟渲染。抽出来是为了让 rAF（平滑）与 tick（降级时跳格）**共用同一条渲染路径** ——
+   两条各写一遍的话，将来改 renderNow / renderText 必然只改一处，另一条悄悄漂移。 */
+function paintClock(now){
   renderHands(now);
   renderArcs(now);
   renderText(now);
   renderNow(now);
-  rafId=requestAnimationFrame(frame);
+}
+function frame(){
+  var now=new Date();
+  paintClock(now);
+  /* 降级模式下跑完这一帧就不再排队 —— 指针交给每秒的 tick 推进（一格一格跳） */
+  rafId = reduceMotion() ? null : requestAnimationFrame(frame);
 }
 
 
@@ -2213,7 +2281,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.10.0', build:'2026-09-22' };
+var APP={ name:'复习提醒', ver:'3.10.1', build:'2026-09-22' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2221,6 +2289,17 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.10.1',d:'2026-09-22',b:[
+  {k:'fix',t:'导入备份里的坏键能把**之后每一次打勾**都静默废掉：done / prog 的键从未校验过格式，而清理器还把「解析不出时间戳」当保留项养着 —— 现已逐键校验、坏键丢弃'},
+  {k:'fix',t:'Esc 关不掉今日结算（分支漏了最上层那一层），还会顺手关掉背后那个提醒弹窗'},
+  {k:'fix',t:'恢复出厂漏复位「今日结算」开关：关掉它的人点完恢复出厂，面板里它还亮着「关」'},
+  {k:'fix',t:'20:30 之后自己翻看过结算，关掉后下一秒又被自动弹一遍'},
+  {k:'fix',t:'结算结语写死了「十六件」→ 改取分母常量，作息改格数时它不会再撒谎'},
+  {k:'add',t:'结算层补上焦点陷阱（它写着 aria-modal，Tab 却能穿到背后被盖住的账本上）'},
+  {k:'imp',t:'入场改成一次编排：整张卡片 0.6 秒内到齐（原来要 1.68 秒，加载后近 1 秒是残缺的）'},
+  {k:'imp',t:'「减少动态效果」补全 5 处漏网（含到点未做那个持续脉冲）；低动效下秒针改为每秒跳一格'},
+  {k:'imp',t:'设置里「活跃窗口」不再说「20:00 最后一档」（20:30 还有末档听说）；表盘色注补上单词突围'},
+  {k:'doc',t:'双语文档的 12 桶节奏表与仓库规范一并对齐 v3.10.0 口径'}]},
  {v:'3.10.0',d:'2026-09-22',b:[
   {k:'add',t:'英语单词突围加入每小时轮换：听说⇄背诵两方交替升级为「背诵 → 听说 → 突围」三方轮换（新活动色·天青）'},
   {k:'imp',t:'三方各占的整点：背诵 10/13/16/19、听说 11/17（撞眼操整点的那两段退 :30 → 14:30/20:30）、突围 12/15/18 —— 总格数不变，仍是 16'},
@@ -2598,6 +2677,13 @@ function exportICS(){
            :'导出失败：当前环境不支持下载');
 }
 
+/* v3.10.1：键格式校验器 —— 导出 / 导入两边共用同一套形状认知。
+   合法键 = `[A-Za-z0-9_]{1,12}@10~16位数字`（`rec1020@1758000000000` / `report@…` / `rest@…`）。
+   ⚠️ v3.3.1 的导入消毒只做了 settings.offDays 与 log 条目，**done / prog 的键漏了**：
+   一个手改过的备份塞进 10 万个超长键，就能让本机此后的打勾全部静默落盘失败。 */
+function okSlotKey(k){
+  return typeof k==='string' && k.length<=32 && /^[A-Za-z0-9_]{1,12}@\d{10,16}$/.test(k);
+}
 function importJSON(text){
   var d;
   try{ d=JSON.parse(text); }catch(e){ flash('导入失败：不是合法 JSON'); return; }
@@ -2623,10 +2709,11 @@ function importJSON(text){
       LS.set('rr_offdays', od.join(','));
     }
   }
+  /* v3.10.1：逐键校验（原来 done 只判 `k&&`、prog 连判都不判）—— 外部数据不许直接当键用 */
   if(Object.prototype.toString.call(d.done)==='[object Array]')
-    for(i=0;i<d.done.length;i++){ k=d.done[i]; if(k&&!done[k]){ done[k]=true; n++; } }
+    for(i=0;i<d.done.length;i++){ k=d.done[i]; if(okSlotKey(k)&&!done[k]){ done[k]=true; n++; } }
   if(Object.prototype.toString.call(d.prog)==='[object Array]')
-    for(i=0;i<d.prog.length;i++){ k=d.prog[i]; if(k) prog[k]=true; }
+    for(i=0;i<d.prog.length;i++){ k=d.prog[i]; if(okSlotKey(k)) prog[k]=true; }
   if(Object.prototype.toString.call(d.log)==='[object Array]'){
     var have={}; LOG.forEach(function(e){ have[e.t+'|'+e.id+'|'+e.act]=1; });
     d.log.forEach(function(e){
@@ -2680,7 +2767,7 @@ function factoryReset(){
   try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('rr_')===0) ks.push(k); } }catch(e){}
   ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
   LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
-  state.paused=false; state.sound=true; state.restOn=true; state.audioUnlocked=false;
+  state.paused=false; state.sound=true; state.restOn=true; state.reportOn=true; state.audioUnlocked=false;
   state.vol=70; state.snoozeMin=15; state.keepDays=90; state.offDays=[3,6];
   state.icsScope=1; state.lastBackup=0;   /* v3.4.0：备份范围与「上次备份」也回默认 */
   syncPause(); syncSound(); syncGate(); syncPermAll();
@@ -2947,7 +3034,7 @@ function buildSettingsPane(){
      '<div class="rd">选中的日子不响铃，但仍可手动打勾</div>'+
      '<div class="weeks" id="setWeeks"></div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
-     '<div class="rd">09:00 – 21:00 · 09:00–10:00 空档 · 20:00 最后一档</div></div>'+
+     '<div class="rd">09:00 – 21:00 · 09:00–10:00 空档 · 20:30 最后一档</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
      '</div><div class="hint">听说 11:00/14:30/17:00/20:30 · 背诵 10:00/13:00/16:00/19:00 · 突围 12:00/15:00/18:00 · 眼操 14:00/20:00 · 默写 06:00 × 3 · 休息 每 20min 盖 20s</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
@@ -3204,6 +3291,11 @@ renderNow(new Date()); updateLedger(new Date()); updateStat();
 setInterval(tick, 1000);
 catchupMissed(new Date());   /* 睡醒/重开页面：补响错过的提醒（v3.2.1） */
 rafId=requestAnimationFrame(frame);
+/* v3.10.1：用户中途改「减少动态效果」时，从降级切回平滑要把 rAF 重新拉起来
+   （降级模式自己不会排队下一帧）。反向切换不用管 —— frame() 下一次就会自己停。 */
+if(mqReduce && mqReduce.addEventListener){
+  mqReduce.addEventListener('change', function(){ if(!rafId) rafId=requestAnimationFrame(frame); });
+}
 function replayChimeIfNeeded(){
   if(document.hidden || !alertOpen) return;
   if(!firedWhileHidden){

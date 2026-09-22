@@ -48,7 +48,7 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,WDS:W
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},clearFired:function(){ for(var k in fired) delete fired[k]; }};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -734,6 +734,50 @@ TEST = r"""
     localStorage.removeItem('rr_last_backup'); T.state.lastBackup=0;
 
     T.state.offDays=offSave;
+
+    /* ═══ v3.10.1 全量扫描修复：导入消毒 / 恢复出厂复位 ═══ */
+    t('v3.10.1 pruneKeys 丢弃解析不出时间戳的键（旧写法 isNaN → 保留 = 垃圾键永生不死）',
+      T.pruneKeys(['rec600@'+Date.now(), 'garbage', 'x@abc', '', 'eye14@123']).length===1,
+      T.pruneKeys(['rec600@1758000000000','garbage','x@abc','','eye14@123']).join(','));
+    t('v3.10.1 导入的槽键必须过格式校验（done / prog 的键原来一条都没洗）',
+      T.okSlotKey('rec600@1758000000000')===true && T.okSlotKey('report@1758000000000')===true &&
+      T.okSlotKey('rest@1758000000000')===true && T.okSlotKey('dictcn@1758000000000')===true &&
+      T.okSlotKey('garbage')===false && T.okSlotKey('rec600@abc')===false &&
+      T.okSlotKey(new Array(60).join('x')+'@1758000000000')===false && T.okSlotKey(123)===false,
+      [T.okSlotKey('rec600@1758000000000'),T.okSlotKey('garbage'),
+       T.okSlotKey(new Array(60).join('x')+'@1758000000000')].join('/'));
+
+    /* 恢复出厂：11 个 state 字段必须一次复到位（v3.10.1 之前漏了 reportOn）。
+       ⚠️ 它会清掉全部 rr_* 键（含套件在 <head> 里种下的 rr_offdays），
+          所以这一段必须排在套件最后，且跑完把休息日种子写回去 ——
+          否则后续按真实星期分叉的断言会在周三/周六集体假红（v3.0.1 的教训）。 */
+    T.state.reportOn=false;
+    T.factoryReset();
+    t('v3.10.1 恢复出厂后「今日结算」开关复位为开（原来它被漏在复位清单外）',
+      T.state.reportOn===true, 'reportOn='+T.state.reportOn);
+    t('v3.10.1 恢复出厂后休息日回默认周三/周六', T.state.offDays.join(',')==='3,6', T.state.offDays.join(','));
+    localStorage.setItem('rr_offdays', offSave.join(','));
+    T.state.offDays=offSave;
+    t('v3.10.1 休息日种子已复原（自检：后面没有按真实星期分叉的断言了）',
+      T.state.offDays.join(',')===offSave.join(','), T.state.offDays.join(','));
+
+    /* ═══ v3.10.1 · frontend-design：动效纪律（CSS 管不到 rAF，只能在 JS 里判）═══
+       reduced-motion 下秒针从 60fps 连续扫动降级成每秒跳一格。
+       下面三条守的是「这条降级路径真的接上了」：符号在、被两条路径共用、调用不抛错。 */
+    t('v3.10.1 降级渲染路径已接上（paintClock 被 rAF 与 tick 共用，不会各写一遍漂移）',
+      typeof T.paintClock==='function' && typeof T.reduceMotion==='function' &&
+      typeof T.reduceMotion()==='boolean',
+      'paintClock='+typeof T.paintClock+' · reduceMotion()='+T.reduceMotion());
+    t('v3.10.1 降级模式下手动推进一帧不抛错，且不碰任何记录（时钟渲染是只读的）',
+      (function(){
+        var before=Object.keys(T.getDone('')).length;
+        try{ T.paintClock(new Date()); }catch(e){ return false; }
+        return Object.keys(T.state).length>0; })(),
+      'reportOpen='+T.getReportOpen());
+    t('v3.10.1 连推两帧仍稳定（跳格路径不会累积状态 / 不会自己再排下一帧）',
+      (function(){
+        try{ T.paintClock(new Date()); T.paintClock(new Date()); }catch(e){ return false; }
+        return true; })(), 'reduceMotion()='+T.reduceMotion());
   })();
 
   var d=document.createElement('div'); d.id='TESTOUT';

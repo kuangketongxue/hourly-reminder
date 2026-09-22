@@ -59,7 +59,7 @@ ASSERT = r"""
   var L=[];
   function t(n,c,x){ L.push((c?'PASS':'FAIL')+' | '+n+' | '+x); }
   /* v3.8.0：账本从「四张分组卡片 + 横排方格」改成一条竖向时间轴（06:00–21:00）。
-     结构断言换成：任务行 16 + 空档刻度 4 + 轴顶 4 枚分组 chip，以及轴的时序本身。 */
+     结构断言换成：任务行 16 + 空档刻度 4 + 轴顶 5 枚分组 chip，以及轴的时序本身。 */
   t('v3.8.0 时间轴 = 16 个任务行 + 4 个空档刻度（07/08/09/21）',
     q('.tl > .sbox').length===16 && q('.tl > .tlrow').length===4,
     'sbox='+q('.tl > .sbox').length+' tlrow='+q('.tl > .tlrow').length);
@@ -98,7 +98,7 @@ ASSERT = r"""
       var s=a[0].querySelector('.slabel'), z=a[a.length-1].querySelector('.slabel');
       return s.textContent==='06:00' && z.textContent==='21:00'; })(),
     q('.tl > *').length+' 行 · 首='+((q('.tl > *')[0]||{}).textContent||'?').slice(0,5));
-  t('v3.8.0 时间轴时刻单调不减（四组混排后顺序就是一天的顺序）',
+  t('v3.8.0 时间轴时刻单调不减（五组混排后顺序就是一天的顺序）',
     (function(){ var a=q('.tl > *').map(function(r){
         var p=r.querySelector('.slabel').textContent.split(':');
         return parseInt(p[0],10)*60+parseInt(p[1],10); });
@@ -381,7 +381,7 @@ ASSERT = r"""
     zMask<zDrawer && zDrawer<zRest && zRest<zAlert && zAlert<zToast,
     [zMask,zDrawer,zRest,zAlert,zToast].join('<'));
   /* ═══ v3.9.0 · 今日结算（每天 20:30 汇报当天完成情况，只读不改）═══
-     这一屏是「一天的收据」：16 格刻度 + 四组小计 + 一句结语。
+     这一屏是「一天的收据」：16 格刻度 + 五组小计 + 一句结语。
      断言里最要紧的两条是**行为联动**：勾一件，读数必须跟着走；且读数与页脚同源。 */
   t('v3.9.0 战报覆盖层存在且默认隐藏（visibility，不是只把 opacity 归零）',
     !!document.getElementById('report') &&
@@ -431,6 +431,44 @@ ASSERT = r"""
     getComputedStyle(document.getElementById('repClose')).visibility==='hidden', '');
   t('v3.9.0 设置面板里有「今日结算」开关（可关掉这个自动汇报）',
     !!document.getElementById('setReportOn'), String(!!document.getElementById('setReportOn')));
+
+  /* ═══ v3.10.1 全量扫描修复 —— 全部按「行为」断言，不查静态文案 ═══
+     （静态文案断言在 v2.9.1 那轮就吃过亏：页脚分子不同源时「今日 0/16」照样印得出来） */
+  t('v3.10.1 结算层有焦点陷阱（Tab 只在层内循环，与弹窗 / 抽屉 / 盖屏同一纪律）',
+    (function(){
+      document.getElementById('btnReport').click();
+      var b=document.getElementById('repClose'); b.focus();
+      b.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true}));
+      var stayed=(document.activeElement===b);
+      document.getElementById('repClose').click();
+      return stayed; })(),
+    'active='+(document.activeElement?(document.activeElement.id||document.activeElement.tagName):'?'));
+  t('v3.10.1 Esc 能关掉今日结算（原来漏了最上层，还会顺手关掉背后的提醒弹窗）',
+    (function(){
+      document.getElementById('btnReport').click();
+      var opened=document.getElementById('report').classList.contains('show');
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      return opened && !document.getElementById('report').classList.contains('show'); })(),
+    'opened='+document.getElementById('report').classList.contains('show'));
+  t('v3.10.1 设置里的「活跃窗口」不再说 20:00 最后一档（20:30 还有末档听说）',
+    (function(){ document.getElementById('tabSet').click();
+      var x=document.getElementById('paneSet').textContent;
+      return x.indexOf('20:30 最后一档')>=0 && x.indexOf('20:00 最后一档')<0; })(),
+    '');
+  t('v3.10.1 表盘色注已含单词突围（图例 5 格，色注就不能只写 3 色）',
+    (document.querySelector('.dial-note').textContent||'').indexOf('青突围')>=0,
+    document.querySelector('.dial-note').textContent);
+  /* 补字之后要真的还在表盘里 —— 用 SVG 自己的 getBBox() 量文字实宽，
+     与「y 那一行上的内圆弦长」比。别靠估算：宽度依赖字体度量，算不准。 */
+  t('v3.10.1 色注实宽仍在表盘内圆里（补「青突围」后不能顶到圈外）',
+    (function(){ var e=document.querySelector('.dial-note');
+      if(!e||!e.getBBox) return false;
+      var b=e.getBBox(); if(!b.width) return false;
+      var cy=230, y=b.y+b.height/2, half=Math.sqrt(Math.max(0,214*214-(y-cy)*(y-cy)));
+      return (b.x+b.width)<=230+half && b.x>=230-half; })(),
+    (function(){ var e=document.querySelector('.dial-note'); if(!e||!e.getBBox) return 'no getBBox';
+      var b=e.getBBox(); var y=b.y+b.height/2;
+      return 'x '+b.x.toFixed(1)+'→'+(b.x+b.width).toFixed(1)+' · w='+b.width.toFixed(1)+' · 弦长='+(2*Math.sqrt(214*214-(y-230)*(y-230))).toFixed(1); })());
 
   /* .sec（抽屉分组）与 .btn.sec（次按钮）同名 → 16px 下边距串到按钮上，控件行高矮不一 */
   var bPri=document.querySelector('.ctrl .btn.pri').getBoundingClientRect(),
