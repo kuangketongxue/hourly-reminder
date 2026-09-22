@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.8.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.10.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -87,12 +87,13 @@ By task:
 
 | Task | Frequency | Checkboxes |
 |------|-----------|------------|
-| English listening | Even slots of the hourly alternation: **10 / 12 / 14 / 16 / 18 / 20** (the two that clash with eye exercises move to `:30` — 14:30 / 20:30) | 6 |
-| Card recitation | Odd slots: 11 / 13 / 15 / 17 / 19 | 5 |
+| Card recitation | 1st slot of the three-way rotation: 10:00 / 13:00 / 16:00 / 19:00 | 4 |
+| English listening | 2nd slot: 11:00 / 17:00 (the two that clash with eye exercises move to `:30` — 14:30 / 20:30) | 4 |
+| **Word breakout** | 3rd slot: 12:00 / 15:00 / 18:00 | 3 |
 | Eye exercises | 14:00 / 20:00 (always after your eyes have worked) | 2 |
 | Dictation | **06:00**, three subjects (Chinese classics / English essay templates / Politics key points) | 3 |
 
-**16 checkboxes in total** — 11 on the hourly alternation (6 listening + 5 recitation, exactly one thing every hour from 10:00), plus 2 eye-exercise sets and 3 dictation slots at 06:00; 09:00–10:00 is idle — no task, no checkbox.
+**16 checkboxes in total** — 11 on the hourly three-way rotation (4 recitation + 4 listening + 3 word breakout, exactly one thing every hour from 10:00), plus 2 eye-exercise sets and 3 dictation slots at 06:00; 09:00–10:00 is idle — no task, no checkbox.
 Since v3.8.0 all 16 sit on **one vertical 06:00–21:00 timeline**: each row reads time → task name → checkbox, and the four groups are interleaved by clock time so the order you see is the order of your day. Hours with nothing scheduled (07:00 / 08:00 / 09:00 / 21:00) stay on the axis as empty ticks — no checkbox, not counted.
 The 20-minute **rest countdown** overlay (09:00–21:00, 20 seconds full-screen) is not a task and is not part of those 16.
 
@@ -114,13 +115,14 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring, current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**16** total: 6 listening + 5 recitation + 2 eye exercises + 3 dictation, laid out on one vertical 06:00–21:00 timeline since v3.8.0)
+- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**16** total: 4 listening + 4 recitation + 3 word breakout + 2 eye exercises + 3 dictation, laid out on one vertical 06:00–21:00 timeline since v3.8.0)
+- 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 16-tick ruler (done / due-but-missed / not-yet-due), four group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal, which fires at the same minute) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
 - ⚙️ **Settings drawer** (right side, 3 tabs): pause / sound / volume / snooze length / rest countdown / notification permission / rest days / retention / calendar scope — all persisted
 - 📊 **History & traceability**: **completion-rate first** (today / 14-day / missed items / valid streak ≥60%), 14-day bars scaled by rate, per-event stream — every tick / undo / alert / "got it" / rest break is written to a local log (`rr_log`, 90-day retention). Net done = ticks − undos; rest days are excluded from the denominator
-- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`, `rr_ics_scope`, `rr_last_backup`; 3-day rolling cleanup for the tick state)
+- 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`, `rr_ics_scope`, `rr_report_on`, `rr_last_backup`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
 - 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: 7 / 10 / 16 events. The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
 - 🔄 **Multi-tab safe**: state is persisted one checkbox at a time and the page listens for `storage` events, so two tabs no longer overwrite each other's ticks (settings are deliberately not synced)

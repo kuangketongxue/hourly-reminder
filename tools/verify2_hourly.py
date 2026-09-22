@@ -41,14 +41,14 @@ print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e
                                           "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
 shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
-HOOK = ("\nwindow.__T={checkFire:checkFire,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,DICTS:DICTS,ALL:ALL,"
+HOOK = ("\nwindow.__T={checkFire:checkFire,SLOTS:SLOTS,LSNS:LSNS,RECS:RECS,WDS:WDS,DICTS:DICTS,ALL:ALL,"
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
         "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},clearFired:function(){ for(var k in fired) delete fired[k]; }};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -71,14 +71,17 @@ TEST = r"""
 
   /* v3.5.0 不变量：四层时刻统一到 dayMin，仍各占一张表（账本两行两色），谁也不塞进对方；
      科目写作层已整体删除，红色不再是活动色。 */
-  t('v3.7.0 格数 眼操2/听说6/背诵5/默写3 → ALL=16',
-    T.SLOTS.length===2 && T.LSNS.length===6 && T.RECS.length===5 && T.DICTS.length===3 && T.ALL.length===16,
-    [T.SLOTS.length,T.LSNS.length,T.RECS.length,T.DICTS.length,T.ALL.length].join('/'));
-  t('v3.7.0 听说 10:00/12:00/14:30/16:00/18:00/20:30（撞眼操整点那两段退 :30）',
-    T.LSNS.map(function(s){return s.dayMin;}).join(',')==='600,720,870,960,1080,1230',
+  t('v3.10.0 格数 眼操2/听说4/突围3/背诵4/默写3 → ALL=16',
+    T.SLOTS.length===2 && T.LSNS.length===4 && T.WDS.length===3 && T.RECS.length===4 && T.DICTS.length===3 && T.ALL.length===16,
+    [T.SLOTS.length,T.LSNS.length,T.WDS.length,T.RECS.length,T.DICTS.length,T.ALL.length].join('/'));
+  t('v3.10.0 听说 11:00/14:30/17:00/20:30（撞眼操整点那两段退 :30）',
+    T.LSNS.map(function(s){return s.dayMin;}).join(',')==='660,870,1020,1230',
     T.LSNS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.7.0 背诵 11:00/13:00/15:00/17:00/19:00（全整点，不再退让）',
-    T.RECS.map(function(s){return s.dayMin;}).join(',')==='660,780,900,1020,1140',
+  t('v3.10.0 突围 12:00/15:00/18:00',
+    T.WDS.map(function(s){return s.dayMin;}).join(',')==='720,900,1080',
+    T.WDS.map(function(s){return s.dayMin;}).join(','));
+  t('v3.10.0 背诵 10:00/13:00/16:00/19:00（全整点）',
+    T.RECS.map(function(s){return s.dayMin;}).join(',')==='600,780,960,1140',
     T.RECS.map(function(s){return s.dayMin;}).join(','));
   t('v3.7.0 眼操 14:00/20:00',
     T.SLOTS.map(function(s){return s.dayMin;}).join(',')==='840,1200',
@@ -93,9 +96,10 @@ TEST = r"""
   t('v3.5.0 表盘 12 桶全覆盖，且桶 0 是空档',
     (function(){ for(var i=0;i<12;i++){ if(!T.SLOTS_BY_HOUR[i]) return false; } return T.SLOTS_BY_HOUR[0]===T.IDLE_SLOT; })(),
     Object.keys(T.SLOTS_BY_HOUR).join(','));
-  t('v3.7.0 桶色：1/3/7/9 听说、2/4/6/8/10 背诵、5/11 眼操（:30 的听说不占桶）',
-    [1,3,7,9].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='lsn'; }) &&
-    [2,4,6,8,10].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='rec'; }) &&
+  t('v3.10.0 桶色：1/4/7/10 背诵、2/8 听说、3/6/9 突围、5/11 眼操（:30 的听说不占桶）',
+    [1,4,7,10].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='rec'; }) &&
+    [2,8].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='lsn'; }) &&
+    [3,6,9].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='wd'; }) &&
     [5,11].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='eye'; }),
     (function(){ var a=[]; for(var i=0;i<12;i++) a.push(T.SLOTS_BY_HOUR[i].type.charAt(0)); return a.join(''); })());
 
@@ -127,10 +131,10 @@ TEST = r"""
     n09.indexOf('空档')===0 && (n09.match(/英语听说/g)||[]).length===0, n09);
   T.renderNow(at(60));
   var n10=document.getElementById('nowName').textContent;
-  t('v3.5.0 10:00 现在条 = 听说第1段', n10.indexOf('英语听说训练 第1段')===0, n10);
+  t('v3.10.0 10:00 现在条 = 背诵（晨间）', n10.indexOf('背诵卡片笔记 · 晨间')===0, n10);
   T.renderNow(at(120));
   var n11=document.getElementById('nowName').textContent;
-  t('v3.7.0 11:00 现在条 = 背诵（午前）', n11.indexOf('背诵卡片笔记 · 午前')===0, n11);
+  t('v3.10.0 11:00 现在条 = 听说第1段', n11.indexOf('英语听说训练 第1段')===0, n11);
   T.renderNow(at(300));
   var n14=document.getElementById('nowName').textContent;
   t('v3.7.0 14:00 现在条 = 眼操第1组（14:30 的听说不抢这一小时）',
@@ -151,7 +155,7 @@ TEST = r"""
   // ③ 10:00 开工：只剩听说第 1 段（默写已挪到 06:00，科目写作层已删除）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));
   t('v3.5.0 10:00 → 恰好 1 项', items().length===1, items().join(' / '));
-  t('v3.5.0 10:00 → 含英语听说训练 第1段', cnt('英语听说训练 第1段')===1, items().join(' / '));
+  t('v3.10.0 10:00 → 含背诵卡片笔记 · 晨间', cnt('背诵卡片笔记 · 晨间')===1, items().join(' / '));
   t('v3.5.0 10:00 → 不再有科目写作，也不再在 10:00 默写',
     cnt('科目写作')===0 && cnt('默写 ·')===0, items().join(' / '));
   t('v3.5.0 10:00 → 单项标题用「到点啦」（多于 1 项才说 N 件事）',
@@ -172,8 +176,8 @@ TEST = r"""
 
   // ⑥ 14:30：听说为让开 14:00 眼操整点退到 :30
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(330));
-  t('v3.7.0 14:30 → 英语听说训练 第3段 1 项',
-    items().length===1 && cnt('英语听说训练 第3段')===1, items().join(' / '));
+  t('v3.10.0 14:30 → 英语听说训练 第2段 1 项',
+    items().length===1 && cnt('英语听说训练 第2段')===1, items().join(' / '));
   t('v3.7.0 14:30 → 不在 :00/:20/:40 休息网格上，弹窗没被盖屏压住',
     T.getRestOpen()===false, String(T.getRestOpen()));
 
@@ -186,6 +190,51 @@ TEST = r"""
   // ⑧ 21:20 什么都不响
   T.dismissAlert(); T.checkFire(at(740));
   t('21:20 → 无提醒', !document.getElementById('alert').classList.contains('show'));
+
+  /* ═══ v3.9.0 · 今日结算的 20:30 触发与让位 ═══
+     20:30 恰好也是听说第 6 段的时刻 —— 两个层必须错开，不能抢同一秒。 */
+  (function(){
+    var rep=document.getElementById('report'), alertEl=document.getElementById('alert');
+    T.closeReport(); T.dismissAlert(); T.closeRestOverlay(); T.clearFired();
+    T.checkFire(at(600));                        /* 19:00，离 20:30 还早 */
+    t('v3.9.0 20:30 之前不弹战报', !rep.classList.contains('show'), rep.className);
+    T.checkFire(at(690));                        /* 20:30：同时是听说第 6 段 */
+    t('v3.10.0 20:30 先弹任务提醒（听说第 4 段）',
+      alertEl.classList.contains('show') && cnt('英语听说训练 第4段')===1, items().join(' / '));
+    t('v3.9.0 提醒挂着时战报让位（不抢同一秒，也不记 fired）',
+      !rep.classList.contains('show') && !T.getReportOpen(), rep.className);
+    T.dismissAlert();
+    T.checkFire(at(690));
+    t('v3.9.0 提醒处理完 → 战报自动补上（让位不是丢弃）',
+      rep.classList.contains('show') && T.getReportOpen(), rep.className);
+    t('v3.9.0 战报完成数与页脚同源（同一份 todayStats）',
+      /完成(\d+)/.exec(document.getElementById('repRead').textContent)[1]===
+      /今日 <b>(\d+)<\/b>/.exec(document.getElementById('stat').innerHTML)[1],
+      document.getElementById('repRead').textContent+' · '+document.getElementById('stat').textContent);
+    T.closeReport();
+    T.checkFire(at(691));
+    t('v3.9.0 同一天不重弹（fired 记账跨 tick 有效）', !rep.classList.contains('show'), rep.className);
+    /* 休息日整日不弹 —— 与账本 miss / 打卡条 rs 同一口径 */
+    var old=T.state.offDays.slice();
+    T.state.offDays=[new Date().getDay()];
+    T.clearFired(); T.closeReport(); T.dismissAlert();
+    T.checkFire(at(690));
+    t('v3.9.0 休息日不弹战报（休息日没有「应做」）', !rep.classList.contains('show'), rep.className);
+    T.state.offDays=old;
+    /* 开关关掉后不弹 */
+    var oldOn=T.state.reportOn;
+    T.state.reportOn=false;
+    T.clearFired(); T.closeReport(); T.dismissAlert();
+    T.checkFire(at(690));
+    t('v3.9.0 开关关掉 → 20:30 不再自动弹（但页脚仍可手动翻开）',
+      !rep.classList.contains('show') &&
+      (document.getElementById('btnReport').click(), rep.classList.contains('show')),
+      rep.className);
+    T.closeReport();
+    T.state.reportOn=oldOn; T.clearFired();
+    t('v3.9.0 复位后战报开关恢复', T.state.reportOn===oldOn, String(T.state.reportOn));
+  })();
+
 
   // ⑨ v3.3.0：整点 + 听说全档都必须能响（错题 30min 网格已随该层删除）
   (function(){
@@ -202,10 +251,10 @@ TEST = r"""
   /* ⑩ v2.9.1：弹窗开着时又来新提醒 → 并入旧项（去重），而不是整体覆盖 */
   (function(){
     T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
-    T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));   // 10:00 → 听说第1段 = 1 项
+    T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));   // 10:00 → 背诵第1段 = 1 项
     var before=items().length;
-    T.checkFire(at(120));                            // 弹窗没关，11:00 背诵（午前）又到
-    t('弹窗开着 → 新提醒并入旧项（1+1=2）', items().length===before+1 && cnt('背诵卡片笔记 · 午前')===1,
+    T.checkFire(at(120));                            // 弹窗没关，11:00 听说（第1段）又到
+    t('弹窗开着 → 新提醒并入旧项（1+1=2）', items().length===before+1 && cnt('英语听说训练 第1段')===1,
       'before='+before+' after='+items().length+' | '+items().join(' / '));
     T.dismissAlert();
   })();
@@ -360,14 +409,14 @@ TEST = r"""
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
     T.checkFire(at(245));                       // 13:05：13:00 背诵在 GRACE 内（且 13:00 无眼操）
-    t('v3.5.0 13:05 → 背诵（午后）1 项',
+    t('v3.10.0 13:05 → 背诵（午后）1 项（13:00 在新旧轮换里恰好都是背诵：_k=3 → 3%2=1、3%3=0）',
       items().length===1 && cnt('背诵卡片笔记 · 午后')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(305));                       // 14:05 → 眼操第1组在 GRACE 内（14:30 听说未到）
     t('v3.7.0 14:05 → 眼操（第1组）', cnt('做眼保健操 第1组')===1, items().join(' / '));
     T.dismissAlert();
-    T.checkFire(at(485));                       // 17:05 → 背诵（傍晚，17:00）在 GRACE 内
-    t('v3.7.0 17:05 → 背诵（傍晚）', cnt('背诵卡片笔记 · 傍晚')===1, items().join(' / '));
+    T.checkFire(at(485));                       // 17:05 → 听说（第3段，17:00）在 GRACE 内
+    t('v3.10.0 17:05 → 听说第3段', cnt('英语听说训练 第3段')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(600));                       // 19:00 → 背诵（晚间）→ 1 项
     t('v3.5.0 19:00 → 只背诵 1 项（晚间）',
@@ -441,7 +490,7 @@ TEST = r"""
     var upAt85=document.getElementById('alert').classList.contains('show');
     t('10:25 → 弹窗真的开了（补响确实发生）', upAt85===true, 'show='+upAt85);
     t('v3.5.0 10:25 → 补响 10:00 那档 1 项', upAt85===true && items().length===1
-      && cnt('英语听说训练 第1段')===1, items().join(' / '));
+      && cnt('背诵卡片笔记 · 晨间')===1, items().join(' / '));
     t('补响弹窗标题带「错过了」', document.getElementById('alertTitle').textContent.indexOf('错过')>=0,
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
@@ -481,11 +530,11 @@ TEST = r"""
   /* ⑳ v3.3.1：「稍后提醒」按下去那一刻就把是哪几条钉住，中途新响的不能顶掉 */
   (function(){
     T.clearFired(); T.dismissAlert(); T.closeRestOverlay();
-    T.checkFire(at(60));                                  // 10:00 → 听说第1段（1 项）
+    T.checkFire(at(60));                                  // 10:00 → 背诵第1段（1 项）
     var keys10=T.getCurrentKeys().slice();
     document.getElementById('alertSnooze').click();        // 稍后 → 快照 + 关弹窗
     T.clearFired();
-    T.checkFire(at(120));                                  // 11:00 背诵（午前）（1 项）
+    T.checkFire(at(120));                                  // 11:00 听说第1段（1 项）
     var sk=T.getSnoozeKeys(), ck=T.getCurrentKeys();
     t('v3.5.0 稍后提醒快照 = 10:00 那 1 条', sk.length===1 && sk.join(',')===keys10.join(','),
       'snooze='+sk.length+' current='+ck.length);
@@ -620,13 +669,13 @@ TEST = r"""
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
-    t('v3.7.0 范围条数 7 / 10 / 16 与下拉标签一致', r1.n===7 && r2.n===10 && r3.n===16,
+    t('v3.10.0 范围条数 6 / 9 / 16 与下拉标签一致', r1.n===6 && r2.n===9 && r3.n===16,
       r1.n+'/'+r2.n+'/'+r3.n);
-    t('v3.7.0 精简档只含眼操+背诵（7 = 2+5），标准档再加 3 格默写，全量再 +6 段听说',
+    t('v3.10.0 精简档只含眼操+背诵（6 = 2+4），标准档再加 3 格默写，全量再 +4 段听说 +3 次突围',
       (function(){
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
         var n1=T.ALL.filter(f1).length, n2=T.ALL.filter(f2).length, n3=T.ALL.filter(f3).length;
-        return n1===7 && n2===10 && n3===16 && n1===r1.n && n2===r2.n && n3===r3.n;
+        return n1===6 && n2===9 && n3===16 && n1===r1.n && n2===r2.n && n3===r3.n;
       })(),
       'filter 计数='+T.ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.ALL.filter(T.ICS_SCOPES[2][2]).length);
     var enc=new TextEncoder(), lines=r3.text.split('\r\n'), toolong=[];

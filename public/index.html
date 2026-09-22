@@ -28,6 +28,7 @@
   --c-eye:#5f9e5a;    /* 绿 · 眼保健操 */
   --c-rest:#c48a3e;   /* 暖琥珀 · 休息日 / 非提醒时段提示 */
   --c-rec:#8d7ad6;    /* 紫 · 背诵默写（真身在 JS ACT.rec，这里同值镜像） */
+  --c-wd:#5a9ec9;     /* 天青 · 单词突围（v3.10.0；刻意选了与错题层那枚已下线的青不同的色相，别撞回旧值） */
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
   --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,"Courier New",monospace;
@@ -188,6 +189,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .sgi.lsn{--row-ic:var(--c-lsn)}
 .sgi.eye{--row-ic:var(--c-eye)}
 .sgi.rec{--row-ic:var(--c-rec)}
+.sgi.wd{--row-ic:var(--c-wd)}
 .sgi .gi{font-size:12px;line-height:1}
 .sgi .gn{color:color-mix(in srgb,var(--row-ic) 30%,var(--parch))}
 .sgi .gv{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--parch-2)}
@@ -356,6 +358,67 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .a2{font-size:11px;color:var(--muted);margin-top:3px}
 .afoot{margin-top:18px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .ahint{margin-top:10px;font-size:9.5px;color:var(--muted);letter-spacing:1px}   /* v3.3.1：muted-2 在弹窗底色上 4.38:1，差一口气 */
+
+/* ============ 今日结算（v3.9.0） ============ */
+/* 每天 20:30 自动汇报当天完成情况 —— **只读不改**：不落盘、不动 done/prog，
+   纯派生视图（与账本上的 miss 态同一条纪律）。
+   排版取票据 / 收据的语言：左对齐名目、右对齐数字、细虚线分隔、一条黄铜线压住抬头；
+   可视化交给那排 16 格刻度（一天 06:00→21:00 的横切面），
+   不再叠「大数字 + 小标签 + 渐变」那套通用 hero 套路。 */
+.report{position:fixed;inset:0;z-index:215;display:grid;place-items:center;padding:20px;
+  background:rgba(8,6,4,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility .3s}
+.report.show{opacity:1;visibility:visible;pointer-events:auto}
+.repbox{width:min(94vw,404px);position:relative;text-align:left;
+  padding:20px 22px 16px;border-radius:16px;
+  border:1px solid rgba(201,162,39,.32);
+  background:linear-gradient(180deg,rgba(36,29,21,.97),rgba(19,15,11,.98));
+  box-shadow:0 40px 90px -26px rgba(0,0,0,.92),inset 0 1px 0 rgba(255,255,255,.06);
+  transform:translateY(16px) scale(.97);opacity:0;
+  transition:transform .42s cubic-bezier(.2,.8,.28,1),opacity .32s ease}
+.report.show .repbox{transform:none;opacity:1}
+/* 抬头：一条黄铜渐变细线，像票据的骑缝线 */
+.repbox::before{content:'';position:absolute;left:22px;right:22px;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(201,162,39,.8),transparent)}
+.rephead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  padding-bottom:11px;border-bottom:1px solid rgba(201,162,39,.2)}
+.rephead h2{font-family:var(--display);font-size:15px;font-weight:900;letter-spacing:3.5px;color:var(--parch)}
+.repdate{font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;color:var(--muted-2);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 16 格刻度：**复用抽屉里打卡条那份实物**（同一次 todayNotches() 输出、同一套 .nt 状态类），
+   只把形态从 16px 小方块改成 34px 竖条 —— 状态语义因此不可能与历史面板分叉。 */
+.repgrid{display:flex;gap:2.5px;height:34px;margin:15px 0 5px}
+.repgrid .nt{border-radius:3px}
+.rgcap{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;
+  letter-spacing:.4px;color:var(--muted-2);font-variant-numeric:tabular-nums;padding:0 1px}
+/* 读数行：到点 / 完成 / 漏做 —— 数字走等宽并右对齐，像收据的合计 */
+.repread{display:flex;align-items:baseline;gap:15px;flex-wrap:wrap;margin-top:15px;
+  padding-top:13px;border-top:1px dashed rgba(244,236,217,.15)}
+.repread .k{font-family:var(--cjk);font-size:11px;color:var(--muted);letter-spacing:.5px}
+.repread .v{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--parch);
+  font-variant-numeric:tabular-nums;letter-spacing:.2px;margin-left:4px}
+/* 漏做用朱砂必须混羊皮纸（视觉系统规则⑲：纯活动色对深底只有 3.5:1 上下） */
+.repread .v.ms{color:color-mix(in srgb,#b03a2b 26%,var(--parch))}
+/* 四组小计：色点 / 组名 / 比例条 / 分数 —— 一列名字一列数字，读起来是账不是卡片 */
+.replist{list-style:none;margin:14px 0 0;display:flex;flex-direction:column;gap:8px}
+.replist li{display:grid;grid-template-columns:9px 36px 1fr 34px;align-items:center;gap:9px}
+.replist .rd{width:9px;height:9px;border-radius:3px;background:var(--rc)}
+.replist .rn{font-family:var(--cjk);font-size:11px;color:var(--muted);letter-spacing:.5px}
+.replist .rbar{height:5px;border-radius:3px;background:rgba(244,236,217,.09);overflow:hidden}
+.replist .rbar i{display:block;height:100%;border-radius:3px;background:var(--rc);
+  transform-origin:left;animation:barIn .46s cubic-bezier(.2,.78,.3,1) backwards}
+@keyframes barIn{from{transform:scaleX(0)}}
+.replist .rvl{font-family:var(--mono);font-size:11px;text-align:right;color:var(--parch-2);
+  font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.repline{margin:15px 0 0;padding-left:11px;border-left:2px solid rgba(201,162,39,.5);
+  font-family:var(--cjk);font-size:12px;line-height:1.65;color:var(--parch-2);letter-spacing:.4px}
+.repfoot{margin-top:17px;display:flex;justify-content:flex-end;gap:8px}
+/* 页脚入口：战报不该只在 20:30 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
+.statbtn{background:none;border:none;padding:5px 9px;border-radius:9px;cursor:pointer;
+  font:inherit;color:inherit;letter-spacing:inherit;
+  transition:background .18s,color .18s}
+.statbtn:hover{background:rgba(244,236,217,.06);color:var(--parch)}
+.statbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
 /* ============ 休息倒计时覆盖层（v3.1.0） ============ */
 /* 每 20 分钟一档（09:00–21:00）：整屏盖住 20 秒，倒计时走完自动消失，直到下一档。
@@ -647,6 +710,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   .card>*{animation:none;opacity:1}
   .halo::after{animation:none}
   .sbox.prog .sbtn{animation:none}
+  .replist .rbar i{animation:none}
 }
 @media (max-height:720px){
   .dial-wrap{width:min(56vh,300px)}
@@ -772,10 +836,11 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
-    <div class="legend" role="img" aria-label="活动色图例：黄 英语听说 / 绿 眼保健操 / 紫 背诵默写 / 灰 空档">
+    <div class="legend" role="img" aria-label="活动色图例：黄 英语听说 / 绿 眼保健操 / 紫 背诵默写 / 青 单词突围 / 灰 空档">
       <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
       <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
       <span class="lg"><i style="background:#8d7ad6"></i>背诵默写</span>
+      <span class="lg"><i style="background:#5a9ec9"></i>单词突围</span>
       <span class="lg"><i style="background:#8a7d66"></i>空档 · 刚到</span>
     </div>
 
@@ -792,7 +857,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     </div>
 
     <footer class="credit">
-      <div class="frow"><span id="stat">今日 0/16 · 0 进行中</span></div>
+      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/16 · 0 进行中</span></button></div>
       <div class="frow">
         <button class="vchip" id="btnVer" type="button" title="关于 / 更新日志">v—</button>
         <span class="dot">·</span><span id="storeInfo">日志 0 条</span>
@@ -836,6 +901,23 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <button class="btn sec" id="alertSnooze" type="button">稍后提醒</button>
     </div>
     <div class="ahint" id="alertHint">Esc 关闭 · 写到完成后再打勾 ✓</div>
+  </div>
+</div>
+
+<div class="report" id="report" role="dialog" aria-modal="true" aria-labelledby="repTitle" aria-hidden="true">
+  <div class="repbox">
+    <div class="rephead">
+      <h2 id="repTitle">今日结算</h2>
+      <span class="repdate" id="repDate">—</span>
+    </div>
+    <div class="notches repgrid" id="repGrid" aria-hidden="true"></div>
+    <div class="rgcap" id="repCap" aria-hidden="true"></div>
+    <div class="repread" id="repRead"></div>
+    <ul class="replist" id="repList"></ul>
+    <p class="repline" id="repLine"></p>
+    <div class="repfoot">
+      <button class="btn sec" id="repClose" type="button">关掉</button>
+    </div>
   </div>
 </div>
 
@@ -887,7 +969,8 @@ var ACT = {
   lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
   eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
   idle:  { label:'空档',     color:'#8a7d66' },   // 灰 · 刚到／安顿（不排任务）
-  rec:   { label:'背诵默写', color:'#8d7ad6' }    // 紫 · 背诵卡片 + 默写
+  rec:   { label:'背诵默写', color:'#8d7ad6' },   // 紫 · 背诵卡片 + 默写
+  wd:    { label:'单词突围', color:'#5a9ec9' }    // 天青 · 单词突围（v3.10.0）
 };
 var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
 
@@ -918,22 +1001,32 @@ EYE_HOURS.forEach(function(h, i){
    ⚠️ 听说/背诵**不进对方那张表**，也不塞回整点桶 SLOTS：SLOTS 现在只有眼操。
        表盘桶色由下面的 SLOTS_BY_HOUR 派生，:30 的听说不占桶。 */
 var CYCLE_START = WIN_START + 1, CYCLE_N = WIN_END - 1 - CYCLE_START + 1;   /* 10:00 … 20:00 → 11 格 */
-var REC_SCENE = { 11:'午前', 13:'午后', 15:'下午', 17:'傍晚', 19:'晚间' };
-var LSNS = [], RECS = [], _k, _h, _isLsn, _min;
+/* v3.10.0 三方轮换：每小时一个，按用户点名的顺序 背诵 → 听说 → 单词突围 循环。
+   11 格 = 背诵 4（10/13/16/19）+ 听说 4（11/14:30/17/20:30）+ 突围 3（12/15/18）；
+   总格数不变（眼操 2 + 默写 3 + 11 = 16），分母 .ics 三档与页脚都跟着自动走。 */
+var REC_SCENE = { 10:'晨间', 13:'午后', 16:'下午', 19:'晚间' };
+var WD_SCENE  = { 12:'午间', 15:'下午', 18:'晚间' };
+var LSNS = [], RECS = [], WDS = [], _k, _h, _kind, _min;
 for(_k=0;_k<CYCLE_N;_k++){
-  _h = CYCLE_START + _k; _isLsn = (_k % 2 === 0); _min = 0;
-  if(EYE_HOURS.indexOf(_h)>=0) _min = 30;   /* 撞眼操整点（14/20）就退 :30，v3.7.0 起听说背诵同规 */
-  if(_isLsn){
+  _h = CYCLE_START + _k; _kind = _k % 3; _min = 0;
+  if(EYE_HOURS.indexOf(_h)>=0) _min = 30;   /* 撞眼操整点（14/20）退 :30 —— v3.10.0 起三方同规 */
+  if(_kind===0){
+    RECS.push({
+      id:'rec'+(_h*60+_min), type:'rec', dayMin:_h*60+_min, name:'背诵卡片', ico:'诵', halo:'🃏', color:ACT.rec.color,
+      a1:'背诵卡片笔记 · '+REC_SCENE[_h],
+      a2:pad(_h)+':'+pad(_min)+' · 过一遍卡片 · 说出关键词再翻面'
+    });
+  } else if(_kind===1){
     LSNS.push({
       id:'lsn'+(_h*60+_min), type:'lsn', dayMin:_h*60+_min, name:'英语听说', ico:'听', halo:'🎧', color:ACT.lsn.color,
       a1:'英语听说训练 第'+(LSNS.length+1)+'段',
       a2:pad(_h)+':'+pad(_min)+' – '+pad(_h+1)+':00 · 听力一段 · 跟读三遍'
     });
   } else {
-    RECS.push({
-      id:'rec'+(_h*60+_min), type:'rec', dayMin:_h*60+_min, name:'背诵卡片', ico:'诵', halo:'🃏', color:ACT.rec.color,
-      a1:'背诵卡片笔记 · '+REC_SCENE[_h],
-      a2:pad(_h)+':'+pad(_min)+' · 过一遍卡片 · 说出关键词再翻面'
+    WDS.push({
+      id:'wd'+(_h*60+_min), type:'wd', dayMin:_h*60+_min, name:'单词突围', ico:'词', halo:'📖', color:ACT.wd.color,
+      a1:'英语单词突围 · '+WD_SCENE[_h],
+      a2:pad(_h)+':'+pad(_min)+' · 过一遍单词表 · 标出还记不住的'
     });
   }
 }
@@ -950,7 +1043,7 @@ var DICTS = [];
 
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
-var ALL = SLOTS.concat(LSNS, RECS, DICTS);
+var ALL = SLOTS.concat(LSNS, RECS, WDS, DICTS);
 var DAY_TOTAL = ALL.length;   /* 2 眼操 + 6 听说 + 5 背诵 + 3 默写 = 16 */
 
 /* ══════════ 休息倒计时 —— 每 20 分钟一档（09:00–21:00，[540,1260) 分钟）══════════
@@ -966,15 +1059,15 @@ function slotStartTs(slot){ return dayStartTs()+slot.dayMin*60000; }
 function slotHourOff(slot){ return Math.floor(slot.dayMin/60) - WIN_START; }
 
 /* 桶号 → 该整点 :00 到点的那件事，供表盘活动环 / 进度弧 / 现在条取色。
-   12 桶（0..11）恰好各有一件事：0 空档、5/11 眼操（14/20 点）、偶数桶背诵
-   （11/13/15/17/19 = 桶 2/4/6/8/10）、其余奇数桶听说（桶 1/3/7/9）。
+   v3.10.0 三方轮换后 12 桶 = 0 空档、1 背诵、2 听说、3 突围、4 背诵、5/11 眼操、
+   6 突围、7 背诵、8 听说、9 突围、10 背诵 —— 每桶恰好一件事。
    ⚠️ :30 的听说（14:30 / 20:30）**不占桶** —— 那两个桶的颜色归眼操。 */
 var SLOTS_BY_HOUR = {};
 /* 桶 0 是空档：不是任务、没有复选框、不在 ALL 里，只在表盘/现在条上显示「刚到 · 安顿」 */
 var IDLE_SLOT = { id:'idle0', type:'idle', dayMin:WIN_START*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
   a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排听说 / 背诵 / 眼操' };
 SLOTS_BY_HOUR[0] = IDLE_SLOT;
-SLOTS.concat(LSNS, RECS).forEach(function(s){
+SLOTS.concat(LSNS, RECS, WDS).forEach(function(s){
   if(s.dayMin % 60 === 0) SLOTS_BY_HOUR[slotHourOff(s)] = s;
 });
 
@@ -984,8 +1077,9 @@ SLOTS.concat(LSNS, RECS).forEach(function(s){
    轴上的顺序由 slot.dayMin 现排，不再由本数组的次序决定。
    sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
 var ROWS = [
-  { id:'lsn',  sname:'听说', name:'英语听说训练', d:'10:00 / 12:00 / 14:30 / 16:00 / 18:00 / 20:30', ico:'🎧', cls:'lsn', slots:LSNS },
-  { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'11:00 / 13:00 / 15:00 / 17:00 / 19:00', ico:'🃏', cls:'rec', slots:RECS },
+  { id:'lsn',  sname:'听说', name:'英语听说训练', d:'11:00 / 14:30 / 17:00 / 20:30', ico:'🎧', cls:'lsn', slots:LSNS },
+  { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'10:00 / 13:00 / 16:00 / 19:00', ico:'🃏', cls:'rec', slots:RECS },
+  { id:'wd',   sname:'突围', name:'英语单词突围', d:'12:00 / 15:00 / 18:00',         ico:'📖', cls:'wd',  slots:WDS },
   { id:'eye',  sname:'眼操', name:'眼保健操',     d:'14:00 / 20:00',                  ico:'👀', cls:'eye', slots:SLOTS },
   { id:'dict', sname:'默写', name:'默写',         d:'06:00 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS }
 ];
@@ -1011,6 +1105,7 @@ var state = {
   sound:  LS.get('rr_sound','1')==='1',
   audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
   restOn: LS.get('rr_rest_on','1')==='1', /* 休息倒计时独立开关（每 20min 盖屏 20s，v3.1.0） */
+  reportOn: LS.get('rr_report_on','1')==='1', /* v3.9.0：20:30 今日结算，独立开关（只读视图） */
   offDays:   loadOffDays(),
   vol:       clampInt(LS.get('rr_vol','70'),0,100,70),
   snoozeMin: clampInt(LS.get('rr_snooze','15'),1,120,15),
@@ -1709,6 +1804,96 @@ restSkipEl.addEventListener('click', function(){
   closeRestOverlay();
   flash('休息结束 · 下一档 '+REST_STEP_MIN+' 分钟后');
 });
+
+/* ══════════ 今日结算（v3.9.0） ══════════
+   「每天 20:30 自动汇报当天完成情况」——**只读**：不落盘、不动 done / prog，
+   纯派生视图（与账本上的 miss 态同一条纪律：它只读「时钟 + done」）。
+   触发复用 fired 那张表（键 report@<当日 20:30>），于是跨天自动失效、重启后不重弹、
+   休息日整日不响、暂停时不响 —— 全是既有规则，没有第二套时间逻辑。
+   ⚠️ 20:30 恰好也是听说第 6 段的时刻，所以它跟休息档一样**让位**：
+      提醒弹窗挂着时不弹、且不记 fired（点完「知道了」下一秒它自己就上来）。
+   ⚠️ 层级放在提醒弹窗(z210)之上、轻提示(z220)之下：**自动**弹靠让位规则不打扰，
+      **手动**从页脚翻开时是用户主动要看，不该被还挂着的提醒压住。 */
+var REPORT_MIN=20*60+30;      /* 20:30 —— 当天最后一件事落地之后收尾 */
+var REPORT_GRACE=30*60000;    /* 与 catchupMissed 同窗口：那一刻没开着页面，半小时内进来也补上 */
+var reportOpen=false, repLastFocus=null;
+var repEl=document.getElementById('report'),
+    repGridEl=document.getElementById('repGrid'),
+    repCapEl=document.getElementById('repCap'),
+    repReadEl=document.getElementById('repRead'),
+    repListEl=document.getElementById('repList'),
+    repLineEl=document.getElementById('repLine'),
+    repDateEl=document.getElementById('repDate'),
+    repCloseEl=document.getElementById('repClose');
+
+function rowAccent(row){ return (row.slots && row.slots.length) ? row.slots[0].color : ACT.idle.color; }
+function rowDoneCount(row){
+  var n=0, i;
+  for(i=0;i<row.slots.length;i++){ if(getSlotState(row.slots[i])==='done') n++; }
+  return n;
+}
+/* 结语：诚实、不庆贺。门槛沿用 STREAK_MIN（60% = 项目里「有效一天」的那条线），
+   所以「今天过了线」和抽屉历史面板里的完成率是同一句话。 */
+function reportLine(ns, due, done, total){
+  if(ns.rest) return '今天是休息日，这一页不计分。';
+  if(due===0) return '今天还没到第一个时刻 —— 06:00 的默写一响，这一天就算开始。';
+  if(done===0) return '今天还一件都没打勾。';
+  if(done>=total) return '十六件都做完了。';
+  if(done>=due) return '到点的都做完了 —— 后面还有 '+(total-due)+' 件。';
+  if(done/due>=STREAK_MIN) return '到点 '+due+' 件，做了 '+done+' 件 —— 今天过了线。';
+  return '到点 '+due+' 件，做了 '+done+' 件，漏了 '+(due-done)+' 件。';
+}
+function renderReport(now){
+  var ns=todayNotches(now), st=todayStats(), due=dayDueToday(now), total=DAY_TOTAL;
+  repDateEl.textContent=(now.getMonth()+1)+' 月 '+now.getDate()+' 日';
+  /* 16 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
+     只是被 .repgrid 从 16px 小方块放大成 34px 竖条 —— 状态语义不可能与历史面板分叉。 */
+  repGridEl.innerHTML=ns.html;
+  /* 尺子两端标的是真实的首末时刻，不是等距时间轴：16 格是「件数」不是「时长」，
+     06:00→10:00 只有 3 格而 10:00→11:00 有 1 格，按时间比例画才是撒谎。 */
+  var sorted=ALL.slice().sort(function(a,b){ return slotStartTs(a)-slotStartTs(b); });
+  repCapEl.innerHTML='<span>'+hhmm(new Date(slotStartTs(sorted[0])))+'</span>'+
+                     '<span>'+hhmm(new Date(slotStartTs(sorted[sorted.length-1])))+'</span>';
+  var miss=Math.max(0, due-st.done-st.prog);
+  repReadEl.innerHTML=
+    '<span class="k">到点<span class="v">'+due+'</span></span>'+
+    '<span class="k">完成<span class="v">'+st.done+'</span></span>'+
+    '<span class="k">进行中<span class="v">'+st.prog+'</span></span>'+
+    '<span class="k">漏做<span class="v'+(miss?' ms':'')+'">'+miss+'</span></span>';
+  repListEl.innerHTML=ROWS.map(function(row){
+    var d=rowDoneCount(row), n=row.slots.length, w=n?Math.round(d/n*100):0;
+    return '<li style="--rc:'+rowAccent(row)+'"><i class="rd"></i><span class="rn">'+
+      (row.sname||row.name)+'</span><span class="rbar"><i style="width:'+w+'%"></i></span>'+
+      '<span class="rvl">'+d+'/'+n+'</span></li>';
+  }).join('');
+  repLineEl.textContent=reportLine(ns, due, st.done, total);
+}
+function openReport(now){
+  if(reportOpen) return;
+  now=now||new Date();
+  renderReport(now);
+  reportOpen=true;
+  repLastFocus=document.activeElement;
+  repEl.classList.add('show');
+  repEl.setAttribute('aria-hidden','false');
+  if(drawerOpen) closeDrawer();          /* 与提醒弹窗同一条纪律：不叠着显示 */
+  setTimeout(function(){ repCloseEl.focus(); },60);
+}
+function closeReport(){
+  if(!reportOpen) return;
+  reportOpen=false;
+  repEl.classList.remove('show');
+  repEl.setAttribute('aria-hidden','true');
+  if(repLastFocus && repLastFocus.focus){ try{ repLastFocus.focus(); }catch(e){} }
+  repLastFocus=null;
+}
+repCloseEl.addEventListener('click', function(){ closeReport(); flash('结算收好了 · 明早 06:00 照常'); });
+repEl.addEventListener('click', function(e){ if(e.target===repEl) closeReport(); });
+/* 页脚入口：战报不该只在 20:30 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
+document.getElementById('btnReport').addEventListener('click', function(){
+  if(reportOpen) closeReport(); else openReport(new Date());
+});
+
 /* 焦点陷阱：休息覆盖层盖屏时 Tab 别跑到盖住的页面后面（与弹窗/抽屉同一纪律） */
 restCovEl.addEventListener('keydown', function(e){
   if(e.key!=='Tab') return;
@@ -1848,7 +2033,16 @@ function checkFire(now){
   /* v3.3.1：每一个整点都同时是 20 分钟休息档，而盖屏(z200)压在弹窗(z99)上面
      → 整点提醒每次都被盖住 20 秒。弹窗开着时这一档**顺延**（不记 fired），
      点了「知道了」立刻补上，两个都不丢。v3.5.0 的背诵退到 :30 也是同一类避让。 */
-  if(state.restOn && !restOpen && !alertOpen){
+  /* 今日结算（v3.9.0）：20:30 自动汇报当天完成情况。
+     与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired（20:30 正好也是听说第 6 段）。 */
+  if(state.reportOn && !reportOpen && !alertOpen){
+    var rbm=dayStartTs()+REPORT_MIN*60000, rbk='report@'+rbm;
+    if(t>=rbm && t-rbm<=REPORT_GRACE && !fired[rbk]){
+      fired[rbk]=true; saveFired();
+      openReport(now);
+    }
+  }
+  if(state.restOn && !restOpen && !alertOpen && !reportOpen){
     var rds=dayStartTs(), rmn=Math.floor((t-rds)/60000), rgm=Math.floor(rmn/REST_STEP_MIN)*REST_STEP_MIN;
     if(rgm>=REST_FROM_MIN && rgm<REST_TO_MIN){
       var reb=rds+rgm*60000, rek='rest@'+reb;
@@ -2019,7 +2213,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.8.0', build:'2026-09-21' };
+var APP={ name:'复习提醒', ver:'3.10.0', build:'2026-09-22' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2027,6 +2221,15 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.10.0',d:'2026-09-22',b:[
+  {k:'add',t:'英语单词突围加入每小时轮换：听说⇄背诵两方交替升级为「背诵 → 听说 → 突围」三方轮换（新活动色·天青）'},
+  {k:'imp',t:'三方各占的整点：背诵 10/13/16/19、听说 11/17（撞眼操整点的那两段退 :30 → 14:30/20:30）、突围 12/15/18 —— 总格数不变，仍是 16'},
+  {k:'imp',t:'.ics 三档条数 7/10/16 → 6/9/16（标准档现在同时排除听说与突围）；表盘 12 桶重新着色，图例 4 → 5 格'}]},
+ {v:'3.9.0',d:'2026-09-21',b:[
+  {k:'add',t:'今日结算：每天 20:30 自动汇报当天完成情况 —— 16 格刻度（完成 / 到点没做 / 还没到点）+ 四组小计 + 一句结语；只读，不落盘、不改任何记录'},
+  {k:'add',t:'页脚的「今日 N/16」现在可以点开，随时翻看当天结算，不必等到 20:30'},
+  {k:'imp',t:'20:30 同时是听说第 6 段的时刻：结算跟休息档一样让位（提醒挂着时不弹、也不记 fired），处理完提醒下一秒它自己上来'},
+  {k:'add',t:'设置里新增「今日结算」开关（默认开），关掉后仍可从页脚手动翻开'}]},
  {v:'3.8.0',d:'2026-09-21',b:[
   {k:'imp',t:'账本从「四张卡片 + 横排方格」改成一条竖向时间轴（06:00–21:00）：每行左边时间、右边任务名，复选框落到行尾 —— 四组任务按时刻混排，一天的交错顺序一眼看全'},
   {k:'imp',t:'没有任务的整点（07:00 / 08:00 / 09:00 / 21:00）在轴上留成空档刻度：空心节点 + 「空档 / 收工」，不给复选框、不进分母'},
@@ -2160,7 +2363,7 @@ var elSub=document.getElementById('sub');
 function renderSub(){
   if(!elSub) return;
   var h='<span class="chip">09:00 空档</span><span class="chip">10:00 开工</span>'+
-    '<span class="chip">听说⇄背诵 每小时交替</span>'+
+    '<span class="chip">听说⇄背诵⇄突围 每小时轮换</span>'+
     '<span class="chip">眼操 14/20</span>'+
     '<span class="chip">默写 06:00 ×3</span>'+
     '<span class="chip">休息 每 20min</span>'+
@@ -2253,7 +2456,8 @@ function dl(name, text, mime){
 function snapshot(){
   return { app:APP.name, ver:APP.ver, schema:1, exportedAt:new Date().toISOString(),
     settings:{ paused:state.paused, sound:state.sound, vol:state.vol, snoozeMin:state.snoozeMin,
-               restOn:state.restOn, offDays:state.offDays.slice(), keepDays:state.keepDays,
+               restOn:state.restOn, reportOn:state.reportOn,
+               offDays:state.offDays.slice(), keepDays:state.keepDays,
                icsScope:state.icsScope },
     done:Object.keys(done), prog:Object.keys(prog), log:LOG };
 }
@@ -2282,13 +2486,13 @@ function exportCSV(){
    代价如实写在设置里：日历不知道你打没打勾，所以默认只导到点必到的那几档。 */
 var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
 var ICS_SCOPES=[
-  [1,'精简 · 眼操 + 背诵 7 条', function(s){ return s.type==='eye'||s.type==='rec'; }],
-  [2,'标准 · 再加 06:00 默写 10 条', function(s){ return s.type!=='lsn'; }],
-  [3,'全部 · 再加每小时听说 16 条', function(){ return true; }]
+  [1,'精简 6 条（眼操 + 背诵）', function(s){ return s.type==='eye'||s.type==='rec'; }],
+  [2,'标准 9 条（再加 06:00 默写）', function(s){ return s.type!=='lsn' && s.type!=='wd'; }],
+  [3,'全部 16 条（再加听说与突围）', function(){ return true; }]
 ];
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
-function icsSlotDur(s){ return s.type==='lsn' ? 60 : (s.type==='rec' ? 30 : 20); }
+function icsSlotDur(s){ return s.type==='lsn' ? 60 : (s.type==='rec'||s.type==='wd' ? 30 : 20); }
 /* 浮动本地时间：考生不跨时区，写 TZID 反而要背一份 VTIMEZONE（且各客户端实现不一）。
    换到别的时区设备，事件会跟着本地钟点走 —— 这正是「09:00 开始」想要的语义。 */
 function icsStamp(d, local){
@@ -2402,6 +2606,7 @@ function importJSON(text){
   if(s && typeof s==='object'){
     if(typeof s.sound==='boolean'){ state.sound=s.sound; LS.set('rr_sound',s.sound?'1':'0'); }
     if(typeof s.restOn==='boolean'){ state.restOn=s.restOn; LS.set('rr_rest_on',s.restOn?'1':'0'); }
+    if(typeof s.reportOn==='boolean'){ state.reportOn=s.reportOn; LS.set('rr_report_on',s.reportOn?'1':'0'); }
     if(typeof s.paused==='boolean'){ state.paused=s.paused; LS.set('rr_paused',s.paused?'1':'0'); }
     if(s.vol!=null){ state.vol=clampInt(s.vol,0,100,state.vol); LS.set('rr_vol',state.vol); }
     if(s.snoozeMin!=null){ state.snoozeMin=clampInt(s.snoozeMin,1,120,state.snoozeMin); LS.set('rr_snooze',state.snoozeMin); }
@@ -2733,6 +2938,7 @@ function buildSettingsPane(){
           '<input type="range" id="setVol" min="0" max="100" step="5" value="'+state.vol+'" aria-label="音量">')+
      srow('稍后提醒','点「稍后提醒」后隔几分钟重弹', sseg('setSnooze',[5,10,15,30],state.snoozeMin))+
      srow('休息提醒','每 20 分钟整屏盖 20 秒倒计时（09:00–21:00）', ssw('setRestOn', state.restOn))+
+     srow('今日结算','每天 20:30 汇报当天完成情况（只读，不改任何记录）', ssw('setReportOn', state.reportOn))+
      '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
      '</div></div>';
@@ -2743,7 +2949,7 @@ function buildSettingsPane(){
      '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
      '<div class="rd">09:00 – 21:00 · 09:00–10:00 空档 · 20:00 最后一档</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
-     '</div><div class="hint">听说 10:00/12:00/14:30/16:00/18:00/20:30 · 背诵 11:00/13:00/15:00/17:00/19:00 · 眼操 14:00/20:00 · 默写 06:00 × 3 · 休息 每 20min 盖 20s</div></div>';
+     '</div><div class="hint">听说 11:00/14:30/17:00/20:30 · 背诵 10:00/13:00/16:00/19:00 · 突围 12:00/15:00/18:00 · 眼操 14:00/20:00 · 默写 06:00 × 3 · 休息 每 20min 盖 20s</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays))+
@@ -2756,7 +2962,9 @@ function buildSettingsPane(){
      '</div></div>'+
      '<div class="row"><div class="rl"><div class="rn">系统日历</div>'+
      '<div class="rd">导进手机/电脑日历后<b>标签页没开也能响</b> · 按当前作息与休息日生成 · 日历不知道你打没打勾</div></div>'+
-     '<div class="rc">'+ssel('setIcs',[[1,'精简 7 条'],[2,'标准 10 条'],[3,'全部 16 条']],state.icsScope)+'</div></div>'+
+     /* v3.10.0：标签与 ICS_SCOPES 合成一份真源 —— 曾是两处手写（ICS_SCOPES 一份、下拉一份），
+        换档时漏改下拉就出现「下拉写 7 条、实际导出 6 条」的界面撒谎（本次套件实抓）。 */
+     '<div class="rc">'+ssel('setIcs', ICS_SCOPES.map(function(sc){ return [sc[0], sc[1]]; }), state.icsScope)+'</div></div>'+
      '<div class="row icsout"><div class="rl"><div class="rd" id="icsPreview">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setExpIcs" type="button">导出 .ics</button></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">清空记录</div>'+
@@ -2819,6 +3027,10 @@ function buildSettingsPane(){
   bindSw('setRestOn', function(){ return state.restOn; }, function(v){
     state.restOn=v; LS.set('rr_rest_on', v?'1':'0');
     flash(v?'休息倒计时已开启 · 每 20 分钟盖屏 20 秒':'休息倒计时已关闭 · 任务复选框不受影响');
+  });
+  bindSw('setReportOn', function(){ return state.reportOn; }, function(v){
+    state.reportOn=v; LS.set('rr_report_on', v?'1':'0');
+    flash(v?'今日结算已开启 · 每天 20:30 汇报':'今日结算已关闭 · 仍可从页脚随时翻开');
   });
   /* 音量 */
   var ve=document.getElementById('setVol');
