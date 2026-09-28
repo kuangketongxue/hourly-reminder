@@ -318,8 +318,8 @@ ASSERT = r"""
     document.getElementById('drawer').className);
   t('墨条已定位（宽度 > 0）', parseFloat(document.getElementById('tind').style.width)>0,
     document.getElementById('tind').style.width);
-  t('设置面板 7 个星期按钮', q('#setWeeks .wd').length===7, q('#setWeeks .wd').length);
-  t('设置面板休息日高亮 = 种子那天', q('#setWeeks .wd.on').length===1, q('#setWeeks .wd.on').length);
+  t('设置面板 7 个星期按钮', q('#setWeeks .wbtn').length===7, q('#setWeeks .wbtn').length);
+  t('设置面板休息日高亮 = 种子那天', q('#setWeeks .wbtn.on').length===1, q('#setWeeks .wbtn.on').length);
   t('设置面板有音量滑杆', !!document.getElementById('setVol'), String(!!document.getElementById('setVol')));
   t('设置面板有稍后提醒分段控件', q('#setSnooze button').length===4, q('#setSnooze button').length);
   t('设置面板有休息提醒开关', !!document.getElementById('setRestOn'),

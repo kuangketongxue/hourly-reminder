@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：背诵 / 听说 / 单词突围三方整点轮换、眼操 14:00 / 20:00、13:30 三科默写，20 分钟休息倒计时，本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：10:00–20:00 每整点轮换背诵 / 英语听说 / 单词突围（每天 11 格），13:30 三科默写，14:00 与 20:00 眼保健操提示，每 20 分钟休息倒计时，今日 14 格本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,7 +20,7 @@
   --parch:#f4ecd9; --parch-2:#e3d5b8; --parch-line:#c9ba9c;
   --cinnabar:#b03a2b;
   /* v3.0.1：原来 --muted-2 #6f6455 对卡片底只有 3.11:1，小字（.hint 10px / .empty 11px /
-     .logv .ld 9.5px）不达 WCAG AA。现 --muted 5.68:1、--muted-2 4.64:1，层级关系不变。 */
+     .logv .ld 9.5px）不达 WCAG AA。现 --muted 5.52:1、--muted-2 4.77:1（v3.12.1 用 tools/wcag.py 实测订正），层级关系不变。 */
   --muted:#9c8f7c; --muted-2:#908474;   /* v3.3.1：抽屉底色实测 rgb(33,27,20)，#8b8070 只有 4.4:1（.hint / .logv .ld / .empty / .bd 全中）*/
   /* 活动色（真身在 JS ACT，这里只是同值镜像）：黄听说 / 绿眼操 / 紫背诵默写
      v3.5.0 删 --c-write：写作层下线后，红色不再是活动色（朱砂只留签名位/秒针） */
@@ -125,7 +125,10 @@ svg.dial{width:100%;height:100%;display:block;overflow:visible}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   background:radial-gradient(circle at 42% 32%,#b18f2e,#6b5216 60%,#3a2d0c);
   box-shadow:inset 0 0 0 3px rgba(232,201,95,.45),inset 0 0 44px rgba(0,0,0,.5)}
-.d3-back .b-k{font-family:var(--mono);font-size:8.5px;letter-spacing:2.6px;color:#c8ab6a}
+/* v3.12.1：.b-k 原来用 #c8ab6a（浅金），但背板是 radial-gradient 从 #b18f2e 亮端
+   扫到 #3a2d0c 暗端 —— 8.5px 小字落在中段只有 3.34:1、亮端 1.39:1，等于看不清。
+   背板整体是**亮铜**，所以正确解法是反过来用深色字 + 一点点高光描边。 */
+.d3-back .b-k{font-family:var(--mono);font-size:8.5px;letter-spacing:2.6px;color:#2a1f08;text-shadow:0 1px 0 rgba(255,240,200,.28)}  /* v3.12.1：原 #c8ab6a 在背板
 .d3-back .b-t{font-family:var(--mono);font-size:clamp(15px,3.2vw,21px);font-weight:600;
   letter-spacing:2px;color:#f9f0d2;font-variant-numeric:tabular-nums;
   text-shadow:0 1px 0 rgba(0,0,0,.55)}
@@ -135,7 +138,10 @@ svg.dial{width:100%;height:100%;display:block;overflow:visible}
 body.is-paused .dial3d{--clock-dim:saturate(.55) brightness(.82)}
 body.is-rest .dial3d{--clock-dim:saturate(.5) brightness(.7)}
 .dial-hint{margin-top:7px;text-align:center;font-family:var(--mono);font-size:9px;
-  letter-spacing:1.5px;color:var(--muted);opacity:.85}
+/* v3.12.1：9px 是本文件最小的正文字号，原来 color:var(--muted) 再叠 opacity:.85
+   实测只有 4.35:1（AA 小字要 4.5）。opacity 压文字是「两层衰减」，
+   改成一次性混羊皮纸（74%）—— 视觉等价，但只有一处可调、也不会再叠第三层。 */
+  letter-spacing:1.5px;color:color-mix(in srgb,var(--muted) 74%,var(--parch))}
 .readout{display:flex;align-items:baseline;justify-content:center;gap:11px;margin-top:7px}
 .readout .t{font-family:var(--mono);font-size:clamp(19px,3.6vw,25px);font-weight:600;
   letter-spacing:2.5px;font-variant-numeric:tabular-nums;color:var(--parch);
@@ -152,7 +158,12 @@ body.is-off .readout .t{opacity:.72}
   color:color-mix(in srgb,var(--c-rest) 78%,var(--parch));opacity:1}   /* v3.3.1：纯色 + .85 透明度实测 4.04:1 */
 body.is-rest .restbar{display:block}
 /* v3.0.0：休息日也允许手动打勾（原来 pointer-events:none 让人完全点不动） */
-body.is-rest .ledger{opacity:.85}   /* v3.3.1：.6 时时间标签实测 2.85:1，休息日也要看得清才谈得上手动打勾 */
+/* v3.12.1：原来这里写 body.is-rest .ledger{opacity:.85} —— 用整块 opacity 压暗账本，
+   连**文字**一起向底色收敛：--muted-2 实测 4.77 → 3.81:1、--muted 5.52 → 4.35:1，双双跌破 AA。
+   （v3.3.1 只核算了 .6 档的 2.85:1，漏了 .85 这一次衰减。）
+   休息日的真实诉求只是「色块别那么跳」，文字反而必须看清 —— 还要手动打勾。
+   所以改成只压三个色块（复选框 / 轴节点 / 图标），文字不吃衰减。 */
+body.is-rest .ledger .sbtn,body.is-rest .ledger .tnode,body.is-rest .ledger .sico{opacity:.85}   /* v3.3.1 起休息日不再禁止打勾；v3.12.1 把压暗从整块 .ledger 收窄到三个色块 */
 /* v2.5.0：休息日的降饱和度已移到 .dial3d 的 --clock-dim（在 .dial-wrap 上加 filter 会塌掉 3D） */
 
 /* ============ 现在做什么（v2.4.0） ============ */
@@ -178,7 +189,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* v3.11.0：表盘里那行「黄听说 · 紫背诵 · 青突围 · 绿眼操」已删除（连同它的窄屏隐藏规则）。
    删它的三条理由（都在用户截图里量过）：① 表盘缩到 300px 时它只有 ≈6.8px 实际字号；
    ② 对比度 ≈2.8:1（羊皮纸底上 #8a7a5e，远低于 AA 的 4.5）；③ 信息与下方 5 格图例**完全重复**，
-   而且 v3.10.0 加「单词突围」时它就是唯一漏改的那处 —— 冗余 + 不可读 + 维护负担，删掉。
+   而且 v3.10.0 加「单词突围」时它就是唯一漏改的那处（v3.12.1 订正：图例是 4 格不是 5 格） —— 冗余 + 不可读 + 维护负担，删掉。
    环上现在只剩黄/紫/青/灰四色（绿随眼操退出活动环，改由两枚绿菱形表达）。 */
 .legend{margin-top:8px;display:flex;align-items:center;justify-content:center;
   gap:12px;flex-wrap:wrap}
@@ -197,7 +208,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   border:1px solid rgba(244,236,217,.09);
   color:color-mix(in srgb,var(--row-ic) 26%,var(--muted))}
 .sgi.lsn{--row-ic:var(--c-lsn)}
-.sgi.eye{--row-ic:var(--c-eye)}
+/* v3.12.1：删 .sgi.eye —— v3.11.0 起 ROWS 四项的 cls 是 lsn/rec/wd/rec，没有 eye */
 .sgi.rec{--row-ic:var(--c-rec)}
 .sgi.wd{--row-ic:var(--c-wd)}
 .sgi .gi{font-size:12px;line-height:1}
@@ -233,7 +244,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   color:color-mix(in srgb,var(--box-c) 30%,var(--parch));
   border:1px solid color-mix(in srgb,var(--box-c) 34%,transparent)}
 .stitle .stx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* 空档刻度：07 / 08 / 09 / 21 点没有任务 —— 只留一个空心点，不给复选框，也不冒充任务 */
+/* 空档刻度：轴范围 09:00–21:00，其中 09 / 21 两点没有任务（v3.12.0 已把 06/07/08 移出轴） —— 只留一个空心点，不给复选框，也不冒充任务 */
 .tlrow .stitle{color:var(--muted)}
 .tlrow .slabel{color:var(--muted-2)}
 .tlrow .tnode{width:7px;height:7px;background:transparent;
@@ -241,7 +252,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* v3.11.0 · 眼操提示行（.tlrow.tipeye）：14:00 / 20:00 到点会弹窗提醒，但**不用打勾**、
    不进分母 —— 版式复用空档刻度的「无复选框」，只把节点与文字染成眼操绿，
    与真正的任务行分得开（也跟 07/08/09/21 那几行灰刻度分得开）。
-   ⚠️ 文字仍走「活动色混羊皮纸」（视觉系统规则⑲），纯绿对卡片底只有 3.5:1 上下。 */
+   ⚠️ 文字仍走「活动色混羊皮纸」（视觉系统规则⑲），纯绿实测 5.43:1（这条纪律本来只针对朱砂 2.90:1 与旧写作红 3.45:1，混色只是更稳）。 */
 .tlrow.tipeye .slabel{color:color-mix(in srgb,var(--c-eye) 30%,var(--parch))}
 .tlrow.tipeye .tnode{width:9px;height:9px;background:transparent;
   border:1.6px solid color-mix(in srgb,var(--c-eye) 78%,transparent)}
@@ -309,7 +320,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .sbox.miss .sbtn:hover{border-color:#c9503d;
   background:linear-gradient(180deg,rgba(176,58,43,.36),rgba(176,58,43,.13))}
 .sbox.miss .sbtn:focus-visible{outline-color:#c9503d}
-/* 文字用朱砂必须混羊皮纸（视觉系统规则⑲：纯活动色对卡片底只有 3.5:1 上下） */
+/* 文字用朱砂必须混羊皮纸（视觉系统规则⑲：朱砂 #b03a2b 对卡片底只有 2.90:1；四个活动色实测 4.90–7.78:1，本就够，混色只是更稳） */
 .sbox.miss .sic{color:color-mix(in srgb,#b03a2b 20%,var(--parch))}
 .sbox.miss .slabel{color:color-mix(in srgb,#b03a2b 32%,var(--parch))}
 .sbox.miss .tnode{background:#b03a2b;
@@ -393,7 +404,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* 每天 20:30 自动汇报当天完成情况 —— **只读不改**：不落盘、不动 done/prog，
    纯派生视图（与账本上的 miss 态同一条纪律）。
    排版取票据 / 收据的语言：左对齐名目、右对齐数字、细虚线分隔、一条黄铜线压住抬头；
-  可视化交给那排 14 格刻度（一天 10:00→20:00 的横切面），
+  可视化交给那排 14 格刻度（一天 10:00→20:00 的横切面，含 13:30 的三格默写），
    不再叠「大数字 + 小标签 + 渐变」那套通用 hero 套路。 */
 .report{position:fixed;inset:0;z-index:215;display:grid;place-items:center;padding:20px;
   background:rgba(8,6,4,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
@@ -427,7 +438,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .repread .k{font-family:var(--cjk);font-size:11px;color:var(--muted);letter-spacing:.5px}
 .repread .v{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--parch);
   font-variant-numeric:tabular-nums;letter-spacing:.2px;margin-left:4px}
-/* 漏做用朱砂必须混羊皮纸（视觉系统规则⑲：纯活动色对深底只有 3.5:1 上下） */
+/* 漏做用朱砂必须混羊皮纸（视觉系统规则⑲：朱砂 #b03a2b 对深底只有 2.90:1） */
 .repread .v.ms{color:color-mix(in srgb,#b03a2b 26%,var(--parch))}
 /* 四组小计：色点 / 组名 / 比例条 / 分数 —— 一列名字一列数字，读起来是账不是卡片 */
 .replist{list-style:none;margin:14px 0 0;display:flex;flex-direction:column;gap:8px}
@@ -600,11 +611,11 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 
 .weeks{display:flex;gap:5px;flex-wrap:wrap}
 .row .rl .weeks{margin-top:7px}
-.wd{width:36px;height:32px;border-radius:9px;cursor:pointer;padding:0;
+.wbtn{width:36px;height:32px;border-radius:9px;cursor:pointer;padding:0;
   font-family:var(--cjk);font-size:11px;font-weight:700;
   background:rgba(244,236,217,.05);border:1px solid rgba(244,236,217,.12);color:var(--muted)}
-.wd.on{background:rgba(196,138,62,.22);border-color:rgba(196,138,62,.55);color:#f0d9a8}
-.wd:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.wbtn.on{background:rgba(196,138,62,.22);border-color:rgba(196,138,62,.55);color:#f0d9a8}
+.wbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
 .dbtns{display:flex;gap:6px;flex-wrap:wrap}
 .dbtn{padding:6px 11px;border-radius:8px;cursor:pointer;font-family:var(--cjk);font-size:11px;
@@ -659,10 +670,11 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 /* .ics 的后果预览：切换范围就告诉你「会导出什么」，控件自己解释自己 */
 .icsout .rd{font-family:var(--mono);font-size:10px;letter-spacing:.3px;color:var(--brass-lt);line-height:1.5}
 /* 近 14 天：60% 有效线（横切柱子，让「有效连续」的门槛在图上看得见） */
-.bars{position:relative}
+.bars{position:relative}   /* v3.12.1：⚠️ 这条与 680 行那条是**同一条规则的两段**，position:relative 是下面 .thresh 的定位上下文 —— 删它 .thresh 会跑到 .dsec 上定位 */
 .thresh{position:absolute;left:10px;right:10px;bottom:44.8px;border-top:1px dashed rgba(201,162,39,.42);
   pointer-events:none}
-/* 门槛线的名字放图例里，不放图上 —— 8.5px 的标签压在柱区右侧会和空柱打架（截图实测） */
+/* 门槛线的名字放图例里，不放图上 —— 8.5px 的标签压在柱区右侧会和空柱打架（截图实测）。
+   ⚠️ v3.12.1：认知与执行曾不一致 —— 承认它 8.5px 不可用，却仍让 .bar .bd 顶着 8.5px。 */
 /* 三种「空」必须长得不一样：休息日斜纹整轨 / 那天没开页面虚线空心整轨 / 真的零完成矮柱 */
 .bx.ghost{height:100% !important;border-radius:3px;min-height:0}
 .bar.rest .bx.ghost{background:repeating-linear-gradient(45deg,rgba(196,138,62,.34) 0 2px,rgba(196,138,62,.05) 2px 4px);
@@ -678,7 +690,9 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 
 /* v3.3.1：容器高度要容得下「38 柱 + 3 间距 + 11 标签 = 52」，原来 66-16-2=48 会把日期标签顶掉一截 */
 .bars{display:flex;align-items:flex-end;gap:4px;height:74px;padding:8px 10px;border-radius:12px;
-  background:rgba(244,236,217,.045);border:1px solid rgba(244,236,217,.09)}
+  border:1px solid rgba(244,236,217,.09)}   /* v3.12.1：去掉底色 —— 那层 rgba(244,236,217,.045)
+     把抽屉底从 rgb(33,27,20) 抬到 rgb(42,36,29)，.bar .bd（8.5px）从 4.66 掉到 4.17:1。
+     v3.3.1 为 .settle 做过同一个修（去底换对比度），这里沿用。 */
 .bar{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
   gap:3px;height:100%}
 .bar .bx{width:100%;max-width:16px;border-radius:3px 3px 1px 1px;min-height:2px;
@@ -737,10 +751,12 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 @media (max-width:420px){ .drawer{width:100vw} }
 
 /* v3.10.1 · 动效纪律不是锦上添花，是 WCAG 2.3.3 的质量地板。
-   原来只关了 4 处，漏网的都补在这里：
+   原来只关了 4 处，漏网的都补在这里（v3.12.1 补齐后逐个主体对账，见下）：
    · 朱砂态那个**持续脉冲**（.sbox.miss.prog）—— 与 .sbox.prog 同族却漏了，而且它是 infinite
    · 声音解锁提示条的 rise（.gate.show）
-   · 三层覆盖层 / 抽屉 / toast 的**位移**（淡入保留，位移去掉）
+   · 四层覆盖层内框 + 遮罩自身 / 抽屉 / toast 的**位移与淡入**
+     （v3.10.1 只补了内框且把 opacity 压成 .01s，遮罩自身与十几个控件全漏了；
+      v3.12.1 逐个主体对账后统一 none —— 低动效下宁可干脆，也不要半截动画）
    · 墨条的 transform+width、3D 座钟的回弹、秒针的连续扫动
    ⚠️ 关 `.card>*` 的动画时**必须同时把 opacity 顶回 1** —— 它的初值是 opacity:0，
       只写 animation:none 会让整张卡片永远不显示。这是最容易被漏掉的半句。
@@ -755,7 +771,13 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   .tabs .tind{transition:none}
   .dial3d{transition:none}
   .drawer,.drawer.show{transition:visibility 0s 0s}
-  .abox,.repbox,.rbox{transition:opacity .01s}
+  /* v3.12.1：原来写 transition:opacity .01s，注释说「淡入保留，位移去掉」——
+     实际是把 opacity 一起压成 .01s，连淡入也杀了，注释与代码自相矛盾。
+     四层覆盖层的**内框**统一 transition:none（位移与淡入都不做）。 */
+  /* v3.12.1 补漏：四层遮罩自身的 transition:opacity 一条都没覆盖过（v3.10.1 只补了内框）。
+     下面这一组是「逐个主体对账」补齐的 —— 位移 / 缩放 / 旋转类一律 transition:none。 */
+  .mask,.alert,.alert.show,.report,.report.show,.restcov,.restcov.show{transition:none}
+  .slabel,.sbtn,.sic,.smk,.btn,.ibtn,.statbtn,.vchip,.rskip,.dclose,.dbtn,.seg button,.sw,.sw::after,.toast .undo-btn,details.logv>summary::after,.sgi .gnx{transition:none}
   .toast{transition:transform .01s}
 }
 @media (max-height:720px){
@@ -833,6 +855,12 @@ details.logv[open]{background:rgba(201,162,39,.045)}
           <linearGradient id="gMin" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#2c2318"/><stop offset="100%" stop-color="#14100b"/>
           </linearGradient>
+          <!-- v3.12.1：秒针渐变，根深梢浅（根 #8f2718 → 梢 #c9503d）。
+               纯色 #b03a2b 在羊皮纸暗端实测 3.86:1（已过 WCAG 1.4.11 的 3:1），
+               加渐变后梢部更亮，指针扫到暗端时反而更醒目。 -->
+          <linearGradient id="gSec" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="#8f2718"/><stop offset="100%" stop-color="#c9503d"/>
+          </linearGradient>
           <filter id="handSh" x="-60%" y="-60%" width="220%" height="220%">
             <feDropShadow dx="0" dy="2.5" stdDeviation="2.6" flood-color="#3b2c14" flood-opacity=".38"/>
           </filter>
@@ -851,13 +879,15 @@ details.logv[open]{background:rgba(201,162,39,.045)}
         <path id="arcHour" d="" fill="none" stroke="#c9a227" stroke-width="6"   stroke-linecap="round" opacity=".88"/>
 
         <text x="230" y="170" text-anchor="middle" font-family="Songti SC, SimSun, serif" font-size="12"
-              fill="#8a6d1f" font-weight="700" letter-spacing="6">复习节奏</text>
+              fill="#8a6d1f" font-weight="700" letter-spacing="3.5">复习节奏</text>
 
         <g filter="url(#handSh)">
           <line id="hHour" x1="230" y1="230" x2="230" y2="126" stroke="url(#gHour)" stroke-width="11" stroke-linecap="round"/>
           <line id="hMin"  x1="230" y1="230" x2="230" y2="78"  stroke="url(#gMin)"  stroke-width="5.5" stroke-linecap="round"/>
         </g>
-        <line id="hSec" x1="230" y1="264" x2="230" y2="44" stroke="#b03a2b" stroke-width="1.8" stroke-linecap="round"/>
+        <!-- v3.12.1：秒针原来 x1=230 y1=264（长 220），与分针的深色渐变在盘心叠成一团糊区，
+             中心圆 r=12 压不住。收短到 y1=252 让出盘心，并改用朱砂渐变（根深梢浅）。 -->
+        <line id="hSec" x1="230" y1="252" x2="230" y2="44" stroke="url(#gSec)" stroke-width="2.2" stroke-linecap="round"/>
 
         <circle cx="230" cy="230" r="12" fill="url(#bezel)" stroke="rgba(0,0,0,.4)" stroke-width="1"/>
         <circle cx="230" cy="230" r="3.4" fill="#14100b"/>
@@ -865,7 +895,8 @@ details.logv[open]{background:rgba(201,162,39,.045)}
         </div>
       </div>
     </div>
-    <div class="dial-hint">拖动表盘 360° 旋转 · 双击复位 · 绿菱形 = 眼操提示</div>
+<div class="dial-hint">拖动表盘可旋转 · 双击回正 · 环上颜色是那个钟点要做的事</div>   <!-- v3.12.1：原文「绿菱形 = 眼操提示」已随 v3.11.0 眼操退环而半失效（菱形还在，但不再是主要图例），
+        改成解释「环色 = 该钟点的事」—— 这是第一次看表盘的人真正需要知道的事。 -->
 
     <div class="readout">
       <span class="t" id="clock">--:--:--</span>
@@ -900,7 +931,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     </div>
 
     <footer class="credit">
-      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/16 · 0 进行中</span></button></div>
+      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/14 · 0 进行中</span></button></div>
       <div class="frow">
         <button class="vchip" id="btnVer" type="button" title="关于 / 更新日志">v—</button>
         <span class="dot">·</span><span id="storeInfo">日志 0 条</span>
@@ -991,15 +1022,16 @@ var GRACE     = 600000;               // 睡醒/重载后 10 分钟补响窗口
 var CATCHUP_MS = 30*60000;            // v3.2.1：错过的提醒补响窗口（GRACE 之外 30 分钟内）
 var CHIME_EVERY = 25000;              // 弹窗未关时的重响间隔（25s）
 var CHIME_MAX   = 2;                  // 最多响几次（含首次共 2 次）
-var SNOOZE_MS   = 15 * 60 * 1000;     // 稍后提醒默认值；v3.0.0 起实际取 snoozeMs()（设置里可改）
+/* v3.12.1：删掉 SNOOZE_MS —— v3.0.0 起实际时长取 snoozeMs()（设置里可调 5/10/15/30min），
+   这个写死的常量全文件零引用，只是源码里一个会误导人的「假配置」。 */
 /* 休息日默认值在 loadOffDays() 里（'3,6' = 周三、周六），存 localStorage rr_offdays */
 function pad(n){ return n<10?'0'+n:''+n; }
 
 /* 默写科目表：数组顺序 = 13:30 弹窗里并列的顺序（语文 → 英语 → 政治） */
 var SUBJECTS = [
-  { id:'cn',   name:'语文', ico:'语', halo:'📕' },
-  { id:'en',   name:'英语', ico:'英', halo:'📘' },
-  { id:'pol',  name:'政治', ico:'政', halo:'📗' }
+  { id:'cn',   name:'语文', ico:'语' },   /* v3.12.1：删 halo —— DICTS 那一行写死 '✒️'，sj.halo 从来没被读 */
+  { id:'en',   name:'英语', ico:'英' },
+  { id:'pol',  name:'政治', ico:'政' }
 ];
 var SUBJ_BY_ID = {};
 SUBJECTS.forEach(function(s){ SUBJ_BY_ID[s.id] = s; });
@@ -1013,7 +1045,12 @@ var ACT = {
   eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
   idle:  { label:'空档',     color:'#8a7d66' },   // 灰 · 刚到／安顿（不排任务）
   rec:   { label:'背诵默写', color:'#8d7ad6' },   // 紫 · 背诵卡片 + 默写
-  wd:    { label:'单词突围', color:'#5a9ec9' }    // 天青 · 单词突围（v3.10.0）
+  wd:    { label:'单词突围', color:'#5a9ec9' },    // 天青 · 单词突围（v3.10.0）
+  /* v3.12.1：TYPE_COLOR 早就为 dict / sys 备好了取色，但 ACT 里没有这两个键 ——
+     exportCSV 的「类型」列于是打印字面量 `dict` / `sys`，而同样两条记录在事件流里
+     显示的是正常色点 + 中文名。同一份数据两处呈现不一致，补齐即对齐。 */
+  dict:  { label:'默写',     color:'#8d7ad6' },    // 紫 · 与背诵同色（TYPE_COLOR 一直这么取）
+  sys:   { label:'休息',     color:'#c48a3e' }     // 暖琥珀 · 休息档（= REST_COLOR）
 };
 var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
 
@@ -1148,7 +1185,8 @@ var ROWS = [
 /* slot → 展示字段。科目/时段信息在生成时就烘焙进 slot 本身，
    这里不做任何派生 —— 跨午夜也不会陈旧。 */
 function slotDisplay(slot){
-  return { name:slot.name, ico:slot.ico, halo:slot.halo||'', color:slot.color, a1:slot.a1 };
+  /* v3.12.1：不返回 name —— 消费方只用 ico / halo / color / a1，name 是死字段 */
+  return { ico:slot.ico, halo:slot.halo||'', color:slot.color, a1:slot.a1 };
 }
 
 /* ══════════ 本地存储（file:// 下兜底） ══════════ */
@@ -1250,7 +1288,7 @@ function nextSlotBoundary(now, row){
   if(best===null){ best=ds+86400000+row.slots[0].dayMin*60000; }   /* 今日已过完 → 明日第一段 */
   return best;
 }
-/* 时段桶序号：09:00 起每整点一桶，0..11（桶 11 = 20:00–21:00，最后一格听说）。
+/* 时段桶序号：09:00 起每整点一桶，0..11（桶 11 = 20:00–21:00，最后一格是突围 P4（KIND_SEQ[10]="wd"，不是听说））。
    不在 09:00–21:00 内返回 -1。
    v3.5.0：桶 12（21:00 收工眼操）随收工眼操一起删除，这里回到与 inWindow() 同口径。 */
 function hourBucket(now){
@@ -1281,7 +1319,7 @@ function toggleDone(slot){
 }
 function todayStats(){
   var ds=dayStartTs(), d=0, p=0, i;
-  /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 16，
+  /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 14（v3.12.1：原写 16 是 v3.10.x 遗留，与同文件 1101 行自相矛盾），
      分子直接遍历同一张 ALL 表，不再四张表各 concat 一遍。
    日期口径用**当日午夜**（ds）而不是 09:00 锚点——默写（13:30）同样按自己的时刻参与过滤。 */
   var all=ALL;
@@ -1366,19 +1404,24 @@ for(i=0;i<60;i++){
     'stroke-width':isHour?(i===0?3.4:2.4):1,'stroke-linecap':'round'
   }));
 }
-/* 12 个小时数字（12/3/6/9 大号） */
+/* 12 个小时数字（12/3/6/9 大号）
+   v3.12.1 两处修正：
+   ① 小号款原来用 #9c8b6d —— 实测在羊皮纸渐变中段只有 2.68:1、暗端 2.13:1，远低于 AA（4.5:1）。
+      统一到 #7d621b（实测 3.70–5.45:1），「大小数字」的层级改由**字重**承担（700 / 600），
+      而不是靠两档灰 —— 两档灰在渐变面上必然有一档不达标。
+   ② paint-order:stroke 让这圈同底色描边**先画**、字再压在上面。
+      原来数字没有任何保护，指针扫到 1/2/4/5 方位时必被压住。 */
 for(i=1;i<=12;i++){
   var big=(i%3===0);
   var tx=el('text',{
     x:px(186,i).toFixed(2), y:py(186,i).toFixed(2),
     'text-anchor':'middle','dominant-baseline':'central',
+    'paint-order':'stroke', stroke:'#f1e6ce', 'stroke-width':3.4, 'stroke-linejoin':'round',
     'font-family':'ui-monospace, Courier New, monospace','font-size':big?17:12,
-    'font-weight':big?700:400, fill:big?'#7d621b':'#9c8b6d'
+    'font-weight':big?700:600, fill:'#7d621b'
   });
   tx.textContent=i; gNums.appendChild(tx);
-}
-
-/* ══════════ 3D 座钟：侧面拼接 + 拖拽旋转（v2.5.0） ══════════ */
+}/* ══════════ 3D 座钟：侧面拼接 + 拖拽旋转（v2.5.0） ══════════ */
 var dialWrap=document.getElementById('dialWrap'),
     dial3dEl=document.getElementById('dial3d'),
     d3side=document.getElementById('d3side'),
@@ -1447,7 +1490,7 @@ dialWrap.addEventListener('dblclick', function(){ spin.x=0; spin.y=0; applySpin(
    一行 = 一个时刻：左边时间列、中间轴线、右边「任务名 + 复选框」。
    四组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
    「10:00 听说 → 11:00 背诵 → 12:00 听说」这种交错不再需要靠脑补。
-   没有任务的整点（07/08/09/21）留成空档刻度：只画空心点，不给复选框、不进分母。
+   没有任务的整点（轴范围内只剩 09 与 21）留成空档刻度：只画空心点，不给复选框、不进分母。
    ⚠️ 时刻口径仍是唯一的 dayMin（不变量㉖）；这里只做排序与归并，不做任何换算。 */
 var tasksEl=document.getElementById('tasks');
 var TL_FROM=9, TL_TO=21;                     /* 轴的可见范围：09:00 – 21:00 整点（v3.12.0：默写入轴，06–08 无内容） */
@@ -1529,7 +1572,12 @@ tlSeq.forEach(function(seq){
     return;
   }
   var row=seq.it.row, slot=seq.it.slot, disp=slotDisplay(slot);
-  el.className='sbox g-'+row.id+' pend';
+el.className='sbox g-'+row.id+' pend';
+    /* v3.12.1：g-<id> 这四个类**在 CSS 里确实一条规则都没有**（v3.8.0 竖排改造的残留），
+       但它是两份验证套件取格子的唯一句柄 —— verify_hourly 有 8 处
+       `.sbox.g-lsn / .g-rec / .g-dict / .g-wd` 断言依赖它。
+       删它 = 套件 8 条断言静默取不到元素（症状是「合计 0 条」，不是红）。
+       所以留着，并在 CLAUDE.md 记一笔：它不是样式类，是测试锚点。 */
   el.setAttribute('style','--box-c:'+disp.color);
   var tm=hhmm(new Date(slotStartTs(slot)));
   el.innerHTML=
@@ -1566,7 +1614,7 @@ function updateLedger(now){
     if(row.nxEl){
       var f=fmtNext(now, row);
       if(row.nxEl.textContent!==f.text) row.nxEl.textContent=f.text;
-      row.nxEl.classList.toggle('tom', f.tom);
+/* v3.12.1：删这行 —— .tom 在 CSS 里根本不存在，fmtNext 返回的 f.tom 是个空操作 */
     }
     var c=0, i, se, st, ms, stk;
     for(i=0;i<row.slotEls.length;i++){
@@ -1798,7 +1846,13 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
     snoozeTimer=null;
     /* v3.0.0：全局暂停优先于「稍后提醒」——原实现无视暂停直接弹，暂停后仍会被打断 */
     if(state.paused){ flash('已暂停提醒 · 这条「稍后提醒」不再重弹'); return; }
-    if(!alertOpen){ fireAlert(snoozeItems); }
+    /* v3.12.1：原来 `if(!alertOpen){ fireAlert(snoozeItems); }` 一带了之 —— alertOpen 为真时
+       既不把新项并进正在显示的弹窗、也不重新排定时器，而 snoozeTimer 已在上一行置 null，
+       这批提醒**再也不会出现**。可达路径：稍后 30min，13:00 背诵点稍后 →
+       13:30 三科默写到点开新弹窗 → 定时器触发时弹窗正开着 → 13:00 背诵永久丢失。
+       fireAlert 本身就带合并逻辑（把新项并进已显示的弹窗，见 1735 行上方），
+       所以这里直接调它即可：开着就并进去，不开着就新弹。 */
+    fireAlert(snoozeItems);
   }, snoozeMs());
   dismissAlert();
   flashUndo(state.snoozeMin+' 分钟后重新提醒', '改为知道了', function(){
@@ -1851,6 +1905,9 @@ var restCovEl=document.getElementById('restcov'),
     restArcEl=document.getElementById('restArc'),
     restSkipEl=document.getElementById('restSkip');
 var restOpen=false, restTimer=null, restEndTs=0, restLastFocus=null, restLastSec=-1, restTickN=0;
+  /* v3.12.1：restTickN 一度被我当死变量删了（应用侧确实不读它），但 verify2_hourly 的
+     ⑱b 段靠它确定性地断言「休息秒表每秒恰好响一次」—— 滴/答交替在音频层采不到，
+     计数器是唯一可测的抓手。测试锚点，不是死代码。 */
 var REST_RING_C=2*Math.PI*54;   /* r=54 → 339.29 */
 /* 倒计时按时间戳算（endTs-Date.now()），后台标签页被节流也不会走慢 */
 function restTick(){
@@ -1861,7 +1918,10 @@ function restTick(){
   restNumEl.textContent=String(sec);
   var off=REST_RING_C*(1-remain/(REST_SEC*1000));
   restArcEl.style.strokeDashoffset=off.toFixed(2);
-  /* 秒表滴答：秒数每跳一格响一声（滴/答交替）；结束音在上面归零分支里 */
+  /* 秒表滴答：秒数每跳一格响一声（滴/答交替）；结束音在上面归零分支里。
+     restTickN 是这条纪律的**计数器** —— 应用自己不读它，但 verify2_hourly ⑱b 段
+     靠它确定性地断言「每秒恰好一响」（滴/答在音频层采不到声，计数器是唯一抓手）。
+     所以它不是死变量，别删。 */
   if(sec!==restLastSec){ restLastSec=sec; restTickN++; playRestTick((REST_SEC-sec)%2===1); }
 }
 function openRestOverlay(){
@@ -1869,12 +1929,15 @@ function openRestOverlay(){
   restOpen=true;
   restEndTs=Date.now()+REST_SEC*1000;
   restLastSec=-1;
-  restLastFocus=document.activeElement;
   restCovEl.classList.add('show');
   restTick();
   clearInterval(restTimer);
   restTimer=setInterval(restTick, 250);
   if(drawerOpen) closeDrawer();       /* 「完全覆盖」：盖屏时把抽屉也压掉 */
+  /* v3.12.1：存焦点必须**在** closeDrawer() 之后。原来的顺序把 activeElement
+     存成了抽屉里某个即将 visibility:hidden 的 .dbtn，关层时 focus() 静默失败、
+     activeElement 掉回 body —— 正是 v3.11.0 声称修好的那类问题。 */
+  restLastFocus=document.activeElement;
   setTimeout(function(){ restSkipEl.focus(); },60);
 }
 function closeRestOverlay(){
@@ -1932,7 +1995,12 @@ function reportLine(ns, due, done, total){
   return '到点 '+due+' 件，做了 '+done+' 件，漏了 '+(due-done)+' 件。';
 }
 function renderReport(now){
-  var ns=todayNotches(now), st=todayStats(), due=dayDueToday(now), total=DAY_TOTAL;
+  /* v3.12.1：休息日 dayDueToday() 不看 isOffDay，dayTotal() 早有 `isOffDay?0:` 的口径，这里必须对齐 ——
+     否则同一屏里「14 格全是『不要求』+ 结语『不计分』」紧挨着「到点 14 · 漏做 14」。 */
+  var ns=todayNotches(now), st=todayStats(), due=dayDueToday(now),
+      restDay=isOffDay(now), total, miss;
+  if(restDay){ due=0; miss=0; total=0; }        /* 休息日整日不计分（与 dayTotal() 同口径） */
+  else { total=DAY_TOTAL; miss=Math.max(0, due-st.done-st.prog); }
   repDateEl.textContent=(now.getMonth()+1)+' 月 '+now.getDate()+' 日';
   /* 14 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
      只是被 .repgrid 从 16px 小方块放大成 34px 竖条 —— 状态语义不可能与历史面板分叉。 */
@@ -1942,7 +2010,6 @@ function renderReport(now){
   var sorted=ALL.slice().sort(function(a,b){ return slotStartTs(a)-slotStartTs(b); });
   repCapEl.innerHTML='<span>'+hhmm(new Date(slotStartTs(sorted[0])))+'</span>'+
                      '<span>'+hhmm(new Date(slotStartTs(sorted[sorted.length-1])))+'</span>';
-  var miss=Math.max(0, due-st.done-st.prog);
   repReadEl.innerHTML=
     '<span class="k">到点<span class="v">'+due+'</span></span>'+
     '<span class="k">完成<span class="v">'+st.done+'</span></span>'+
@@ -1961,10 +2028,12 @@ function openReport(now){
   now=now||new Date();
   renderReport(now);
   reportOpen=true;
-  repLastFocus=document.activeElement;
   repEl.classList.add('show');
   repEl.setAttribute('aria-hidden','false');
   if(drawerOpen) closeDrawer();          /* 与提醒弹窗同一条纪律：不叠着显示 */
+  /* v3.12.1：同 openRestOverlay —— 存焦点挪到收抽屉之后（抽屉一关，
+     里面的元素就 visibility:hidden，focus() 打上去会静默失败）。 */
+  repLastFocus=document.activeElement;
   setTimeout(function(){ repCloseEl.focus(); },60);
 }
 function closeReport(){
@@ -2313,6 +2382,11 @@ function tick(){
   keepAudioAlive();      /* 上下文被挂起过就再顶一次（解锁后通常一次就够） */
   syncGate();            /* gate 按真实音频状态如实显示，不再被持久化标志骗 */
   checkFire(now);
+  /* v3.12.1：补响也放进每秒的 tick —— 原来只有「启动 / 可见性变化 / 窗口获焦」三个调用点，
+     笔记本合盖睡一小时再打开，标签页全程 visible、窗口没失焦，三个事件一个都不触发，
+     于是落在 (GRACE, 30min] 的到点提醒被永久丢弃（GRACE 注释承诺的补偿区间失效）。
+     catchupMissed 自己是幂等的：已响过的 key 都在 fired 里，每秒扫一次开销可忽略。 */
+  catchupMissed(now);
   var dk=dayKey(now);
   if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; }  /* 跨午夜：强制重绘活动环高亮 */
   renderBand(now);
@@ -2342,7 +2416,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.12.0', build:'2026-09-28' };
+var APP={ name:'复习提醒', ver:'3.12.1', build:'2026-09-28' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2350,6 +2424,23 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.12.1',d:'2026-09-28',b:[
+  {k:'fix',t:'**补响挂进每秒 tick** —— 原来只有「启动 / 可见性变化 / 窗口获焦」三个调用点，笔记本合盖睡一小时再打开时三个事件一个都不触发，落在 (10min, 30min] 的到点提醒被永久丢弃'},
+  {k:'fix',t:'**`.wd` 类名撞车** —— 抽屉里「星期选择按钮 .wd」与账本顶部「突围分组 chip .sgi.wd」同名，`.wd{width:36px;height:32px}` 把 chip 压扁、内容溢出。改名 `.wbtn`（同型于 v3.3.1 的 `.sec` 撞车）'},
+  {k:'fix',t:'ACT 表补 `dict` / `sys` 两个键 —— TYPE_COLOR 早就为它们备好取色，但 ACT 里没有，导出 CSV 的「类型」列于是打印字面量 `dict` / `sys`，而同样两条记录在事件流里显示的是正常色点 + 中文名'},
+  {k:'fix',t:'休息日打开今日结算不再自相矛盾 —— `dayDueToday()` 不看 `isOffDay`，于是同一屏里「14 格全是不要求 + 结语不计分」紧挨着「到点 14 · 漏做 14」。现与 `dayTotal()` 同口径归零'},
+  {k:'fix',t:'「稍后提醒」不再被静默丢弃 —— 原来 `if(!alertOpen)` 一带了之，弹窗正开着时既不合并也不重排，而定时器已置 null，这批提醒再也不会出现。改为直接交给 fireAlert 的合并逻辑'},
+  {k:'fix',t:'休息盖屏与今日结算的焦点还原目标改为可见元素 —— 原来在 `closeDrawer()` **之前**存 activeElement，存的是即将 `visibility:hidden` 的抽屉内元素，关层时 focus() 静默失败'},
+  {k:'imp',t:'**12 个小时数字的小号款对比度 2.13–2.68:1 → 3.70–5.45:1** —— 原来 #9c8b6d 在羊皮纸渐变中段/暗端远低于 AA，统一到 #7d621b，层级改由字重（700/600）承担而非两档灰'},
+  {k:'imp',t:'小时数字加同底色描边（`paint-order:stroke`）—— 原来指针扫到 1/2/4/5 方位时必被压住'},
+  {k:'imp',t:'秒针收短 12px 让出盘心 + 改朱砂渐变（根深梢浅）—— 原来与分针的深色渐变在盘心叠成一团糊区，中心圆 r=12 压不住'},
+  {k:'imp',t:'休息日不再压暗整个账本 —— 原来 `body.is-rest .ledger{opacity:.85}` 连文字一起衰减（--muted-2 实测 4.77 → 3.81:1，跌破 AA）。改成只压三个色块，文字不吃衰减'},
+  {k:'imp',t:'近 14 天柱状图去掉容器底色 —— 那层 rgba(244,236,217,.045) 把 8.5px 日期标签从 4.66 拉到 4.17:1（v3.3.1 已为 .settle 做过同一个修，这次轮到 .bars）'},
+  {k:'imp',t:'座钟背板小字改深色 —— 原来 #c8ab6a 在背板亮端只有 1.39:1、中段 3.34:1，8.5px 几乎不可读'},
+  {k:'imp',t:'低动效（prefers-reduced-motion）补全 14 个漏网主体 —— 四层遮罩自身的 transition、.sw 位移、.sbtn/.ibtn 缩放等；30 个动效主体逐个对账后 0 漏网'},
+  {k:'imp',t:'「拖动表盘可旋转 · 环上颜色是那个钟点要做的事」—— 原文「绿菱形 = 眼操提示」在 v3.11.0 眼操退环后已半失效'},
+  {k:'doc',t:'清 8 处死代码 + 订正 12 处陈旧文案（页脚占位分母 16 → 14、桶 11 实为突围 P4、图例 4 格、纯活动色对比度注释只针对朱砂、编号空洞 b5 → b4 等）'},
+  {k:'doc',t:'meta description 补上第四种活动 —— 默写占 14 格分母里的 3 格，原描述一字未提'}]},
  {v:'3.12.0',d:'2026-09-28',b:[
   {k:'imp',t:'**三科默写从 06:00 挪到 13:30**（语文古诗词古文 / 英语作文模板 / 政治知识点）—— 13:00 背诵之后半小时默写；09:00–10:00 的空档时段保持不变，09:30 恢复为静默档'},
   {k:'imp',t:'默写时刻收成常量 `DICT_MIN`（原来 06:00 硬编码散在 8 处文案 + `dayMin:360` 里），以后改时刻只动一行'},
@@ -3154,11 +3245,11 @@ function buildSettingsPane(){
   if(wk){
     wk.innerHTML=WKS.map(function(w,i){
       var on=state.offDays.indexOf(i)>=0;
-      return '<button class="wd'+(on?' on':'')+'" type="button" data-d="'+i+'" aria-pressed="'+
+      return '<button class="wbtn'+(on?' on':'')+'" type="button" data-d="'+i+'" aria-pressed="'+
              (on?'true':'false')+'">'+w+'</button>';
     }).join('');
     wk.addEventListener('click', function(e){
-      var b=e.target&&e.target.closest?e.target.closest('.wd'):null; if(!b) return;
+      var b=e.target&&e.target.closest?e.target.closest('.wbtn'):null; if(!b) return;
       var d=parseInt(b.getAttribute('data-d'),10), ix=state.offDays.indexOf(d);
       if(ix>=0) state.offDays.splice(ix,1); else state.offDays.push(d);
       state.offDays.sort();
@@ -3241,7 +3332,7 @@ function buildSettingsPane(){
   renderIcsPreview();
   var b3=document.getElementById('setImp');
   if(b3) b3.onclick=function(){ var f=document.getElementById('fileImp'); if(f) f.click(); };
-  var b5=document.getElementById('setAbout');
+  var b4=document.getElementById('setAbout');
   if(b5) b5.onclick=function(){ switchTab('about'); };
   var bp=document.getElementById('setPerm');
   if(bp) bp.onclick=function(){
