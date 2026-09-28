@@ -2,7 +2,7 @@
 """v3.5.0 集成测试：把内部函数挂到 window.__T，模拟到点时刻验证
    ① 09:00 / 09:30 完全静默（空档 —— 交替循环 10:00 起）  ② 10:00 只有听说第 1 段
    ③ 去重不重复弹  ④ 关开关后不响  ⑤ 21:00 什么都不响（收工眼操已随写作层一并下线）
-   ⑥ dayMin：06:00 三科默写 / 轮换 11 格全在整点（v3.11.0 起无半点）/ 休息 20min 档 / 错过补响
+   ⑥ dayMin：13:30 三科默写（v3.12.0 起是唯一的半点任务）/ 轮换 11 格全在整点 / 休息 20min 档 / 错过补响
    ⚠️ 全篇不得依赖真实星期与真实时刻：见文末「钉死环境」的两条纪律。
 """
 import io, os, re, shutil, subprocess, sys, tempfile, time
@@ -41,7 +41,7 @@ print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e
                                           "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
 shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
-HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,RECS:RECS,WDS:WDS,DICTS:DICTS,ALL:ALL,FIRE_ALL:FIRE_ALL,"
+HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,RECS:RECS,WDS:WDS,DICTS:DICTS,DICT_MIN:DICT_MIN,ALL:ALL,FIRE_ALL:FIRE_ALL,"
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
         "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
@@ -94,8 +94,8 @@ TEST = r"""
     T.EYE_TIPS.map(function(s){return s.dayMin;}).join(',')==='840,1200' &&
     T.EYE_TIPS.every(function(s){ return s.tip===true; }),
     T.EYE_TIPS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.5.0 默写三格同 06:00（在 09:00 锚点之前，靠自己的时刻响）',
-    T.DICTS.length===3 && T.DICTS.every(function(s){ return s.dayMin===360; }),
+  t('v3.12.0 默写三格同 13:30（唯一的半点任务；不占整点桶，环色不变）',
+    T.DICTS.length===3 && T.DICTS.every(function(s){ return s.dayMin===810; }) && T.DICT_MIN===810,
     T.DICTS.map(function(s){return s.dayMin;}).join(','));
   t('v3.11.0 轮换三张表里没有 eye（眼操只在 EYE_TIPS）',
     T.LSNS.concat(T.RECS, T.WDS).filter(function(s){ return s.type==='eye'; }).length===0 &&
@@ -113,8 +113,8 @@ TEST = r"""
     (function(){ var a=[]; for(var i=0;i<12;i++) a.push(T.SLOTS_BY_HOUR[i].type.charAt(0)); return a.join(''); })());
 
   /* ═══ v3.6.0 · 到点未完成（miss）═══
-     12:05（09:00 锚点 + 185min）：已到点 = 06:00×3 + 10:00 背诵 + 11:00 听说 + 12:00 突围 = 6 格
-     （v3.11.0 的新轮换：背听突 背听突 背听突 听突）。
+     12:05（09:00 锚点 + 185min）：已到点 = 10:00 背诵 + 11:00 听说 + 12:00 突围 = 3 格（默写 13:30 还没到）
+     （v3.11.0 的新轮换：背听突 背听突 背听突 听突；v3.12.0 默写入轴后总数不变）。
      期望值不写死，按 done 表现推（套件前段若先打过勾也不会假红）。 */
   (function(){
     var cells=document.querySelectorAll('.sbox').length;
@@ -157,12 +157,12 @@ TEST = r"""
   t('09:00 → 但休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
   T.closeRestOverlay();
 
-  // ② 09:30：窗口内但无到点项 → 静默
+  // ② 09:30：默写已挪到 13:30 → 恢复静默档
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(30));
-  t('09:30 → 静默（本档无任务）', !document.getElementById('alert').classList.contains('show'),
-    items().join(' / '));
+  t('v3.12.0 09:30 → 静默（默写已挪到 13:30，半点无任务）',
+    !document.getElementById('alert').classList.contains('show'), items().join(' / '));
 
-  // ③ 10:00 开工：只剩听说第 1 段（默写已挪到 06:00，科目写作层已删除）
+  // ③ 10:00 开工：只有背诵（当天第一档；默写在 13:30，科目写作层已删除）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));
   t('v3.5.0 10:00 → 恰好 1 项', items().length===1, items().join(' / '));
   t('v3.10.0 10:00 → 含背诵卡片笔记 · 晨间', cnt('背诵卡片笔记 · 晨间')===1, items().join(' / '));
@@ -413,17 +413,17 @@ TEST = r"""
       'offDays='+T.state.offDays.join(','));
   })();
 
-  /* ⑰ v3.5.0：dayMin 三层的触发 —— 06:00 三科默写在 09:00 锚点之前也照响。
-     v3.11.0：**半点任务整体消失**（眼操退出整点网格后不再需要「退到 :30」），
-     链上每个时刻都落在整点；眼操提示与任务各自到点、互不抢。 */
+  /* ⑰ v3.12.0：dayMin 三层的触发 —— 13:30 三科默写（唯一的半点任务）照响。
+     v3.11.0 曾让半点任务整体消失；v3.12.0 默写入轴后半点又回来一处，
+     但它**不占整点桶**（SLOTS_BY_HOUR 只吃整点），所以活动环 12 段完全不变。 */
   (function(){
     T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert(); T.closeRestOverlay();
-    T.checkFire(at(-180));                      // 06:00 三科默写
-    t('v3.5.0 06:00 → 默写三样并列（3 项合并）', items().length===3
+    T.checkFire(at(270));                        // 13:30 三科默写（09:00 锚点 + 270min）
+    t('v3.12.0 13:30 → 默写三样并列（3 项合并）', items().length===3
       && cnt('默写 · 语文古诗词古文')===1 && cnt('默写 · 英语作文模板')===1
       && cnt('默写 · 政治知识点')===1, items().join(' / '));
-    t('v3.5.0 06:00 → 标题按 3 件事说', document.getElementById('alertTitle').textContent.indexOf('3 件事')>=0,
+    t('v3.12.0 13:30 → 标题按 3 件事说', document.getElementById('alertTitle').textContent.indexOf('3 件事')>=0,
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
     T.checkFire(at(245));                       // 13:05：13:00 背诵在 GRACE 内（且 13:00 无眼操）
@@ -440,8 +440,8 @@ TEST = r"""
     t('v3.11.0 19:00 → 听说第4段 1 项（当天最后一档听说是 19:00，20:00 才是突围 P4）',
       items().length===1 && cnt('英语听说训练 第4段')===1, items().join(' / '));
     T.dismissAlert();
-    T.checkFire(at(-180));                      // 06:00 已 fired → 不重弹
-    t('v3.5.0 06:00 默写不重弹', !document.getElementById('alert').classList.contains('show'),
+    T.checkFire(at(270));                        // 13:30 已 fired → 不重弹
+    t('v3.12.0 13:30 默写不重弹', !document.getElementById('alert').classList.contains('show'),
       'show='+document.getElementById('alert').classList.contains('show'));
     T.dismissAlert();
     var before90=items().length;                // 上一段弹窗的项数（dismissAlert 不清列表，故用增量判断）
@@ -682,11 +682,11 @@ TEST = r"""
       T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
     var t23=new Date(); t23.setHours(23,59,0,0);
     var t05=new Date(); t05.setHours(5,0,0,0);
-    var t07=new Date(); t07.setHours(7,0,0,0);
+    var t1330=new Date(); t1330.setHours(13,30,0,0);
     t('v3.11.0 今日分母：23:59 = 全部 14 项都到点了（眼操不在分母里）', T.dayDueToday(t23)===14, T.dayDueToday(t23));
-    t('今日分母：05:00 = 一项都没到点（不是 0% 的假低）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
-    t('v3.5.0 今日分母：07:00 = 只有 06:00 三格默写到点（dayMin，不吃 09:00 锚点）',
-      T.dayDueToday(t07)===3, T.dayDueToday(t07));
+    t('v3.12.0 今日分母：05:00 = 一项都没到点（不是 0% 的假低）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
+    t('v3.12.0 今日分母：13:30 = 恰好三格默写到点（dayMin 口径，不吃 09:00 锚点）',
+      T.dayDueToday(t1330)===3, T.dayDueToday(t1330));
     T.getLog().length=before;
 
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
@@ -726,15 +726,15 @@ TEST = r"""
     t('DTSTART 用浮动本地时间（不带 Z），DTSTAMP 用 UTC（带 Z）',
       /DTSTART:2026\d{4}T\d{6}(\r?\n|$)/.test(un) && /DTSTAMP:\d{8}T\d{6}Z/.test(un),
       (un.match(/DTSTART:[^\r\n]*/)||[])[0]+' '+(un.match(/DTSTAMP:[^\r\n]*/)||[])[0]);
-    t('12:00 之后导出：06:00 默写排到明天而不是过去',
-      /DTSTART:202609\d\dT060000/.test(un) && un.indexOf('DTSTART:20260919T060000')<0,
-      (un.match(/DTSTART:2026\d{4}T06\d{4}/g)||[]).join(','));
+    t('v3.12.0 14:00 之后导出：13:30 默写排到明天而不是过去',
+      /DTSTART:202609\d\dT133000/.test(un) && un.indexOf('DTSTART:20260919T133000')<0,
+      (un.match(/DTSTART:2026\d{4}T13\d{4}/g)||[]).join(','));
     t('UID 稳定：重复导出同一档不会在日历里长第二份',
       (r3.text.match(/UID:rr-eye14@/g)||[]).length===1 && (T.buildICS(3,fixNow).text===r3.text),
       (r3.text.match(/UID:[^\r\n]*/g)||[]).length);
-    t('v3.5.0 默写三格共享 06:00（同日同刻 3 个事件都导出，且标准档也带着）',
-      (r2.text.match(/T060000/g)||[]).length===3 && (r2.text.match(/默写/g)||[]).length>=3,
-      'T060000='+(r2.text.match(/T060000/g)||[]).length+' 默写='+(r2.text.match(/默写/g)||[]).length);
+    t('v3.12.0 默写三格共享 13:30（同日同刻 3 个事件都导出，且标准档也带着）',
+      (r2.text.match(/T133000/g)||[]).length===3 && (r2.text.match(/默写/g)||[]).length>=3,
+      'T133000='+(r2.text.match(/T133000/g)||[]).length+' 默写='+(r2.text.match(/默写/g)||[]).length);
     var saveOff=T.state.offDays.slice();
     T.state.offDays=[0,1,2,3,4,5,6];
     var r0=T.buildICS(3,fixNow);

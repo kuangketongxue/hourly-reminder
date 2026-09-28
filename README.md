@@ -77,7 +77,7 @@ The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10
 | 19:00 – 20:00 | English listening #4 | Yellow |
 | 20:00 – 21:00 | Word breakout P4 (last, plus eye exercises — **a prompt**) | Teal |
 
-**Outside the window there is one fixed moment**: **06:00 dictation** of three subjects (Chinese classics /
+**One moment does not sit on an hour boundary**: **13:30 dictation** of three subjects (Chinese classics /
 English essay templates / Politics key points) — all three arrive in the same alert (3 items).
 **Nothing fires from 21:00** any more (the wrap-up eye-exercise set went away with the writing layer).
 The dial ring colours each bucket by whatever lands at `:00`; since the eye exercises left the hourly
@@ -91,10 +91,10 @@ By task:
 | English listening | 2nd slot: 11:00 / 14:00 / 17:00 / 19:00 | 4 |
 | **Word breakout** | 3rd slot: 12:00 / 15:00 / 18:00 / 20:00 (P1 – P4) | 4 |
 | Eye exercises | 14:00 / 20:00 — **a prompt, not a checkbox** | — |
-| Dictation | **06:00**, three subjects (Chinese classics / English essay templates / Politics key points) | 3 |
+| Dictation | **13:30**, three subjects (Chinese classics / English essay templates / Politics key points) | 3 |
 
-**14 checkboxes in total** — 11 on the hourly three-way rotation (3 recitation + 4 listening + 4 word breakout, exactly one thing every hour from 10:00), plus 3 dictation slots at 06:00; 09:00–10:00 is idle, and the eye exercises are **prompts** (they ring, but there is nothing to tick).
-Since v3.8.0 all 14 sit on **one vertical 06:00–21:00 timeline**: each row reads time → task name → checkbox, and the four groups are interleaved by clock time so the order you see is the order of your day. Hours with nothing scheduled (07:00 / 08:00 / 09:00 / 21:00) stay on the axis as empty ticks — no checkbox, not counted.
+**14 checkboxes in total** — 11 on the hourly three-way rotation (3 recitation + 4 listening + 4 word breakout, exactly one thing every hour from 10:00), plus 3 dictation slots at 13:30; 09:00–10:00 stays idle, and the eye exercises are **prompts** (they ring, but there is nothing to tick).
+Since v3.8.0 all 14 sit on **one vertical 09:00–21:00 timeline**: each row reads time → task name → checkbox, and the four groups are interleaved by clock time so the order you see is the order of your day. Hours with nothing scheduled (09:00 / 21:00) stay on the axis as empty ticks — no checkbox, not counted.
 The 20-minute **rest countdown** overlay (09:00–21:00, 20 seconds full-screen) is not a task and is not part of those 14.
 
 ### Rotating the clock
@@ -115,7 +115,7 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring (green left the ring when the eye exercises became a prompt), current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**14** total: 4 listening + 3 recitation + 4 word breakout + 3 dictation, laid out on one vertical 06:00–21:00 timeline since v3.8.0 — the 2 eye-exercise prompts have no checkbox)
+- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**14** total: 4 listening + 3 recitation + 4 word breakout + 3 dictation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 2 eye-exercise prompts have no checkbox)
 - 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 14-tick ruler (done / due-but-missed / not-yet-due), four group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal, which fires at the same minute) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)

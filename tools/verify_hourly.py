@@ -93,16 +93,18 @@ ASSERT = r"""
     '打开瞬间 visibility='+((window.__visProbe||{}).vis)+' · focus 生效='+((window.__visProbe||{}).focus));
   (function(){ ['.alert','.report','.restcov','.drawer'].forEach(function(s){
       var e=document.querySelector(s); if(e) e.style.transition='none'; }); })();
-  /* v3.8.0：账本从「四张分组卡片 + 横排方格」改成一条竖向时间轴（06:00–21:00）。
-     结构断言换成：任务行 14 + 眼操提示行 2 + 空档刻度 4 + 轴顶 4 枚分组 chip，以及轴的时序本身。
-     v3.11.0：眼操退出任务（不再打勾），在轴上是 .tlrow.tipeye 的**提示行**。 */
-  t('v3.11.0 时间轴 = 14 个任务行 + 2 个眼操提示行 + 4 个空档刻度（07/08/09/21）',
+  /* v3.8.0：账本从「四张分组卡片 + 横排方格」改成一条竖向时间轴。
+     结构断言换成：任务行 14 + 眼操提示行 2 + 空档刻度 2 + 轴顶 4 枚分组 chip，以及轴的时序本身。
+     v3.11.0：眼操退出任务（不再打勾），在轴上是 .tlrow.tipeye 的**提示行**。
+     v3.12.0：默写 06:00 → 13:30 入轴，轴范围 06:00–21:00 → 09:00–21:00，
+     06/07/08 三个空刻度随之消失（20 行 → 18 行，空档刻度 4 → 2：只剩 09 与 21）。 */
+  t('v3.12.0 时间轴 = 14 个任务行 + 2 个眼操提示行 + 2 个空档刻度（09/21）',
     q('.tl > .sbox').length===14 && q('.tl > .tlrow.tipeye').length===2 &&
-    q('.tl > .tlrow').length===6,
+    q('.tl > .tlrow').length===4,
     'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length);
-  /* 轴仍 20 行（v3.8.0 的版式不变）= 14 任务 + 2 眼操提示 + 4 空档刻度。
-     v3.11.0：半点任务（14:30 / 20:30）**已全部消失** —— 眼操让出整点后不再需要退让。 */
-  t('v3.11.0 轴顶 4 枚分组 chip（眼操退出分组 —— 它不再打勾）',
+  /* 轴 18 行 = 14 任务 + 2 眼操提示 + 2 空档刻度。默写 09:30 是**唯一的半点任务**
+     —— 它排在 09:00 空档刻度之后、10:00 背诵之前。 */
+  t('v3.12.0 轴顶 4 枚分组 chip（眼操退出分组 —— 它不再打勾）',
     q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-lsn,lc-rec,lc-wd,lc-dict' &&
     q('.tlhead .gnx').length===4,
     q('.tlhead .gv b').map(function(b){ return b.id; }).join(','));
@@ -110,7 +112,7 @@ ASSERT = r"""
       rc=q('.sbox.g-rec').length, dc=q('.sbox.g-dict').length,
       wd=q('.sbox.g-wd').length, wr=q('.sbox.g-write').length,
       tip=q('.tl > .tlrow.tipeye').length;
-  t('v3.11.0 格子 听说4/背诵3/突围4/默写3 = 14；眼操 0 格改成 2 行提示；无写作行',
+  t('v3.12.0 格子 听说4/背诵3/突围4/默写3 = 14；眼操 0 格改成 2 行提示；无写作行',
     wr===0 && e===0 && l===4 && wd===4 && rc===3 && dc===3 && tip===2,
     'sbox='+(l+e+wd+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/rc/dc='+[wr,l,e,wd,rc,dc].join('/'));
   var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel');
@@ -118,7 +120,7 @@ ASSERT = r"""
   t('v3.11.0 背诵三格 10:00/13:00/16:00',
     rl2.map(function(x){return x.textContent;}).join('/')==='10:00/13:00/16:00',
     rl2.map(function(x){return x.textContent;}).join('/'));
-  t('v3.5.0 默写 3 格全 06:00', dl2.length===3 && dl2.every(function(x){return x.textContent==='06:00';}),
+  t('v3.12.0 默写 3 格全 13:30', dl2.length===3 && dl2.every(function(x){return x.textContent==='13:30';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
   var el2=q('.tl > .tlrow.tipeye .slabel');
   t('v3.11.0 眼操是 2 行提示（14:00/20:00），且提示行里**一个复选框都没有**',
@@ -131,19 +133,23 @@ ASSERT = r"""
     getComputedStyle(document.getElementById('toast')).zIndex);
   t('弹窗提示行存在(#alertHint)', !!document.getElementById('alertHint'),
     String(!!document.getElementById('alertHint')));
-  /* 行为联动（不是静态文案）：轴上第一行必须是 06:00 —— 默写在 09:00 锚点之前也得排在最上 */
-  t('v3.8.0 时间轴首行 = 06:00 默写，末行 = 21:00（轴范围 06:00–21:00）',
+  /* 行为联动（不是静态文案）：默写 13:30 入轴后，**首行是 09:00 空档刻度**，
+     10:00 背诵紧随其后；13:30 三格默写落在 13:00 背诵与 14:00 听说之间 —— 位置本身就是断言。 */
+  t('v3.12.0 时间轴首行 = 09:00 空档，第 2 行 = 10:00，第 6–8 行 = 13:30 默写三科，末行 = 21:00',
     (function(){ var a=q('.tl > *');
-      if(a.length!==20) return false;
-      var s=a[0].querySelector('.slabel'), z=a[a.length-1].querySelector('.slabel');
-      return s.textContent==='06:00' && z.textContent==='21:00'; })(),
-    q('.tl > *').length+' 行 · 首='+((q('.tl > *')[0]||{}).textContent||'?').slice(0,5));
-  t('v3.8.0 时间轴时刻单调不减（四组 + 提示行混排后顺序就是一天的顺序）',
+      if(a.length!==18) return false;
+      var lab=function(i){ return a[i].querySelector('.slabel').textContent; };
+      return lab(0)==='09:00' && lab(1)==='10:00' && lab(4)==='13:00' &&
+             lab(5)==='13:30' && lab(7)==='13:30' && lab(8)==='14:00' &&
+             lab(17)==='21:00'; })(),
+    q('.tl > *').length+' 行 · 前9='+q('.tl > *').slice(0,9).map(function(r){
+      return r.querySelector('.slabel').textContent; }).join(' '));
+  t('v3.12.0 时间轴时刻单调不减（四组 + 提示行 + 默写混排后顺序就是一天的顺序）',
     (function(){ var a=q('.tl > *').map(function(r){
         var p=r.querySelector('.slabel').textContent.split(':');
         return parseInt(p[0],10)*60+parseInt(p[1],10); });
       for(var i=1;i<a.length;i++){ if(a[i]<a[i-1]) return false; }
-      return a.length===20 && a[0]===360 && a[a.length-1]===1260; })(),
+      return a.length===18 && a[0]===540 && a[a.length-1]===1260; })(),
     q('.tl > *').map(function(r){ return r.querySelector('.slabel').textContent; }).join(' '));
   t('v3.8.0 任务行右端都有复选框、空档行一个都没有',
     q('.tl > .sbox').every(function(r){ return !!r.querySelector('.sbtn'); }) &&
@@ -214,9 +220,9 @@ ASSERT = r"""
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
-  t('v3.11.0 副标题含「眼操 14/20 提示」「默写 06:00」「休息 每 20min」',
+  t('v3.12.0 副标题含「眼操 14/20 提示」「默写 13:30」「休息 每 20min」',
     !!sub && sub.textContent.indexOf('眼操 14/20 提示')>=0
-    && sub.textContent.indexOf('默写 06:00')>=0
+    && sub.textContent.indexOf('默写 13:30')>=0
     && sub.textContent.indexOf('休息 每 20min')>=0, sub ? sub.textContent : 'missing');
   t('v3.5.0 副标题不再提写作（chip 不许留着已下线的层）', !!sub && sub.textContent.indexOf('写作')<0,
     sub ? sub.textContent : 'missing');
@@ -262,7 +268,7 @@ ASSERT = r"""
     document.getElementById('stat').innerHTML);
   /* ═══ v3.6.0 · 到点未完成（miss）═══
      miss 的判据就是「真实 now 已过点」，套件没法像休息日那样把时钟钉死，
-     所以期望值**按当前时刻现推**，别写死「06:00 应该 miss」—— 凌晨跑就是假红（规则⑯）。 */
+     所以期望值**按当前时刻现推**，别写死「10:00 应该 miss」—— 凌晨跑就是假红（规则⑯）。 */
   var _mb=q('.sbox');
   (function(){
     var nm=(new Date()).getHours()*60+(new Date()).getMinutes();
@@ -275,9 +281,9 @@ ASSERT = r"""
       if(is) got++;
       if(should!==is) wrong.push(b.querySelector('.slabel').textContent+(should?'(应miss)':'(不该miss)'));
     });
-    /* 06:00 之前 exp 天然为 0，那时只校验「一个都不许 miss」 */
+    /* 10:00 之前 exp 天然为 0，那时只校验「一个都不许 miss」 */
     t('v3.6.0 到点未打勾=miss（现推 '+exp+' 格到点）',
-      wrong.length===0 && (exp>0 || nm<360),
+      wrong.length===0 && (exp>0 || nm<600),
       'now='+nm+'min exp='+exp+' got='+got+(wrong.length?' 偏差: '+wrong.join(','):''));
   })();
   t('v3.6.0 miss 角点存在（不只靠颜色，WCAG 1.4.1）',
@@ -291,7 +297,7 @@ ASSERT = r"""
       var p=b.querySelector('.slabel').textContent.split(':');
       if(parseInt(p[0],10)*60+parseInt(p[1],10)<=nm) target=b;
     });
-    if(!target){ t('v3.6.0 打勾后 miss 消失', true, '06:00 前无到点格，跳过'); return; }
+    if(!target){ t('v3.6.0 打勾后 miss 消失', true, '10:00 前无到点格，跳过'); return; }
     var bt=target.querySelector('.sbtn'), lb=target.querySelector('.slabel').textContent;
     t('v3.6.0 miss 格 aria-label 带「已到点，还没打勾」',
       (bt.getAttribute('aria-label')||'').indexOf('已到点，还没打勾')>=0, bt.getAttribute('aria-label'));
@@ -327,7 +333,7 @@ ASSERT = r"""
   /* v3.5.0：原来这三个断言用 indexOf('7')，而「17」里就含「7」—— 换档数时数错了也照样绿。
      改成整串精确比对（条数在 verify2 里与 buildICS 的真实导出条数交叉核对）。 */
   t('v3.11.0 三档标签的条数是 5/8/16（精确比对，别再用 indexOf 蒙）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 5 条（眼操 + 背诵）|标准 8 条（再加 06:00 默写）|全部 16 条（再加听说与突围）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 5 条（眼操 + 背诵）|标准 8 条（再加 13:30 默写）|全部 16 条（再加听说与突围）',
     q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
@@ -457,8 +463,8 @@ ASSERT = r"""
     q('#repList li').every(function(li){ return /\d\/\d/.test(li.textContent); }) &&
     (document.getElementById('repLine').textContent||'').length>0,
     q('#repList li').map(function(li){ return li.textContent; }).join(' / ')+' → '+document.getElementById('repLine').textContent);
-  t('v3.11.0 刻度两端是真实首末时刻（14 格是件数不是时长，别按时间比例画）',
-    (document.getElementById('repCap').textContent||'').indexOf('06:00')>=0 &&
+  t('v3.12.0 刻度两端是真实首末时刻（14 格是件数不是时长，别按时间比例画）',
+    (document.getElementById('repCap').textContent||'').indexOf('10:00')>=0 &&
     (document.getElementById('repCap').textContent||'').indexOf('20:00')>=0,
     document.getElementById('repCap').textContent);
   (function(){
