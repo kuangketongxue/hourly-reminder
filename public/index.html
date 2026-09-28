@@ -2416,7 +2416,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.12.1', build:'2026-09-28' };
+var APP={ name:'复习提醒', ver:'3.12.2', build:'2026-09-28' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2424,6 +2424,10 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.12.2',d:'2026-09-28',b:[
+  {k:'fix',t:'**紧急：页面完全不可用** —— v3.12.1 清理「编号空洞」时把 `var b5` 改成 `var b4`、漏改引用，`buildSettingsPane()` 抛 `ReferenceError`，启动代码后半段全停：读数与指针冻在占位符、NEXT 全是 `--:--`，而账本 14 格与分组计数因为在更早的批次已渲染完**看上去正常**'},
+  {k:'imp',t:'新增 `tools/smoke.js` 启动代码冒烟门禁 —— `node --check` 查不出「改了变量名忘改引用」，它在 Node 里用最小 DOM 桩把 IIFE 跑一遍，秒级暴露未声明引用，并打印 `#clock` 真实值确认渲染层真跑了'},
+  {k:'doc',t:'「不要回退」新增⑳：改 `var` 名时定义与引用两处都要 grep —— 那批 `b1…b4` 是四个连续按钮的句柄，编号跳号零展示价值，改名收益远小于漏改的一次线上事故'}]},
  {v:'3.12.1',d:'2026-09-28',b:[
   {k:'fix',t:'**补响挂进每秒 tick** —— 原来只有「启动 / 可见性变化 / 窗口获焦」三个调用点，笔记本合盖睡一小时再打开时三个事件一个都不触发，落在 (10min, 30min] 的到点提醒被永久丢弃'},
   {k:'fix',t:'**`.wd` 类名撞车** —— 抽屉里「星期选择按钮 .wd」与账本顶部「突围分组 chip .sgi.wd」同名，`.wd{width:36px;height:32px}` 把 chip 压扁、内容溢出。改名 `.wbtn`（同型于 v3.3.1 的 `.sec` 撞车）'},
@@ -3333,7 +3337,7 @@ function buildSettingsPane(){
   var b3=document.getElementById('setImp');
   if(b3) b3.onclick=function(){ var f=document.getElementById('fileImp'); if(f) f.click(); };
   var b4=document.getElementById('setAbout');
-  if(b5) b5.onclick=function(){ switchTab('about'); };
+  if(b4) b4.onclick=function(){ switchTab('about'); };
   var bp=document.getElementById('setPerm');
   if(bp) bp.onclick=function(){
     unlockAudio();

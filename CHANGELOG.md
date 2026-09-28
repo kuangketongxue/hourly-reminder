@@ -5,6 +5,71 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.12.2] - 2026-09-28
+
+**紧急修复：v3.12.1 上线后页面完全不可用**（读数与指针冻在占位符）。根因是 v3.12.1 的一处
+「文档订正」顺手改了变量名、漏改引用，`buildSettingsPane()` 抛 `ReferenceError`，
+导致启动代码后半段全部不执行。
+
+### Fixed
+
+- **`buildSettingsPane()` 抛 `ReferenceError: b5 is not defined`**（`public/index.html` 第 3336 行）。
+  v3.12.1 在清理「编号空洞」时把 `var b5=document.getElementById('setAbout')` 订正成 `var b4=…`，
+  **改了定义、忘了改下面两行的引用**（`if(b5) b5.onclick=…`）。
+  该函数在启动代码里倒数第三批被调用（`buildSettingsPane(); renderAbout(); …`），
+  一抛异常，**后面全部代码不执行** —— 于是：
+
+  | 现象 | 原因 |
+  |---|---|
+  | 读数停在 `--:--:--`、星期停在 `--` | `renderText()` 没跑到 |
+  | 三根指针一动不动 | `renderHands()` 没跑到，`setInterval(tick,1000)` 也没起 |
+  | 现在条与各组 NEXT 全是 `--:--` | `renderNow()` / `updateLedger()` 没跑到 |
+  | 背板读数同样冻住 | 同 `renderText()` |
+  | **但账本 14 格、5 组 chip 计数、`今日 0/14` 都正常** | 这些在**更早**的批次已渲染完 |
+
+  也就是说：**数据层正常、渲染层全死** —— 这是最难肉眼归因的组合，
+  因为它看起来像「时钟坏了」而不是「一行代码报错」。
+
+  修法：引用处改回 `b4`。两行（定义 + 引用）现在都是 `b4`。
+
+### Added
+
+- **`tools/smoke.js` —— 启动代码冒烟门禁（本条的根治手段）**。
+  `node --check` 只查语法，**查不出「改了变量名、忘改引用」**；本仓两份 verify 套件要 2–6 分钟
+  headless 才跑得到那段代码，而这种错误 5 秒就能暴露。
+  做法：在 Node 里用最小 DOM 桩（`getElementById` / `querySelector` / `classList` / Web Audio /
+  localStorage）把 `<script>` 段的 IIFE 完整跑一遍，任何未声明引用都会当场抛出来，
+  并额外打印 `#clock` / `#clockDay` / `#stat` 的真实值，用来确认渲染层真的跑了。
+  - 已反向验证：把引用改回 `b5` 后立刻报
+    `ReferenceError: b5 is not defined  at buildSettingsPane`，退出码非 0。
+  - 耗时 **< 1 秒**，零依赖，可进 pre-commit。
+  - 桩的设计原则：**宁可多给元素、永不返回 null**。它不负责验 DOM 结构（那是 headless 套件的活），
+    只负责让代码跑完、把真错误暴露出来 —— 中途因为 `querySelector` 返回 null 崩掉，
+    就等于把真错误埋在假错误下面（实测踩过三轮）。
+
+### Changed
+
+- 版本号 v3.12.1 → v3.12.2；CHANGELOG / CLAUDE.md / 双语 README 同步。
+- 「不要回退」新增 ⑳：**改 `var` 名时 grep 定义与引用两处** ——
+  `grep -n "\bb4\b\|\bb5\b" public/index.html`。本仓这批 `b1…b4` 是四个连续按钮的句柄，
+  改名的诱惑来自「编号跳号难看」，但它不是样式编号、没有任何展示价值，
+  改名的收益远小于漏改引用的一次线上事故。
+
+### 验证
+
+- `tools/smoke.js` 通过，`#clock` 输出真实时间（`18:12:03`）。
+- headless Chrome 实测：读数 `18:12:33`、星期 `周一 · 9月28日`、三根指针坐标已随时间变化
+  （`hHour x2=218.63 y2=333.38`）、现在条 `英语单词突围 P3`；控制台除 AudioContext
+  自动播放策略提示外无异常。
+- 数据层复核：账本 14 格、眼操提示 2 行（14:00 / 20:00）、空档刻度 2 行、活动环 12 段、
+  12 数字为 `#7d621b` 且带 `paint-order` —— 全部与 v3.12.1 的改动一致，未受影响。
+
+### 教训
+
+**「清理死代码」和「订正编号」这类美化动作，风险与收益完全不对称。**
+一个跳号的局部变量名零展示价值，改它却可能让整页瘫痪。
+本次是 v3.12.1 交付后由用户截图发现 —— 而那批改动的原始目标（修 24 处缺陷）本身是有价值的。
+下次动这类地方之前先问一句：**它有展示价值吗？** 没有就别动。
 ## [3.12.1] - 2026-09-28
 
 全量扫描修复 24 处 + 表盘打磨。视觉风格未改（frontend-design 评估：现有「黄铜座钟 +

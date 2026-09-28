@@ -1,0 +1,199 @@
+/* v3.12.2 门禁：在 Node 里真跑一遍启动代码，抓 ReferenceError。
+   `node --check` 只查语法 —— 查不出「改了 var 名、忘改引用」这类错误
+   （v3.12.2 实踩：var b5 改成 b4，引用处漏改 → buildSettingsPane() 抛
+   ReferenceError → 启动代码后半段全停，读数/指针/NEXT 冻在占位符）。
+   这里用最小 DOM 桩把整段 IIFE 跑完，任何未声明引用都会当场抛出来。 */
+const fs = require('fs');
+const DEBUG = process.env.SMOKE_DEBUG === '1';
+const path = require('path');
+
+const SRC = process.argv[2] || 'C:/Users/kuang/_hr_tmp/public/index.html';
+const html = fs.readFileSync(SRC, 'utf8');
+
+// ── 抽 script 段 ──
+const m = html.match(/<script>([\s\S]*?)<\/script>/g);
+if (!m) { console.error('!! 找不到 script 段'); process.exit(2); }
+const js = m[m.length - 1].replace(/^<script>/, '').replace(/<\/script>$/, '');
+
+// ── 最小 DOM 桩：只提供脚本真正用到的东西 ──
+const listeners = {};
+function mkEl(tag, id) {
+  const el = {
+    tagName: (tag || 'div').toUpperCase(), id: id || '',
+    style: { setProperty() {}, removeProperty() {} },
+    dataset: {}, children: [], attrs: {}, classes: new Set(),
+    _html: '', _text: '',
+    classList: {
+      add(...c) { c.forEach(x => el.classes.add(x)); },
+      remove(...c) { c.forEach(x => el.classes.delete(x)); },
+      contains(c) { return el.classes.has(c); },
+      toggle(c, f) { const on = f === undefined ? !el.classes.has(c) : !!f;
+                     on ? el.classes.add(c) : el.classes.delete(c); return on; }
+    },
+    get innerHTML() { return el._html; },
+    set innerHTML(v) { el._html = String(v); },
+    get textContent() { return el._text; },
+    set textContent(v) { el._text = String(v); },
+    setAttribute(k, v) { el.attrs[k] = String(v); if (k === 'class') String(v).split(/\s+/).forEach(c => el.classes.add(c)); },
+    getAttribute(k) { return k in el.attrs ? el.attrs[k] : null; },
+    removeAttribute(k) { delete el.attrs[k]; },
+    hasAttribute(k) { return k in el.attrs; },
+    appendChild(c) { el.children.push(c); return c; },
+    removeChild(c) { const i = el.children.indexOf(c); if (i >= 0) el.children.splice(i, 1); return c; },
+    insertBefore(c) { el.children.push(c); return c; },
+    addEventListener(t, f) {
+      if (DEBUG && !el._logged) { el._logged = 1; }
+      (listeners[t] = listeners[t] || []).push(f);
+    },
+    removeEventListener() {},
+    dispatchEvent() { return true; },
+    querySelector(s) { return bySel(s); },
+    querySelectorAll() { return []; },
+    closest(s) { return DEBUG ? (console.error('   [closest ' + s + ']'), null) : null; },
+    parentNode: null, parentElement: null, firstChild: null, lastChild: null,
+    nextSibling: null, previousSibling: null,
+    contains() { return false; },
+    focus() {}, blur() {}, click() {},
+    getBoundingClientRect() { return { width: 360, height: 640, top: 0, left: 0, right: 360, bottom: 640 }; },
+    getContext() { return null; },
+    cloneNode() { return mkEl(tag); }
+  };
+  return el;
+}
+
+// 从 HTML 里收集真实 id 与 class，让 getElementById / querySelector 能返回桩
+const ids = new Set();
+for (const mm of html.matchAll(/\bid="([^"]+)"/g)) ids.add(mm[1]);
+// 脚本动态创建的 id（chip 里的 #lc-* / #nx-*）也算上
+for (const mm of js.matchAll(/id="(lc-[a-z]+|nx-[a-z]+)"/g)) ids.add(mm[1]);
+// 收集 class 名，供 querySelector('.x') 用
+const classNames = new Set();
+for (const mm of html.matchAll(/\bclass="([^"]+)"/g)) mm[1].split(/\s+/).forEach(c => c && classNames.add(c));
+for (const mm of js.matchAll(/class="([^"]+)"/g)) mm[1].split(/\s+/).forEach(c => c && classNames.add(c));
+for (const mm of js.matchAll(/classList\.add\('([^']+)'/g)) classNames.add(mm[1]);
+for (const mm of js.matchAll(/className\s*=\s*'([^']+)'/g)) mm[1].split(/\s+/).forEach(c => c && classNames.add(c));
+for (const mm of js.matchAll(/\$\('\.([A-Za-z][\w-]*)'\)/g)) classNames.add(mm[1]);
+
+const cache = new Map();
+function byId(id) {
+  if (!cache.has(id)) cache.set(id, ids.has(id) ? mkEl('div', id) : null);
+  return cache.get(id);
+}
+// 按选择器返回桩。**永不返回 null** —— 宁可多给元素，也不要在
+// `xxx.querySelector('.y').addEventListener(...)` 这类链式调用上炸掉：
+// 桩不是用来验 DOM 结构的（那由 headless 套件负责），只负责让代码跑完、
+// 把「未声明引用」这类真错误暴露出来。
+function bySel(sel) {
+  if (typeof sel !== 'string') return mkEl('div');
+  sel = sel.trim();
+  if (!sel) return mkEl('div');
+  if (sel.startsWith('#')) {
+    const e = byId(sel.slice(1));
+    return e || mkEl('div', sel.slice(1));
+  }
+  const key = 'sel:' + sel;
+  if (!cache.has(key)) {
+    const el = mkEl('div');
+    if (sel.startsWith('.')) {
+      const c = sel.slice(1);
+      if (classNames.has(c)) el.classes.add(c);
+    } else if (/^[A-Za-z][\w-]*$/.test(sel)) {
+      el.tagName = sel.toUpperCase();
+    }
+    cache.set(key, el);
+  }
+  return cache.get(key);
+}
+
+const doc = {
+  getElementById: byId,
+  createElement: t => mkEl(t),
+  createElementNS: (ns, t) => mkEl(t),
+  createDocumentFragment: () => mkEl('fragment'),
+  createTextNode: t => ({ text: t }),
+  querySelector: bySel,
+  querySelectorAll: () => [],
+  addEventListener() {}, removeEventListener() {},
+  body: mkEl('body'), documentElement: mkEl('html'),
+  head: mkEl('head'), hidden: false, visibilityState: 'visible',
+  activeElement: null
+};
+
+const LS = (() => { const m2 = new Map();
+  return { getItem: k => (m2.has(k) ? m2.get(k) : null), setItem: (k, v) => m2.set(k, String(v)),
+           removeItem: k => m2.delete(k), clear: () => m2.clear(), key: i => [...m2.keys()][i] ?? null,
+           get length() { return m2.size; } }; })();
+
+const g = globalThis;
+g.window = g;
+// window/globalThis 上的事件与计时器 API（脚本会直接 addEventListener）
+g.addEventListener = (t, f) => { (listeners['w:' + t] = listeners['w:' + t] || []).push(f); };
+g.removeEventListener = () => {};
+g.dispatchEvent = () => true;
+g.innerWidth = 1280; g.innerHeight = 900; g.devicePixelRatio = 1;
+g.getComputedStyle = () => ({ getPropertyValue: () => '', fontSize: '12px', color: 'rgb(0,0,0)' });
+g.document = doc;
+g.localStorage = LS;
+g.sessionStorage = LS;
+g.navigator = { userAgent: 'node', vibrate() {}, serviceWorker: null, mediaDevices: null };
+g.location = { href: 'file:///x', protocol: 'file:', host: '', pathname: '/x', search: '', hash: '' };
+g.history = { replaceState() {}, pushState() {} };
+g.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {} });
+g.requestAnimationFrame = () => 1;      // 不排队，避免永不返回
+g.cancelAnimationFrame = () => {};
+g.setInterval = () => 1;                  // 关键：不真的起定时器
+g.clearInterval = () => {};
+g.setTimeout = (f) => { if (typeof f === 'function') { try { f(); } catch (e) { /* 吞掉异步回调里的错 */ } } return 1; };
+g.clearTimeout = () => {};
+// Web Audio 桩：把 AudioParam / AudioNode 的方法补全。
+// v3.12.2 实踩：桩缺 setValueAtTime 就抛，掩盖了真正要抓的错误 ——
+// 桩的原则是「宁可给全套方法」，不要在无关的缺件上炸掉。
+const param = v => ({ value: v, setValueAtTime() { return this; }, linearRampToValueAtTime() { return this; },
+  exponentialRampToValueAtTime() { return this; }, setTargetAtTime() { return this; }, cancelScheduledValues() { return this; } });
+const node = extra => Object.assign({
+  connect(d) { return d; }, disconnect() {},
+  start() {}, stop() {}
+}, extra || {});
+g.AudioContext = function () {
+  return {
+    state: 'running', currentTime: 0, sampleRate: 44100, destination: node(),
+    resume() { return Promise.resolve(); }, close() { return Promise.resolve(); },
+    createOscillator: () => node({ frequency: param(0), detune: param(0), type: 'sine' }),
+    createGain: () => node({ gain: param(1) }),
+    createStereoPanner: () => node({ pan: param(0) }),
+    createDynamicsCompressor: () => node({ threshold: param(-24), knee: param(30), ratio: param(12),
+      attack: param(0.003), release: param(0.25), reduction: 0 }),
+    createBiquadFilter: () => node({ frequency: param(350), Q: param(1), gain: param(0),
+      type: 'lowpass' }),
+    createBuffer: () => ({ getChannelData: () => new Float32Array(1024) }),
+    createBufferSource: () => node({ buffer: null, playbackRate: param(1), detune: param(0),
+      loop: false, start() {}, stop() {} })
+  };
+};
+g.webkitAudioContext = g.AudioContext;
+g.Notification = function () { return {}; };
+g.Notification.permission = 'denied';
+g.Blob = function () {}; g.FileReader = function () { return {}; };
+g.URL = { createObjectURL: () => 'blob:x', revokeObjectURL() {} };
+g.fetch = () => Promise.reject(new Error('offline'));
+g.performance = { now: () => Date.now() };
+g.requestIdleCallback = f => setTimeout(f, 0);
+g.Intl = Intl;
+
+// SVG 元素需要 setAttribute 之外的 namespace 支持，这里已经够用
+try {
+  new Function(js)();
+  console.log('通过：启动代码在最小 DOM 桩下完整执行，无 ReferenceError');
+  // 额外检查：读数区是否被真正写过（不是占位符）
+  const clk = byId('clock');
+  console.log('  #clock          =', JSON.stringify(clk ? clk.textContent : '(元素不存在)'));
+  console.log('  #clockDay       =', JSON.stringify(byId('clockDay') ? byId('clockDay').textContent : '-'));
+  console.log('  #stat           =', JSON.stringify(byId('stat') ? byId('stat').innerHTML : '-'));
+  process.exit(0);
+} catch (e) {
+  console.error('!! 启动代码抛异常：');
+  console.error('   ' + (e && e.name) + ': ' + (e && e.message));
+  const st = (e && e.stack || '').split('\n').slice(1, 4).join('\n   ');
+  console.error('   ' + st);
+  process.exit(1);
+}
