@@ -685,8 +685,17 @@ TEST = r"""
     var t1330=new Date(); t1330.setHours(13,30,0,0);
     t('v3.11.0 今日分母：23:59 = 全部 14 项都到点了（眼操不在分母里）', T.dayDueToday(t23)===14, T.dayDueToday(t23));
     t('v3.12.0 今日分母：05:00 = 一项都没到点（不是 0% 的假低）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
-    t('v3.12.0 今日分母：13:30 = 恰好三格默写到点（dayMin 口径，不吃 09:00 锚点）',
-      T.dayDueToday(t1330)===3, T.dayDueToday(t1330));
+    /* ⚠️ v3.12.2 订正：这条原来写 `===3`，断言作者把「13:30 **恰好**到点 3 格默写」
+       误当成「13:30 时刻**累计**到点 3 项」，漏算了当天更早的 10/11/12/13 点那 4 项。
+       dayDueToday 的语义是**累计已到点**（分母 = 今天该做而到点了的件数），
+       13:30 时正确答案恒为 7 = 10:00 背诵 + 11:00 听说 + 12:00 突围 + 13:00 背诵 + 默写×3。
+       判据要从「时刻」改成「差值」：13:30 那一刻到点的**恰好**是 3 格 —— 用 13:29 对比 13:30。 */
+    var t1329=new Date(); t1329.setHours(13,29,0,0);
+    t('v3.12.0 今日分母：13:30 = 累计 7 项已到点（10/11/12/13 点 4 项 + 默写 3 格）',
+      T.dayDueToday(t1330)===7, T.dayDueToday(t1330));
+    t('v3.12.0 13:30 那一刻恰好新到点 3 格默写（13:29 的 4 → 13:30 的 7）',
+      T.dayDueToday(t1330)-T.dayDueToday(t1329)===3,
+      (T.dayDueToday(t1330)-T.dayDueToday(t1329))+' / 13:29='+T.dayDueToday(t1329));
     T.getLog().length=before;
 
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
@@ -732,9 +741,18 @@ TEST = r"""
     t('UID 稳定：重复导出同一档不会在日历里长第二份',
       (r3.text.match(/UID:rr-eye14@/g)||[]).length===1 && (T.buildICS(3,fixNow).text===r3.text),
       (r3.text.match(/UID:[^\r\n]*/g)||[]).length);
-    t('v3.12.0 默写三格共享 13:30（同日同刻 3 个事件都导出，且标准档也带着）',
-      (r2.text.match(/T133000/g)||[]).length===3 && (r2.text.match(/默写/g)||[]).length>=3,
-      'T133000='+(r2.text.match(/T133000/g)||[]).length+' 默写='+(r2.text.match(/默写/g)||[]).length);
+    /* ⚠️ v3.12.2 订正：这条原来用 /T133000/g 全文匹配，期望 3 次、实际 4 次。
+       少写了一个 `DTSTART:` 前缀锚点 —— 13:00 背诵那格（30min）的 **DTEND** 恰好也是
+       `T133000`（13:30 结束），被一起数进去了，于是多出第 4 次。
+       课表与 buildICS 本身完全正确：dump 出来 dayMin===810 的槽恰好 3 个 dict，
+       对应 3 个 `DTSTART:…T133000`。
+       **教训：`.ics` 断言必须锚定字段名**（`DTSTART:` / `DTEND:` / `UID:`），
+       否则结束时间会伪装成开始时间 —— 这类假红极难归因，因为数据层看着完全正常。 */
+    var nStart1330=(r2.text.match(/DTSTART:\d{8}T133000/g)||[]).length,
+        nEnd1330  =(r2.text.match(/DTEND:\d{8}T133000/g)||[]).length;
+    t('v3.12.0 默写三格共享 13:30（DTSTART 恰好 3 个；DTEND 另有 13:00 背诵那格 1 个）',
+      nStart1330===3 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length>=3,
+      'DTSTART='+nStart1330+' DTEND='+nEnd1330+' 默写='+(r2.text.match(/默写/g)||[]).length);
     var saveOff=T.state.offDays.slice();
     T.state.offDays=[0,1,2,3,4,5,6];
     var r0=T.buildICS(3,fixNow);

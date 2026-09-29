@@ -181,8 +181,67 @@ g.requestIdleCallback = f => setTimeout(f, 0);
 g.Intl = Intl;
 
 // SVG 元素需要 setAttribute 之外的 namespace 支持，这里已经够用
+//
+// ── --dump 模式：把内部表 dump 出来，用于「断言与代码哪个对」这类判断 ──
+// v3.12.2 用它定位过一条 verify2 的 FAIL：断言期望 13:30 有 3 个 T133000，
+// 实际 4 个 —— 光看断言读不出多出来的是谁，dump 出来一眼看到。
+const DUMP = process.argv.includes('--dump');
+const DUMP_EXPR = (() => {
+  const i = process.argv.indexOf('--dump-expr');
+  return i >= 0 ? process.argv[i + 1] : null;
+})();
+
+// 需要 dump 时在 IIFE 结束前挂钩子
+let runJs = js;
+if (DUMP || DUMP_EXPR) {
+  const hook = `
+  try { globalThis.__D = { buildICS: buildICS, buildICS: buildICS, FIRE_ALL: FIRE_ALL, ALL: ALL,
+    DAY_TOTAL: DAY_TOTAL, APP: APP, state: state, EYE_TIPS: EYE_TIPS, LSNS: LSNS, RECS: RECS,
+    WDS: WDS, DICTS: DICTS, ROWS: ROWS, todayStats: todayStats, dayDueToday: dayDueToday,
+    todayNotches: todayNotches, slotStartTs: slotStartTs, dayStartTs: dayStartTs }; } catch(e){}
+`;
+  runJs = js.replace(/\n\}\)\(\);\s*$/, '\n' + hook + '\n})();\n');
+}
+
 try {
-  new Function(js)();
+  new Function(runJs)();
+  if (DUMP_EXPR) {
+    // eslint-disable-next-line no-eval
+    const val = eval(DUMP_EXPR);
+    console.log(typeof val === 'string' ? val : JSON.stringify(val, null, 2));
+    process.exit(0);
+  }
+  if (DUMP && globalThis.__D) {
+    const D = globalThis.__D;
+    console.log('── DUMP ──');
+    console.log('APP.ver            =', D.APP.ver);
+    console.log('DAY_TOTAL          =', D.DAY_TOTAL);
+    console.log('ALL.length         =', D.ALL.length, ' FIRE_ALL.length =', D.FIRE_ALL.length);
+    const bt = {}, at = {};
+    D.FIRE_ALL.forEach(s => { bt[s.type] = (bt[s.type] || 0) + 1; });
+    D.ALL.forEach(s => { at[s.type] = (at[s.type] || 0) + 1; });
+    console.log('FIRE_ALL 按 type   =', JSON.stringify(bt));
+    console.log('ALL 按 type        =', JSON.stringify(at));
+    const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    console.log('\nALL 明细（dayMin 排序）：');
+    D.ALL.slice().sort((a, b) => a.dayMin - b.dayMin)
+      .forEach(s => console.log('   ' + hhmm(s.dayMin) + '  ' + s.type.padEnd(5) + ' ' + s.a1));
+    console.log('\nEYE_TIPS：');
+    D.EYE_TIPS.forEach(s => console.log('   ' + hhmm(s.dayMin) + '  ' + s.type + '  ' + s.a1));
+    const t1330 = D.FIRE_ALL.filter(s => s.dayMin === 810);
+    console.log('\ndayMin===810 的槽 =', t1330.length, '→', t1330.map(s => s.type).join(','));
+    const r2 = D.buildICS(2, new Date(2026, 8, 19, 12, 0, 0, 0));
+    const un = r2.text.replace(/\r\n/g, '\n');
+    console.log('\nics scope=2：事件数', r2.n,
+      '| T133000 x' + (r2.text.match(/T133000/g) || []).length,
+      '| 「默写」x' + (r2.text.match(/默写/g) || []).length);
+    un.split('BEGIN:VEVENT').slice(1).forEach(b => {
+      const s = (b.match(/SUMMARY:(.*)/) || [])[1] || '';
+      const d = (b.match(/DTSTART:(\S+)/) || [])[1] || '';
+      if (d.includes('T133000')) console.log('   ★', d, '|', s.trim());
+    });
+    process.exit(0);
+  }
   console.log('通过：启动代码在最小 DOM 桩下完整执行，无 ReferenceError');
   // 额外检查：读数区是否被真正写过（不是占位符）
   const clk = byId('clock');
