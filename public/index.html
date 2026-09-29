@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 6:30 / 8:30 / 21:30（窗口外半点），10:00–20:00 每整点轮换英语听说 / 单词突围（10/13/16 留空档），13:30 三科默写，14:00 与 20:00 眼保健操提示，每 20 分钟休息倒计时，今日 14 格本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：背诵卡片笔记 6:30 / 8:30 / 21:30，英语卷*1类型 10:00 / 13:00 / 16:00，10:00–20:00 每整点轮换英语卷 / 英语听说 / 单词突围，13:30 三科默写，14:00 与 20:00 眼保健操提示，每 20 分钟休息倒计时，今日 17 格本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -208,7 +208,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   border:1px solid rgba(244,236,217,.09);
   color:color-mix(in srgb,var(--row-ic) 26%,var(--muted))}
 .sgi.lsn{--row-ic:var(--c-lsn)}
-/* v3.12.1：删 .sgi.eye —— v3.11.0 起 ROWS 四项的 cls 是 lsn/rec/wd/rec，没有 eye */
+/* v3.12.1：删 .sgi.eye —— v3.13.0 起 ROWS 五项的 cls 是 lsn/rec/rec/wd/rec，没有 eye */
 .sgi.rec{--row-ic:var(--c-rec)}
 .sgi.wd{--row-ic:var(--c-wd)}
 .sgi .gi{font-size:12px;line-height:1}
@@ -404,7 +404,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* 每天 20:30 自动汇报当天完成情况 —— **只读不改**：不落盘、不动 done/prog，
    纯派生视图（与账本上的 miss 态同一条纪律）。
    排版取票据 / 收据的语言：左对齐名目、右对齐数字、细虚线分隔、一条黄铜线压住抬头；
-  可视化交给那排 14 格刻度（一天 10:00→20:00 的横切面，含 13:30 的三格默写），
+  可视化交给那排打卡条刻度（一天所有任务按钟点排，背诵类 6 格中 3 格在窗口外半点），
    不再叠「大数字 + 小标签 + 渐变」那套通用 hero 套路。 */
 .report{position:fixed;inset:0;z-index:215;display:grid;place-items:center;padding:20px;
   background:rgba(8,6,4,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
@@ -426,7 +426,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .rephead h2{font-family:var(--display);font-size:15px;font-weight:900;letter-spacing:3.5px;color:var(--parch)}
 .repdate{font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;color:var(--muted-2);
   font-variant-numeric:tabular-nums;white-space:nowrap}
-/* 14 格刻度：**复用抽屉里打卡条那份实物**（同一次 todayNotches() 输出、同一套 .nt 状态类），
+/* 打卡条刻度：**复用抽屉里打卡条那份实物**（同一次 todayNotches() 输出、同一套 .nt 状态类），
    只把形态从 16px 小方块改成 34px 竖条 —— 状态语义因此不可能与历史面板分叉。 */
 .repgrid{display:flex;gap:2.5px;height:34px;margin:15px 0 5px}
 .repgrid .nt{border-radius:3px}
@@ -629,7 +629,7 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 
 /* ══════════ v3.4.0 · 当日结算单（历史面板头部）══════════
    刻意不做「四张 KPI 卡」：那是任何数据面板的通用答案，而这里的分母是有形状的东西 ——
-   14 个格子。所以读数下面那条 14 格打卡条才是主体：把表盘外圈那 12 段活动环
+   17 个格子。所以读数下面那条打卡条才是主体：把表盘外圈那 12 段活动环
    沿圆周剪开、放平成一条，一格 = 一个槽，填没填、什么活动、漏没漏，一眼对得上。 */
 .settle{border:1px solid rgba(244,236,217,.10);border-radius:12px;
   /* 刻意不给卡片底色：多一层羊皮纸叠色就把 --muted-2 从 4.66:1 拉到 4.19:1（9.5px 文字不达 AA）。
@@ -911,9 +911,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
-    <div class="legend" role="img" aria-label="活动色图例：黄 英语听说 / 紫 英语卷 / 青 单词突围 / 灰 空档">
+    <div class="legend" role="img" aria-label="活动色图例：黄 英语听说 / 紫 背诵·英语卷 / 青 单词突围 / 灰 空档">
       <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
-      <span class="lg"><i style="background:#8d7ad6"></i>英语卷</span>
+      <span class="lg"><i style="background:#8d7ad6"></i>背诵·英语卷</span>
       <span class="lg"><i style="background:#5a9ec9"></i>单词突围</span>
       <span class="lg"><i style="background:#8a7d66"></i>空档 · 刚到</span>
     </div>
@@ -1044,7 +1044,8 @@ var ACT = {
   lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
   eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
   idle:  { label:'空档',     color:'#8a7d66' },   // 灰 · 刚到／安顿（不排任务）
-  rec:   { label:'英语卷*1类型', color:'#8d7ad6' },   // 紫 · 英语卷（原背诵卡片）+ 默写
+  rec:   { label:'背诵卡片笔记', color:'#8d7ad6' },   // 紫 · 背诵卡片（6:30/8:30/21:30）
+  ejun:  { label:'英语卷*1类型', color:'#8d7ad6' },   // 紫 · 英语卷（10/13/16，与背诵同色）
   wd:    { label:'单词突围', color:'#5a9ec9' },    // 天青 · 单词突围（v3.10.0）
   /* v3.12.1：TYPE_COLOR 早就为 dict / sys 备好了取色，但 ACT 里没有这两个键 ——
      exportCSV 的「类型」列于是打印字面量 `dict` / `sys`，而同样两条记录在事件流里
@@ -1078,21 +1079,27 @@ EYE_HOURS.forEach(function(h, i){
   });
 });
 
-/* ══ 整点两方轮换（v3.13.0 起重排）══
-   10:00 – 20:00 每整点一件事，共 11 格。背诵卡片笔记（改名「英语卷*1类型」）自 v3.13.0
-   **移出整点轮换**，改固定 3 次半点 6:30 / 8:30 / 21:30（见下 REC_TIMES），不再占 10/13/16
-   整点桶 —— 那三桶留空档。听说 / 突围维持用户 2026-09-22 定版的 4+4：
-   听说 11/14/17/19、突围 12/15/18/20，相邻两格不同活动（听突交替）。
-   ⚠️ 三张表各占一色（黄听说 / 紫英语卷 / 青突围），既不合并、也不塞回整点桶 ——
-      v3.11.0 起桶色全部由这三张表派生；v3.13.0 起背诵脱离桶，10/13/16 由 makeIdle 补空档。 */
+/* ══ 整点轮换 + 背诵类拆分（v3.13.0 起重排）══
+   10:00 – 20:00 每整点一件事，共 11 格。自 v3.13.0 用户定版：
+   · 英语卷*1类型（type 'ejun'，紫）占 10 / 13 / 16 三个整点桶 —— 就是原「背诵卡片笔记」的整点位置；
+   · 背诵卡片笔记（type 'rec'，紫）移出整点轮换，改固定 3 次半点 6:30 / 8:30 / 21:30（见下 REC_TIMES）；
+   · 听说 11/14/17/19、突围 12/15/18/20 完全不变（用户 2026-09-22 定版的 4+4）。
+   两类背诵任务合计 6 格，DAY_TOTAL 由 14 → 17。
+   ⚠️ 紫 = 背诵 + 英语卷 + 默写（同色）；黄听说 / 青突围 各占一色；活动环 12 桶全由这些表派生。 */
 var CYCLE_START = WIN_START + 1, CYCLE_N = WIN_END - 1 - CYCLE_START + 1;   /* 10:00 … 20:00 → 11 格 */
-/* 11 桶 = 10 空档 / 11 听说 / 12 突围 / 13 空档 / 14 听说 / 15 突围 / 16 空档 / 17 听说 / 18 突围 / 19 听说 / 20 突围
-   null = 本整点不排任务（10/13/16），SLOTS_BY_HOUR 后续用 makeIdle 补成空档槽。 */
-var KIND_SEQ = [null,'lsn','wd',null,'lsn','wd',null,'lsn','wd','lsn','wd'];
-var LSNS = [], RECS = [], WDS = [], _k, _h, _kind;
+/* 11 桶 = 10 英语卷 / 11 听说 / 12 突围 / 13 英语卷 / 14 听说 / 15 突围 / 16 英语卷 / 17 听说 / 18 突围 / 19 听说 / 20 突围
+   'ejun' = 英语卷*1类型（占原背诵的整点位置）；'lsn' / 'wd' 不变。 */
+var KIND_SEQ = ['ejun','lsn','wd','ejun','lsn','wd','ejun','lsn','wd','lsn','wd'];
+var LSNS = [], EJUANS = [], RECS = [], WDS = [], _k, _h, _kind;
 for(_k=0;_k<CYCLE_N;_k++){
   _h = CYCLE_START + _k; _kind = KIND_SEQ[_k];
-  if(_kind==='lsn'){
+  if(_kind==='ejun'){
+    EJUANS.push({
+      id:'ejun'+(_h*60), type:'ejun', dayMin:_h*60, name:'英语卷', ico:'卷', halo:'📝', color:ACT.ejun.color,
+      a1:'英语卷*1类型 · '+pad(_h)+':00',
+      a2:pad(_h)+':00 · 过一遍英语卷 · 说出关键词再翻面'
+    });
+  } else if(_kind==='lsn'){
     LSNS.push({
       id:'lsn'+(_h*60), type:'lsn', dayMin:_h*60, name:'英语听说', ico:'听', halo:'🎧', color:ACT.lsn.color,
       a1:'英语听说训练 第'+(LSNS.length+1)+'段',
@@ -1105,12 +1112,11 @@ for(_k=0;_k<CYCLE_N;_k++){
       a2:pad(_h)+':00 · 过一遍第 '+(WDS.length+1)+' 组 · 标出还记不住的'
     });
   }
-  /* _kind===null（10/13/16）不进 ALL、不进 SLOTS_BY_HOUR —— 由下方 makeIdle 补空档桶 */
 }
 
-/* 英语卷*1类型（原「背诵卡片笔记」）：固定 3 次，脱离整点轮换，
-   改到半点 6:30（晨间）/ 8:30（上午）/ 21:30（晚间）。三时刻都在活跃窗口 [09:00,21:00) 之外、
-   且是半点，不占表盘活动环的整点桶，只在时间轴首/尾与到期弹窗出现；提醒按绝对 dayMin 照响。 */
+/* 背诵卡片笔记：固定 3 次半点 6:30（晨间）/ 8:30（上午）/ 21:30（晚间），脱离整点轮换。
+   三时刻都在活跃窗口 [09:00,21:00) 之外、且是半点，不占表盘活动环的整点桶，
+   只在时间轴首/尾与到期弹窗出现；提醒按绝对 dayMin 照响。与英语卷*1类型（10/13/16）并列两类背诵任务。 */
 var REC_TIMES = [
   { min:6*60+30,  scene:'晨间' },
   { min:8*60+30,  scene:'上午' },
@@ -1119,9 +1125,9 @@ var REC_TIMES = [
 RECS = REC_TIMES.map(function(rt){
   var hh=Math.floor(rt.min/60), mm=rt.min%60;
   return {
-    id:'rec'+rt.min, type:'rec', dayMin:rt.min, name:'英语卷', ico:'卷', halo:'📝', color:ACT.rec.color,
-    a1:'英语卷*1类型 · '+rt.scene,
-    a2:pad(hh)+':'+pad(mm)+' · 过一遍英语卷 · 说出关键词再翻面'
+    id:'rec'+rt.min, type:'rec', dayMin:rt.min, name:'背诵卡片', ico:'诵', halo:'🃏', color:ACT.rec.color,
+    a1:'背诵卡片笔记 · '+rt.scene,
+    a2:pad(hh)+':'+pad(mm)+' · 过一遍卡片 · 说出关键词再翻面'
   };
 });
 
@@ -1143,8 +1149,8 @@ var DICTS = [];
 
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
-var ALL = LSNS.concat(RECS, WDS, DICTS);
-var DAY_TOTAL = ALL.length;   /* 4 听说 + 3 背诵 + 4 突围 + 3 默写 = 14 —— 眼操不进分母（v3.11.0） */
+var ALL = LSNS.concat(EJUANS, RECS, WDS, DICTS);
+var DAY_TOTAL = ALL.length;   /* 4 听说 + 3 英语卷 + 3 背诵 + 4 突围 + 3 默写 = 17 —— 眼操不进分母（v3.11.0） */
 
 /* 触发层要扫的全部时刻 = 任务 + 眼操提示。
    分成两份不是重复：`ALL` 管**分母与账本**（只有要打勾的东西），
@@ -1165,9 +1171,9 @@ function slotStartTs(slot){ return dayStartTs()+slot.dayMin*60000; }
 function slotHourOff(slot){ return Math.floor(slot.dayMin/60) - WIN_START; }
 
 /* 桶号 → 该整点 :00 到点的那件事，供表盘活动环 / 进度弧 / 现在条取色。
-   v3.13.0 起重排：12 桶 = 0 空档、1 空档(10:00)、2 听说、3 突围、4 空档(13:00)、5 听说、6 突围、
-   7 空档(16:00)、8 听说、9 突围、10 听说、11 突围 —— 10/13/16 三桶留空档（背诵移出轮换），
-   桶色序列 = `i i l w i l w i l w l w`（空档/听说/突围…，背诵不再占桶）。
+   v3.13.0 起重排：12 桶 = 0 空档、1 英语卷(10:00)、2 听说、3 突围、4 英语卷(13:00)、5 听说、6 突围、
+   7 英语卷(16:00)、8 听说、9 突围、10 听说、11 突围 —— 10/13/16 三桶改占英语卷*1类型（紫），
+   桶色序列 = `i e l w e l w e l w l w`（空档/英语卷/听说/突围…；背诵在窗口外半点，不占桶）。
    ⚠️ 眼操自 v3.11.0 起**不再是任务**（只是提示），所以**环上不再有绿段** ——
       14/20 两桶归当刻的轮换任务，绿只活在 `#eyes` 那两枚菱形里。别把绿加回活动环。 */
 var SLOTS_BY_HOUR = {};
@@ -1175,10 +1181,10 @@ var SLOTS_BY_HOUR = {};
 var IDLE_SLOT = { id:'idle0', type:'idle', dayMin:WIN_START*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
   a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排听说 / 背诵 / 眼操' };
 SLOTS_BY_HOUR[0] = IDLE_SLOT;
-LSNS.concat(RECS, WDS).forEach(function(s){ SLOTS_BY_HOUR[slotHourOff(s)] = s; });
-/* v3.13.0：背诵移出整点轮换后，10/13/16 三桶（off=1/4/7）不再有任务。
-   补成空档槽，避免 renderNow 直接读 s.color / s.a1 时因 undefined 抛错（现在条每整点都查 SLOTS_BY_HOUR[off]）。
-   09:00 桶已由 IDLE_SLOT 占，其余空桶统一用 makeIdle 生成，文案标明「本整点不排任务」。 */
+LSNS.concat(EJUANS, RECS, WDS).forEach(function(s){ SLOTS_BY_HOUR[slotHourOff(s)] = s; });
+/* 安全网：万一某整点桶没被任务占（如以后再调作息），补成空档槽，
+   避免 renderNow 直接读 s.color / s.a1 时因 undefined 抛错（现在条每整点都查 SLOTS_BY_HOUR[off]）。
+   当前 10:00–20:00 十一桶已被 英语卷 / 听说 / 突围 占满，09:00 由 IDLE_SLOT 占 —— makeIdle 仅兜底。 */
 function makeIdle(h){
   return { id:'idle'+h, type:'idle', dayMin:h*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
     a1:'空档 · '+pad(h)+':00 本整点不排任务', a2:pad(h)+':00 – '+pad(h+1)+':00 · 留白待命' };
@@ -1187,7 +1193,9 @@ for(var _o=0;_o<12;_o++){
   if(!SLOTS_BY_HOUR[_o]) SLOTS_BY_HOUR[_o]=makeIdle(WIN_START+_o);
 }
 
-/* 账本分组：**4 组任务**（黄听说 / 紫背诵 / 青突围 / 紫默写）。
+/* 账本分组：**5 组任务**（黄听说 / 紫英语卷 / 紫背诵 / 青突围 / 紫默写）。
+   v3.13.0：背诵类拆成两组（英语卷 10/13/16、背诵卡片笔记 6:30/8:30/21:30），chip 由 4 枚回到 5 枚
+      —— .tlhead 是 flex-wrap:wrap，第 5 枚自动换行，不会撑破 472px 卡片。
    v3.11.0：眼操退出分组（它不再打勾）—— 它在轴上是一行**提示**（.tlrow.tipeye），
    不属任何 row，所以这里也没有 eye 这一组了；分组 chip 从 5 枚回到 4 枚。
    v3.8.0：账本从「一行一组 + 横向 wrap 的方格」改成「一条竖向时间轴」，
@@ -1196,7 +1204,8 @@ for(var _o=0;_o<12;_o++){
    sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
 var ROWS = [
   { id:'lsn',  sname:'听说', name:'英语听说训练', d:'11:00 / 14:00 / 17:00 / 19:00', ico:'🎧', cls:'lsn', slots:LSNS },
-  { id:'rec',  sname:'英语卷', name:'英语卷*1类型', d:'6:30 / 8:30 / 21:30', ico:'📝', cls:'rec', slots:RECS },
+  { id:'ejun', sname:'英语卷', name:'英语卷*1类型', d:'10:00 / 13:00 / 16:00', ico:'📝', cls:'rec', slots:EJUANS },
+  { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'6:30 / 8:30 / 21:30', ico:'🃏', cls:'rec', slots:RECS },
   { id:'wd',   sname:'突围', name:'英语单词突围', d:'12:00 / 15:00 / 18:00 / 20:00',         ico:'📖', cls:'wd',  slots:WDS },
   { id:'dict', sname:'默写', name:'默写',         d:'13:30 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS }
 ];
@@ -1338,7 +1347,7 @@ function toggleDone(slot){
 }
 function todayStats(){
   var ds=dayStartTs(), d=0, p=0, i;
-  /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 14（v3.12.1：原写 16 是 v3.10.x 遗留，与同文件 1101 行自相矛盾），
+  /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 17（v3.12.1 曾写 16 是 v3.10.x 遗留；v3.13.0 背诵类拆两类后 14 → 17），
      分子直接遍历同一张 ALL 表，不再四张表各 concat 一遍。
    日期口径用**当日午夜**（ds）而不是 09:00 锚点——默写（13:30）同样按自己的时刻参与过滤。 */
   var all=ALL;
@@ -2365,7 +2374,7 @@ function renderNow(now){
    所以仍是两档口径（v2.9.1 立的规矩；v3.5.0 眼操不再挂 21:00，收工档文案随之改掉，
    但保留「收工 vs 未开工」的区分 —— 合并成一条会把「今天做完了」说成「今天还没开始」）。
    休息日整日由 CSS（body.is-rest .offbar{display:none}）压倒，不参与这里的分支。 */
-var OFFBAR_OFF='🌙 非窗口时段 21:00–09:00 · 表盘照走 · 英语卷 6:30/8:30/21:30 仍会响 · 听说 11:00 起',
+var OFFBAR_OFF='🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 10:00 起 · 听说 11:00 起',
     OFFBAR_WRAP='🌙 21:00 收工 · 今日档已排完 · 明日 10:00 开工';
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
@@ -2444,9 +2453,10 @@ var CL_KIND={
 };
 var CHANGELOG=[
  {v:'3.13.0',d:'2026-09-29',b:[
-  {k:'imp',t:'**背诵卡片笔记改名为「英语卷*1类型」，移出整点三方轮换**：固定 6:30 / 8:30 / 21:30 三个半点触发，不再占 10:00 / 13:00 / 16:00 整点桶（那三桶留空档）'},
-  {k:'imp',t:'听说 11/14/17/19、突围 12/15/18/20 完全不变；DAY_TOTAL 仍是 14（3 英语卷 + 4 听说 + 4 突围 + 3 默写），活动环 / 账本 / 结算 / .ics 计数全不变'},
-  {k:'fix',t:'10/13/16 三桶补 makeIdle 空档槽，避免现在条 renderNow 直接读 s.color / s.a1 时因 undefined 抛错'}]},
+  {k:'imp',t:'**背诵类拆成两类**：背诵卡片笔记固定 6:30 / 8:30 / 21:30 三个窗口外半点；英语卷*1类型占原背诵的整点位置 10:00 / 13:00 / 16:00'},
+  {k:'imp',t:'听说 11/14/17/19、突围 12/15/18/20 完全不变；DAY_TOTAL 由 14 → 17（3 背诵 + 3 英语卷 + 4 听说 + 4 突围 + 3 默写），活动环 / 账本 / 结算 / .ics 计数同步'},
+  {k:'imp',t:'英语卷*1类型 为独立 type `ejun`（紫，与背诵同色）：账本两组独立计数，.ics / 历史日志 / CSV 的分类名与颜色均已覆盖'},
+  {k:'fix',t:'SLOTS_BY_HOUR 兜底 makeIdle 空档槽，避免现在条 renderNow 直接读 s.color / s.a1 时因 undefined 抛错'}]},
  {v:'3.12.2',d:'2026-09-28',b:[
   {k:'fix',t:'**紧急：页面完全不可用** —— v3.12.1 清理「编号空洞」时把 `var b5` 改成 `var b4`、漏改引用，`buildSettingsPane()` 抛 `ReferenceError`，启动代码后半段全停：读数与指针冻在占位符、NEXT 全是 `--:--`，而账本 14 格与分组计数因为在更早的批次已渲染完**看上去正常**'},
   {k:'imp',t:'新增 `tools/smoke.js` 启动代码冒烟门禁 —— `node --check` 查不出「改了变量名忘改引用」，它在 Node 里用最小 DOM 桩把 IIFE 跑一遍，秒级暴露未声明引用，并打印 `#clock` 真实值确认渲染层真跑了'},
@@ -2634,9 +2644,9 @@ function offDaysSentence(){ var a=offDaysList(); return a.length?(a.join(' / ')+
 var elSub=document.getElementById('sub');
 function renderSub(){
   if(!elSub) return;
-  var h='<span class="chip">09:00–10:00 空档</span>'+
-    '<span class="chip">英语卷 6:30 / 8:30 / 21:30</span>'+
-    '<span class="chip">听说 / 突围 整点轮换 · 10/13/16 留空档</span>'+
+  var h='<span class="chip">09:00 空档</span>'+
+    '<span class="chip">背诵 6:30 / 8:30 / 21:30</span>'+
+    '<span class="chip">英语卷 / 听说 / 突围 整点轮换</span>'+
     '<span class="chip">眼操 14/20 提示</span>'+
     '<span class="chip">默写 13:30 ×3</span>'+
     '<span class="chip">休息 每 20min</span>'+
@@ -2657,7 +2667,7 @@ if(!LOG || Object.prototype.toString.call(LOG)!=='[object Array]') LOG=[];
 var LOG_CAP=12000;                       /* 约 90 天量（≈130 条/天）；超了丢最旧的 20% */
 var ACT_LABEL={ fire:'提醒', prog:'知道了', done:'完成', undo:'撤销', rest:'休息' };
 var TYPE_COLOR={ lsn:ACT.lsn.color, eye:ACT.eye.color, rec:ACT.rec.color,
-                 dict:ACT.rec.color, idle:ACT.idle.color, sys:REST_COLOR };
+                 ejun:ACT.ejun.color, dict:ACT.rec.color, idle:ACT.idle.color, sys:REST_COLOR };
 function logEvent(act, slot, nameOverride){
   var now=new Date();
   LOG.push({ t:now.getTime(), d:dayKey(now), id:(slot&&slot.id)||'', ty:(slot&&slot.type)||'sys',
@@ -2758,17 +2768,17 @@ function exportCSV(){
    导进手机/电脑日历后，标签页没开、锁屏、换设备都照样响，不申请任何权限。
    代价如实写在设置里：日历不知道你打没打勾，所以默认只导到点必到的那几档。 */
 var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
-/* v3.11.0：条数随作息重排（背诵 4→3）。三档 = 5 / 8 / 16：
-   精简 = 眼操 2 + 背诵 3；标准 = 再加 13:30 默写 3；全部 = 再加听说 4 与突围 4。
-   「全部 16」= 14 个任务 + 2 个眼操提示（与重排前数值巧合相同，但构成完全不同）。 */
+/* v3.13.0：条数随作息重排（背诵类 3+3）。三档 = 8 / 11 / 19：
+   精简 = 眼操 2 + 背诵 3 + 英语卷 3；标准 = 再加 13:30 默写 3；全部 = 再加听说 4 与突围 4。
+   「全部 19」= 17 个任务 + 2 个眼操提示。 */
 var ICS_SCOPES=[
-  [1,'精简 5 条（眼操 + 背诵）', function(s){ return s.type==='eye'||s.type==='rec'; }],
-  [2,'标准 8 条（再加 13:30 默写）', function(s){ return s.type!=='lsn' && s.type!=='wd'; }],
-  [3,'全部 16 条（再加听说与突围）', function(){ return true; }]
+  [1,'精简 8 条（眼操 + 背诵 + 英语卷）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
+  [2,'标准 11 条（再加 13:30 默写）', function(s){ return s.type!=='lsn' && s.type!=='wd'; }],
+  [3,'全部 19 条（再加听说与突围）', function(){ return true; }]
 ];
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
-function icsSlotDur(s){ return s.type==='lsn' ? 60 : (s.type==='rec'||s.type==='wd' ? 30 : 20); }
+function icsSlotDur(s){ return s.type==='lsn' ? 60 : (s.type==='rec'||s.type==='ejun'||s.type==='wd' ? 30 : 20); }
 /* 浮动本地时间：考生不跨时区，写 TZID 反而要背一份 VTIMEZONE（且各客户端实现不一）。
    换到别的时区设备，事件会跟着本地钟点走 —— 这正是「09:00 开始」想要的语义。 */
 function icsStamp(d, local){
@@ -2978,7 +2988,7 @@ var HIST_FILTERS=[['all','全部'],['done','完成'],['fire','提醒'],['prog','
 var histF='all';
 function cntByAct(a){ var n=0; for(var i=0;i<LOG.length;i++){ if(LOG[i].act===a) n++; } return n; }
 /* ══════════ v3.4.0 · 完成率与漏做 —— 纯计算，不新增事件类型 ══════════
-   「漏做」不需要记事件：应做集合每天是确定的 DAY_TOTAL(=ALL.length=14) 项，
+   「漏做」不需要记事件：应做集合每天是确定的 DAY_TOTAL(=ALL.length=17) 项，
    实做从事件日志回算，差的就是一个减法。反过来「21:00 结算记 miss」在页面没开的夜里
    根本不会执行，等于用一个会漏的机制去统计漏 —— 所以不做。
    ⚠️ 分母三处同源：todayStats().total、DAY_TOTAL、以及 .ics 全量导出的事件数，
@@ -2998,7 +3008,7 @@ function dayDueToday(now){
   return n;
 }
 function pctStr(a,b){ return b>0 ? Math.round(a/b*100)+'%' : '—'; }
-/* 今日 14 格：把 ALL 按当日时刻排好，逐格给状态 —— 这条是「分母」的实物 */
+/* 今日 17 格：把 ALL 按当日时刻排好，逐格给状态 —— 这条是「分母」的实物 */
 function todayNotches(now){
   var all=ALL.slice(), t=now.getTime(), out=[], c={dn:0,pg:0,ms:0,ut:0,rs:0}, i;
   var restDay=isOffDay(now);          /* 休息日整日没有分母 */
@@ -3050,7 +3060,7 @@ function renderHistory(){
     if(days[i].tot>0 && days[i].n/days[i].tot>=STREAK_MIN) streak++;
     else break;
   }
-  /* ── 当日结算单：读数 + 14 格实物 + 四行小计（原来这里是四张 KPI 卡）── */
+  /* ── 当日结算单：读数 + 17 格实物 + 四行小计（原来这里是四张 KPI 卡）── */
   var nd=todayNotches(now), big=days[13].tot>0?Math.round(days[13].n/days[13].tot*100):null;
   if(days[13].rest) big=null;
   var h='<div class="settle">'+
@@ -3231,9 +3241,9 @@ function buildSettingsPane(){
      '<div class="rd">选中的日子不响铃，但仍可手动打勾</div>'+
      '<div class="weeks" id="setWeeks"></div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
-     '<div class="rd">09:00 – 21:00 · 09/10/13/16 空档 · 听说 11:00 起 · 20:00 最后一档</div></div>'+
+     '<div class="rd">09:00 – 21:00 · 09:00 空档 · 英语卷 10:00 起 · 听说 11:00 起 · 20:00 最后一档</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
-     '</div><div class="hint">英语卷*1类型 6:30 / 8:30 / 21:30（窗口外半点）· 听说 11:00/14:00/17:00/19:00 · 突围 P1–P4 12:00/15:00/18:00/20:00 · 眼操 14:00/20:00 提示 · 默写 13:30 × 3 · 休息 每 20min 盖 20s</div></div>';
+     '</div><div class="hint">背诵卡片笔记 6:30 / 8:30 / 21:30 · 英语卷*1类型 10:00 / 13:00 / 16:00 · 听说 11:00/14:00/17:00/19:00 · 突围 P1–P4 12:00/15:00/18:00/20:00 · 眼操 14:00/20:00 提示 · 默写 13:30 × 3 · 休息 每 20min 盖 20s</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays))+
