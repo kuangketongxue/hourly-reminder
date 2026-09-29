@@ -931,7 +931,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     </div>
 
     <footer class="credit">
-      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/14 · 0 进行中</span></button></div>
+      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/17 · 0 进行中</span></button></div>
       <div class="frow">
         <button class="vchip" id="btnVer" type="button" title="关于 / 更新日志">v—</button>
         <span class="dot">·</span><span id="storeInfo">日志 0 条</span>
@@ -2015,7 +2015,7 @@ function rowDoneCount(row){
    所以「今天过了线」和抽屉历史面板里的完成率是同一句话。 */
 function reportLine(ns, due, done, total){
   if(ns.rest) return '今天是休息日，这一页不计分。';
-  if(due===0) return '今天还没到第一个时刻 —— 10:00 的第一档一响，这一天就算开始。';
+  if(due===0) return '今天还没到第一个时刻 —— 6:30 的第一档一响，这一天就算开始。';
   if(done===0) return '今天还一件都没打勾。';
   if(done>=total) return '今天的 '+total+' 件都做完了。';
   if(done>=due) return '到点的都做完了 —— 后面还有 '+(total-due)+' 件。';
@@ -2024,13 +2024,13 @@ function reportLine(ns, due, done, total){
 }
 function renderReport(now){
   /* v3.12.1：休息日 dayDueToday() 不看 isOffDay，dayTotal() 早有 `isOffDay?0:` 的口径，这里必须对齐 ——
-     否则同一屏里「14 格全是『不要求』+ 结语『不计分』」紧挨着「到点 14 · 漏做 14」。 */
+     否则同一屏里「17 格全是『不要求』+ 结语『不计分』」紧挨着「到点 17 · 漏做 17」。 */
   var ns=todayNotches(now), st=todayStats(), due=dayDueToday(now),
       restDay=isOffDay(now), total, miss;
   if(restDay){ due=0; miss=0; total=0; }        /* 休息日整日不计分（与 dayTotal() 同口径） */
   else { total=DAY_TOTAL; miss=Math.max(0, due-st.done-st.prog); }
   repDateEl.textContent=(now.getMonth()+1)+' 月 '+now.getDate()+' 日';
-  /* 14 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
+  /* 17 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
      只是被 .repgrid 从 16px 小方块放大成 34px 竖条 —— 状态语义不可能与历史面板分叉。 */
   repGridEl.innerHTML=ns.html;
   /* 尺子两端标的是真实的首末时刻，不是等距时间轴：14 格是「件数」不是「时长」，
@@ -2072,7 +2072,7 @@ function closeReport(){
   if(repLastFocus && repLastFocus.focus){ try{ repLastFocus.focus(); }catch(e){} }
   repLastFocus=null;
 }
-repCloseEl.addEventListener('click', function(){ closeReport(); flash('结算收好了 · 明日 10:00 照常'); });
+repCloseEl.addEventListener('click', function(){ closeReport(); flash('结算收好了 · 明日 6:30 背诵 / 10:00 英语卷照常'); });
 repEl.addEventListener('click', function(e){ if(e.target===repEl) closeReport(); });
 /* v3.10.1：结算层写的是 role=dialog + aria-modal=true，就得和提醒弹窗 / 抽屉 / 休息盖屏
    同一纪律 —— 原来没有焦点陷阱，Tab 会穿到背后被盖住的账本与控件上（读屏也会念出看不见的页面）。 */
