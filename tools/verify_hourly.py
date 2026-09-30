@@ -98,28 +98,33 @@ ASSERT = r"""
      v3.11.0：眼操退出任务（不再打勾），在轴上是 .tlrow.tipeye 的**提示行**。
      v3.12.0：默写 06:00 → 13:30 入轴，轴范围 06:00–21:00 → 09:00–21:00，
      06/07/08 三个空刻度随之消失（20 行 → 18 行，空档刻度 4 → 2：只剩 09 与 21）。 */
-  t('v3.12.0 时间轴 = 14 个任务行 + 2 个眼操提示行 + 2 个空档刻度（09/21）',
-    q('.tl > .sbox').length===14 && q('.tl > .tlrow.tipeye').length===2 &&
+  t('v3.13.0 时间轴 = 17 个任务行 + 2 个眼操提示行 + 2 个空档刻度（09/21）',
+    q('.tl > .sbox').length===17 && q('.tl > .tlrow.tipeye').length===2 &&
     q('.tl > .tlrow').length===4,
     'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length);
-  /* 轴 18 行 = 14 任务 + 2 眼操提示 + 2 空档刻度。默写 09:30 是**唯一的半点任务**
-     —— 它排在 09:00 空档刻度之后、10:00 背诵之前。 */
-  t('v3.12.0 轴顶 4 枚分组 chip（眼操退出分组 —— 它不再打勾）',
-    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-lsn,lc-rec,lc-wd,lc-dict' &&
-    q('.tlhead .gnx').length===4,
+  /* 轴 21 行 = 17 任务 + 2 眼操提示 + 2 空档刻度。v3.13.0 起首行是 06:30 背诵、
+     末行是 21:30 背诵（范围外的半点任务由归并循环尾部的 while 追加进轴）。 */
+  t('v3.13.0 轴顶 5 枚分组 chip（背诵类拆成英语卷 + 背诵两组；眼操退出分组）',
+    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-lsn,lc-ejun,lc-rec,lc-wd,lc-dict' &&
+    q('.tlhead .gnx').length===5,
     q('.tlhead .gv b').map(function(b){ return b.id; }).join(','));
   var l=q('.sbox.g-lsn').length, e=q('.sbox.g-eye').length,
       rc=q('.sbox.g-rec').length, dc=q('.sbox.g-dict').length,
+      ej=q('.sbox.g-ejun').length,
       wd=q('.sbox.g-wd').length, wr=q('.sbox.g-write').length,
       tip=q('.tl > .tlrow.tipeye').length;
-  t('v3.12.0 格子 听说4/背诵3/突围4/默写3 = 14；眼操 0 格改成 2 行提示；无写作行',
-    wr===0 && e===0 && l===4 && wd===4 && rc===3 && dc===3 && tip===2,
-    'sbox='+(l+e+wd+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/rc/dc='+[wr,l,e,wd,rc,dc].join('/'));
-  var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel');
-  /* v3.11.0：背诵减到 3 次（第 12 格从这儿来），全在整点 */
-  t('v3.11.0 背诵三格 10:00/13:00/16:00',
-    rl2.map(function(x){return x.textContent;}).join('/')==='10:00/13:00/16:00',
+  t('v3.13.0 格子 听说4/英语卷3/背诵3/突围4/默写3 = 17；眼操 0 格改成 2 行提示；无写作行',
+    wr===0 && e===0 && l===4 && wd===4 && ej===3 && rc===3 && dc===3 && tip===2,
+    'sbox='+(l+e+wd+ej+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/ej/rc/dc='+[wr,l,e,wd,ej,rc,dc].join('/'));
+  var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel'),
+      el2j=q('.sbox.g-ejun .slabel');
+  /* v3.13.0：背诵移到 6:30/8:30/21:30 三个窗口外半点；整点 10/13/16 归英语卷 */
+  t('v3.13.0 背诵三格 6:30/8:30/21:30',
+    rl2.map(function(x){return x.textContent;}).join('/')==='06:30/08:30/21:30',
     rl2.map(function(x){return x.textContent;}).join('/'));
+  t('v3.13.0 英语卷三格 10:00/13:00/16:00',
+    el2j.map(function(x){return x.textContent;}).join('/')==='10:00/13:00/16:00',
+    el2j.map(function(x){return x.textContent;}).join('/'));
   t('v3.12.0 默写 3 格全 13:30', dl2.length===3 && dl2.every(function(x){return x.textContent==='13:30';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
   var el2=q('.tl > .tlrow.tipeye .slabel');
@@ -133,23 +138,24 @@ ASSERT = r"""
     getComputedStyle(document.getElementById('toast')).zIndex);
   t('弹窗提示行存在(#alertHint)', !!document.getElementById('alertHint'),
     String(!!document.getElementById('alertHint')));
-  /* 行为联动（不是静态文案）：默写 13:30 入轴后，**首行是 09:00 空档刻度**，
-     10:00 背诵紧随其后；13:30 三格默写落在 13:00 背诵与 14:00 听说之间 —— 位置本身就是断言。 */
-  t('v3.12.0 时间轴首行 = 09:00 空档，第 2 行 = 10:00，第 6–8 行 = 13:30 默写三科，末行 = 21:00',
+  /* 行为联动（不是静态文案）：v3.13.0 起**首行是 06:30 背诵**（范围外半点由归并循环
+     头部的前置 while 追加进轴），09:00 空档刻度仍在，13:30 三格默写落在
+     13:00 英语卷与 14:00 听说之间，末行是 21:30 背诵 —— 位置本身就是断言。 */
+  t('v3.13.0 时间轴首行 = 06:30 背诵，第 4 行 = 09:00 空档，末行 = 21:30 背诵',
     (function(){ var a=q('.tl > *');
-      if(a.length!==18) return false;
+      if(a.length!==21) return false;
       var lab=function(i){ return a[i].querySelector('.slabel').textContent; };
-      return lab(0)==='09:00' && lab(1)==='10:00' && lab(4)==='13:00' &&
-             lab(5)==='13:30' && lab(7)==='13:30' && lab(8)==='14:00' &&
-             lab(17)==='21:00'; })(),
-    q('.tl > *').length+' 行 · 前9='+q('.tl > *').slice(0,9).map(function(r){
+      return lab(0)==='06:30' && lab(1)==='08:30' && lab(2)==='09:00' && lab(3)==='10:00' &&
+             lab(7)==='13:30' && lab(8)==='13:30' && lab(9)==='13:30' && lab(10)==='14:00' &&
+             lab(19)==='21:00' && lab(20)==='21:30'; })(),
+    q('.tl > *').length+' 行 · 前11='+q('.tl > *').slice(0,11).map(function(r){
       return r.querySelector('.slabel').textContent; }).join(' '));
-  t('v3.12.0 时间轴时刻单调不减（四组 + 提示行 + 默写混排后顺序就是一天的顺序）',
+  t('v3.13.0 时间轴时刻单调不减（五组 + 提示行 + 默写混排后顺序就是一天的顺序）',
     (function(){ var a=q('.tl > *').map(function(r){
         var p=r.querySelector('.slabel').textContent.split(':');
         return parseInt(p[0],10)*60+parseInt(p[1],10); });
       for(var i=1;i<a.length;i++){ if(a[i]<a[i-1]) return false; }
-      return a.length===18 && a[0]===540 && a[a.length-1]===1260; })(),
+      return a.length===21 && a[0]===390 && a[a.length-1]===1290; })(),
     q('.tl > *').map(function(r){ return r.querySelector('.slabel').textContent; }).join(' '));
   t('v3.8.0 任务行右端都有复选框、空档行一个都没有',
     q('.tl > .sbox').every(function(r){ return !!r.querySelector('.sbtn'); }) &&
@@ -182,11 +188,11 @@ ASSERT = r"""
      lcEl/nxEl 挂成 null（headEl 游离时 getElementById 取不到）时这条照样假绿。
      现在要求它长得像一个时刻，并把四个 chip 一起查。 */
   var lx=document.getElementById('nx-lsn');
-  t('v3.11.0 四枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
-    q('.tlhead .gnx').length===4 && q('.tlhead .gnx').every(function(e){
+  t('v3.13.0 五枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
+    q('.tlhead .gnx').length===5 && q('.tlhead .gnx').every(function(e){
       return /^(休息日|明日 \d{2}:\d{2}|\d{2}:\d{2})$/.test(e.textContent.trim()); }),
     q('.tlhead .gnx').map(function(e){ return e.textContent; }).join('|'));
-  t('v3.11.0 stat 总数 14（眼操不再计入分母）', document.getElementById('stat').textContent.indexOf('/14')>=0,
+  t('v3.13.0 stat 总数 17（眼操不再计入分母）', document.getElementById('stat').textContent.indexOf('/17')>=0,
     document.getElementById('stat').textContent);
   t('v3.11.0 legend=4（绿随眼操退出活动环 —— 它只活在表盘两枚菱形里）', q('.legend .lg').length===4, q('.legend .lg').length);
   t('now', true, new Date().toString());
@@ -216,7 +222,9 @@ ASSERT = r"""
     !!verEl && document.getElementById('paneAbout').textContent.indexOf(verEl.textContent.trim())>=0,
     verEl ? verEl.textContent : 'missing');
   var sub=document.querySelector('.sub');
-  t('v3.11.0 副标题含「背诵 / 听说 / 突围 每小时轮换」', !!sub && sub.textContent.indexOf('背诵 / 听说 / 突围 每小时轮换')>=0,
+  t('v3.13.0 副标题含「背诵 6:30 / 8:30 / 21:30」与「英语卷 / 听说 / 突围 整点轮换」',
+    !!sub && sub.textContent.indexOf('背诵 6:30 / 8:30 / 21:30')>=0
+    && sub.textContent.indexOf('英语卷 / 听说 / 突围 整点轮换')>=0,
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
@@ -238,8 +246,8 @@ ASSERT = r"""
       var pe=getComputedStyle(document.querySelector('.ledger')).pointerEvents;
       document.body.classList.remove('is-rest'); return pe!=='none'; })(), '');
   var lgs=q('.legend .lg').map(function(e){ return e.textContent; });
-  t('v3.11.0 图例含 听说/背诵默写/突围（无眼操 —— 绿已不在环上）且再无科目写作',
-    lgs.filter(function(x){ return /英语听说|背诵默写|单词突围/.test(x); }).length===3 &&
+  t('v3.13.0 图例含 听说/背诵·英语卷/突围（无眼操 —— 绿已不在环上）且再无科目写作',
+    lgs.filter(function(x){ return /英语听说|背诵·英语卷|单词突围/.test(x); }).length===3 &&
     lgs.filter(function(x){ return /眼保健操/.test(x); }).length===0 &&
     lgs.filter(function(x){ return /写作/.test(x); }).length===0,
     lgs.join('/'));
@@ -259,12 +267,12 @@ ASSERT = r"""
   lbtn.click();
   t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
     document.getElementById('lc-lsn').textContent);
-  t('听说打勾 → 页脚 今日 <b>1</b>/14',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/14')>=0,
+  t('听说打勾 → 页脚 今日 <b>1</b>/17',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/17')>=0,
     document.getElementById('stat').innerHTML);
   lbtn.click();
-  t('听说撤销 → 页脚回今日 <b>0</b>/14',
-    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/14')>=0,
+  t('听说撤销 → 页脚回今日 <b>0</b>/17',
+    document.getElementById('stat').innerHTML.indexOf('今日 <b>0</b>/17')>=0,
     document.getElementById('stat').innerHTML);
   /* ═══ v3.6.0 · 到点未完成（miss）═══
      miss 的判据就是「真实 now 已过点」，套件没法像休息日那样把时钟钉死，
@@ -332,8 +340,8 @@ ASSERT = r"""
     'options='+q('#setIcs option').length+' btn='+String(!!document.getElementById('setExpIcs')));
   /* v3.5.0：原来这三个断言用 indexOf('7')，而「17」里就含「7」—— 换档数时数错了也照样绿。
      改成整串精确比对（条数在 verify2 里与 buildICS 的真实导出条数交叉核对）。 */
-  t('v3.11.0 三档标签的条数是 5/8/16（精确比对，别再用 indexOf 蒙）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 5 条（眼操 + 背诵）|标准 8 条（再加 13:30 默写）|全部 16 条（再加听说与突围）',
+  t('v3.13.0 三档标签的条数是 8/11/19（精确比对，别再用 indexOf 蒙）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 8 条（眼操 + 背诵 + 英语卷）|标准 11 条（再加 13:30 默写）|全部 19 条（再加听说与突围）',
     q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
@@ -365,21 +373,21 @@ ASSERT = r"""
     q('#paneHist .settle').length===1 && !document.querySelector('#paneHist .kpis') &&
     q('#paneHist .st-ln').length===3,
     'settle='+q('#paneHist .settle').length+' kpis='+q('#paneHist .kpis').length+' lines='+q('#paneHist .st-ln').length);
-  t('v3.11.0 打卡条正好 14 格，且状态类齐（dn/pg/ms/ut）',
-    q('#paneHist .notches .nt').length===14,
+  t('v3.13.0 打卡条正好 17 格，且状态类齐（dn/pg/ms/ut）',
+    q('#paneHist .notches .nt').length===17,
     'nt='+q('#paneHist .notches .nt').length+' 类='+['dn','pg','ms','ut'].map(function(c){
       return c+':'+q('#paneHist .notches .nt.'+c).length;}).join(' '));
   t('v3.4.0 打卡条 aria-hidden 但有一句等价文本（图形不是无障碍空洞）',
     (document.querySelector('#paneHist .notches')||{}).getAttribute==='undefined' ||
     (document.querySelector('#paneHist .notches')||{}).getAttribute('aria-hidden')==='true' &&
-    /今日 14 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
+    /今日 17 格：完成/.test((document.querySelector('#paneHist .sr')||{}).textContent||''),
     (document.querySelector('#paneHist .sr')||{}).textContent);
   /* v3.5.0：脚注里的「应做 N」必须跟着 DAY_TOTAL 走，不许再写死 27 */
-  t('v3.11.0 完成率脚注写的是「应做 14」（动态，随分母；眼操不进分母）',
+  t('v3.13.0 完成率脚注写的是「应做 17」（动态，随分母；眼操不进分母）',
     (function(){
       var hs=Array.prototype.slice.call(ph.querySelectorAll('.hint'));
       var h=hs.filter(function(e){ return e.textContent.indexOf('柱高')>=0; })[0];
-      return !!h && /应做 14/.test(h.textContent) && !/应做 27/.test(ph.innerHTML);
+      return !!h && /应做 17/.test(h.textContent) && !/应做 27/.test(ph.innerHTML);
     })(),
     (function(){ var hs=Array.prototype.slice.call(ph.querySelectorAll('.hint'));
       return (hs.filter(function(e){ return e.textContent.indexOf('柱高')>=0; })[0]||{}).textContent || 'missing'; })());
@@ -454,18 +462,18 @@ ASSERT = r"""
   t('v3.9.0 点页脚 → 战报真的打开',
     document.getElementById('report').classList.contains('show') &&
     document.getElementById('report').getAttribute('aria-hidden')==='false', '');
-  t('v3.11.0 战报 14 格实物（同一个 todayNotches，与抽屉打卡条同源）',
-    q('#repGrid .nt').length===14 &&
-    q('#repGrid .nt.dn').length+q('#repGrid .nt.pg').length+q('#repGrid .nt.ms').length+q('#repGrid .nt.ut').length===14,
+  t('v3.13.0 战报 17 格实物（同一个 todayNotches，与抽屉打卡条同源）',
+    q('#repGrid .nt').length===17 &&
+    q('#repGrid .nt.dn').length+q('#repGrid .nt.pg').length+q('#repGrid .nt.ms').length+q('#repGrid .nt.ut').length===17,
     q('#repGrid .nt').length+' 格');
-  t('v3.11.0 战报四组小计都是 N/M 形式，且有一句结语',
-    q('#repList li').length===4 &&
+  t('v3.13.0 战报五组小计都是 N/M 形式，且有一句结语',
+    q('#repList li').length===5 &&
     q('#repList li').every(function(li){ return /\d\/\d/.test(li.textContent); }) &&
     (document.getElementById('repLine').textContent||'').length>0,
     q('#repList li').map(function(li){ return li.textContent; }).join(' / ')+' → '+document.getElementById('repLine').textContent);
-  t('v3.12.0 刻度两端是真实首末时刻（14 格是件数不是时长，别按时间比例画）',
-    (document.getElementById('repCap').textContent||'').indexOf('10:00')>=0 &&
-    (document.getElementById('repCap').textContent||'').indexOf('20:00')>=0,
+  t('v3.13.0 刻度两端是真实首末时刻（17 格是件数不是时长，别按时间比例画）',
+    (document.getElementById('repCap').textContent||'').indexOf('06:30')>=0 &&
+    (document.getElementById('repCap').textContent||'').indexOf('21:30')>=0,
     document.getElementById('repCap').textContent);
   (function(){
     var d0=/完成(\d+)/.exec(document.getElementById('repRead').textContent);

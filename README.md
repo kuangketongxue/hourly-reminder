@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.12.2 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.13.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,26 +60,25 @@ Then open `public/index.html` in your browser. Or visit the [live site](https://
 
 ## Usage
 
-The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **yellow / purple / teal**, plus a grey **idle** colour for "nothing scheduled". The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Since v3.10.0 the three hour-filling activities **rotate in a fixed order — recitation → listening → word breakout**. Since v3.11.0 the counts are **recitation 3 / listening 4 / word breakout 4**, all on the hour (the eye exercises left the hourly grid, so nothing steps back to `:30` any more):
+The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **yellow / purple / teal**, plus a grey **idle** colour for "nothing scheduled". The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Since v3.13.0 **card recitation has moved out of the hourly rotation** (it now fires at 6:30 / 8:30 / 21:30, three half-hours outside the active window), and the hour slots rotate **English paper → listening → word breakout** with counts **paper 3 / listening 4 / word breakout 4**, all on the hour:
 
 | Time | Activity | Color |
 |------|----------|-------|
 | 09:00 – 10:00 | **Idle** · just arrived / settle in / prep — nothing scheduled | Grey `#8a7d66` |
-| 10:00 – 11:00 | Card recitation · morning | Purple `#8d7ad6` |
+| 10:00 – 11:00 | English paper* type-1 | Purple `#8d7ad6` |
 | 11:00 – 12:00 | English listening #1 | Yellow `#d9a520` |
 | 12:00 – 13:00 | Word breakout P1 | Teal `#5a9ec9` |
-| 13:00 – 14:00 | Card recitation · afternoon | Purple |
+| 13:00 – 14:00 | English paper* type-1 | Purple |
 | 14:00 – 15:00 | English listening #2 (plus eye exercises — **a prompt, no checkbox**) | Yellow |
 | 15:00 – 16:00 | Word breakout P2 | Teal |
-| 16:00 – 17:00 | Card recitation · late afternoon | Purple |
+| 16:00 – 17:00 | English paper* type-1 | Purple |
 | 17:00 – 18:00 | English listening #3 | Yellow |
 | 18:00 – 19:00 | Word breakout P3 | Teal |
 | 19:00 – 20:00 | English listening #4 | Yellow |
 | 20:00 – 21:00 | Word breakout P4 (last, plus eye exercises — **a prompt**) | Teal |
 
-**One moment does not sit on an hour boundary**: **13:30 dictation** of three subjects (Chinese classics /
-English essay templates / Politics key points) — all three arrive in the same alert (3 items).
-**Nothing fires from 21:00** any more (the wrap-up eye-exercise set went away with the writing layer).
+**Four moments do not sit on an hour boundary**: **6:30 / 8:30 / 21:30 card recitation** (morning / mid-morning / evening, one each) and **13:30 dictation** of three subjects (Chinese classics / English essay templates / Politics key points) — all three dictation subjects arrive in the same alert (3 items).
+These half-hour slots sit outside the 09:00–21:00 window, so they **do not occupy a bucket on the dial's activity ring** (the ring only reflects the 10:00–20:00 hourly rotation), but **they still ring at their exact clock time**. **Nothing fires after 21:30.**
 The dial ring colours each bucket by whatever lands at `:00`; since the eye exercises left the hourly
 grid, **no ring segment is green any more** — green survives only on the two diamonds at 14:00 / 20:00.
 
@@ -87,20 +86,21 @@ By task:
 
 | Task | Frequency | Checkboxes |
 |------|-----------|------------|
-| Card recitation | 1st slot: 10:00 / 13:00 / 16:00 | 3 |
+| Card recitation | **6:30 / 8:30 / 21:30** (morning / mid-morning / evening, outside the window) | 3 |
+| English paper* type-1 | 1st slot: **10:00 / 13:00 / 16:00** | 3 |
 | English listening | 2nd slot: 11:00 / 14:00 / 17:00 / 19:00 | 4 |
 | **Word breakout** | 3rd slot: 12:00 / 15:00 / 18:00 / 20:00 (P1 – P4) | 4 |
 | Eye exercises | 14:00 / 20:00 — **a prompt, not a checkbox** | — |
 | Dictation | **13:30**, three subjects (Chinese classics / English essay templates / Politics key points) | 3 |
 
-**14 checkboxes in total** — 11 on the hourly three-way rotation (3 recitation + 4 listening + 4 word breakout, exactly one thing every hour from 10:00), plus 3 dictation slots at 13:30; 09:00–10:00 stays idle, and the eye exercises are **prompts** (they ring, but there is nothing to tick).
-Since v3.8.0 all 14 sit on **one vertical 09:00–21:00 timeline**: each row reads time → task name → checkbox, and the four groups are interleaved by clock time so the order you see is the order of your day. Hours with nothing scheduled (09:00 / 21:00) stay on the axis as empty ticks — no checkbox, not counted.
-The 20-minute **rest countdown** overlay (09:00–21:00, 20 seconds full-screen) is not a task and is not part of those 14.
+**17 checkboxes in total** — 11 on the hourly rotation (3 paper + 4 listening + 4 word breakout, exactly one thing every hour from 10:00), **3 recitation slots at 6:30 / 8:30 / 21:30**, and 3 dictation slots at 13:30; 09:00–10:00 stays idle, and the eye exercises are **prompts** (they ring, but there is nothing to tick).
+Since v3.8.0 all 17 sit on **one vertical 09:00–21:00 timeline**: each row reads time → task name → checkbox, and the five groups are interleaved by clock time so the order you see is the order of your day. Hours with nothing scheduled (09:00 / 21:00) stay on the axis as empty ticks — no checkbox, not counted.
+The 20-minute **rest countdown** overlay (09:00–21:00, 20 seconds full-screen) is not a task and is not part of those 17.
 
 ### Rotating the clock
 
 - **Drag to rotate**: drag horizontally for a full **360°** spin, vertically to tilt (up to ±72°); **double-click to reset** to the front. Spin it around and the brass back plate shows the digital time and current activity.
-- **Activity ring**: 12 arcs on the outer dial, one per hourly bucket, coloured by whatever lands at `:00` (yellow listening / purple recitation / teal word breakout / grey idle). The **current bucket is thickened and highlighted**, the rest are dimmed.
+- **Activity ring**: 12 arcs on the outer dial, one per hourly bucket, coloured by whatever lands at `:00` (yellow listening / purple English paper / teal word breakout / grey idle). The **current bucket is thickened and highlighted**, the rest are dimmed.
 - **Eye-exercise markers**: green diamonds sit just outside the ring at 14:00 / 20:00; the one that is due scales up and lights up.
 - **Now bar**: directly under the dial — what this hour is for, its time range, and a live `MM:SS` countdown, tinted with the current bucket's color.
 - **Progress arcs**: outer brass arc = today's overall progress; inner arc = current bucket progress (colored by the current activity).
@@ -115,8 +115,8 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring (green left the ring when the eye exercises became a prompt), current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**14** total: 4 listening + 3 recitation + 4 word breakout + 3 dictation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 2 eye-exercise prompts have no checkbox)
-- 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 14-tick ruler (done / due-but-missed / not-yet-due), four group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal, which fires at the same minute) and any time from the footer. Toggleable in Settings
+- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**17** total: 4 listening + 3 English paper + 4 word breakout + 3 recitation + 3 dictation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 2 eye-exercise prompts have no checkbox)
+- 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 17-tick ruler (done / due-but-missed / not-yet-due), four group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal if one fires at the same minute) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable
@@ -124,7 +124,7 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 📊 **History & traceability**: **completion-rate first** (today / 14-day / missed items / valid streak ≥60%), 14-day bars scaled by rate, per-event stream — every tick / undo / alert / "got it" / rest break is written to a local log (`rr_log`, 90-day retention). Net done = ticks − undos; rest days are excluded from the denominator
 - 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`, `rr_ics_scope`, `rr_report_on`, `rr_last_backup`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
-- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: 5 / 8 / 16 events. The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
+- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: 8 / 11 / 19 events. The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
 - 🔄 **Multi-tab safe**: state is persisted one checkbox at a time and the page listens for `storage` events, so two tabs no longer overwrite each other's ticks (settings are deliberately not synced)
 - 💾 **Stale-backup nudge**: settings warn once no export is older than 7 days (any export format resets it)
 - 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 / 文档 tags

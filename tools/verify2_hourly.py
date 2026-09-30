@@ -41,7 +41,7 @@ print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e
                                           "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
 shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
-HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,RECS:RECS,WDS:WDS,DICTS:DICTS,DICT_MIN:DICT_MIN,ALL:ALL,FIRE_ALL:FIRE_ALL,"
+HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,EJUANS:EJUANS,RECS:RECS,WDS:WDS,DICTS:DICTS,DICT_MIN:DICT_MIN,ALL:ALL,FIRE_ALL:FIRE_ALL,"
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
         "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
@@ -76,10 +76,10 @@ TEST = r"""
 
   /* v3.5.0 不变量：四层时刻统一到 dayMin，仍各占一张表（账本两行两色），谁也不塞进对方；
      科目写作层已整体删除，红色不再是活动色。 */
-  t('v3.11.0 格数 听说4/背诵3/突围4/默写3 → ALL=14；眼操 2 条走 EYE_TIPS（不进分母）',
-    T.EYE_TIPS.length===2 && T.LSNS.length===4 && T.WDS.length===4 && T.RECS.length===3 &&
-    T.DICTS.length===3 && T.ALL.length===14 && T.FIRE_ALL.length===16,
-    'EYE='+T.EYE_TIPS.length+' LSN='+T.LSNS.length+' WD='+T.WDS.length+' REC='+T.RECS.length+
+  t('v3.13.0 格数 听说4/英语卷3/背诵3/突围4/默写3 → ALL=17；眼操 2 条走 EYE_TIPS（不进分母）',
+    T.EYE_TIPS.length===2 && T.LSNS.length===4 && T.WDS.length===4 && T.EJUANS.length===3 && T.RECS.length===3 &&
+    T.DICTS.length===3 && T.ALL.length===17 && T.FIRE_ALL.length===19,
+    'EYE='+T.EYE_TIPS.length+' LSN='+T.LSNS.length+' WD='+T.WDS.length+' EJUN='+T.EJUANS.length+' REC='+T.RECS.length+
     ' DICT='+T.DICTS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
   t('v3.11.0 听说 11:00/14:00/17:00/19:00（全整点，退让规则已消失）',
     T.LSNS.map(function(s){return s.dayMin;}).join(',')==='660,840,1020,1140',
@@ -87,9 +87,15 @@ TEST = r"""
   t('v3.10.0 突围 12:00/15:00/18:00',
     T.WDS.map(function(s){return s.dayMin;}).join(',')==='720,900,1080,1200',
     T.WDS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.11.0 背诵 10:00/13:00/16:00（减到 3 次）',
-    T.RECS.map(function(s){return s.dayMin;}).join(',')==='600,780,960',
+  t('v3.13.0 英语卷*1类型 10:00/13:00/16:00（占原背诵的整点位置）',
+    T.EJUANS.map(function(s){return s.dayMin;}).join(',')==='600,780,960',
+    T.EJUANS.map(function(s){return s.dayMin;}).join(','));
+  t('v3.13.0 背诵卡片笔记 6:30/8:30/21:30（窗口外半点，脱离整点轮换）',
+    T.RECS.map(function(s){return s.dayMin;}).join(',')==='390,510,1290',
     T.RECS.map(function(s){return s.dayMin;}).join(','));
+  t('v3.13.0 背诵的三个半点不占整点桶（off 为 -3/-1/12，SLOTS_BY_HOUR 只喂整点表）',
+    T.RECS.every(function(s){ var off=Math.floor(s.dayMin/60)-9; return off<0 || off>11; }),
+    T.RECS.map(function(s){return Math.floor(s.dayMin/60)-9;}).join(','));
   t('v3.11.0 眼操提示在 EYE_TIPS（14:00/20:00），且条条带 tip 标记',
     T.EYE_TIPS.map(function(s){return s.dayMin;}).join(',')==='840,1200' &&
     T.EYE_TIPS.every(function(s){ return s.tip===true; }),
@@ -98,15 +104,15 @@ TEST = r"""
     T.DICTS.length===3 && T.DICTS.every(function(s){ return s.dayMin===810; }) && T.DICT_MIN===810,
     T.DICTS.map(function(s){return s.dayMin;}).join(','));
   t('v3.11.0 轮换三张表里没有 eye（眼操只在 EYE_TIPS）',
-    T.LSNS.concat(T.RECS, T.WDS).filter(function(s){ return s.type==='eye'; }).length===0 &&
+    T.LSNS.concat(T.EJUANS, T.RECS, T.WDS).filter(function(s){ return s.type==='eye'; }).length===0 &&
     T.ALL.filter(function(s){ return s.type==='eye'; }).length===0,
-    T.LSNS.concat(T.RECS, T.WDS).map(function(s){return s.type.charAt(0);}).join(''));
+    T.LSNS.concat(T.EJUANS, T.RECS, T.WDS).map(function(s){return s.type.charAt(0);}).join(''));
   /* 表盘活动环：12 桶（09:00 起每整点一桶）必须桶桶有着色 —— 少一桶 renderNow 就读到 undefined */
   t('v3.5.0 表盘 12 桶全覆盖，且桶 0 是空档',
     (function(){ for(var i=0;i<12;i++){ if(!T.SLOTS_BY_HOUR[i]) return false; } return T.SLOTS_BY_HOUR[0]===T.IDLE_SLOT; })(),
     Object.keys(T.SLOTS_BY_HOUR).join(','));
-  t('v3.11.0 桶色：1/4/7 背诵、2/5/8/10 听说、3/6/9/11 突围 —— 环上已无绿',
-    [1,4,7].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='rec'; }) &&
+  t('v3.13.0 桶色：1/4/7 英语卷、2/5/8/10 听说、3/6/9/11 突围 —— 环上已无绿',
+    [1,4,7].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='ejun'; }) &&
     [2,5,8,10].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='lsn'; }) &&
     [3,6,9,11].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='wd'; }) &&
     (function(){ for(var i=1;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type==='eye') return false; } return true; })(),
@@ -141,7 +147,7 @@ TEST = r"""
     n09.indexOf('空档')===0 && (n09.match(/英语听说/g)||[]).length===0, n09);
   T.renderNow(at(60));
   var n10=document.getElementById('nowName').textContent;
-  t('v3.10.0 10:00 现在条 = 背诵（晨间）', n10.indexOf('背诵卡片笔记 · 晨间')===0, n10);
+  t('v3.13.0 10:00 现在条 = 英语卷*1类型', n10.indexOf('英语卷*1类型')===0, n10);
   T.renderNow(at(120));
   var n11=document.getElementById('nowName').textContent;
   t('v3.10.0 11:00 现在条 = 听说第1段', n11.indexOf('英语听说训练 第1段')===0, n11);
@@ -165,7 +171,7 @@ TEST = r"""
   // ③ 10:00 开工：只有背诵（当天第一档；默写在 13:30，科目写作层已删除）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));
   t('v3.5.0 10:00 → 恰好 1 项', items().length===1, items().join(' / '));
-  t('v3.10.0 10:00 → 含背诵卡片笔记 · 晨间', cnt('背诵卡片笔记 · 晨间')===1, items().join(' / '));
+  t('v3.13.0 10:00 → 含英语卷*1类型', cnt('英语卷*1类型')===1, items().join(' / '));
   t('v3.5.0 10:00 → 不再有科目写作，也不再在 10:00 默写',
     cnt('科目写作')===0 && cnt('默写 ·')===0, items().join(' / '));
   t('v3.5.0 10:00 → 单项标题用「到点啦」（多于 1 项才说 N 件事）',
@@ -282,12 +288,12 @@ TEST = r"""
     t('21:05 横幅 = 收工口径', document.getElementById('offbar').textContent.indexOf('收工')>=0,
       document.getElementById('offbar').textContent);
     T.renderText(at(785));                            // 22:05
-    t('22:05 横幅 = 非提醒时段口径',
-      document.getElementById('offbar').textContent.indexOf('非提醒时段')>=0,
+    t('22:05 横幅 = 非窗口时段口径',
+      document.getElementById('offbar').textContent.indexOf('非窗口时段')>=0,
       document.getElementById('offbar').textContent);
     T.renderText(at(5));                              // 09:05
-    t('09:05 横幅 = 非提醒时段口径',
-      document.getElementById('offbar').textContent.indexOf('非提醒时段')>=0,
+    t('09:05 横幅 = 非窗口时段口径',
+      document.getElementById('offbar').textContent.indexOf('非窗口时段')>=0,
       document.getElementById('offbar').textContent);
   }
 
@@ -426,9 +432,9 @@ TEST = r"""
     t('v3.12.0 13:30 → 标题按 3 件事说', document.getElementById('alertTitle').textContent.indexOf('3 件事')>=0,
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
-    T.checkFire(at(245));                       // 13:05：13:00 背诵在 GRACE 内（且 13:00 无眼操）
-    t('v3.11.0 13:05 → 背诵（午后）1 项（第 4 格 = 背诵，显式序列 KIND_SEQ，不再靠取模）',
-      items().length===1 && cnt('背诵卡片笔记 · 午后')===1, items().join(' / '));
+    T.checkFire(at(245));                       // 13:05：13:00 英语卷在 GRACE 内（且 13:00 无眼操）
+    t('v3.13.0 13:05 → 英语卷*1类型 1 项（第 4 格 = ejun，显式序列 KIND_SEQ，不再靠取模）',
+      items().length===1 && cnt('英语卷*1类型')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(305));                       // 14:05 → 眼操第1组在 GRACE 内（14:30 听说未到）
     t('v3.7.0 14:05 → 眼操（第1组）', cnt('做眼保健操 第1组')===1, items().join(' / '));
@@ -507,8 +513,8 @@ TEST = r"""
        上一段的旧项会一直挂在那里，只数 items().length 会「什么都不响也算通过」（假绿） */
     var upAt85=document.getElementById('alert').classList.contains('show');
     t('10:25 → 弹窗真的开了（补响确实发生）', upAt85===true, 'show='+upAt85);
-    t('v3.5.0 10:25 → 补响 10:00 那档 1 项', upAt85===true && items().length===1
-      && cnt('背诵卡片笔记 · 晨间')===1, items().join(' / '));
+    t('v3.13.0 10:25 → 补响 10:00 那档 1 项', upAt85===true && items().length===1
+      && cnt('英语卷*1类型')===1, items().join(' / '));
     t('补响弹窗标题带「错过了」', document.getElementById('alertTitle').textContent.indexOf('错过')>=0,
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
@@ -675,25 +681,26 @@ TEST = r"""
     t('休息日应做 = 0（不入分母）', T.dayTotal(restD)===0, T.dayTotal(restD));
     /* v3.11.0：两张表的**分界线** —— 分母读 ALL（14），触发/日历读 FIRE_ALL（16）。
        这是这次结构改版最容易被接错的地方，两个方向都要钉死。 */
-    t('v3.11.0 工作日应做 = DAY_TOTAL = ALL.length = 14（眼操不进分母），FIRE_ALL = ALL + EYE_TIPS = 16',
-      T.dayTotal(workD)===14 && T.DAY_TOTAL===14 && T.DAY_TOTAL===T.ALL.length &&
-      T.FIRE_ALL.length===16 && T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length &&
+    t('v3.13.0 工作日应做 = DAY_TOTAL = ALL.length = 17（眼操不进分母），FIRE_ALL = ALL + EYE_TIPS = 19',
+      T.dayTotal(workD)===17 && T.DAY_TOTAL===17 && T.DAY_TOTAL===T.ALL.length &&
+      T.FIRE_ALL.length===19 && T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length &&
       T.ALL.indexOf(T.EYE_TIPS[0])<0,
       T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
     var t23=new Date(); t23.setHours(23,59,0,0);
     var t05=new Date(); t05.setHours(5,0,0,0);
     var t1330=new Date(); t1330.setHours(13,30,0,0);
-    t('v3.11.0 今日分母：23:59 = 全部 14 项都到点了（眼操不在分母里）', T.dayDueToday(t23)===14, T.dayDueToday(t23));
-    t('v3.12.0 今日分母：05:00 = 一项都没到点（不是 0% 的假低）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
+    t('v3.13.0 今日分母：23:59 = 全部 17 项都到点了（眼操不在分母里）', T.dayDueToday(t23)===17, T.dayDueToday(t23));
+    t('v3.12.0 今日分母：05:00 = 一项都没到点（不是 0% 的假低；背诵最早 6:30 尚未到）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
     /* ⚠️ v3.12.2 订正：这条原来写 `===3`，断言作者把「13:30 **恰好**到点 3 格默写」
-       误当成「13:30 时刻**累计**到点 3 项」，漏算了当天更早的 10/11/12/13 点那 4 项。
+       误当成「13:30 时刻**累计**到点 3 项」，漏算了当天更早的那几项。
        dayDueToday 的语义是**累计已到点**（分母 = 今天该做而到点了的件数），
-       13:30 时正确答案恒为 7 = 10:00 背诵 + 11:00 听说 + 12:00 突围 + 13:00 背诵 + 默写×3。
+       v3.13.0 后 13:30 时正确答案恒为 9 = 6:30 背诵 + 8:30 背诵 + 10:00 英语卷
+       + 11:00 听说 + 12:00 突围 + 13:00 英语卷 + 默写×3。
        判据要从「时刻」改成「差值」：13:30 那一刻到点的**恰好**是 3 格 —— 用 13:29 对比 13:30。 */
     var t1329=new Date(); t1329.setHours(13,29,0,0);
-    t('v3.12.0 今日分母：13:30 = 累计 7 项已到点（10/11/12/13 点 4 项 + 默写 3 格）',
-      T.dayDueToday(t1330)===7, T.dayDueToday(t1330));
-    t('v3.12.0 13:30 那一刻恰好新到点 3 格默写（13:29 的 4 → 13:30 的 7）',
+    t('v3.13.0 今日分母：13:30 = 累计 9 项已到点（6:30+8:30 背诵 / 10/13 英语卷 / 11 听说 / 12 突围 / 默写 3）',
+      T.dayDueToday(t1330)===9, T.dayDueToday(t1330));
+    t('v3.13.0 13:30 那一刻恰好新到点 3 格默写（13:29 的 6 → 13:30 的 9）',
       T.dayDueToday(t1330)-T.dayDueToday(t1329)===3,
       (T.dayDueToday(t1330)-T.dayDueToday(t1329))+' / 13:29='+T.dayDueToday(t1329));
     T.getLog().length=before;
@@ -701,17 +708,17 @@ TEST = r"""
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
-    t('v3.11.0 范围条数 5 / 8 / 16 与下拉标签一致（眼操在 FIRE_ALL 里、不在 ALL 里）',
-      r1.n===5 && r2.n===8 && r3.n===16, r1.n+'/'+r2.n+'/'+r3.n);
-    /* 这条是本次改版的**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
+    t('v3.13.0 范围条数 8 / 11 / 19 与下拉标签一致（眼操在 FIRE_ALL 里、不在 ALL 里）',
+      r1.n===8 && r2.n===11 && r3.n===19, r1.n+'/'+r2.n+'/'+r3.n);
+    /* 这条是**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
        而分母必须只数 ALL（数到 FIRE_ALL 就多出两格永远打不满的分母）。
        原来它 filter 的是 ALL —— 那正是「抓错表」的写法，所以 5/8/16 会算成 3/6/14。 */
-    t('v3.11.0 .ics 三档遍历 FIRE_ALL：精简 5（眼操2+背诵3）/ 标准 8（+3 默写）/ 全量 16（+4 听说+4 突围）',
+    t('v3.13.0 .ics 三档遍历 FIRE_ALL：精简 8（眼操2+背诵3+英语卷3）/ 标准 11（+3 默写）/ 全量 19（+4 听说+4 突围）',
       (function(){
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
         var n1=T.FIRE_ALL.filter(f1).length, n2=T.FIRE_ALL.filter(f2).length, n3=T.FIRE_ALL.filter(f3).length;
-        return n1===5 && n2===8 && n3===16 && n1===r1.n && n2===r2.n && n3===r3.n &&
-               T.ALL.filter(f3).length===14;      /* 同一批 filter 打在 ALL 上应少 2（眼操） */
+        return n1===8 && n2===11 && n3===19 && n1===r1.n && n2===r2.n && n3===r3.n &&
+               T.ALL.filter(f3).length===17;      /* 同一批 filter 打在 ALL 上应少 2（眼操） */
       })(),
       'FIRE_ALL filter 计数='+T.FIRE_ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[2][2]).length+
       ' · 同一 filter 打在 ALL 上='+T.ALL.filter(T.ICS_SCOPES[2][2]).length);
