@@ -88,7 +88,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
 
 .eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:5.5px;
   color:var(--brass);opacity:.85;text-transform:uppercase}
-h1{font-family:var(--display);font-size:clamp(24px,5vw,31px);font-weight:900;
+h1{font-family:var(--display);font-size:clamp(20px,4.2vw,26px);font-weight:900;
   letter-spacing:5px;margin:5px 0 2px;
   background:linear-gradient(180deg,#fdf6e6 0%,#d9c795 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -143,8 +143,11 @@ body.is-rest .dial3d{--clock-dim:saturate(.5) brightness(.7)}
    改成一次性混羊皮纸（74%）—— 视觉等价，但只有一处可调、也不会再叠第三层。 */
   letter-spacing:1.5px;color:color-mix(in srgb,var(--muted) 74%,var(--parch))}
 .readout{display:flex;align-items:baseline;justify-content:center;gap:11px;margin-top:7px}
-.readout .t{font-family:var(--mono);font-size:clamp(19px,3.6vw,25px);font-weight:600;
-  letter-spacing:2.5px;font-variant-numeric:tabular-nums;color:var(--parch);
+/* v3.13.2：时钟读数抬到 31px 并压到 500 字重 —— 它是这一页真正的主角
+   （每天瞄几十次的第一眼），而标题 25px 曾在它之上。层级改为
+   「读数 31 > 标题 26 > 任务名 12.5」，视觉重心落回「几点了、该做什么」。 */
+.readout .t{font-family:var(--mono);font-size:clamp(21px,4.4vw,31px);font-weight:500;
+  letter-spacing:1.5px;font-variant-numeric:tabular-nums;color:var(--parch);
   text-shadow:0 0 18px rgba(201,162,39,.28)}
 .readout .d{font-size:11px;color:var(--muted);letter-spacing:2px}
 .offbar{display:none;margin-top:6px;font-size:10px;letter-spacing:1.6px;color:var(--brass);
@@ -183,7 +186,7 @@ body.is-rest .ledger .sbtn,body.is-rest .ledger .tnode,body.is-rest .ledger .sic
   /* v3.3.1：这里曾经直接写 --nc（纯活动色）—— 写作红那一小时实测只有 3.54:1。
      与 .sbox.prog .sic 同一纪律：活动色上文字必须混羊皮纸。 */
   color:color-mix(in srgb,var(--nc) 74%,var(--parch));font-variant-numeric:tabular-nums;white-space:nowrap}
-.nowbar .nl{font-family:var(--mono);font-size:10.5px;letter-spacing:.3px;
+.nowbar .nl{font-family:var(--mono);font-size:11px;letter-spacing:.3px;
   color:#cfc3aa;font-variant-numeric:tabular-nums;white-space:nowrap}
 body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* v3.11.0：表盘里那行「黄听说 · 紫背诵 · 青突围 · 绿眼操」已删除（连同它的窄屏隐藏规则）。
@@ -232,6 +235,34 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .taxis{position:relative;align-self:stretch;width:100%}
 .taxis::before{content:'';position:absolute;left:50%;top:50%;height:100%;width:1px;
   margin-left:-.5px;background:rgba(244,236,217,.22)}
+/* v3.13.2 折叠后的轴线补洞：原来每行只画自己下半段、靠下一行接上，
+   折叠几行后这些段一起消失 ⇒ 竖线在折叠区留一段空白（实测 19:00–21:30 之间断开）。
+   .tl 在data-folded=1 时画一条贯穿的**虚线**底线，只在被折叠的空洞里露出来 ——
+   未折叠行自己的实线 ::before 画在上层，把底线遮住，所以看起来仍是「逐行的时间轴」。
+   虚/实之别本身就是线索：虚线段 = 那里还有没展开的时刻。 */
+.tl[data-folded="1"]::before{content:'';position:absolute;
+  left:50%;top:14px;bottom:14px;width:1px;margin-left:-.5px;
+  background:repeating-linear-gradient(180deg,
+    rgba(244,236,217,.20) 0 3px,transparent 3px 8px);pointer-events:none}
+/* v3.13.2 折叠：DOM 里 21 行一个不少，只用 display 收起来。
+   ⚠️ **两条坑叠在一起**（都踩过）：
+   ① 不能用 hidden 属性 —— .sbox / .tlrow 有 display:grid，会把 hidden 的 display:none 盖掉；
+   ② **也不能只写 `.tlrow.folded`** —— 真正的任务格是 `.sbox`，**不带 .tlrow 类**，
+      那条规则对它零匹配（实测 16 个 folded 的 .sbox 照占 38px，账本 823px 一分没降）。
+      同族于 v3.12.1 的 `.wd`、v3.3.1 的 `.sec` —— 类名前缀不能当「全都有」的假设。
+   ✅ 折叠规则锚在 `[data-min]` 上：挂载时每行都打了这个标记，与它是什么元素解耦。 */
+.tl>[data-min].folded{display:none}
+/* 轴线不能跟着断：折叠掉的行如果正好在中间，上下两段线会断开 ——
+   所以 .taxis::before 改成整轴一条，由 .tl 画，折叠只影响行本身。 */
+.tlfoldbar{display:flex;align-items:center;justify-content:center;gap:8px;
+  margin:9px 0 2px;padding:6px 10px;border-radius:9px;cursor:pointer;
+  font-family:var(--cjk);font-size:11px;font-weight:700;letter-spacing:.4px;
+  color:var(--muted);background:rgba(244,236,217,.045);
+  border:1px solid rgba(244,236,217,.09)}
+.tlfoldbar:hover{color:var(--parch);background:rgba(244,236,217,.075)}
+.tlfoldbar .fa{font-size:13px;line-height:1;display:block;transform:rotate(180deg)}
+.tl[data-folded="1"] + .tlfoldbar .fa{transform:none}
+.tlfoldbar[hidden]{display:none}
 .tl>*:last-child .taxis::before{display:none}
 .tnode{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
   transform:translate(-50%,-50%);background:color-mix(in srgb,var(--box-c) 88%,transparent);
@@ -310,26 +341,32 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
       类规则里的 --box-c 覆盖不了它，写 var(--box-c) 会一行都不生效。
    ⚠️ 不只靠颜色（WCAG 1.4.1）：实线朱砂框 + 右上角朱砂圆点 + 读屏 aria-label 三处同时表达。
    v3.8.0 补第四处：轴上那个节点也转朱砂 —— 竖排之后「哪一格漏了」得能在轴线上扫到。 */
-.sbox.miss .sbtn{
-  border-color:rgba(176,58,43,.86);
-  background:linear-gradient(180deg,rgba(176,58,43,.26),rgba(176,58,43,.09));
-  box-shadow:inset 0 0 0 1px rgba(176,58,43,.16)}
+/* v3.13.2：朱砂从「整格铺满」降为「角点 + 时间标签」。
+   原来红框 + 红底 + 红标签 + 红角点 + 红轴节点五处同时上色，而实测同屏常有16/17 格处于
+   miss态（v3.6.0 起判据是「到点 && !done && 非休息日」，不随打勾减少）——
+   于是「到处都是漏做」成为常态，真正的漏做反而被淹没，朱砂从稀缺信号退化成背景噪点。
+   现在：① 复选框回到它原本的活动色描边（不再整格铺红）；
+        ② **角点保留** —— 它是 WCAG 1.4.1「不只靠颜色」的唯一形状线索，
+           连同 aria-label / title 三处同时表达，去掉就退化成纯颜色编码（a11y倒退）；
+        ③ 时间标签转暖红，是文字层的唯一朱砂；
+        ④ 轴节点同样只留暖红、不再发光。
+   漏做的总量读数仍在今日结算的「漏做 N」与抽屉柱状图里，不靠刷屏表达。 */
 .sbox.miss .sbtn::after{
   content:'';position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:50%;
   background:#c9503d;box-shadow:0 0 0 1.5px rgba(16,12,8,.9)}
-.sbox.miss .sbtn:hover{border-color:#c9503d;
-  background:linear-gradient(180deg,rgba(176,58,43,.36),rgba(176,58,43,.13))}
+/* hover / focus 仍给朱砂，但只在这一格被指着时出现 —— 交互反馈不构成常态轰炸 */
+.sbox.miss .sbtn:hover{border-color:rgba(176,58,43,.86)}
 .sbox.miss .sbtn:focus-visible{outline-color:#c9503d}
 /* 文字用朱砂必须混羊皮纸（视觉系统规则⑲：朱砂 #b03a2b 对卡片底只有 2.90:1；四个活动色实测 4.90–7.78:1，本就够，混色只是更稳） */
 .sbox.miss .sic{color:color-mix(in srgb,#b03a2b 20%,var(--parch))}
-.sbox.miss .slabel{color:color-mix(in srgb,#b03a2b 32%,var(--parch))}
-.sbox.miss .tnode{background:#b03a2b;
-  box-shadow:0 0 0 2.5px rgba(14,10,7,.92),0 0 8px rgba(201,80,61,.55)}
+.sbox.miss .slabel{color:color-mix(in srgb,#b03a2b 42%,var(--parch));font-weight:700}
+.sbox.miss .tnode{background:#c9503d;
+  box-shadow:0 0 0 2.5px rgba(14,10,7,.92)}
 /* 已弹过提醒（prog）却仍没打勾 → 脉冲留着，但换成朱砂，别闪着行色装作没事 */
 .sbox.miss.prog .sbtn{animation-name:sboxPulseMiss}
 @keyframes sboxPulseMiss{
-  0%,100%{box-shadow:inset 0 0 0 1px rgba(176,58,43,.16),0 0 0 0 rgba(176,58,43,.44)}
-  50%{box-shadow:inset 0 0 0 1px rgba(176,58,43,.16),0 0 0 6px rgba(176,58,43,.07)}}
+  0%,100%{box-shadow:0 0 0 0 rgba(176,58,43,.30)}
+  50%{box-shadow:0 0 0 3px rgba(176,58,43,.06)}}
 
 
 
@@ -1617,11 +1654,27 @@ for(_h=TL_FROM;_h<=TL_TO;_h++){
 }
 while(_fi<flatSlots.length){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
 
+/* v3.13.2：账本默认只显示「当前小时 ±2 小时」内的行，首屏才装得下。
+   实测全展开 21 行 = 732px，账本区合计 828px、占卡片高度 51%，
+   而表盘（唯一回答「现在该干什么」的载体）只有 336px —— 权重倒挂。
+   ⚠️ **折叠只改display，DOM 里 21 行一个不少**：`g-<id>` 类、`.sbox`、`.sbtn`、
+   `aria-label` 全部照旧，verify_hourly 那 8 处 `.sbox.g-*` 断言照常取得到格子
+   （改成「不渲染」会让套件静默取空 ⇒ 症状是「合计 0 条」，不是红）。
+   折叠判据读 `updateLedger` 每次都重算，跨整点会自动换窗口。 */
+var TL_FOLD_MIN=0, TL_FOLD_MAX=99;   /* 由 setFoldWindow() 维护，行数据本身不知道窗口 */
+var TL_FOLD_ON=false;                /* 用户点「展开全天」后置 true，不再自动折叠 */
+function setFoldWindow(){
+  var nm=new Date().getHours()*60+new Date().getMinutes();
+  TL_FOLD_MIN=nm-120; TL_FOLD_MAX=nm+120;
+}
+function rowInFold(min){ return !TL_FOLD_ON && (min<TL_FOLD_MIN || min>TL_FOLD_MAX); }
+
 var tlEl=document.createElement('div');
 tlEl.className='tl';
 ROWS.forEach(function(row){ row.slotEls=[]; });
 tlSeq.forEach(function(seq){
   var el=document.createElement('div');
+  el.setAttribute('data-min', String(seq.t? seq.it.slot.dayMin : seq.min));
   if(!seq.t){
     /* 空档刻度：不是任务、没有复选框、不在 ALL 里，只在轴上占一个时刻 */
     el.className='tlrow';
@@ -1649,6 +1702,11 @@ tlSeq.forEach(function(seq){
     return;
   }
   var row=seq.it.row, slot=seq.it.slot, disp=slotDisplay(slot);
+  /* v3.13.2：账本行显示名剥掉时段后缀（左侧 .slabel 已有一列时刻，
+     「英语卷*1类型 · 10:00」「背诵卡片笔记 · 晨间」是同一信息的第二次出现，
+     在 12.5px 下占掉 ~99px 行宽）。只改这一处的显示，disp.a1 本身不动 ——
+     弹窗 / 通知 / .ics / 历史事件流都还要完整名。 */
+  var bareA1=disp.a1.replace(/\s*·\s*(晨间|上午|晚间|夜间|午间|下午|\d{1,2}:\d{2})$/,'');
 el.className='sbox g-'+row.id+' pend';
     /* v3.12.1：g-<id> 这四个类**在 CSS 里确实一条规则都没有**（v3.8.0 竖排改造的残留），
        但它是两份验证套件取格子的唯一句柄 —— verify_hourly 有 8 处
@@ -1660,8 +1718,8 @@ el.className='sbox g-'+row.id+' pend';
   el.innerHTML=
     '<span class="slabel">'+tm+'</span>'+
     '<span class="taxis" aria-hidden="true"><i class="tnode"></i></span>'+
-    '<span class="stitle"><i class="sico">'+row.ico+'</i><span class="stx">'+disp.a1+'</span></span>'+
-    '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+disp.a1+' '+tm+'">'+
+    '<span class="stitle"><i class="sico">'+row.ico+'</i><span class="stx">'+bareA1+'</span></span>'+
+    '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+bareA1+' '+tm+(disp.a1===bareA1?'':'（'+disp.a1+'）')+'">'+
       '<span class="sic">'+disp.ico+'</span>'+
       '<span class="smk">✓</span>'+
     '</button>';
@@ -1676,6 +1734,43 @@ el.className='sbox g-'+row.id+' pend';
 });
 tasksEl.appendChild(tlEl);
 
+/* v3.13.2 折叠执行：切换条 + 每tick 重算窗口。
+   折叠只切 .folded 这一个类 —— DOM 里 21 行始终齐全，`.sbox.g-*` / `.sbtn` /
+   aria-label 全部照旧，所以两份套件的取格断言不受影响。 */
+var tlFoldBar=document.createElement('div');
+tlFoldBar.className='tlfoldbar';
+tlFoldBar.setAttribute('role','button');
+tlFoldBar.setAttribute('tabindex','0');
+tlFoldBar.innerHTML='<span class="fa" aria-hidden="true">\u25B2</span><span class="ft">展开全天</span>';
+tasksEl.appendChild(tlFoldBar);
+
+function foldSig(){ return TL_FOLD_MIN+'-'+TL_FOLD_MAX+'-'+(TL_FOLD_ON?1:0); }
+var lastFoldSig='';
+function applyFold(){
+  var sig=foldSig();
+  if(sig===lastFoldSig) return;
+  lastFoldSig=sig;
+  var hidden=0;
+  tlEl.querySelectorAll(':scope > [data-min]').forEach(function(row){
+    var folded=rowInFold(parseInt(row.getAttribute('data-min'),10));
+    row.classList.toggle('folded', folded);
+    if(folded) hidden++;
+  });
+  tlEl.setAttribute('data-folded', hidden?'1':'0');
+  var total=tlEl.querySelectorAll(':scope > [data-min]').length;
+  var shown=total-hidden;
+  tlFoldBar.querySelector('.ft').textContent =
+    hidden ? ('展开全天 '+total+' 项（现显示 '+shown+' 项）') : '收起，只看当前时段';
+  tlFoldBar.setAttribute('aria-label',
+    hidden ? ('展开全天时间轴，共 '+total+' 项') : '收起时间轴，只看当前时段');
+}
+function toggleFold(){ TL_FOLD_ON=!TL_FOLD_ON; applyFold(); }
+tlFoldBar.addEventListener('click', toggleFold);
+tlFoldBar.addEventListener('keydown', function(e){
+  if(e.key==='Enter'|| e.key===' '||e.code==='Space'){ e.preventDefault(); toggleFold(); }
+});
+setFoldWindow(); applyFold();
+
 function fmtNext(now, row){
   if(isOffDay(now)){ return {text:'休息日', tom:true}; }
   var b=nextSlotBoundary(now, row), nx=new Date(b);
@@ -1687,6 +1782,14 @@ function fmtNext(now, row){
 function updateLedger(now){
   /* v3.6.0：休息日整日没有「应做」——miss 不成立（与 todayNotches 的 rs 口径一致） */
   var restDay=isOffDay(now), tNow=now.getTime();
+  /* v3.13.2：折叠窗口跟着真实时钟走 —— 每分钟重算一次，跨整点自动换 ±2 小时。
+     休息日/窗口外不该出现「当前时段」这个说法（没有「该做什么」），此时整轴展开。 */
+  var nm2=now.getHours()*60+now.getMinutes();
+  var wantMin=nm2-120, wantMax=nm2+120;
+  if(restDay || !inWindow(now)){ wantMin=0; wantMax=9999; }
+  if(wantMin!==TL_FOLD_MIN || wantMax!==TL_FOLD_MAX){
+    TL_FOLD_MIN=wantMin; TL_FOLD_MAX=wantMax; applyFold();
+  }
   ROWS.forEach(function(row){
     if(row.nxEl){
       var f=fmtNext(now, row);
@@ -2522,7 +2625,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.13.1', build:'2026-10-04' };
+var APP={ name:'复习提醒', ver:'3.13.2', build:'2026-10-04' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2530,6 +2633,14 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.13.2',d:'2026-10-04',b:[
+  {k:'imp',t:'**账本默认只显示当前时刻 ±2 小时**（实测卡片 1631px → 1099px，1280 视口一屏装得下）—— 原来 21 行全展开占 828px、卡片高度的 51%，而唯一回答「现在该干什么」的表盘只有 336px，权重倒挂。跨整点自动换窗口，底部一键「展开全天21 项」；DOM 里 21 行一个不少，只切display，测试锚点 `g-<id>` 与 `.sbox` 照旧'},
+  {k:'imp',t:'**朱砂从「整格铺满」降为「角点 + 时间标签」** —— miss判据是「到点 && 未打勾 && 非休息日」，不随打勾减少，实测同屏常年16/17 格标红，于是「到处都是漏做」成了常态，真正的漏做反而被淹没。撤掉红框与红底，只留7px 角点（**WCAG 1.4.1「不只靠颜色」的唯一形状线索，不能删**）、时间标签转暖红 42%、轴节点去发光'},
+  {k:'imp',t:'**折叠后轴线不再断裂** —— 原设计每行只画自己下半段、靠下一行接上，折叠几行后竖线留出空白。折叠态由 .tl 画一条虚线贯穿底线，只在被折叠的空洞里露出来；虚实之别本身就是「这里还有没展开的时刻」的线索'},
+  {k:'imp',t:'字号层级归位：时钟读数 25 → 31px、字重 600→500，字号升到全页最大；标题 25 → 26px 上限收敛。视觉重心落回「几点了、该做什么」'},
+  {k:'imp',t:'账本行的任务名剥掉时段后缀（「英语卷*1类型 · 10:00」→「英语卷*1类型」）—— 左侧时间列已经写过一遍，同一信息不出现两次，且在 12.5px 下白占~99px 行宽。完整名保留在 aria-label / 弹窗 / 通知 / .ics'},
+  {k:'fix',t:'折叠规则不能用 `.tlrow.folded` —— 真正的任务格是 `.sbox`、**不带 .tlrow 类**，那条规则对它零匹配（实测 16 个折叠行照占 38px、账本 823px 一分没降）。改锚在 `[data-min]` 属性上，与元素类型解耦。同族于 v3.12.1 的 `.wd`、v3.3.1 的 `.sec`'},
+  {k:'imp',t:'折叠不用于休息日与窗口外（那时没有「当前时段」这个说法），此时整轴展开'}]},
  {v:'3.13.1',d:'2026-10-04',b:[
   {k:'fix',t:'**21:00 横幅不再说「今日档已排完」** —— v3.13.0 把背诵挪到 6:30 / 8:30 / 21:30 之后，21:30 那一档正落在「21:00 收工 · 今日档已排完」这条横幅的时段内，而 checkFire 没有窗口闸门、到点照响 —— 横幅说排完了、半分钟后弹一次提醒，界面与行为互相打脸'},
   {k:'fix',t:'现在条的窗口外文案订正 —— 原「非提醒时段 · 表盘照走 · 10:00 开工」漏了窗口外仍会响的背诵三档，用户 6:30 收到提醒时看到的却是「非提醒时段」，两处口径打架'},
