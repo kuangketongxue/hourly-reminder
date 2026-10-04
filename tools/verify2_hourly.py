@@ -48,7 +48,7 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,EJUANS:EJ
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -255,6 +255,92 @@ TEST = r"""
     T.closeReport();
     T.state.reportOn=oldOn; T.clearFired();
     t('v3.9.0 复位后战报开关恢复', T.state.reportOn===oldOn, String(T.state.reportOn));
+  })();
+
+  /* ═══ v3.13.1 · 结算结语口径：nextAt 空值兜底 ═══
+     本段只测 reportLine 这个**纯函数**，不碰 checkFire / at() / 真实时钟。
+     为什么可以这么做：reportLine(ns,due,done,total,nextAt) 五个入参全是标量，
+     没有任何一个是「隐含取当前时刻」的 —— 所以能脱离 20:30 那一刻的宽限期单独对拍，
+     既不会间歇性假红，也不会把套件从「确定性」退化成「看运气」。
+     ⚠️ 判据一律**整串精确比对**（§3f⓪）：「恰好 N 件」与「累计 N 件」是两个量，
+        文案同理；只测 /0 件/ 这种子串的话，改了文案照样绿，等于没测。 */
+  (function(){
+    var NS={rest:false};
+    /* 三种畸形形态，出现即 FAIL。它们的来源是同一个模板串
+       '到点的都做完了 —— '+nextAt+' 还有 '+rest+' 件（还没到点）。'
+       —— nextAt 为空时会漏出「——␣␣还有 0 件（还没到点）」：
+       破折号后两个空格（时刻被拼空）、0 件（差额被算成0）、时刻尾巴悬空。 */
+    function badShape(s){
+      return /0 件/.test(s)                 /* 差额为 0 却写「0 件」 */
+          || /——[  ]{2,}/.test(s)           /* 破折号后两个空格（时刻被拼空） */
+          || /——\s*(还有|：|$)/.test(s)     /* 破折号后没有时刻，尾巴悬空 */
+          || /undefined|null|NaN/.test(s);  /* 参数没传就被拼进文案 */
+    }
+    /* 整串对拍：want 与 got 必须逐字相等（含标点与空格） */
+    function line2(tag, want, got){
+      t('v3.13.1 '+tag, got===want, '期望 '+JSON.stringify(want)+' 实得 '+JSON.stringify(got));
+    }
+    /* ① 主路径：nextAt 有时刻 —— 必须点出 HH:MM，且件数 = total-due。
+          旧文案写「后面还有 N 件」，等于把「还没到」说成「欠着」，这条锁住新口径。 */
+    line2('20:30 到点全做完：结语点出「下一个未到点的时刻」而不是说「欠着」',
+      '到点的都做完了 —— 21:30 还有 1 件（还没到点）。',
+      T.reportLine(NS,16,16,17,'21:30'));
+    /* ② 兜底分支（v3.13.1 新增、此前无任何断言覆盖）：nextAt 为空串。
+          nextAt 为空 = 今天的档已全部到点，此时不该说「还没到点」。 */
+    line2('兜底：nextAt 为空 → 改说「没打勾」而非「还没到点」',
+      '到点的都做完了，但还有 1 件没打勾。',
+      T.reportLine(NS,16,16,17,''));
+    /* ③ 兜底的件数必须跟着 total-due 走，不能写死 1 */
+    line2('兜底：件数 = total-due（10/10/17 → 7 件，不是 1 件）',
+      '到点的都做完了，但还有 7 件没打勾。',
+      T.reportLine(NS,10,10,17,''));
+    /* ④ 参数漏传（undefined）必须与空串同结果 —— 兜底要兜的是「没有」，
+          不是「等于空串」；写成 if(nextAt==='') 就会漏出 undefined 字样 */
+    line2('兜底：nextAt 漏传 undefined 与空串同结果',
+      '到点的都做完了，但还有 1 件没打勾。',
+      T.reportLine(NS,16,16,17,undefined));
+    /* ⑤ nextAt=null 也要兜住（同样禁用 ==="" 严格比较） */
+    line2('兜底：nextAt=null 也被兜住（禁用 ==="" 严格比较）',
+      '到点的都做完了，但还有 7 件没打勾。',
+      T.reportLine(NS,10,10,17,null));
+    /* ⑥ done>=total 仍归「都做完了」，不被兜底分支抢走 —— 兜底不能吃掉上一支。
+          差额 rest=0 时若落到兜底支就会写出「0 件」，这条是防那个 */
+    line2('兜底不越权：done>=total 仍走「都做完了」那一支',
+      '今天的 17 件都做完了。',
+      T.reportLine(NS,17,17,17,''));
+    /* ⑦ 休息日 + 乱传 nextAt：口径不串味（ns.rest 优先级最高） */
+    line2('休息日：nextAt 传什么都不该串进结语',
+      '今天是休息日，这一页不计分。',
+      T.reportLine({rest:true},0,0,0,'21:30'));
+    /* ⑧ 三种畸形形态整体守卫：把上面每个组合都过一遍 badShape */
+    (function(){
+      var args=[[16,16,17,'21:30'],[16,16,17,''],[10,10,17,''],[10,10,17,undefined],
+                [5,8,17,''],[1,1,2,''],[16,16,17,null]];
+      var bad=[];
+      for(var i=0;i<args.length;i++){
+        var s=T.reportLine(NS,args[i][0],args[i][1],args[i][2],args[i][3]);
+        if(badShape(s)) bad.push(s);
+      }
+      t('v3.13.1 结语无畸形：不含「0 件」/破折号后双空格/空时刻尾巴/undefined',
+        bad.length===0, bad.length? bad.join(' || ') : args.length+' 个组合全过');
+    })();
+    /* ⑨ nextPendingHHMM 时刻表真源：20:30→21:30、21:31→空、19:00→20:00。
+          用真实 slotStartTs 驱动，不写死返回值。 */
+    (function(){
+      function mkNow(h,m){ var d=new Date(); d.setHours(0,0,0,0); d.setHours(h,m,0,0); return d; }
+      line2('nextPendingHHMM 20:30 → 21:30（唯一未到点的是晚间背诵）',
+        '21:30', T.nextPendingHHMM(mkNow(20,30)));
+      line2('nextPendingHHMM 21:31 → 空串（今天全部到点）',
+        '', T.nextPendingHHMM(mkNow(21,31)));
+      line2('nextPendingHHMM 19:00 → 20:00（下一档是突围 P4）',
+        '20:00', T.nextPendingHHMM(mkNow(19,0)));
+      /* 守恒：due + pending 必须恒等于 total —— 防止将来改作息时两份时刻表分叉。
+         ⚠️ 这条是 VIS-02 的根因防线：nextPendingHHMM 若另写一份时刻表，恒等式立刻破 */
+      var v=0;
+      for(var h=0;h<24;h++){ v+= (T.dayDueToday(mkNow(h,0)) +
+          T.ALL.filter(function(s){return T.slotStartTs(s)>mkNow(h,0).getTime();}).length) === T.DAY_TOTAL ? 0 : 1; }
+      t('v3.13.1 时刻表守恒：due+pending ≡ DAY_TOTAL（24 个整点全查）', v===0, '违例 '+v+' 处');
+    })();
   })();
 
 
