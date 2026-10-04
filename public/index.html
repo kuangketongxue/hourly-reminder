@@ -777,6 +777,20 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   /* v3.12.1 补漏：四层遮罩自身的 transition:opacity 一条都没覆盖过（v3.10.1 只补了内框）。
      下面这一组是「逐个主体对账」补齐的 —— 位移 / 缩放 / 旋转类一律 transition:none。 */
   .mask,.alert,.alert.show,.report,.report.show,.restcov,.restcov.show{transition:none}
+  /* v3.13.1 补回内框：v3.12.1 把 `.abox,.repbox,.rbox` 那整行删掉、换成上面那条四层遮罩，
+     结果**三个内框一个都没被覆盖**（`.abox`/`.repbox` 位移+淡入 .42s/.32s、`.rbox` 位移 .35s）——
+     「遮罩与内框都要 transition:none」只做了一半。低动效用户仍会看到整块面板平移淡入。
+     ⚠️ 只写 transition，**绝不覆写 transform**：`.alert.show .abox` / `.report.show .repbox` /
+     `.restcov.show .rbox` 靠 `transform:none` 把内框归位，覆写会让弹窗/结算/休息盖屏停在错位。
+     ⚠️ 四层遮罩的 `visibility 0s <dur>` / `.show` 里 `visibility 0s 0s` 那一对保留 ——
+     砍 transition ≠ 砍 visibility（后者管「关掉 ≠ 不存在」）。
+     📌 元教训（为什么它一直没被发现）：§3e-1 那段离线对账脚本，正则的左端组会吃掉上一条规则的
+     右花括号，而 finditer 又不重叠 ⇒ 它**结构性地隔一条漏一条**（实测 345 条真实规则只认出 159 条，
+     跳过率 56%）。`.abox` 恰好落在被跳过的那一半，所以脚本报「0 漏网」是**假绿**，不是真没漏。
+     另两个已知盲点：① `covered()` 只取选择器的**最后一个类名**（复合选择器取 `.b`）；
+     ② `.card>*` 这类元素选择器取不到类名，要人工确认。
+     ⇒ 纪律：对账脚本报 0 漏网时，仍须人工/CSSOM 复核「每一层遮罩 + 每一个内框」都真在块里。 */
+  .abox,.repbox,.rbox{transition:none}
   .slabel,.sbtn,.sic,.smk,.btn,.ibtn,.statbtn,.vchip,.rskip,.dclose,.dbtn,.seg button,.sw,.sw::after,.toast .undo-btn,details.logv>summary::after,.sgi .gnx{transition:none}
   .toast{transition:transform .01s}
 }
@@ -2013,12 +2027,33 @@ function rowDoneCount(row){
 }
 /* 结语：诚实、不庆贺。门槛沿用 STREAK_MIN（60% = 项目里「有效一天」的那条线），
    所以「今天过了线」和抽屉历史面板里的完成率是同一句话。 */
-function reportLine(ns, due, done, total){
+/* 下一个**还没到点**的时刻（HH:MM）；今天全到点了返回空串。
+   真源只有 ALL（与 dayDueToday 同一张表）—— 绝不另写一份时刻表，否则改作息必漏。
+   v3.13.1 新增：20:30 自动结算那一刻 21:30 背诵还没到点，结语要能点出「是哪一件」。 */
+function nextPendingHHMM(now){
+  var t=now.getTime(), all=ALL, best=-1, i;
+  for(i=0;i<all.length;i++){
+    if(slotStartTs(all[i])>t && (best<0 || all[i].dayMin<best)) best=all[i].dayMin;
+  }
+  return best<0 ? '' : pad(Math.floor(best/60))+':'+pad(best%60);
+}
+function reportLine(ns, due, done, total, nextAt){
   if(ns.rest) return '今天是休息日，这一页不计分。';
   if(due===0) return '今天还没到第一个时刻 —— 6:30 的第一档一响，这一天就算开始。';
   if(done===0) return '今天还一件都没打勾。';
   if(done>=total) return '今天的 '+total+' 件都做完了。';
-  if(done>=due) return '到点的都做完了 —— 后面还有 '+(total-due)+' 件。';
+  /* v3.13.1：这一支的语义是「到点的都做完了，但今天还剩 total-due 件」。
+     那批件**可能还没到点**（20:30 结算时唯一没到点的是 21:30 背诵）——
+     旧文案写「后面还有 N 件」，等于把「还没到」说成「欠着」，故改为带时刻的诚实表述。
+     ⚠️ 显式处理 nextAt 为空：nextPendingHHMM 返回空串 = 今天的档已**全部到点**。
+     此时不该出现「还没到点」字样，也不该出现「0 件」—— 差额是真正漏做的部分。
+     不靠「上面 if(done>=total) 恰好先挡住」这种隐式约定：以后有人加分支 / 改 total
+     口径，立刻会漏出「——  还有 0 件（还没到点）」这种双空格 + 0 件的荒谬文案。 */
+  if(done>=due){
+    var rest=total-due;
+    if(!nextAt) return '到点的都做完了，但还有 '+rest+' 件没打勾。';
+    return '到点的都做完了 —— '+nextAt+' 还有 '+rest+' 件（还没到点）。';
+  }
   if(done/due>=STREAK_MIN) return '到点 '+due+' 件，做了 '+done+' 件 —— 今天过了线。';
   return '到点 '+due+' 件，做了 '+done+' 件，漏了 '+(due-done)+' 件。';
 }
@@ -2049,7 +2084,7 @@ function renderReport(now){
       (row.sname||row.name)+'</span><span class="rbar"><i style="width:'+w+'%"></i></span>'+
       '<span class="rvl">'+d+'/'+n+'</span></li>';
   }).join('');
-  repLineEl.textContent=reportLine(ns, due, st.done, total);
+  repLineEl.textContent=reportLine(ns, due, st.done, total, nextPendingHHMM(now));
 }
 function openReport(now){
   if(reportOpen) return;
