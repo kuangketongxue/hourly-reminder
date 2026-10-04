@@ -199,7 +199,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 
 /* ============ 今日进度账本（v3.8.0：竖向时间轴；v3.12.0 范围 09:00–21:00） ============ */
 .ledger{margin-top:13px}
-/* 4 组任务按时刻混排到同一条轴上 → 分组进度与「下一个」在轴上没有落脚处，
+/* 5 组任务按时刻混排到同一条轴上 → 分组进度与「下一个」在轴上没有落脚处，
    提到顶部一组一枚 chip（计数仍走 #lc-* ，与 updateLedger 的缓存引用同源）。 */
 .tlhead{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;justify-content:center}
 .sgi{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
@@ -951,7 +951,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="t" id="clock">--:--:--</span>
       <span class="d" id="clockDay">--</span>
     </div>
-    <div class="offbar" id="offbar" role="status" aria-live="polite">🌙 非提醒时段 21:00–09:00 · 表盘照走 · 10:00 开工</div>
+    <div class="offbar" id="offbar" role="status" aria-live="polite">🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 10:00 起</div>
     <div class="restbar" id="restbar" role="status" aria-live="polite">📅 今日休息日</div>
 
     <div class="nowbar" id="nowbar" role="status" aria-live="polite">
@@ -2103,7 +2103,7 @@ function renderReport(now){
   /* 17 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
      只是被 .repgrid 从 16px 小方块放大成 34px 竖条 —— 状态语义不可能与历史面板分叉。 */
   repGridEl.innerHTML=ns.html;
-  /* 尺子两端标的是真实的首末时刻，不是等距时间轴：14 格是「件数」不是「时长」，
+  /* 尺子两端标的是真实的首末时刻，不是等距时间轴：17 格是「件数」不是「时长」，
      13:30 的 3 格落在 13:00→14:00 之间，而 10:00→11:00 只有 1 格，按时间比例画才是撒谎。 */
   var sorted=ALL.slice().sort(function(a,b){ return slotStartTs(a)-slotStartTs(b); });
   repCapEl.innerHTML='<span>'+hhmm(new Date(slotStartTs(sorted[0])))+'</span>'+
@@ -2418,7 +2418,10 @@ function renderNow(now){
   if(isOffDay(now)){
     name='今日休息日 · '+offDaysSentence(); col=REST_COLOR;
   } else if(off<0){
-    name='非提醒时段 · 表盘照走 · 10:00 开工'; col=REST_COLOR;   /* v3.12.0：窗口外已无任何任务 */
+    /* v3.13.1 订正：原文「10:00 开工」漏了窗口外仍会响的背诵（6:30 / 8:30 / 21:30）——
+       checkFire 没有窗口闸门，它们按绝对 dayMin 照响。现在条说「10:00 开工」，
+       用户在 6:30 收到背诵提醒时看到的却是「非提醒时段」，两处口径打架。 */
+    name='非提醒时段 · 表盘照走 · 背诵 6:30/8:30/21:30 照响'; col=REST_COLOR;
   } else {
     var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
@@ -2445,7 +2448,12 @@ function renderNow(now){
    但保留「收工 vs 未开工」的区分 —— 合并成一条会把「今天做完了」说成「今天还没开始」）。
    休息日整日由 CSS（body.is-rest .offbar{display:none}）压倒，不参与这里的分支。 */
 var OFFBAR_OFF='🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 10:00 起 · 听说 11:00 起',
-    OFFBAR_WRAP='🌙 21:00 收工 · 今日档已排完 · 明日 10:00 开工';
+    /* ⚠️ v3.13.1 订正：原文「今日档已排完 · 明日 10:00 开工」是**撒谎**——
+       v3.13.0 把背诵挪到 6:30 / 8:30 / 21:30 之后，21:30 那一档正落在本横幅的
+       21:00–21:59 时段内，而 checkFire 没有窗口闸门、到点照响。
+       横幅说「排完了」、半分钟后弹一次提醒 = 界面与行为互相打脸。
+       现在条同理（renderNow 的窗口外分支已一并订正为「10:00 英语卷开工 · 6:30 背诵已响」）。 */
+    OFFBAR_WRAP='🌙 21:00 收工 · 整点档已排完 · 21:30 背诵待响 · 明日 6:30 再来';
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
   if(elClock.textContent!==s) elClock.textContent=s;
@@ -2514,7 +2522,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.13.0', build:'2026-09-29' };
+var APP={ name:'复习提醒', ver:'3.13.1', build:'2026-10-04' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2522,6 +2530,12 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.13.1',d:'2026-10-04',b:[
+  {k:'fix',t:'**21:00 横幅不再说「今日档已排完」** —— v3.13.0 把背诵挪到 6:30 / 8:30 / 21:30 之后，21:30 那一档正落在「21:00 收工 · 今日档已排完」这条横幅的时段内，而 checkFire 没有窗口闸门、到点照响 —— 横幅说排完了、半分钟后弹一次提醒，界面与行为互相打脸'},
+  {k:'fix',t:'现在条的窗口外文案订正 —— 原「非提醒时段 · 表盘照走 · 10:00 开工」漏了窗口外仍会响的背诵三档，用户 6:30 收到提醒时看到的却是「非提醒时段」，两处口径打架'},
+  {k:'fix',t:'今日结算结语能点出「下一个还没到点的时刻」—— 20:30 自动结算那一刻 21:30 背诵还没到点，旧文案「后面还有 N 件」把「还没到」说成「欠着」'},
+  {k:'imp',t:'prefers-reduced-motion 补回三处内框（.abox / .repbox / .rbox）的 transition —— v3.12.1 把它们整行删掉换成四层遮罩时漏了，重新对账 34 条顶层含动效规则，0 漏网'},
+  {k:'doc',t:'CLAUDE.md 账本时间轴的「验算」段订正 —— 原文并列写着 18 行与 20 行两个旧排程残留的数（一个出自 v3.12.0 默写入轴、一个出自 v3.10.x 的 06–08 空档刻度），与同段声称的 21 行自相矛盾；现换成实测复刻的算式，并把两个作废的数显式标注为「别照着算」'}]},
  {v:'3.13.0',d:'2026-09-29',b:[
   {k:'imp',t:'**背诵类拆成两类**：背诵卡片笔记固定 6:30 / 8:30 / 21:30 三个窗口外半点；英语卷*1类型占原背诵的整点位置 10:00 / 13:00 / 16:00'},
   {k:'imp',t:'听说 11/14/17/19、突围 12/15/18/20 完全不变；DAY_TOTAL 由 14 → 17（3 背诵 + 3 英语卷 + 4 听说 + 4 突围 + 3 默写），活动环 / 账本 / 结算 / .ics 计数同步'},
@@ -3130,7 +3144,7 @@ function renderHistory(){
     if(days[i].tot>0 && days[i].n/days[i].tot>=STREAK_MIN) streak++;
     else break;
   }
-  /* ── 当日结算单：读数 + 17 格实物 + 四行小计（原来这里是四张 KPI 卡）── */
+  /* ── 当日结算单：读数 + 17 格实物 + **五行**小计（ROWS = 5 组；原来这里是四张 KPI 卡）── */
   var nd=todayNotches(now), big=days[13].tot>0?Math.round(days[13].n/days[13].tot*100):null;
   if(days[13].rest) big=null;
   var h='<div class="settle">'+
