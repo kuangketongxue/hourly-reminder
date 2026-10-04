@@ -1707,7 +1707,7 @@ tlSeq.forEach(function(seq){
      在 12.5px 下占掉 ~99px 行宽）。只改这一处的显示，disp.a1 本身不动 ——
      弹窗 / 通知 / .ics / 历史事件流都还要完整名。 */
   var bareA1=disp.a1.replace(/\s*·\s*(晨间|上午|晚间|夜间|午间|下午|\d{1,2}:\d{2})$/,'');
-el.className='sbox g-'+row.id+' pend';
+  el.className='sbox g-'+row.id+' pend';
     /* v3.12.1：g-<id> 这四个类**在 CSS 里确实一条规则都没有**（v3.8.0 竖排改造的残留），
        但它是两份验证套件取格子的唯一句柄 —— verify_hourly 有 8 处
        `.sbox.g-lsn / .g-rec / .g-dict / .g-wd` 断言依赖它。
@@ -1744,7 +1744,7 @@ tlFoldBar.setAttribute('tabindex','0');
 tlFoldBar.innerHTML='<span class="fa" aria-hidden="true">\u25B2</span><span class="ft">展开全天</span>';
 tasksEl.appendChild(tlFoldBar);
 
-function foldSig(){ return TL_FOLD_MIN+'-'+TL_FOLD_MAX+'-'+(TL_FOLD_ON?1:0); }
+function foldSig(){ return TL_FOLD_MIN+'-'+TL_FOLD_MAX+'-'+(TL_FOLD_ON?1:0)+'-'+(TL_FOLD_MAX<9999?1:0); }
 var lastFoldSig='';
 function applyFold(){
   var sig=foldSig();
@@ -1759,10 +1759,29 @@ function applyFold(){
   tlEl.setAttribute('data-folded', hidden?'1':'0');
   var total=tlEl.querySelectorAll(':scope > [data-min]').length;
   var shown=total-hidden;
-  tlFoldBar.querySelector('.ft').textContent =
-    hidden ? ('展开全天 '+total+' 项（现显示 '+shown+' 项）') : '收起，只看当前时段';
-  tlFoldBar.setAttribute('aria-label',
-    hidden ? ('展开全天时间轴，共 '+total+' 项') : '收起时间轴，只看当前时段');
+  /* v3.13.3：**不可折叠的时段整条隐藏**。判据不是「有没有行被折」而是「有没有可折的窗口」——
+     休息日 / 窗口外 updateLedger 已把 TL_FOLD_MIN/MAX 撑成 0/9999，此时点它
+     TL_FOLD_ON 会翻转但一行都不会折，**视觉与文案都零变化**（CDP 实测点击前后
+     folded 0→0、文案一字未改），而它仍是个可聚焦的 role=button：键盘与读屏用户
+     按了只得到「什么都没发生」。`.tlfoldbar[hidden]{display:none}` 这条 CSS 一直备着、
+     代码从没设过 hidden —— 又一处「规则备好但没接线」。
+     ⚠️ 别写成 `hidden = !hiddenCount`（按「折了几行」判）：那样用户手动展开全天之后
+     条会自己消失，再也折不回来。可折与否只看窗口，与折没折是两件事。 */
+  var foldable = (TL_FOLD_MAX < 9999);
+  tlFoldBar.hidden = !foldable;
+  if(foldable){
+    /* v3.13.3：计数口径改「行」—— 21 行里17 个任务 + 2 空档刻度 + 2 眼操提示，
+       后4 个不是「要打勾的事」，写「项」会与页脚「今日 0/17 件」同屏打架
+       （§v2.9.1 分母不同源的同族问题）。 */
+    tlFoldBar.querySelector('.ft').textContent =
+      hidden ? ('展开全天 '+total+' 行（现显示 '+shown+' 行）') : '收起，只看当前时段';
+    tlFoldBar.setAttribute('aria-label', hidden
+      ? ('展开全天时间轴，共 '+total+' 行，当前显示 '+shown+' 行')
+      : '收起时间轴，只看当前时段');
+    /* v3.13.3：补 aria-expanded —— role=button 的折叠控件没这个状态，
+       读屏用户无从判断「现在是展开还是收起」。全展开 true / 有折叠 false。 */
+    tlFoldBar.setAttribute('aria-expanded', hidden?'false':'true');
+  }
 }
 function toggleFold(){ TL_FOLD_ON=!TL_FOLD_ON; applyFold(); }
 tlFoldBar.addEventListener('click', toggleFold);
@@ -2524,7 +2543,10 @@ function renderNow(now){
     /* v3.13.1 订正：原文「10:00 开工」漏了窗口外仍会响的背诵（6:30 / 8:30 / 21:30）——
        checkFire 没有窗口闸门，它们按绝对 dayMin 照响。现在条说「10:00 开工」，
        用户在 6:30 收到背诵提醒时看到的却是「非提醒时段」，两处口径打架。 */
-    name='非提醒时段 · 表盘照走 · 背诵 6:30/8:30/21:30 照响'; col=REST_COLOR;
+    /* v3.13.3：这句原本 37 字，CDP 在 360px 量到 .nn clientW 241 / scrollW 337
+       （溢出 96px，ellipsis 吃掉末半句）—— 而末句「照响」正是 v3.13.1 订正的要点。
+       时刻清单交给上方横幅（它可换行，360px 下 0 溢出），这里只说性质与件数。 */
+    name='非提醒时段 · 背诵 3 档仍会响'; col=REST_COLOR;
   } else {
     var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
@@ -2625,7 +2647,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.13.2', build:'2026-10-04' };
+var APP={ name:'复习提醒', ver:'3.13.3', build:'2026-10-04' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2633,6 +2655,12 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.13.3',d:'2026-10-04',b:[
+  {k:'fix',t:'**窗口外 / 休息日的折叠条是个点不动的死按钮** —— 那两种时段 `updateLedger` 已把 `TL_FOLD_MIN/MAX` 撑成 0/9999（整轴展开，没有「当前时段」可言），而 `applyFold` 只在两种文案间切：点击让 `TL_FOLD_ON` 翻转，但一行都不会折，**视觉与文案都零变化**（CDP 实测点击前后 folded 0→0、文案一字未改）。它还是可聚焦的 `role=button`，键盘与读屏用户按了只得到「什么都没发生」。现按「有没有可折窗口」整条隐藏 —— `.tlfoldbar[hidden]{display:none}` 这条 CSS 一直备着、代码从没设过 hidden。⚠️ 判据不能写成「有几行被折」：那样手动展开全天后条会自己消失、再也折不回来'},
+  {k:'fix',t:'折叠条补 `aria-expanded` —— 它是 `role=button` 的折叠控件却没这个状态，读屏用户无从判断当前是展开还是收起'},
+  {k:'fix',t:'**窗口外现在条文案在手机上被截掉一半** —— 「非提醒时段 · 表盘照走 · 背诵 6:30/8:30/21:30 照响」37 字，CDP 在 360px 量到 `.nn` clientW 241 / scrollW 337（溢出 96px），被 ellipsis 吃掉的末句「照响」恰好是 v3.13.1 订正的要点。缩短为「非提醒时段 · 背诵 3 档仍会响」，时刻清单仍由上方可换行的横幅承担'},
+  {k:'fix',t:'折叠条计数口径由「项」改「行」—— 21 行里17 个任务 + 2 空档刻度 + 2 眼操提示，后 4 个不是「要打勾的事」，写「项」会与页脚「今日 0/17 件」同屏打架（v2.9.1 分母不同源的同族问题）'},
+  {k:'doc',t:'清一处编辑事故痕迹：账本挂载处有一行缩进丢失（`el.className=`顶格），位置紧邻 v3.12.2 那次「改了定义忘改引用」的事故点'}]},
  {v:'3.13.2',d:'2026-10-04',b:[
   {k:'imp',t:'**账本默认只显示当前时刻 ±2 小时**（实测卡片 1631px → 1099px，1280 视口一屏装得下）—— 原来 21 行全展开占 828px、卡片高度的 51%，而唯一回答「现在该干什么」的表盘只有 336px，权重倒挂。跨整点自动换窗口，底部一键「展开全天21 项」；DOM 里 21 行一个不少，只切display，测试锚点 `g-<id>` 与 `.sbox` 照旧'},
   {k:'imp',t:'**朱砂从「整格铺满」降为「角点 + 时间标签」** —— miss判据是「到点 && 未打勾 && 非休息日」，不随打勾减少，实测同屏常年16/17 格标红，于是「到处都是漏做」成了常态，真正的漏做反而被淹没。撤掉红框与红底，只留7px 角点（**WCAG 1.4.1「不只靠颜色」的唯一形状线索，不能删**）、时间标签转暖红 42%、轴节点去发光'},

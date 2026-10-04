@@ -48,7 +48,7 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,EJUANS:EJ
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; }};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -382,6 +382,58 @@ TEST = r"""
       document.getElementById('offbar').textContent.indexOf('非窗口时段')>=0,
       document.getElementById('offbar').textContent);
   }
+
+  /* ⑪b v3.13.3 账本折叠（v3.13.2 引入）：整个模块此前在284 条断言里**零覆盖**，
+     于是一个「点了完全没反应」的死按钮从 v3.13.2 一路带到了线上。
+     折叠只切 display、DOM 恒21 行，所以这里全部按**行为**断言，不查静态文案。 */
+  (function(){
+    function F(){ return T.foldState(); }
+    /* 窗口内（14:00 → at(300)）：应折起窗口外的行、折叠条可见、aria-expanded=false */
+    T.state.offDays=[3,6];                       // 先确保不是休息日（不写rr_*，避免污染后面段）
+    var saveOff=T.state.offDays.slice();
+    T.state.offDays=[];
+    T.updateLedger(at(300));                     // 14:01
+    var inWin=F();
+    t('v3.13.3 14:01 窗口内：折起窗口外的行（21 行在、可见 < 21）',
+      inWin.total===21 && inWin.hidden>0 && inWin.hidden<21, JSON.stringify(inWin));
+    t('v3.13.3 14:01 折叠条可见且 aria-expanded=false（有折叠 = 已收起一部分）',
+      inWin.barHidden===false && inWin.barExpanded==='false' && inWin.dataFolded==='1',
+      'hidden='+inWin.barHidden+' expanded='+inWin.barExpanded+' dataFolded='+inWin.dataFolded);
+    t('v3.13.3 折叠条计数写「行」不写「项」（21 行含 2 空档 + 2 眼操，与页脚 17 件不同口径）',
+      inWin.barText.indexOf('行')>=0 && inWin.barText.indexOf('项')<0, inWin.barText);
+
+    /* 手动展开全天 → 一行不折、条仍在（判据是「有没有可折窗口」，不是「折了几行」——
+       若误写成后者，条会自己消失、再也折不回来，那正是本次修掉的反向 bug） */
+    T.toggleFold();
+    var exp=F();
+    t('v3.13.3 手动展开全天：0 行折叠，但折叠条仍可见且 aria-expanded=true',
+      exp.hidden===0 && exp.barHidden===false && exp.barExpanded==='true',
+      JSON.stringify(exp));
+    T.toggleFold();
+    t('v3.13.3 再点一次能折回去（不是单向开关）', F().hidden>0, 'hidden='+F().hidden);
+
+    /* 窗口外（22:05 → at(785)）：无可折窗口 → 折叠条整条隐藏，且点它不会有任何变化 */
+    T.updateLedger(at(785));
+    var off=F();
+    t('v3.13.3 22:05 窗口外：整轴展开（0 折叠）且折叠条 hidden —— 不是给一个点不动的按钮',
+      off.hidden===0 && off.barHidden===true, JSON.stringify(off));
+    var before=JSON.stringify(off);
+    T.toggleFold();
+    t('v3.13.3 窗口外点它零变化（v3.13.2 的真 bug：文案与视觉都不动，用户以为坏了）',
+      JSON.stringify(F().hidden)===JSON.stringify(off.hidden) && F().barHidden===true,
+      '前 '+before+' / 后 '+JSON.stringify(F()));
+
+    /* 休息日：同样无可折窗口 */
+    T.state.offDays=[new Date(at(300)).getDay()];
+    T.updateLedger(at(300));
+    var rest=F();
+    t('v3.13.3 休息日：整轴展开且折叠条 hidden',
+      rest.hidden===0 && rest.barHidden===true, JSON.stringify(rest));
+    T.state.offDays=[new Date(at(300)).getDay()];
+    T.state.offDays=saveOff.length?saveOff:[3,6];
+    T.state.offDays=[3,6];
+    T.updateLedger(new Date());
+  })();
 
   /* ⑫ v2.9.1：空格键不能抢控件的活 —— 焦点在按钮上时空格归控件，焦点在空白处才是「暂停」 */
   (function(){
@@ -947,7 +999,7 @@ print("合计 %d 条，FAIL %d 条" % (len(lines), len(fails)))
 # 教训：断言脚本崩溃时输出是「合计 0 条，FAIL 0 条」（读起来像零失败），退出码还是 0。
 # 于是 git push 之后才在线上发现改动没生效。条数下限刻意写得保守：
 # 它只用来抓「整套被打哑」，不是用来数断言个数的。
-_MIN_ASSERT = 140
+_MIN_ASSERT = 170
 print("\n[4] 结论")
 if len(lines) < _MIN_ASSERT:
     print("  !!! 只拿到 %d 条断言（应 ≥ %d）：断言脚本很可能中途崩溃，本次结果不可信" % (len(lines), _MIN_ASSERT))
