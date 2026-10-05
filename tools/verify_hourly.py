@@ -181,6 +181,85 @@ ASSERT = r"""
     q('.tl > .tlrow.tipeye').every(function(r){
       return /提示/.test(r.textContent) && !r.querySelector('.sbtn'); }),
     q('.tl > .tlrow').map(function(r){ return r.querySelector('.stx').textContent; }).join('/'));
+  /* ══════ v3.16.0：行间距按真实时间差分档（原先21 行等距 38px）══════════
+     ⚠️ 这批断言是**新增模块的唯一覆盖**（v3.13.3 实踩：新模块零覆盖时，
+     「点了完全没反应」能活过一整个版本还发版）。
+     ⚠️ 断言必须查**真实渲染出来的间距**，不能只查 data-gap 属性 ——
+     属性对但 CSS 没生效（选择器写错 / 档位值没覆盖）是最常见的假绿。 */
+  t('v3.16.0 每行都打了 data-gap（0..4 五档，判据是真实 Δt 而非行号）',
+    q('.tl > *').length===21 && q('.tl > *').every(function(r){
+      var g=r.getAttribute('data-gap');
+      return g!==null && g!=='' && +g>=0 && +g<=4; }),
+    q('.tl > *').map(function(r){ return r.getAttribute('data-gap'); }).join(''));
+  t('v3.16.0 同刻多任务的 gap=0（13:30 三科默写 / 14:00 与 20:00 眼操提示各贴行）',
+    (function(){ var a=q('.tl > *').map(function(r){
+        return {m:+r.getAttribute('data-min'), g:+r.getAttribute('data-gap')};
+        // 期望：13:30 三格互 gap=0；14:00 那两行、20:00 那两行各自 gap=0
+      }), z=[];
+      for(var i=1;i<a.length;i++) if(a[i].m===a[i-1].m) z.push(a[i].g);
+      /* 同刻的相邻对：13:30 有 2 对、14:00 有 1 对、20:00 有 1 对 = 4 对，全部须为 0 */
+      return z.length===4 && z.every(function(g){ return g===0; });
+    })(),
+    (function(){ var a=q('.tl > *').map(function(r){ return r.getAttribute('data-min')+':'+r.getAttribute('data-gap'); });
+      return a.join(' '); })());
+  t('v3.16.0 整点行打了 data-hour=1（轴上画长刻度），半点行不打',
+    q('.tl > *').every(function(r){
+      var m=+r.getAttribute('data-min');
+      return (m%60===0) ? r.getAttribute('data-hour')==='1' : r.getAttribute('data-hour')===null; }),
+    q('.tl > *').map(function(r){ return r.getAttribute('data-min')+(r.getAttribute('data-hour')?'H':'-'); }).join(' '));
+  /* 真渲染间距：把行按 dayMin 排序，量相邻两行的 pitch（底到顶），
+     断言「Δt 越大 pitch 越大」且「同刻的 pitch 为 0」。这是唯一能证明
+     CSS 真的按档位生效的断言。⚠️ 先展开全天，否则被折起来的行 height=0。 */
+  t('v3.16.0 渲染间距随真实 Δt 单调变大（同刻 0 < 半点 < 整点 < 两小时）',
+    (function(){
+      var bar=document.querySelector('.tlfoldbar'), wasHidden=bar && bar.hidden;
+      if(bar && !bar.hidden) bar.click();          /* 展开全天 */
+      var a=q('.tl > *');
+      var pitch=[];
+      for(var i=1;i<a.length;i++){
+        var r1=a[i-1].getBoundingClientRect(), r2=a[i].getBoundingClientRect();
+        pitch.push({ dt:+a[i].getAttribute('data-min')-+a[i-1].getAttribute('data-min'),
+                     p:+(r2.top-r1.bottom).toFixed(1) });
+      }
+      if(bar && !wasHidden && !bar.hidden) bar.click();   /* 还原 */
+      var g={}; pitch.forEach(function(x){ (g[x.dt]=g[x.dt]||[]).push(x.p); });
+      var avg=function(k){ var v=g[k]||[]; if(!v.length) return null;
+        return +(v.reduce(function(a,b){ return a+b; },0)/v.length).toFixed(1); };
+      var p0=avg(0), p30=avg(30), p60=avg(60), p120=avg(120);
+      window.__v316 = {p0:p0,p30:p30,p60:p60,p120:p120};
+      return p0===0 && p30>0 && p60>p30 && p120>p60;
+    })(),
+    'pitch(Δt) ' + JSON.stringify(window.__v316||{}));
+  /* 「现在」线：元素存在 + 挂在 .tl 的**父容器**里。
+     ⚠️ 断言它不在 .tl 里 —— 挂进去会让 `.tl > *` 从21 变 22 行，
+     整段断言 IIFE 会崩（116 条只剩 13 条，退出码 2）。这是首版真踩过的。 */
+  t('v3.16.0「现在」线存在，且**不占用 .tl 的行计数**（挂 tasksEl 而非 .tl）',
+    !!document.querySelector('.tlnow') &&
+    document.querySelector('.tasks #tlnow, #tasks > .tlnow, .tasks > .tlnow')!==null &&
+    q('.tl > *').length===21 &&
+    document.querySelectorAll('.tl > .tlnow').length===0,
+    'tlnow='+q('.tlnow').length+' tl子元素='+q('.tl > *').length);
+  t('v3.16.0「现在」线在活跃时段可见（data-now-on=1 + --now-y 有值）',
+    (function(){ var n=document.querySelector('.tlnow'); if(!n) return false;
+      var on=n.getAttribute('data-now-on'), y=n.style.getPropertyValue('--now-y');
+      /* 判据分开写：状态（data-now-on）与界面（--now-y / 实际 top）
+         必须分别断言 —— 只查其一就会漏掉「状态翻了但界面没动」那种死控件
+         （v3.13.3 实测的折叠条同族问题）。 */
+      return on==='1' && /^[0-9.]+px$/.test(y) &&
+             parseFloat(y) > 0 &&
+             getComputedStyle(n).opacity==='1';
+    })(),
+    (function(){ var n=document.querySelector('.tlnow'); if(!n) return 'no .tlnow';
+      return 'on='+n.getAttribute('data-now-on')+' y='+n.style.getPropertyValue('--now-y')+
+             ' op='+getComputedStyle(n).opacity; })());
+  t('v3.16.0 折叠条文案带「遮住 X」/「收起」（行数不再是唯一口径）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
+      var txt=bar.querySelector('.ft').textContent;
+      if(bar.hidden) return true;                 /* 不可折时段：条本身隐藏，不查文案 */
+      return /遮住|只看当前时段/.test(txt);
+    })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar ? ('hidden='+bar.hidden+' txt='+bar.querySelector('.ft').textContent) : 'no bar'; })());
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/RECS/DICTS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
   /* v3.15.0：听说层与突围层已退场 —— 用户「英语听说和英语单词突围全部换成英语卷*1类型」。

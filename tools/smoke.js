@@ -195,10 +195,15 @@ const DUMP_EXPR = (() => {
 let runJs = js;
 if (DUMP || DUMP_EXPR) {
   const hook = `
-  try { globalThis.__D = { buildICS: buildICS, buildICS: buildICS, FIRE_ALL: FIRE_ALL, ALL: ALL,
-    DAY_TOTAL: DAY_TOTAL, APP: APP, state: state, EYE_TIPS: EYE_TIPS, LSNS: LSNS, RECS: RECS,
-    WDS: WDS, DICTS: DICTS, ROWS: ROWS, todayStats: todayStats, dayDueToday: dayDueToday,
-    todayNotches: todayNotches, slotStartTs: slotStartTs, dayStartTs: dayStartTs }; } catch(e){}
+  /* ⚠️ 这里只列**源码里现存的符号**。v3.15.0 删掉 LSNS / WDS 后旧 hook 仍引用它们，
+     ReferenceError 被下面的 catch 吞掉 ⇒ --dump / --dump-expr 静默输出空。
+     纪律：hook 里加符号前先 grep 源码确认它还在；删层时记得回来删这一行。 */
+  try { globalThis.__D = { buildICS: buildICS, FIRE_ALL: FIRE_ALL, ALL: ALL,
+    EJUANS: EJUANS, DAY_TOTAL: DAY_TOTAL, APP: APP, state: state, EYE_TIPS: EYE_TIPS,
+    RECS: RECS, DICTS: DICTS, ROWS: ROWS, tlSeq: tlSeq, TL_FROM: TL_FROM, TL_TO: TL_TO,
+    todayStats: todayStats, dayDueToday: dayDueToday, slotStartTs: slotStartTs,
+    dayStartTs: dayStartTs, TL_FOLD_MIN: TL_FOLD_MIN, TL_FOLD_MAX: TL_FOLD_MAX,
+    TL_FOLD_ON: TL_FOLD_ON }; } catch(e){ globalThis.__DUMP_ERR = String((e && e.stack) || e); }
 `;
   runJs = js.replace(/\n\}\)\(\);\s*$/, '\n' + hook + '\n})();\n');
 }
@@ -214,6 +219,7 @@ try {
   if (DUMP && globalThis.__D) {
     const D = globalThis.__D;
     console.log('── DUMP ──');
+    if (globalThis.__DUMP_ERR) console.log('!! DUMP hook 抛异常：' + globalThis.__DUMP_ERR);
     console.log('APP.ver            =', D.APP.ver);
     console.log('DAY_TOTAL          =', D.DAY_TOTAL);
     console.log('ALL.length         =', D.ALL.length, ' FIRE_ALL.length =', D.FIRE_ALL.length);

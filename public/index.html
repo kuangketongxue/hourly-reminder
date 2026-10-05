@@ -203,7 +203,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 
 /* ============ 今日进度账本（v3.8.0：竖向时间轴；v3.12.0 范围 09:00–21:00） ============ */
 .ledger{margin-top:13px}
-/* 5 组任务按时刻混排到同一条轴上 → 分组进度与「下一个」在轴上没有落脚处，
+/* 3 组任务（英语卷 / 背诵 / 默写，v3.15.0 后）按时刻混排到同一条轴上
+   → 分组进度与「下一个」在轴上没有落脚处，
    提到顶部一组一枚 chip（计数仍走 #lc-* ，与 updateLedger 的缓存引用同源）。 */
 .tlhead{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;justify-content:center}
 .sgi{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
@@ -211,10 +212,13 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   background:linear-gradient(180deg,rgba(244,236,217,.06),rgba(244,236,217,.02));
   border:1px solid rgba(244,236,217,.09);
   color:color-mix(in srgb,var(--row-ic) 26%,var(--muted))}
-.sgi.lsn{--row-ic:var(--c-lsn)}
-/* v3.12.1：删 .sgi.eye —— v3.13.0 起 ROWS 五项的 cls 是 lsn/rec/rec/wd/rec，没有 eye */
+/* v3.16.0：删 .sgi.lsn / .sgi.wd 两条死规则。
+   它们 var(--c-lsn) / var(--c-wd)，而这两个变量 v3.15.0 随听说/突围退场一起删了
+   ⇒ 规则命中时 --row-ic 解析失败，chip 会掉回继承色。
+   而 ROWS 三项的 cls 全是 'rec'，这两条选择器**零匹配**—— 纯死代码。
+   （grep 断言：cls:'rec' ×3，无 lsn/wd；零引用类名扫描也是 0 ⇒ 靠那条扫描抓不到，
+     得靠「CSS 里引用的变量是否都存在」这条判据。） */
 .sgi.rec{--row-ic:var(--c-rec)}
-.sgi.wd{--row-ic:var(--c-wd)}
 .sgi .gi{font-size:12px;line-height:1}
 .sgi .gn{color:color-mix(in srgb,var(--row-ic) 30%,var(--parch))}
 .sgi .gv{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--parch-2)}
@@ -226,8 +230,22 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 
 /* 时间轴：一行 = 一个时刻。左「时间」/ 中轴线 / 右「任务名 + 复选框」 */
 .tl{position:relative;display:flex;flex-direction:column}
+/* v3.16.0：**行间距按真实时间差分档**（v3.8.0 起一直是 21 行等距 38px）。
+   实测真实间隔是 0 / 30 / 60 / 120 分钟四档，跨度 4 倍 —— 等距排版把
+   「13:30 三科默写连着 13:00 英语卷」和「两小时只有一件事」画成同一个视觉密度，
+   于是「时间在流逝」这条信息在版面上完全丢失。
+   ✅ 分档用 `margin-top`（行高本身不变）—— 折叠只切 display，行高/间距都还在 DOM 上，
+      `.tl[data-folded="1"]::before` 那条虚线的定位也不受影响。
+   ⚠️ 折叠会把整段行连间距一起收掉，所以「空洞有多大」要靠那条虚线补 —— 见下面 .tlfoldbar 那段。 */
 .sbox,.tlrow{display:grid;grid-template-columns:44px 20px minmax(0,1fr) 34px;
   align-items:center;padding:2px 0}
+/* Δt 档位：0（同刻多任务，贴行）/ 30（紧凑）/ 60（标准）/ ≥120（宽松）。
+   取值 = 上一行的「真实时间差」，由 JS 按 dayMin 差算好后写到 data-gap 上。 */
+.tl>[data-gap="0"]{margin-top:0}
+.tl>[data-gap="1"]{margin-top:2px}
+.tl>[data-gap="2"]{margin-top:14px}
+.tl>[data-gap="3"]{margin-top:30px}
+.tl>[data-gap="4"]{margin-top:52px}
 .sbox{--box-c:var(--c-rec)}
 .slabel{font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.2px;
   font-variant-numeric:tabular-nums;text-align:right;padding-right:1px;white-space:nowrap;
@@ -236,6 +254,24 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .taxis{position:relative;align-self:stretch;width:100%}
 .taxis::before{content:'';position:absolute;left:50%;top:50%;height:100%;width:1px;
   margin-left:-.5px;background:rgba(244,236,217,.22)}
+/* v3.16.0：轴上**整点长刻度**。原来只有等长的虚点，读者只能靠左边那列时刻数字
+   自己换算间隔；现在整点那一格画一道横贯轴区的长刻（.stitle 起点的短横），
+   半点/同刻行没有 —— 于是「哪些时刻是整点」在轴上直接可读，
+   而行间距告诉你「隔了多久」。两者合起来才是完整的时间坐标。 */
+.taxis::after{content:'';position:absolute;left:50%;top:50%;width:7px;height:1.5px;
+  margin-left:-3.5px;transform:translateY(-.75px);
+  /*⚠️ 透明度是量出来的，不是挑的：.30 在卡片底上只有 **2.48:1**，
+     而这条刻度**承载信息**（区分整点/ 半点），不是装饰 ⇒ WCAG 1.4.11 要 3:1。
+     .55 ⇒ 实测 5.30:1。⚠️ 别为了「和轴线一样淡」把它调回去。 */
+  background:rgba(244,236,217,.55);opacity:0;transition:opacity .2s}
+.tl>[data-hour="1"] .taxis::after{opacity:1}
+.tl>[data-hour="1"] .tnode{box-shadow:0 0 0 3px rgba(14,10,7,.92),0 0 0 4px rgba(244,236,217,.10)}
+/* 同刻多任务（13:30 三科默写 / 14:00 眼操提示）用小菱形节点区分，
+   不然「四个连续的点」看起来像四件独立的事，其实是一刻。 */
+.tl>[data-gap="0"] .tnode{width:7px;height:7px;border-radius:2px;
+  transform:translate(-50%,-50%) rotate(45deg)}
+/* 空档刻度节点更小更淡 —— 09:00 / 21:00 只是时刻参照，不是「要做的事」 */
+.tlrow .tnode{opacity:.85}
 /* v3.13.2 折叠后的轴线补洞：原来每行只画自己下半段、靠下一行接上，
    折叠几行后这些段一起消失 ⇒ 竖线在折叠区留一段空白（实测 19:00–21:30 之间断开）。
    .tl 在data-folded=1 时画一条贯穿的**虚线**底线，只在被折叠的空洞里露出来 ——
@@ -264,6 +300,22 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tlfoldbar .fa{font-size:13px;line-height:1;display:block;transform:rotate(180deg)}
 .tl[data-folded="1"] + .tlfoldbar .fa{transform:none}
 .tlfoldbar[hidden]{display:none}
+/* v3.16.0：**「现在」标记**。表盘答的是「现在几点几分」，账本答的是「这一整天怎么排」——
+   两者之间缺一个「我在哪」的锚。加一条随真实时钟下移的横线 + 一枚小三角，
+   落在轴上当前时刻所在的位置（按行高与间距累加，不是按时钟比例硬插）。
+   实现上用一个 data-now 属性挂在 .tl 上：JS 每分钟算一次 px 偏移写进 --now-y。 */
+.tlnow{position:absolute;left:0;right:0;height:0;pointer-events:none;z-index:2;
+  top:var(--now-y,0);opacity:0;transition:opacity .3s,top .5s cubic-bezier(.4,0,.2,1)}
+.tlnow[data-now-on="1"]{opacity:1}
+.tlnow::before{content:'';position:absolute;left:0;right:0;top:-1px;height:1.5px;
+  background:linear-gradient(90deg,rgba(201,162,39,.10) 0%,rgba(201,162,39,.62) 22%,
+    rgba(201,162,39,.62) 78%,rgba(201,162,39,.10) 100%)}
+.tlnow::after{content:'';position:absolute;left:50%;top:-4px;width:7px;height:7px;
+  margin-left:-3.5px;background:#c9a227;transform:rotate(45deg);
+  box-shadow:0 0 0 2px rgba(14,10,7,.9)}
+.tlnow .tnw-l{position:absolute;left:2px;top:-6px;font-family:var(--cjk);font-size:9px;
+  letter-spacing:.6px;color:rgba(201,162,39,.92);background:rgba(14,10,7,.72);
+  padding:1px 5px;border-radius:4px;white-space:nowrap}
 .tl>*:last-child .taxis::before{display:none}
 .tnode{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
   transform:translate(-50%,-50%);background:color-mix(in srgb,var(--box-c) 88%,transparent);
@@ -288,7 +340,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tlrow.tipeye .slabel{color:color-mix(in srgb,var(--c-eye) 30%,var(--parch))}
 .tlrow.tipeye .tnode{width:9px;height:9px;background:transparent;
   border:1.6px solid color-mix(in srgb,var(--c-eye) 78%,transparent)}
-.tlrow.tipeye .stitle{color:color-mix(in srgb,var(--c-eye) 70%,var(--parch))}
+/* ⚠️ 70% 实测 4.32:1，差 0.18 不到 AA（v3.11.0 定的，一直没量过）⇒ 提到 78% = 4.60:1。 */
+.tlrow.tipeye .stitle{color:color-mix(in srgb,var(--c-eye) 78%,var(--parch))}
 .tlrow.tipeye .stitle .sico{display:grid;place-items:center;flex:0 0 auto;
   width:19px;height:19px;border-radius:6px;font-size:11px;line-height:1;
   background:color-mix(in srgb,var(--c-eye) 16%,transparent);
@@ -859,11 +912,15 @@ details.logv[open]{background:rgba(201,162,39,.045)}
      ⚠️ 口径自查结论：**34 是「顶层」口径，`@media` 块内部的规则不在其中**
      （顶层 + reduce 块内的全量主体数更大；`@keyframes` 的 from/to 块**不算主体**）。
      ⇒ 写「顶层 + @media」的全量时必须重算分母，别直接沿用 34。
-     ⚠️ 下行 `.toast` 那条 `transition:transform .01s` 是**有意保留的例外**，不是漏网：
      ⚠️ 下面 `.toast` 那条 `transition:transform .01s` 是**有意保留的例外**，不是漏网：
      基态是 .35s 位移，reduce 下压到 .01s = 瞬间到位、动效不可见，又不动 visibility 语义。
      它的 `transform` 由 `.toast.show` 归位，**不可覆写成 none**（会把 toast 永久钉在屏幕外）。 */
   .abox,.repbox,.rbox{transition:none}
+  /* v3.16.0 补两条漏网：时间轴的「现在」线（opacity + top 位移 .3s/.5s）
+     与轴上整点长刻度（.taxis::after 的 opacity 淡入 .2s）。
+     ⚠️ 只砍 transition，**不覆写 transform / top / opacity 的取值** ——
+        .tlnow 的 opacity 由 [data-now-on="1"] 控制，覆写会让线该藏时藏不住。 */
+  .tlnow,.taxis::after{transition:none}
   .slabel,.sbtn,.sic,.smk,.btn,.ibtn,.statbtn,.vchip,.rskip,.dclose,.dbtn,.seg button,.sw,.sw::after,.toast .undo-btn,details.logv>summary::after,.sgi .gnx{transition:none}
   .toast{transition:transform .01s}
 }
@@ -1654,7 +1711,19 @@ ROWS.forEach(function(row){
 });
 tasksEl.appendChild(headEl);
 
-/* ② 归并序列：整点刻度 + 落在该小时的整点任务。
+/* v3.16.0：行间距要按**真实时间差**分档，所以归并时顺手把「距上一行多少分钟」记下来
+   （`gap`），挂载时写成 data-gap。分档函数 gapTier() 与 CSS 的
+   `.tl>[data-gap="0..4"]` 一一对应 —— 两处口径必须同时改。
+   ⚠️ 判据是 `dayMin` 之差（真实时间），**不是行号之差**。13:30 三科默写是三行但
+   gap 全为 0；08:30→09:00 只隔 30 分钟却是两行。任何「按行号算间隔」的写法都会错。 */
+function gapTier(m){
+  if(m<=0)   return 0;   /* 同刻多任务：13:30 三科默写 / 14:00 眼操提示 */
+  if(m<=30)  return 1;   /* 紧凑：半点接整点 */
+  if(m<=60)  return 2;   /* 标准：整点接整点 */
+  if(m<=120) return 3;   /* 宽松：两小时档 */
+  return 4;               /* 很宽：超过两小时 */
+}
+/* ══ ② 归并序列：整点刻度 + 落在该小时的整点任务。
    排序用 dayMin，同刻的多条（13:30 三科默写）保持 ROWS 先后 —— Array#sort 在现代引擎里稳定。
    ⚠️ v3.11.0：半点任务已全部消失（眼操让出整点后退让规则不再需要）；
       眼操提示也占轴上一格，**push 在任务之后**，所以 14:00/20:00 那两刻是
@@ -1694,9 +1763,28 @@ function rowInFold(min){ return !TL_FOLD_ON && (min<TL_FOLD_MIN || min>TL_FOLD_M
 var tlEl=document.createElement('div');
 tlEl.className='tl';
 ROWS.forEach(function(row){ row.slotEls=[]; });
+/* v3.16.0：「现在」标记节点。表盘说「几点几分」、账本说「一天怎么排」，
+   中间缺一个「我在哪」—— 这条线就是那个锚。
+   ⚠️ **必须挂在 tasksEl（.tl 的父容器）里，不能挂在 .tl 里**（v3.16.0 首版踩过）：
+   挂进 .tl 就成了它的直接子元素，`q('.tl > *')` 从 21 行变 22 行，
+   而它没有 .slabel ⇒ 套件里 `.querySelector('.slabel').textContent` 抛 TypeError，
+   **整个断言 IIFE 崩掉、116 条只剩 13 条**（退出码 2，症状是「条数偏少」不是红）。
+   ⇒ 纪律同 skill §3h3：插入新节点前先问「有没有既存选择器会命中它」。
+   定位基准因此改成 .tl 的 offsetTop（同一父容器内，offsetTop 相对 tasksEl）。 */
+var tlNow=document.createElement('div');
+tlNow.className='tlnow';
+tlNow.setAttribute('aria-hidden','true');
+tlNow.innerHTML='<span class="tnw-l">现在</span>';
+var _prevMin=-1;
 tlSeq.forEach(function(seq){
   var el=document.createElement('div');
-  el.setAttribute('data-min', String(seq.t? seq.it.slot.dayMin : seq.min));
+  var _mn = seq.t? seq.it.slot.dayMin : seq.min;
+  el.setAttribute('data-min', String(_mn));
+  /* v3.16.0：距上一行的真实分钟差 → 间距档位；整点行额外打 data-hour（轴上画长刻度） */
+  el.setAttribute('data-gap', String(gapTier(_prevMin<0? 0 : _mn-_prevMin)));
+  el.setAttribute('data-gap-from', String(_prevMin<0? _mn : _prevMin));  /* v3.16.0：折叠时长累加用 */
+  if(_mn%60===0) el.setAttribute('data-hour','1');
+  _prevMin=_mn;
   if(!seq.t){
     /* 空档刻度：不是任务、没有复选框、不在 ALL 里，只在轴上占一个时刻 */
     el.className='tlrow';
@@ -1755,6 +1843,11 @@ tlSeq.forEach(function(seq){
   row.slotEls.push({el:el, slot:slot, btn:btn, ariaBase:disp.a1+' '+tm, lastSt:null});
 });
 tasksEl.appendChild(tlEl);
+tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 的行计数 */
+/* v3.16.0：首帧就要定位一次（applyFold 里那次调用发生在 tl 还没进文档时，
+   getBoundingClientRect 全是 0 —— 所以进文档后再补一次）。 */
+requestAnimationFrame(placeNowLine);
+window.addEventListener('resize', placeNowLine);
 
 /* v3.13.2 折叠执行：切换条 + 每tick 重算窗口。
    折叠只切 .folded 这一个类 —— DOM 里 21 行始终齐全，`.sbox.g-*` / `.sbtn` /
@@ -1767,8 +1860,10 @@ tlFoldBar.innerHTML='<span class="fa" aria-hidden="true">\u25B2</span><span clas
 tasksEl.appendChild(tlFoldBar);
 
 function foldSig(){ return TL_FOLD_MIN+'-'+TL_FOLD_MAX+'-'+(TL_FOLD_ON?1:0)+'-'+(TL_FOLD_MAX<9999?1:0); }
-var lastFoldSig='';
+var lastFoldSig='', lastNowMin=-1;   /* v3.16.0：最后一分钟数，避免每秒重算行位置 */
 function applyFold(){
+  /* v3.16.0：位置类更新（现在线）不能被 lastFoldSig 的早退挡住 —— 它每分钟都要重算。 */
+  placeNowLine();
   var sig=foldSig();
   if(sig===lastFoldSig) return;
   lastFoldSig=sig;
@@ -1781,6 +1876,16 @@ function applyFold(){
   tlEl.setAttribute('data-folded', hidden?'1':'0');
   var total=tlEl.querySelectorAll(':scope > [data-min]').length;
   var shown=total-hidden;
+  /* v3.16.0：被折叠的**真实时长**。行数不是「工作量」的诚实度量 ——
+     折掉的 5 行可能只占 40 分钟（13:30 那组），另一次折掉的 16 行可能占 10 小时。
+     累加被折行的「上一行 → 本行」时间差即得（用 dayMin，不含未显示的行）。 */
+  var gapMin=0;
+  tlEl.querySelectorAll(':scope > [data-min].folded').forEach(function(row){
+    var mm=parseInt(row.getAttribute('data-min'),10), pp=parseInt(row.getAttribute('data-gap-from'),10);
+    if(isFinite(pp)) gapMin += Math.max(0, mm-pp);
+  });
+  var gapText = gapMin>=60 ? (Math.round(gapMin/60*10)/10)+' 小时'
+            : gapMin>0 ? gapMin+' 分钟' : '0 分钟';
   /* v3.13.3：**不可折叠的时段整条隐藏**。判据不是「有没有行被折」而是「有没有可折的窗口」——
      休息日 / 窗口外 updateLedger 已把 TL_FOLD_MIN/MAX 撑成 0/9999，此时点它
      TL_FOLD_ON 会翻转但一行都不会折，**视觉与文案都零变化**（CDP 实测点击前后
@@ -1795,15 +1900,66 @@ function applyFold(){
     /* v3.13.3：计数口径改「行」—— 21 行里17 个任务 + 2 空档刻度 + 2 眼操提示，
        后4 个不是「要打勾的事」，写「项」会与页脚「今日 0/17 件」同屏打架
        （§v2.9.1 分母不同源的同族问题）。 */
+    /* v3.16.0：文案加一句「折叠了多长的空白」。原来只说「21 行 → 显示 5 行」，
+       而现在行间距已经按真实时间差分档 ⇒ 行数不再是「工作量」的诚实度量：
+       折掉的 5 行可能只占 40 分钟，另一次折掉的 16 行可能占 10 小时。
+       ⇒ 行数 + 真实时长两说并存，读者才知道自己盖住了多少。 */
     tlFoldBar.querySelector('.ft').textContent =
-      hidden ? ('展开全天 '+total+' 行（现显示 '+shown+' 行）') : '收起，只看当前时段';
+      hidden ? ('展开全天 '+total+' 行（现显示 '+shown+' 行 · 遮住 '+gapText+'）')
+             : '收起，只看当前时段';
     tlFoldBar.setAttribute('aria-label', hidden
-      ? ('展开全天时间轴，共 '+total+' 行，当前显示 '+shown+' 行')
+      ? ('展开全天时间轴，共 '+total+' 行，当前显示 '+shown+' 行，遮住约 '+gapText)
       : '收起时间轴，只看当前时段');
     /* v3.13.3：补 aria-expanded —— role=button 的折叠控件没这个状态，
        读屏用户无从判断「现在是展开还是收起」。全展开 true / 有折叠 false。 */
     tlFoldBar.setAttribute('aria-expanded', hidden?'false':'true');
   }
+}
+/* v3.16.0：「现在」线落在轴上哪个 y。
+   ⚠️ **不能用「时钟在 06:30–21:30 之间的线性比例」去插值** —— 行的位置是离散的
+   （同刻三行贴在一起、两点之间是一段空白），线性插值会落进空白里、与任何一行都不对应。
+   正解：找到「最后一个 dayMin <= 当前时刻」的行，取它的**下一行的上边缘**作为落点；
+   当前时刻早于第一行 / 晚于最后一行时贴到轴的两端。跨行内的时间按行高做线性插值。
+   折叠态下隐藏的行高度为 0，直接跳过 —— 线的位置永远落在**可见**的那一行上。 */
+function placeNowLine(){
+  var now=new Date(), nm=now.getHours()*60+now.getMinutes();
+  var rows=tlEl.querySelectorAll(':scope > [data-min]');
+  if(!rows.length) return;
+  var lastVisible=-1, firstVisible=-1, i;
+  for(i=0;i<rows.length;i++){
+    if(rows[i].classList.contains('folded')) continue;
+    if(firstVisible<0) firstVisible=i;
+    if(parseInt(rows[i].getAttribute('data-min'),10)<=nm) lastVisible=i;
+  }
+  var on = (lastVisible>=0 || (nm>=parseInt(rows[0].getAttribute('data-min'),10)));
+  if(firstVisible<0){ tlNow.setAttribute('data-now-on','0'); return; }
+  tlNow.setAttribute('data-now-on', on?'1':'0');
+  if(!on){ return; }
+  var base;
+  if(lastVisible<0){ base = rows[firstVisible]; }
+  else if(lastVisible>=rows.length-1 || rows[lastVisible+1].classList.contains('folded')){
+    base = rows[lastVisible];   /* 后面没有可见行了 → 贴在这一行的下边缘 */
+  } else {
+    /* 落在两行之间：按时间比例在两行的高里插值（行高含 margin，用 rect 更准） */
+    var a=rows[lastVisible].getBoundingClientRect(), b=rows[lastVisible+1].getBoundingClientRect();
+    var m0=parseInt(rows[lastVisible].getAttribute('data-min'),10);
+    var m1=parseInt(rows[lastVisible+1].getAttribute('data-min'),10);
+    var f = m1>m0 ? Math.max(0,Math.min(1,(nm-m0)/(m1-m0))) : 0;
+    var y = a.top + a.height + (b.top - (a.top+a.height))*f;
+    placeAt(y - tlEl.getBoundingClientRect().top);
+    return;
+  }
+  var r=base.getBoundingClientRect();
+  placeAt(r.top + r.height - tlEl.getBoundingClientRect().top);
+}
+/* v3.16.0：--now-y 挂在 .tlnow 上（不是 .tl），基准是 .tl 的 offsetTop。
+   ⚠️ `.tl` 自己也有 transform/relative 的话getBoundingClientRect 与 offsetTop 会差一个偏移，
+   实测本仓 .tl 是 static + 无 transform，两者一致 —— 但仍用 offsetTop 更稳（不受滚动影响）。 */
+function placeAt(y){
+  y=Math.round(y*10)/10;
+  if(y===tlNow._y) return;              /* 值没变就不写 DOM（与 updateLedger 的增量化一致） */
+  tlNow._y=y;
+  tlNow.style.setProperty('--now-y', y+'px');
 }
 function toggleFold(){ TL_FOLD_ON=!TL_FOLD_ON; applyFold(); }
 tlFoldBar.addEventListener('click', toggleFold);
@@ -2722,6 +2878,11 @@ function tick(){
   renderBand(now);
   updateLedger(now);
   updateStat();
+  /* v3.16.0：「现在」线跟着真实时钟走。每分钟重算（行高是离散的，1Hz 重算无意义），
+     且放在 updateLedger 之后 —— 折叠窗口一变，行位置就变，落点必须重算。 */
+  if(now.getSeconds()===0 || lastNowMin!==now.getMinutes()){
+    lastNowMin=now.getMinutes(); placeNowLine();
+  }
   /* v3.10.1：降级模式下 rAF 已经停了，时钟改由这每秒一次的 tick 驱动 ——
      不补这一句，指针和读数会当场冻住。 */
   if(reduceMotion()) paintClock(now);
