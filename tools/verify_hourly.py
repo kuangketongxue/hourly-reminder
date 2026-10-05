@@ -104,17 +104,22 @@ ASSERT = r"""
     'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length);
   /* 轴 21 行 = 17 任务 + 2 眼操提示 + 2 空档刻度。v3.13.0 起首行是 06:30 背诵、
      末行是 21:30 背诵（范围外的半点任务由归并循环尾部的 while 追加进轴）。 */
-  t('v3.13.0 轴顶 5 枚分组 chip（背诵类拆成英语卷 + 背诵两组；眼操退出分组）',
-    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-lsn,lc-ejun,lc-rec,lc-wd,lc-dict' &&
-    q('.tlhead .gnx').length===5,
+  /* v3.15.0：听说组与突围组退场 ⇒ 5 枚 chip → **3 枚**（英语卷 / 背诵 / 默写）。 */
+  t('v3.15.0 轴顶 3 枚分组 chip（听说与突围退场）',
+    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-ejun,lc-rec,lc-dict' &&
+    q('.tlhead .gnx').length===3,
     q('.tlhead .gv b').map(function(b){ return b.id; }).join(','));
   var l=q('.sbox.g-lsn').length, e=q('.sbox.g-eye').length,
       rc=q('.sbox.g-rec').length, dc=q('.sbox.g-dict').length,
       ej=q('.sbox.g-ejun').length,
       wd=q('.sbox.g-wd').length, wr=q('.sbox.g-write').length,
       tip=q('.tl > .tlrow.tipeye').length;
-  t('v3.13.0 格子 听说4/英语卷3/背诵3/突围4/默写3 = 17；眼操 0 格改成 2 行提示；无写作行',
-    wr===0 && e===0 && l===4 && wd===4 && ej===3 && rc===3 && dc===3 && tip===2,
+  /* v3.15.0：听说(g-lsn) 与突围(g-wd) 应**一个格子都不剩** —— 这两条是「层真的退场了」
+     的判据。光查英语卷 11 格不够（英语卷 11 格在「只加不减」时也能成立）。
+     ⚠️ 两个类名 g-lsn / g-wd 已不在 ROWS 里，但查询保留 —— 它们恒为 0，
+        这正是「层退场」的可执行证据（skill §3h2：标记要与元素解耦）。 */
+  t('v3.15.0 格子 英语卷11/背诵3/默写3 = 17；听说(g-lsn)与突围(g-wd)各 0 格；眼操 0 格改 2 行提示；无写作行',
+    wr===0 && e===0 && l===0 && wd===0 && ej===11 && rc===3 && dc===3 && tip===2,
     'sbox='+(l+e+wd+ej+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/ej/rc/dc='+[wr,l,e,wd,ej,rc,dc].join('/'));
   var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel'),
       el2j=q('.sbox.g-ejun .slabel');
@@ -122,9 +127,11 @@ ASSERT = r"""
   t('v3.13.0 背诵三格 6:30/8:30/21:30',
     rl2.map(function(x){return x.textContent;}).join('/')==='06:30/08:30/21:30',
     rl2.map(function(x){return x.textContent;}).join('/'));
-  t('v3.13.0 英语卷三格 10:00/13:00/16:00',
-    el2j.map(function(x){return x.textContent;}).join('/')==='10:00/13:00/16:00',
-    el2j.map(function(x){return x.textContent;}).join('/'));
+  /* v3.15.0：英语卷从 3 格（10/13/16）扩到 **11 格**（10:00–20:00 每整点）。
+     期望值写死成 11 项字符串，不是「11 次循环」—— 时刻错一位就会红。 */
+  t('v3.15.0 英语卷 11 格 = 10:00 起每整点（20:00 收尾）',
+    el2j.map(function(x){return x.textContent;}).join('/')==='10:00/11:00/12:00/13:00/14:00/15:00/16:00/17:00/18:00/19:00/20:00',
+    el2j.length+' 格 · '+el2j.map(function(x){return x.textContent;}).join('/'));
   t('v3.12.0 默写 3 格全 13:30', dl2.length===3 && dl2.every(function(x){return x.textContent==='13:30';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
   var el2=q('.tl > .tlrow.tipeye .slabel');
@@ -176,25 +183,31 @@ ASSERT = r"""
     q('.tl > .tlrow').map(function(r){ return r.querySelector('.stx').textContent; }).join('/'));
   /* 注意：主脚本是 IIFE，SLOTS/LSNS/RECS/DICTS 都不是全局，断言只能用 DOM；
      需要断言内部状态时走 verify2_hourly.py 的 window.__T 钩子。 */
-  var ll=q('.sbox.g-lsn .slabel');
-  t('v3.11.0 听说四格 = 11:00/14:00/17:00/19:00（半点退让已整体消失）',
-    ll.map(function(x){return x.textContent;}).join('/')==='11:00/14:00/17:00/19:00',
-    ll.length+' 格: '+ll.map(function(x){return x.textContent;}).join('/'));
-  var wl=q('.sbox.g-wd .slabel');
-  t('v3.11.0 突围四格 = 12:00/15:00/18:00/20:00（P1~P4）',
-    wl.map(function(x){return x.textContent;}).join('/')==='12:00/15:00/18:00/20:00',
-    wl.length+' 格: '+wl.map(function(x){return x.textContent;}).join('/'));
+  /* v3.15.0：听说层与突围层已退场 —— 用户「英语听说和英语单词突围全部换成英语卷*1类型」。
+     判据是**格数为 0**，而不是「数组为空」：DOM 上没有格子才等于真的不出现。
+     ⚠️ 这两条原本断言 11:00/14:00/17:00/19:00 与 12:00/15:00/18:00/20:00 两组时刻，
+        保留它们当「退场判据」毫无意义 —— 时刻属于已不存在的层。 */
+  var ll=q('.sbox.g-lsn .slabel'), wl=q('.sbox.g-wd .slabel');
+  t('v3.15.0 英语听说层与单词突围层在账本上各 0 格（两层已退场）',
+    ll.length===0 && wl.length===0,
+    'g-lsn='+ll.length+' 格 · g-wd='+wl.length+' 格');
   /* 强化（v3.8.0 实踩）：原来只查 `length>0`，而 `--:--` 也非空 →
      lcEl/nxEl 挂成 null（headEl 游离时 getElementById 取不到）时这条照样假绿。
      现在要求它长得像一个时刻，并把四个 chip 一起查。 */
-  var lx=document.getElementById('nx-lsn');
-  t('v3.13.0 五枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
-    q('.tlhead .gnx').length===5 && q('.tlhead .gnx').every(function(e){
+  var lx=document.getElementById('nx-ejun');
+  t('v3.15.0 三枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
+    q('.tlhead .gnx').length===3 && q('.tlhead .gnx').every(function(e){
       return /^(休息日|明日 \d{2}:\d{2}|\d{2}:\d{2})$/.test(e.textContent.trim()); }),
     q('.tlhead .gnx').map(function(e){ return e.textContent; }).join('|'));
   t('v3.13.0 stat 总数 17（眼操不再计入分母）', document.getElementById('stat').textContent.indexOf('/17')>=0,
     document.getElementById('stat').textContent);
-  t('v3.11.0 legend=4（绿随眼操退出活动环 —— 它只活在表盘两枚菱形里）', q('.legend .lg').length===4, q('.legend .lg').length);
+  /* v3.15.0：听说（黄）与突围（青）退场 ⇒ 图例 4 格 → **3 格**（紫背诵类 / 绿眼操 / 灰空档）。
+     ⚠️ 「总数 = 3」单独查太弱：把图例换成任意三种颜色也能过。
+        真正的判据是**黄/青两枚确实不在了** —— 那两枚正是听说 / 突围的身份标记。 */
+  t('v3.15.0 legend=3 且黄(#d9a520)青(#5a9ec9)两枚已下线（听说/突围退场）',
+    q('.legend .lg').length===3 && !/#d9a520/i.test(q('.legend')[0].innerHTML) &&
+    !/#5a9ec9/i.test(q('.legend')[0].innerHTML),
+    q('.legend .lg').length+' 格');
   t('now', true, new Date().toString());
   /* v3.3.0：错题精炼层已整体删除 —— 页面里不该再有它的任何痕迹 */
   t('错题层已移除（无网格/补记/开关/统计）',
@@ -222,9 +235,11 @@ ASSERT = r"""
     !!verEl && document.getElementById('paneAbout').textContent.indexOf(verEl.textContent.trim())>=0,
     verEl ? verEl.textContent : 'missing');
   var sub=document.querySelector('.sub');
-  t('v3.13.0 副标题含「背诵 6:30 / 8:30 / 21:30」与「英语卷 / 听说 / 突围 整点轮换」',
+  t('v3.15.0 副标题含「背诵 6:30 / 8:30 / 21:30」与「英语卷 10:00 起每整点」',
     !!sub && sub.textContent.indexOf('背诵 6:30 / 8:30 / 21:30')>=0
-    && sub.textContent.indexOf('英语卷 / 听说 / 突围 整点轮换')>=0,
+    /* v3.15.0：英语卷扩到每整点后，chip 文案从「英语卷 / 听说 / 突围 整点轮换」
+       改成「英语卷 10:00 起每整点」—— 期望串必须跟着改，否则拿旧文案当基准。 */
+    && sub.textContent.indexOf('英语卷 10:00 起每整点')>=0,
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
@@ -246,10 +261,16 @@ ASSERT = r"""
       var pe=getComputedStyle(document.querySelector('.ledger')).pointerEvents;
       document.body.classList.remove('is-rest'); return pe!=='none'; })(), '');
   var lgs=q('.legend .lg').map(function(e){ return e.textContent; });
-  t('v3.13.0 图例含 听说/背诵·英语卷/突围（无眼操 —— 绿已不在环上）且再无科目写作',
-    lgs.filter(function(x){ return /英语听说|背诵·英语卷|单词突围/.test(x); }).length===3 &&
-    lgs.filter(function(x){ return /眼保健操/.test(x); }).length===0 &&
-    lgs.filter(function(x){ return /写作/.test(x); }).length===0,
+  t('v3.15.0 图例含 背诵类·英语卷 / 眼保健操 / 空档，且再无听说、突围、科目写作',
+    /* v3.15.0：听说（黄）与突围（青）退场 ⇒ 图例 3 格：背诵类·英语卷 / 眼保健操 / 空档。
+       ⚠️ 判据要同时锁三件事：① 背诵类在 ② 眼操**在** ③ 听说/突围/写作 三者都不在。
+          只查「总数 = 3」太弱 —— 换成任意三种颜色也能过。
+       ⚠️ v3.11.0 那条断言曾说「眼操不在图例」（当时它不在活动环上）；
+          本版把绿放回图例，因为绿仍是有效的身份标记，且环上已无黄/青。 */
+    lgs.filter(function(x){ return /背诵类/.test(x); }).length===1 &&
+    lgs.filter(function(x){ return /眼保健操/.test(x); }).length===1 &&
+    lgs.filter(function(x){ return /空档/.test(x); }).length===1 &&
+    lgs.filter(function(x){ return /英语听说|单词突围|写作/.test(x); }).length===0,
     lgs.join('/'));
   /* 交互冒烟：勾第一格（默写行）→ 行内计数 1 + done 态；再点一次撤销 */
   var box=document.querySelector('.sbox.g-dict'), b=box.querySelector('.sbtn');
@@ -262,12 +283,15 @@ ASSERT = r"""
     document.getElementById('lc-dict').textContent);
   /* v2.9.1 回归：页脚分子必须把每一层都算进去（当年分母 20 = 写作 6 + 眼操 3 + 听说 11，
      todayStats() 只遍历 SLOTS 时分子封顶 9）。
-     v3.7.0 起分母 = ALL.length = 16，分子与分母同读一张表。 */
-  var lbox=document.querySelector('.sbox.g-lsn'), lbtn=lbox.querySelector('.sbtn');
+     v3.7.0 起分母 = ALL.length，分子与分母同读一张表。
+     ⚠️ v3.15.0：样本格从听说（.sbox.g-lsn / #lc-lsn）换成英语卷（.sbox.g-ejun / #lc-ejun）——
+        听说层退场后那两个选择器都不存在，querySelector 返回 null 再 .querySelector
+        就抛 TypeError，**整段断言打哑**（症状是「条数偏少」而不是一条明确 FAIL）。 */
+  var lbox=document.querySelector('.sbox.g-ejun'), lbtn=lbox.querySelector('.sbtn');
   lbtn.click();
-  t('听说打勾 → lc-lsn=1', document.getElementById('lc-lsn').textContent==='1',
-    document.getElementById('lc-lsn').textContent);
-  t('听说打勾 → 页脚 今日 <b>1</b>/17',
+  t('英语卷打勾 → lc-ejun=1', document.getElementById('lc-ejun').textContent==='1',
+    document.getElementById('lc-ejun').textContent);
+  t('英语卷打勾 → 页脚 今日 <b>1</b>/17',
     document.getElementById('stat').innerHTML.indexOf('今日 <b>1</b>/17')>=0,
     document.getElementById('stat').innerHTML);
   lbtn.click();
@@ -340,8 +364,11 @@ ASSERT = r"""
     'options='+q('#setIcs option').length+' btn='+String(!!document.getElementById('setExpIcs')));
   /* v3.5.0：原来这三个断言用 indexOf('7')，而「17」里就含「7」—— 换档数时数错了也照样绿。
      改成整串精确比对（条数在 verify2 里与 buildICS 的真实导出条数交叉核对）。 */
-  t('v3.13.0 三档标签的条数是 8/11/19（精确比对，别再用 indexOf 蒙）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join('|')==='精简 8 条（眼操 + 背诵 + 英语卷）|标准 11 条（再加 13:30 默写）|全部 19 条（再加听说与突围）',
+  /* v3.15.0：三档 16 / 17 / 19（⚠️ 17 是**实测反推**的：标准档 filter 是
+     `type!=='eye'` ⇒ 它排除眼操 ⇒ 只有 17，而「全部」档才是 19）。
+     断言仍做精确比对 —— 当初写「别再用 indexOf 蒙」的理由依然成立。 */
+  t('v3.15.0 三档标签的条数是 16/17/19（精确比对，别再用 indexOf 蒙）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join(' / ')==='精简 16 条（眼操 2 + 背诵 3 + 英语卷 11） / 标准 17 条（再加 13:30 默写 3 · 不含眼操） / 全部 19 条（再加眼操 2）',
     q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
@@ -466,8 +493,9 @@ ASSERT = r"""
     q('#repGrid .nt').length===17 &&
     q('#repGrid .nt.dn').length+q('#repGrid .nt.pg').length+q('#repGrid .nt.ms').length+q('#repGrid .nt.ut').length===17,
     q('#repGrid .nt').length+' 格');
-  t('v3.13.0 战报五组小计都是 N/M 形式，且有一句结语',
-    q('#repList li').length===5 &&
+  /* v3.15.0：听说组与突围组退场 ⇒ 战报小计 5 组 → **3 组**（英语卷 / 背诵 / 默写）。 */
+  t('v3.15.0 战报三组小计都是 N/M 形式，且有一句结语',
+    q('#repList li').length===3 &&
     q('#repList li').every(function(li){ return /\d\/\d/.test(li.textContent); }) &&
     (document.getElementById('repLine').textContent||'').length>0,
     q('#repList li').map(function(li){ return li.textContent; }).join(' / ')+' → '+document.getElementById('repLine').textContent);
@@ -556,11 +584,16 @@ ASSERT = r"""
   t('v3.11.0 表盘色注已删除（低对比度 + 与图例重复 → 删掉，而不是留着）',
     document.querySelector('.dial-note')===null,
     String(document.querySelector('.dial-note')));
-  t('v3.11.0 色注承载的信息落在图例上：4 格，第 3 格是天青突围',
+  /* v3.15.0：听说（黄）与突围（青）退场 ⇒ 图例 4 格 → **3 格**（紫背诵类 / 绿眼操 / 灰空档）。
+     ⚠️ 判据不能只查「总数 = 3」—— 换成任意三种颜色也能过。
+        真正的判据是**黄/青两枚确实不在了**（那两枚正是听说/突围的身份标记）。 */
+  t('v3.15.0 图例 3 格（紫 背诵类·英语卷 / 绿 眼保健操 / 灰 空档），黄(#d9a520)青(#5a9ec9)两枚已下线',
     (function(){ var L0=document.querySelector('.legend');   /* 抽屉历史面板也复用 .legend/.lg，必须限定主图例 */
       var g=L0?Array.prototype.slice.call(L0.querySelectorAll('.lg')):[];
-      return g.length===4 && g[2].textContent.indexOf('突围')>=0 &&
-             /#5a9ec9/i.test(g[2].innerHTML) && g.every(function(e){ return e.textContent.length>0; }); })(),
+      var html=L0?L0.innerHTML:'';
+      return g.length===3 && !/#d9a520/i.test(html) && !/#5a9ec9/i.test(html) &&
+             g[0].textContent.indexOf('背诵类')>=0 && g[1].textContent.indexOf('眼保健操')>=0 &&
+             g.every(function(e){ return e.textContent.length>0; }); })(),
     (function(){ var L0=document.querySelector('.legend');
       return L0?Array.prototype.slice.call(L0.querySelectorAll('.lg')).map(function(e){ return e.textContent; }).join(' / '):'no legend'; })());
 

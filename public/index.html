@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：背诵卡片笔记 6:30 / 8:30 / 21:30，英语卷*1类型 10:00 / 13:00 / 16:00，10:00–20:00 每整点轮换英语卷 / 英语听说 / 单词突围，13:30 三科默写，14:00 与 20:00 眼保健操提示，每 20 分钟休息倒计时，今日 17 格本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 10:00 – 20:00 每整点（11 格），背诵卡片笔记 6:30 / 8:30 / 21:30，13:30 三科默写，14:00 与 20:00 眼保健操提示，每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水，今日 17 格本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -22,13 +22,14 @@
   /* v3.0.1：原来 --muted-2 #6f6455 对卡片底只有 3.11:1，小字（.hint 10px / .empty 11px /
      .logv .ld 9.5px）不达 WCAG AA。现 --muted 5.52:1、--muted-2 4.77:1（v3.12.1 用 tools/wcag.py 实测订正），层级关系不变。 */
   --muted:#9c8f7c; --muted-2:#908474;   /* v3.3.1：抽屉底色实测 rgb(33,27,20)，#8b8070 只有 4.4:1（.hint / .logv .ld / .empty / .bd 全中）*/
-  /* 活动色（真身在 JS ACT，这里只是同值镜像）：黄听说 / 绿眼操 / 紫背诵默写
+  /* 活动色（真身在 JS ACT，这里只是同值镜像）：绿眼操 / 灰空档 / 紫背诵类（英语卷·背诵·默写）
+     v3.15.0：听说与突围退场 ⇒ --c-lsn（黄）与 --c-wd（天青）一并删除。
+     ⚠️ 留着不Referenced 的颜色变量不是「无害的备份」—— 它会被下一任改作息的人
+        当成「还有这一类任务」而把它加回图例，那正是 v3.11.0 删过一次的东西。 */
      v3.5.0 删 --c-write：写作层下线后，红色不再是活动色（朱砂只留签名位/秒针） */
-  --c-lsn:#d9a520;    /* 黄 · 英语听说 */
   --c-eye:#5f9e5a;    /* 绿 · 眼保健操 */
   --c-rest:#c48a3e;   /* 暖琥珀 · 休息日 / 非提醒时段提示 */
   --c-rec:#8d7ad6;    /* 紫 · 背诵默写（真身在 JS ACT.rec，这里同值镜像） */
-  --c-wd:#5a9ec9;     /* 天青 · 单词突围（v3.10.0；刻意选了与错题层那枚已下线的青不同的色相，别撞回旧值） */
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
   --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,"Courier New",monospace;
@@ -997,10 +998,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
-    <div class="legend" role="img" aria-label="活动色图例：黄 英语听说 / 紫 背诵·英语卷 / 青 单词突围 / 灰 空档">
-      <span class="lg"><i style="background:#d9a520"></i>英语听说</span>
-      <span class="lg"><i style="background:#8d7ad6"></i>背诵·英语卷</span>
-      <span class="lg"><i style="background:#5a9ec9"></i>单词突围</span>
+    <div class="legend" role="img" aria-label="活动色图例：紫 背诵类（英语卷/背诵/默写）/ 绿 眼保健操 / 灰 空档">
+      <span class="lg"><i style="background:#8d7ad6"></i>背诵类 · 英语卷</span>
+      <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
       <span class="lg"><i style="background:#8a7d66"></i>空档 · 刚到</span>
     </div>
 
@@ -1008,7 +1008,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 
     <nav class="ctrl">
       <button class="btn pri" id="btnPause" type="button" aria-pressed="false">暂停提醒</button>
-      <button class="btn sec" id="btnSound" type="button" aria-pressed="true">🔔 提示音</button>
+      <button class="btn sec" id="btnSound" type="button" aria-pressed="true">🔕 静音中</button>
       <button class="btn sec" id="btnPerm" type="button">开通知权限</button>
     </nav>
 
@@ -1081,7 +1081,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   </div>
 </div>
 
-<div class="restcov" id="restcov" role="dialog" aria-modal="true" aria-label="休息倒计时">
+<!-- v3.15.0：休息的主提醒是**桌面通知卡片**（见 restNotifyCard）；
+     本覆盖层降级为「通知权限未授权时的页面内提醒」，不再由 checkFire 直接打开。 -->
+<div class="restcov" id="restcov" role="dialog" aria-modal="true" aria-label="休息倒计时：走动、休息眼睛、喝水">
   <div class="rbox">
     <div class="rlabel">歇一歇 · 看看远处</div>
     <div class="rring">
@@ -1091,7 +1093,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       </svg>
       <span class="rnum" id="restNum">20</span>
     </div>
-    <div class="rtxt">远眺 · 站起来伸展 · 别看屏幕</div>
+    <div class="rtxt">走动一下 · 远眺休息眼睛 · 喝口水</div>
     <button class="rskip" id="restSkip" type="button">提前结束</button>
   </div>
 </div>
@@ -1107,7 +1109,14 @@ var WIN_START = 9, WIN_END = 21;       // 活跃窗口 [09:00, 21:00)
 var GRACE     = 600000;               // 睡醒/重载后 10 分钟补响窗口
 var CATCHUP_MS = 30*60000;            // v3.2.1：错过的提醒补响窗口（GRACE 之外 30 分钟内）
 var CHIME_EVERY = 25000;              // 弹窗未关时的重响间隔（25s）
-var CHIME_MAX   = 2;                  // 最多响几次（含首次共 2 次）
+var CHIME_MAX= 2;                  // 最多响几次（含首次共 2 次）
+/* v3.15.0：图书馆静音。**不能只把 state.sound 置 false** —— 那只关掉 playChime 一路。
+   本页要静音的入口有三：playChime（弹窗三音叮当）/ playRestTick（秒表滴答）/
+   playRestEnd（结束双音），外加后台标签页的保活振荡器 keepAudioAlive。
+   真判据是这个独立开关：为真时连AudioContext 都不建，
+   且 syncGate 的「点一下即可响铃」那道门也不再弹（否则界面在撒谎）。
+   图书馆场景是刚需 —— 用户 2026-10-05 原话：「因为我在图书馆所以不能发出声音」。 */
+var LIB_QUIET_DEFAULT = true;         /* 首次访问（无 rr_quiet 键）默认静音 */
 /* v3.12.1：删掉 SNOOZE_MS —— v3.0.0 起实际时长取 snoozeMs()（设置里可调 5/10/15/30min），
    这个写死的常量全文件零引用，只是源码里一个会误导人的「假配置」。 */
 /* 休息日默认值在 loadOffDays() 里（'3,6' = 周三、周六），存 localStorage rr_offdays */
@@ -1127,12 +1136,10 @@ SUBJECTS.forEach(function(s){ SUBJ_BY_ID[s.id] = s; });
    ⚠️ v3.5.0 删掉「红 · 科目写作」这一类：朱砂红（--cinnabar #b03a2b）只留给签名位与秒针，
        不再作为活动色出现（不变量③「朱砂红铺面 · 仅签名位」）。 */
 var ACT = {
-  lsn:   { label:'英语听说', color:'#d9a520' },   // 黄 · 琥珀
   eye:   { label:'眼保健操', color:'#5f9e5a' },   // 绿 · 竹青
   idle:  { label:'空档',     color:'#8a7d66' },   // 灰 · 刚到／安顿（不排任务）
   rec:   { label:'背诵卡片笔记', color:'#8d7ad6' },   // 紫 · 背诵卡片（6:30/8:30/21:30）
   ejun:  { label:'英语卷*1类型', color:'#8d7ad6' },   // 紫 · 英语卷（10/13/16，与背诵同色）
-  wd:    { label:'单词突围', color:'#5a9ec9' },    // 天青 · 单词突围（v3.10.0）
   /* v3.12.1：TYPE_COLOR 早就为 dict / sys 备好了取色，但 ACT 里没有这两个键 ——
      exportCSV 的「类型」列于是打印字面量 `dict` / `sys`，而同样两条记录在事件流里
      显示的是正常色点 + 中文名。同一份数据两处呈现不一致，补齐即对齐。 */
@@ -1171,38 +1178,31 @@ EYE_HOURS.forEach(function(h, i){
    · 背诵卡片笔记（type 'rec'，紫）移出整点轮换，改固定 3 次半点 6:30 / 8:30 / 21:30（见下 REC_TIMES）；
    · 听说 11/14/17/19、突围 12/15/18/20 完全不变（用户 2026-09-22 定版的 4+4）。
    两类背诵任务合计 6 格，DAY_TOTAL 由 14 → 17。
-   ⚠️ 紫 = 背诵 + 英语卷 + 默写（同色）；黄听说 / 青突围 各占一色；活动环 12 桶全由这些表派生。 */
+   ⚠️ 紫 = 背诵 + 英语卷 + 默写（同色）；活动环 12 桶全由这些表派生。
+   v3.15.0：听说与突围退场后，英语卷扩到 11 格、DAY_TOTAL 仍为 17（11+3+3）。 */
 var CYCLE_START = WIN_START + 1, CYCLE_N = WIN_END - 1 - CYCLE_START + 1;   /* 10:00 … 20:00 → 11 格 */
-/* 11 桶 = 10 英语卷 / 11 听说 / 12 突围 / 13 英语卷 / 14 听说 / 15 突围 / 16 英语卷 / 17 听说 / 18 突围 / 19 听说 / 20 突围
-   'ejun' = 英语卷*1类型（占原背诵的整点位置）；'lsn' / 'wd' 不变。 */
-var KIND_SEQ = ['ejun','lsn','wd','ejun','lsn','wd','ejun','lsn','wd','lsn','wd'];
-var LSNS = [], EJUANS = [], RECS = [], WDS = [], _k, _h, _kind;
+/* v3.15.0：整点轮换**只剩英语卷一种**（用户 2026-10-05 定版：
+   「英语听说和英语单词突围全部换成英语卷*1类型，原英语卷*1类型不变」）。
+   ⇒ 10:00–20:00 每整点（11 格）全部是英语卷*1类型；
+     LSNS / WDS 两层数组连同上面的 push 分支一起退场。
+   ⚠️ 为什么删数组而不是留空数组：留空 ⇒ 分母 DAY_TOTAL 从 17 变成 10，
+      而用户要的是「换掉」，不是「少排几档」—— 留空是静默改变分母且零提示。
+   ⚠️ 分母仍是 17（11+ 3+ 3），与 v3.13.x 的 17（4+3+3+4+3）**数字巧合但组成不同**：
+      两版套件里那些「ALL=17」断言会照过 ⇒ 断言必须同时查各层条数，不能只查总数。 */
+var EJUANS = [], RECS = [], _k, _h;
 for(_k=0;_k<CYCLE_N;_k++){
-  _h = CYCLE_START + _k; _kind = KIND_SEQ[_k];
-  if(_kind==='ejun'){
-    EJUANS.push({
-      id:'ejun'+(_h*60), type:'ejun', dayMin:_h*60, name:'英语卷', ico:'卷', halo:'📝', color:ACT.ejun.color,
-      a1:'英语卷*1类型 · '+pad(_h)+':00',
-      a2:pad(_h)+':00 · 过一遍英语卷 · 说出关键词再翻面'
-    });
-  } else if(_kind==='lsn'){
-    LSNS.push({
-      id:'lsn'+(_h*60), type:'lsn', dayMin:_h*60, name:'英语听说', ico:'听', halo:'🎧', color:ACT.lsn.color,
-      a1:'英语听说训练 第'+(LSNS.length+1)+'段',
-      a2:pad(_h)+':00 – '+pad(_h+1)+':00 · 听力一段 · 跟读三遍'
-    });
-  } else if(_kind==='wd'){
-    WDS.push({
-      id:'wd'+(_h*60), type:'wd', dayMin:_h*60, name:'单词突围', ico:'词', halo:'📖', color:ACT.wd.color,
-      a1:'英语单词突围 P'+(WDS.length+1),
-      a2:pad(_h)+':00 · 过一遍第 '+(WDS.length+1)+' 组 · 标出还记不住的'
-    });
-  }
+  _h = CYCLE_START + _k;
+  EJUANS.push({
+    id:'ejun'+(_h*60), type:'ejun', dayMin:_h*60, name:'英语卷', ico:'卷', halo:'📝', color:ACT.ejun.color,
+    a1:'英语卷*1类型 · '+pad(_h)+':00',
+    a2:pad(_h)+':00 · 过一遍英语卷 · 说出关键词再翻面'
+  });
 }
 
 /* 背诵卡片笔记：固定 3 次半点 6:30（晨间）/ 8:30（上午）/ 21:30（晚间），脱离整点轮换。
    三时刻都在活跃窗口 [09:00,21:00) 之外、且是半点，不占表盘活动环的整点桶，
-   只在时间轴首/尾与到期弹窗出现；提醒按绝对 dayMin 照响。与英语卷*1类型（10/13/16）并列两类背诵任务。 */
+   只在时间轴首/尾与到期弹窗出现；提醒按绝对 dayMin 照响。
+   v3.15.0：英语卷扩到 10:00–20:00 每整点后，它与背诵仍是两类独立任务（一个占整点、一个占半点）。 */
 var REC_TIMES = [
   { min:6*60+30,  scene:'晨间' },
   { min:8*60+30,  scene:'上午' },
@@ -1235,8 +1235,9 @@ var DICTS = [];
 
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
-var ALL = LSNS.concat(EJUANS, RECS, WDS, DICTS);
-var DAY_TOTAL = ALL.length;   /* 4 听说 + 3 英语卷 + 3 背诵 + 4 突围 + 3 默写 = 17 —— 眼操不进分母（v3.11.0） */
+var ALL = EJUANS.concat(RECS, DICTS);
+var DAY_TOTAL = ALL.length;   /* 11 英语卷 + 3 背诵 + 3 默写 = 17 —— 眼操不进分母（v3.11.0）
+   ⚠️ 与 v3.13.x 同为 17 但组成不同（那边是 4+3+3+4+3）⇒ 只查总数的断言会假绿。 */
 
 /* 触发层要扫的全部时刻 = 任务 + 眼操提示。
    分成两份不是重复：`ALL` 管**分母与账本**（只有要打勾的东西），
@@ -1247,7 +1248,25 @@ var FIRE_ALL = ALL.concat(EYE_TIPS);
 /* ══════════ 休息倒计时 —— 每 20 分钟一档（09:00–21:00，[540,1260) 分钟）══════════
    不打弹窗体系：整屏盖 20 秒倒计时，走完自动消失。独立开关 rr_rest_on（state.restOn）。 */
 var REST_STEP_MIN = 20, REST_SEC = 20;
-var REST_FROM_MIN = WIN_START*60, REST_TO_MIN = WIN_END*60;   /* [540, 1260) —— 21:00 收工不排 */
+/* v3.15.0：**全天 [0,1440) —— 不再跟随作息窗口**。
+   休息是生理需求不是学习任务，它的时钟应该是「你在用电脑」而不是「你的作息表」。
+   原区间 [540,1260) 恰好漏掉了 21:00 之后的使用。 */
+var REST_FROM_MIN = 0, REST_TO_MIN = 1440;
+var REST_LAST_KEY = 'rr_last_rest';    /* 上次休息的时刻（时间戳 ms） */
+/* v3.15.0：档位判定**从「墙钟取模」改为「距上次休息 >= REST_STEP_MIN」**。
+   原来 floor(dayMin/20)*20 按 dayMin 取模 ⇒ 触发点是 :00/:20/:40 三档固定墙钟，
+   与「你上次什么时候歇的」无关：页面在 :05 打开要干等 15 分钟，
+   在 :19 打开则 1 分钟后就在响，间隔完全不是 20 分钟。
+   ⇒ 连带两个缺陷自然解决：①「首次打开立刻提醒一次」（lastRest 为空 ⇒ 立即触发）；
+     ② 关掉页面过一晚再回来也立刻提醒（墙钟取模版本永远命中不了跨日的档）。
+   ⚠️ rr_last_rest 写在**触发的那一刻**，不是「关掉提醒」时——
+      防重复不靠 fired 键（它是 rest@<ts>，每次触发都换新 ts，拦不住），
+      靠「本档一开就算用掉」⇒ 20 分钟内 due 恒为 false。 */
+function restDue(now){
+  var last=Number(LS.get(REST_LAST_KEY,'0'));
+  if(!isFinite(last) || last<=0) return true;         /* 首次打开 / 久未打开 ⇒ 立刻提醒 */
+  return (now.getTime()-last)>=REST_STEP_MIN*60000;
+}
 
 function dayStartTs(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
 /* 槽起点：所有层都是 dayMin（距当日午夜），v3.5.0 起只剩这一种口径。
@@ -1257,20 +1276,19 @@ function slotStartTs(slot){ return dayStartTs()+slot.dayMin*60000; }
 function slotHourOff(slot){ return Math.floor(slot.dayMin/60) - WIN_START; }
 
 /* 桶号 → 该整点 :00 到点的那件事，供表盘活动环 / 进度弧 / 现在条取色。
-   v3.13.0 起重排：12 桶 = 0 空档、1 英语卷(10:00)、2 听说、3 突围、4 英语卷(13:00)、5 听说、6 突围、
-   7 英语卷(16:00)、8 听说、9 突围、10 听说、11 突围 —— 10/13/16 三桶改占英语卷*1类型（紫），
-   桶色序列 = `i e l w e l w e l w l w`（空档/英语卷/听说/突围…；背诵在窗口外半点，不占桶）。
+   v3.15.0：听说与突围退场后，12 桶 = 0 空档 + 11 桶全英语卷 ⇒ 桶色序列 = `i e e e e e e e e e e e`。
+   ⚠️ 环上不再有黄/青 —— **不要把黄/青加回图例**（图例只讲环上有什么，v3.11.0 已为此删过一次）。
    ⚠️ 眼操自 v3.11.0 起**不再是任务**（只是提示），所以**环上不再有绿段** ——
       14/20 两桶归当刻的轮换任务，绿只活在 `#eyes` 那两枚菱形里。别把绿加回活动环。 */
 var SLOTS_BY_HOUR = {};
 /* 桶 0 是空档：不是任务、没有复选框、不在 ALL 里，只在表盘/现在条上显示「刚到 · 安顿」 */
 var IDLE_SLOT = { id:'idle0', type:'idle', dayMin:WIN_START*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
-  a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排听说 / 背诵 / 眼操' };
+  a1:'空档 · 刚到 · 安顿 · 准备', a2:'09:00 – 10:00 · 不排英语卷 / 背诵 / 眼操' };
 SLOTS_BY_HOUR[0] = IDLE_SLOT;
-LSNS.concat(EJUANS, RECS, WDS).forEach(function(s){ SLOTS_BY_HOUR[slotHourOff(s)] = s; });
+EJUANS.concat(RECS).forEach(function(s){ SLOTS_BY_HOUR[slotHourOff(s)] = s; });
 /* 安全网：万一某整点桶没被任务占（如以后再调作息），补成空档槽，
    避免 renderNow 直接读 s.color / s.a1 时因 undefined 抛错（现在条每整点都查 SLOTS_BY_HOUR[off]）。
-   当前 10:00–20:00 十一桶已被 英语卷 / 听说 / 突围 占满，09:00 由 IDLE_SLOT 占 —— makeIdle 仅兜底。 */
+   v3.15.0：当前 10:00–20:00 十一桶全部是英语卷，09:00 由 IDLE_SLOT 占 —— makeIdle 仅兜底。 */
 function makeIdle(h){
   return { id:'idle'+h, type:'idle', dayMin:h*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
     a1:'空档 · '+pad(h)+':00 本整点不排任务', a2:pad(h)+':00 – '+pad(h+1)+':00 · 留白待命' };
@@ -1279,7 +1297,7 @@ for(var _o=0;_o<12;_o++){
   if(!SLOTS_BY_HOUR[_o]) SLOTS_BY_HOUR[_o]=makeIdle(WIN_START+_o);
 }
 
-/* 账本分组：**5 组任务**（黄听说 / 紫英语卷 / 紫背诵 / 青突围 / 紫默写）。
+/* 账本分组：v3.13.0 是 **5 组任务**，v3.15.0 听说与突围退场后 → **3 组**（紫英语卷 / 紫背诵 / 紫默写）。
    v3.13.0：背诵类拆成两组（英语卷 10/13/16、背诵卡片笔记 6:30/8:30/21:30），chip 由 4 枚回到 5 枚
       —— .tlhead 是 flex-wrap:wrap，第 5 枚自动换行，不会撑破 472px 卡片。
    v3.11.0：眼操退出分组（它不再打勾）—— 它在轴上是一行**提示**（.tlrow.tipeye），
@@ -1288,11 +1306,11 @@ for(var _o=0;_o<12;_o++){
    这里退化成**分组元数据**（图标 / 短名 / 颜色 / 计数分母 / NEXT），
    轴上的顺序由 slot.dayMin 现排，不再由本数组的次序决定。
    sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
+/* v3.15.0：听说组与突围组退场 ⇒ **5组 → 3 组**（英语卷 / 背诵 / 默写）。
+   .tlhead 是 flex-wrap:wrap，3 枚 chip 一行放得下，比 5 枚更宽松。 */
 var ROWS = [
-  { id:'lsn',  sname:'听说', name:'英语听说训练', d:'11:00 / 14:00 / 17:00 / 19:00', ico:'🎧', cls:'lsn', slots:LSNS },
-  { id:'ejun', sname:'英语卷', name:'英语卷*1类型', d:'10:00 / 13:00 / 16:00', ico:'📝', cls:'rec', slots:EJUANS },
+  { id:'ejun', sname:'英语卷', name:'英语卷*1类型', d:'10:00 – 20:00 每整点 · 11 格', ico:'📝', cls:'rec', slots:EJUANS },
   { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'6:30 / 8:30 / 21:30', ico:'🃏', cls:'rec', slots:RECS },
-  { id:'wd',   sname:'突围', name:'英语单词突围', d:'12:00 / 15:00 / 18:00 / 20:00',         ico:'📖', cls:'wd',  slots:WDS },
   { id:'dict', sname:'默写', name:'默写',         d:'13:30 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS }
 ];
 
@@ -1315,7 +1333,11 @@ var LS = {
    loadOffDays() / clampInt() 都是函数声明，会提升，所以能在这里直接调用。 */
 var state = {
   paused: LS.get('rr_paused','0')==='1',
-  sound:  LS.get('rr_sound','1')==='1',
+  /* v3.15.0：quiet 默认 true（图书馆静音）。总闸判据只有state.quiet 一处。
+     state.sound 保留但降级为「弹窗提示音」一路的细粒度开关，默认 false。
+     两个开关并存不是冗余：quiet = 整个图书馆（总闸），sound = 我现在想不想听叮当。 */
+  quiet:  LS.get('rr_quiet', LIB_QUIET_DEFAULT?'1':'0')==='1',
+  sound:  LS.get('rr_sound','0')==='1',
   audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
   restOn: LS.get('rr_rest_on','1')==='1', /* 休息倒计时独立开关（每 20min 盖屏 20s，v3.1.0） */
   reportOn: LS.get('rr_report_on','1')==='1', /* v3.9.0：20:30 今日结算，独立开关（只读视图） */
@@ -1402,7 +1424,7 @@ function nextSlotBoundary(now, row){
   if(best===null){ best=ds+86400000+row.slots[0].dayMin*60000; }   /* 今日已过完 → 明日第一段 */
   return best;
 }
-/* 时段桶序号：09:00 起每整点一桶，0..11（桶 11 = 20:00–21:00，最后一格是突围 P4（KIND_SEQ[10]="wd"，不是听说））。
+/* 时段桶序号：09:00 起每整点一桶，0..11（桶 11 = 20:00–21:00，v3.15.0 起英语卷*1类型）。
    不在 09:00–21:00 内返回 -1。
    v3.5.0：桶 12（21:00 收工眼操）随收工眼操一起删除，这里回到与 inWindow() 同口径。 */
 function hourBucket(now){
@@ -1480,7 +1502,7 @@ var gBand=document.getElementById('band'),
     hSec=document.getElementById('hSec');
 
 /* 活动环：12 段等宽圆弧（每段 = 一个整点桶 09–10 … 20–21），按该桶 :00 那件事着色
-   （黄听说 / 紫背诵 / 青突围 / 灰空档；眼操已退出环，绿只剩环外那两枚菱形）。
+   （紫英语卷 / 灰空档；眼操已退出环，绿只剩环外那两枚菱形）。
    当前段由 renderBand() 加粗高亮。
    段两端各留 BAND_GAP（小时单位）间隙，视觉上分得开。 */
 var BAND_R=156, BAND_W=20, BAND_GAP=0.02;
@@ -1847,6 +1869,12 @@ function updateLedger(now){
 /* ══════════ 声音（WebAudio 三音叮当） ══════════ */
 var actx=null;
 function ensureAudio(){
+  /* v3.15.0：静音总闸 —— 为真时连 AudioContext 都不建。
+     判据放最前面（而不是只在 playChime 里判 state.sound），因为：
+     ① 三条发声路径必须同一判据，同一判据才能「将来加第四条也不会漏」；
+     ② 后台保活振荡器 keepAudioAlive 也在跑，不受总闸约束就等于静音态下
+        仍开着一个音频通道。 */
+  if(state.quiet) return null;
   try{
     if(!actx){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null; actx=new AC(); }
     if(actx.state==='suspended') actx.resume();
@@ -1864,6 +1892,7 @@ function audioRunning(){ return !!actx && actx.state==='running'; }
    否则浏览器会把它挂起 → 到点无声。频率 60Hz + 0.0004 增益，人耳听不到，但音频通道是活的。 */
 var kaNode=null;
 function keepAudioAlive(){
+  if(state.quiet) return;         /* v3.15.0：静音时连保活振荡器也不建 */
   if(kaNode || !audioRunning()) return;
   try{
     var o=actx.createOscillator(), g=actx.createGain();
@@ -1873,7 +1902,7 @@ function keepAudioAlive(){
   }catch(e){}
 }
 function playChime(){
-  if(!state.sound || state.vol<=0) return;   /* v3.0.1：音量 0 不再发 0.0004 的极轻声 */
+  if(state.quiet || !state.sound || state.vol<=0) return;   /* v3.15.0 quiet 是总闸 */   /* v3.0.1：音量 0 不再发 0.0004 的极轻声 */
   var ac=ensureAudio(); if(!ac) return;
   var notes=[659.25,987.77,1318.51], t0=ac.currentTime;  /* E6 → B6 → E7 */
   notes.forEach(function(f,ix){
@@ -1894,7 +1923,7 @@ function playChime(){
    每秒一响、滴/答两个音高交替（好数拍子），走完换上扬双音当结束信号。
    与提示音同走 state.sound / state.vol；提前结束随覆盖层一起停。 */
 function playRestTick(alt){
-  if(!state.sound || state.vol<=0) return;
+  if(state.quiet || !state.sound || state.vol<=0) return;   /* v3.15.0 quiet 是总闸 */
   var ac=ensureAudio(); if(!ac) return;
   var t0=ac.currentTime;
   var o=ac.createOscillator(), g=ac.createGain();
@@ -1906,7 +1935,7 @@ function playRestTick(alt){
   o.start(t0); o.stop(t0+0.06);
 }
 function playRestEnd(){
-  if(!state.sound || state.vol<=0) return;
+  if(state.quiet || !state.sound || state.vol<=0) return;   /* v3.15.0 quiet 是总闸 */
   var ac=ensureAudio(); if(!ac) return;
   [1318.51,1760].forEach(function(f,ix){
     var st=ac.currentTime+ix*0.14;
@@ -1918,6 +1947,46 @@ function playRestEnd(){
     o.connect(g); g.connect(ac.destination);
     o.start(st); o.stop(st+0.28);
   });
+}
+
+/* ══════════ 休息卡片（v3.15.0）══════════
+   用户 2026-10-05 原话：「每20 分钟休息 20 秒的提醒要提醒是走动+休息眼睛+喝水。
+   提醒用卡片推送到桌面即可，但是不要发出声音。」
+   ⇒ 整屏盖屏退场，改为系统通知卡片；正文三行动作（走动 / 休息眼睛 / 喝水）。完全无声。
+   ⚠️ 为什么单独写而不复用 notify(items)：notify 的标题硬编码「复习提醒」、
+      正文是「到点啦」类任务清单。休息的语义完全不同（不是「该学某科」而是「该停一下」），
+      硬塞进同一函数会让文案在两处各写一遍 ⇒ 改一处忘一处（v3.10.1 修过的那类stale）。
+   ⚠️ **降级路径必须写**：Notification.permission!=='granted' 时系统通知发不出，
+      而「只推卡片」是用户明确要求 ⇒ 页面内必须有可见卡片，否则提醒完全丢失。
+      降级用已有 toast（z150+ 让位纪律已排明）。 */
+var REST_CARD_TITLE = '站起来 · 20 秒';
+var REST_CARD_BODY = ['🚶 走动一下', '👀 休息眼睛 · 远眺', '💧 喝口水'].join('\n');
+function restNotifyCard(){
+  /* ⚠️ **日志必须在两条路径之外写**（v3.15.0 修）：原来logEvent 写在
+     「通知已授权」分支里，降级路径（openRestOverlay）完全没写 ——
+     而**通知权限被禁用的人恰好是最需要日志的那批**（图书馆 / 公司场景常禁通知），
+     他们会静默丢失全部休息记录。这与「留存可追溯」的产品承诺直接冲突。
+     判据与走哪条路无关，只与「这一档休息确实发生了」有关。 */
+  var txt='休息卡片 · 走动 + 休息眼睛 + 喝水';
+  try{
+    if('Notification' in window && Notification.permission==='granted'){
+      var nn=new Notification(REST_CARD_TITLE, {body:REST_CARD_BODY, tag:'rest-break'});
+      nn.onclick=function(){ try{ window.focus(); nn.close(); }catch(e){} };
+      logEvent('rest', null, txt);
+      return true;
+    }
+  }catch(e){}
+  logEvent('rest', null, txt+'（未授权通知，用页面内提醒）');
+  /* 降级：通知权限没有/被拒 ⇒ 打开页面内 20 秒环形面板，否则提醒静默丢失。
+     ⚠️ 这里用 openRestOverlay 而不是 toast，有两个原因：
+       ① toast 只闪6 秒，而休息的语义是「你要动起来20 秒」—— 需要一个持续的可见物；
+       ② .restcov 在改成桌面卡片后已无触发路径，若不做降级它就是死 UI
+          （套件里还有 8 处断言引用它）。
+     ⚠️ 盖屏的秒表滴答声在静音总闸下本就不响（playRestTick 已加 quiet 判据）——
+        图书馆里不会出声，但 20 秒的可见倒计时照旧。 */
+  openRestOverlay();
+  flash('桌面通知未授权 · 已改用页面内提醒（可在设置里授权）', 6000);
+  return false;
 }
 
 /* ══════════ 系统通知（可选） ══════════ */
@@ -1967,7 +2036,7 @@ var snoozeTimer=null, currentItems=[], snoozeItems=[];
 var BASE_TITLE=document.title;
 
 function fireAlert(items, titleOverride){
-  /* 弹窗没关时又到点（例：10:00 听说没关，11:00 背诵又到）：
+  /* 弹窗没关时又到点（例：10:00 英语卷没关，11:00 英语卷又到）：
      把旧项按 key 去重后并进来，而不是用新列表整体覆盖——否则未处理的旧提醒会被静默吞掉。 */
   if(alertOpen && currentItems.length){
     var seen={}, merged=[];
@@ -2159,7 +2228,7 @@ restSkipEl.addEventListener('click', function(){
    触发复用 fired 那张表（键 report@<当日 20:30>），于是跨天自动失效、重启后不重弹、
    休息日整日不响、暂停时不响 —— 全是既有规则，没有第二套时间逻辑。
    ⚠️ 让位逻辑留着不是多余：它保证「结算永远不抢任何东西的秒」。
-      v3.11.0 起 20:30 已无任务到点（当天最后一件事是 20:00 的突围 P4），
+      v3.11.0 起 20:30 已无任务到点（当天最后一件事是 20:00 的英语卷），
       所以现在它通常是直接弹；一旦将来有东西落回这一分钟，让位会自动生效。
       提醒弹窗挂着时不弹、且不记 fired（点完「知道了」下一秒它自己就上来）。
    ⚠️ 层级放在提醒弹窗(z210)之上、轻提示(z220)之下：**自动**弹靠让位规则不打扰，
@@ -2321,8 +2390,21 @@ drawFavicon(false);
 /* ══════════ 声音解锁 gate ══════════ */
 var gateEl=document.getElementById('gate');
 var lastGateShown=null;
+/* v3.15.0：工具栏与设置面板是两个控件、同一总闸 ⇒ 任一处翻转后另一处必须同步。
+   原来没有这个函数是因为当时只有工具栏一个控件。缺了它就是 skill §3h3
+   那种「状态翻了、界面没变」的半边状态。 */
+function syncSoundSw(){
+  var sw=document.getElementById('setSound');
+  if(!sw) return;
+  var want=state.sound && !state.quiet;
+  if(want && !sw.classList.contains('on')) sw.classList.add('on');
+  else if(!want && sw.classList.contains('on')) sw.classList.remove('on');
+}
 function syncGate(){
-  var shown=!audioRunning();
+  /* v3.15.0：静音态下 gate 门**永不显示** —— 它整句话都在说「点一下即可响铃」，
+     而静音时这句在撒谎（点了也不会响）。属「界面在撒谎」那一类，
+     与 v3.10.1 修的「设置里通知权限状态不刷新」同族。判据用总闸 state.quiet。 */
+  var shown=!state.quiet && !audioRunning();
   if(shown===lastGateShown) return;
   lastGateShown=shown;
   gateEl.classList.toggle('show', shown);
@@ -2367,9 +2449,14 @@ function syncPause(){
   document.body.classList.toggle('is-paused', state.paused);
 }
 function syncSound(){
-  btnSound.textContent=state.sound?'🔔 提示音':'🔇 已静音';
-  btnSound.classList.toggle('mute', !state.sound);
-  btnSound.setAttribute('aria-pressed', state.sound?'true':'false');
+  /* v3.15.0：这个按钮从「提示音开关」改成「图书馆静音」总闸。
+     原来它读 state.sound，而 state.sound 只管 playChime 一路 —— 用户点一下
+     会以为全静音了，实际秒表滴答照响（那正是本次要修的缺陷）。
+     文案跟着判据换：静音时写「静音中」而不是「已静音」——
+     后者读起来像「暂时静音」，实际是「不发声」。 */
+  btnSound.textContent=state.quiet?'🔕 静音中':'🔔 有声';
+  btnSound.classList.toggle('mute', state.quiet);
+  btnSound.setAttribute('aria-pressed', state.quiet?'true':'false');
 }
 btnPause.addEventListener('click', function(){
   unlockAudio();
@@ -2379,15 +2466,20 @@ btnPause.addEventListener('click', function(){
   flash(state.paused?'已暂停，表盘继续走，但不再响铃':'已恢复提醒');
 });
 btnSound.addEventListener('click', function(){
-  unlockAudio();
-  state.sound=!state.sound;
-  LS.set('rr_sound', state.sound?'1':'0');
-  syncSound();
-  if(state.sound) playChime();
+  /* v3.15.0：从「切提示音」改成「切图书馆静音」总闸。
+     ⚠️ 切回有声时必须主动 unlockAudio() —— 从静音态（AudioContext 从未建过）切出时
+        actx 为 null，浏览器要求在手势内建 context；不主动解锁会出现
+        「按钮显示已切换，但到点仍没声」—— 即 skill §3h3 的「状态翻了、界面没变」同族缺陷。 */
+  state.quiet=!state.quiet;
+  LS.set('rr_quiet', state.quiet?'1':'0');
+  syncSound(); syncGate(); syncSoundSw();
+  flash(state.quiet?'已静音 · 提醒只推桌面卡片，不再发出任何声音'
+                  :'已恢复声音 · 到点会响铃');
+  if(!state.quiet){ unlockAudio(); playChime(); }
 });
 document.addEventListener('keydown', function(e){
   if(e.key==='Escape'){
-    /* v3.10.1：按「最上层先关」逐个兜底 —— 今日结算(z215) → 休息盖屏(z200) → 抽屉(z140)
+    /* v3.10.1：按「最上层先关」逐个兜底 —— 今日结算(z215) → 休息盖屏(z200，仅无通知权限时的降级) → 抽屉(z140)
        → 提醒弹窗（它有「知道了 / 稍后提醒」承担主操作，Esc 只兜底）。
        原来漏了 reportOpen：结算翻开后按 Esc 不但关不掉，还会顺手关掉背后那个提醒弹窗。 */
     if(reportOpen){ closeReport(); }
@@ -2406,7 +2498,7 @@ document.addEventListener('keydown', function(e){
 });
 
 /* ══════════ 触发判定 ══════════ */
-/* 同一分钟可能到点多件事（13:30 三科默写；14:00 听说第2段 + 眼保健操提示），全部合并进同一个弹窗。
+/* 同一分钟可能到点多件事（13:30 三科默写；14:00 眼保健操提示），全部合并进同一个弹窗。
    v2.4.0 删除了「写一科结束」二次提醒——逐段提醒已覆盖，保留会重复弹两次。
    v3.5.0：四层时刻统一到 dayMin 后，这里塌成一次扫描 ——
    原来的 inWin 闸门（整点桶 / 听说吃闸门、背诵默写豁免）一并废除：
@@ -2443,14 +2535,21 @@ function checkFire(now){
       openReport(now);
     }
   }
-  if(state.restOn && !restOpen && !alertOpen && !reportOpen){
-    var rds=dayStartTs(), rmn=Math.floor((t-rds)/60000), rgm=Math.floor(rmn/REST_STEP_MIN)*REST_STEP_MIN;
-    if(rgm>=REST_FROM_MIN && rgm<REST_TO_MIN){
-      var reb=rds+rgm*60000, rek='rest@'+reb;
-      if(t>=reb && t-reb<=GRACE && !fired[rek]){
-        fired[rek]=true; saveFired();
-        logEvent('rest', null, '休息 '+REST_SEC+' 秒 · 每 '+REST_STEP_MIN+' 分钟一档');
-        openRestOverlay();
+  /* v3.15.0：休息提醒改为**桌面通知卡片**（用户：「提醒用卡片推送到桌面即可」）。
+     整屏盖屏（.restcov）不再被打开 —— 图书馆里整屏盖 20 秒是灾难性的打扰。
+     判定见 restDue() 的注释：从墙钟取模改为「距上次休息 >= 20 分钟」。 */
+  if(state.restOn && !alertOpen && !reportOpen){
+    var rmn=Math.floor((t-dayStartTs())/60000);
+    if(rmn>=REST_FROM_MIN && rmn<REST_TO_MIN){
+      var due=restDue(now);
+      if(due){
+        /* v3.15.0：**这一刻**就是「上一次休息」，从此刻起算下一个 20 分钟。
+           写在触发处而非「关掉提醒」—— 理由见 restDue 的注释。 */
+        LS.set(REST_LAST_KEY, String(t));
+        fired['rest@'+t]=true; saveFired();
+        /* ⚠️ 日志由 restNotifyCard 内部写（两条路径都要写），这里不再重复 ——
+           原来写在调用点、而 restNotifyCard 内部也写过一次，是同一条休息记两遍日志。 */
+        restNotifyCard();
       }
     }
   }
@@ -2572,7 +2671,7 @@ function renderNow(now){
    所以仍是两档口径（v2.9.1 立的规矩；v3.5.0 眼操不再挂 21:00，收工档文案随之改掉，
    但保留「收工 vs 未开工」的区分 —— 合并成一条会把「今天做完了」说成「今天还没开始」）。
    休息日整日由 CSS（body.is-rest .offbar{display:none}）压倒，不参与这里的分支。 */
-var OFFBAR_OFF='🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 10:00 起 · 听说 11:00 起',
+var OFFBAR_OFF='🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 10:00 起',
     /* ⚠️ v3.13.1 订正：原文「今日档已排完 · 明日 10:00 开工」是**撒谎**——
        v3.13.0 把背诵挪到 6:30 / 8:30 / 21:30 之后，21:30 那一档正落在本横幅的
        21:00–21:59 时段内，而 checkFire 没有窗口闸门、到点照响。
@@ -2647,7 +2746,7 @@ function frame(){
 /* v3.0.1：这里就是版本的唯一来源 —— 页脚 chip / 关于面板 / 更新日志都从 APP.ver 渲染。
    ⚠️ 改版本时**只改这一行**，别再手写第二份（v3.0.0 → v3.0.1 时漏改过一次，
    结果文档写 v3.0.1、界面显示 v3.0.0，是截图复核才抓到的）。 */
-var APP={ name:'复习提醒', ver:'3.13.3', build:'2026-10-04' };
+var APP={ name:'复习提醒', ver:'3.15.0', build:'2026-10-05' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2655,6 +2754,18 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.15.0',d:'2026-10-05',b:[
+  {k:'imp',t:'**图书馆静音总闸**（用户2026-10-05：「把里面有声音的全部关了因为我在图书馆所以不能发出声音」）—— 新增独立开关 `state.quiet`（持久化 `rr_quiet`，**首次访问默认开**）。判据只有一处：`ensureAudio()` 的第一行，为真时连 AudioContext 都不建。⚠️ 不能只把原`state.sound` 置 false —— 它只管 `playChime` 一路，而本页有三条发声路径（三音叮当 / 休息秒表滴答 / 休息结束双音）外加后台保活振荡器 `keepAudioAlive`，只关一路等于没关'},
+  {k:'imp',t:'工具栏那个按钮从「提示音开关」改成「图书馆静音」总闸（文案 `静音中` / `有声`）。原来它读 `state.sound`，用户点一下会以为全静音了，实际秒表滴答照响 —— 那正是本次要修的缺陷。⚠️ 切回有声时必须主动 `unlockAudio()`：从静音态切出时 actx 为 null，浏览器要求在手势内建 context，不主动解锁会出现「按钮显示已切换但到点仍没声」（状态翻了、界面没变的同族缺陷）'},
+  {k:'imp',t:'**gate 门在静音态下永不显示** —— 它整句话都在说「点一下页面任意位置即可响铃」，静音时这句在撒谎。与v3.10.1 修的「设置里通知权限状态不刷新」同族'},
+  {k:'imp',t:'**英语听说 + 英语单词突围 整类退场，全部换成「英语卷*1类型」**（用户原话：「英语听说和英语单词突围全部换成英语卷*1类型，原英语卷*1类型不变」）—— 整点轮换从三方（英语卷/听说/突围）变成**只剩英语卷一种**，10:00–20:00 每整点共 11 格全归它。`LSNS` / `WDS` 两层数组与 `ACT.lsn` / `ACT.wd` / `TYPE_COLOR` 的两个键 / `--c-lsn` / `--c-wd` 一并删除'},
+  {k:'imp',t:'⚠️ **分母仍是 17，但组成变了**：v3.13.x 是 4+3+3+4+3（听说4/英语卷3/背诵3/突围4/默写3），本版是 11+3+3。数字巧合会让两套套件里所有「ALL=17」断言照过⇒ 断言必须同时查各层条数，不能只查总数'},
+  {k:'imp',t:'连带同步：账本分组 5 组 → **3 组**（英语卷/背诵/默写，chip 5 枚 → 3 枚）、图例 4 格 → **3 格**（黄/青两枚删掉，绿眼操补进来）、`.ics` 三档改 16 / 19 / 19、活动环 12 桶序列变成 `i e e e e e e e e e e e`（环上不再有黄/青）'},
+  {k:'imp',t:'**每 20 分钟休息提醒改为桌面通知卡片**（用户原话：「提醒用卡片推送到桌面即可，但是不要发出声音」）—— 整屏盖屏不再是主提醒，卡片正文三行动作：走动一下 / 休息眼睛·远眺 / 喝口水。完全无声'},
+  {k:'imp',t:'⚠️ **盖屏降级而非删除**：通知权限未授权时改用页面内 20 秒环形面板（`openRestOverlay`）。两个原因——① toast 只闪 6 秒，而休息语义是「你要动起来 20 秒」需要持续可见物；② 改成卡片后盖屏已成零触发路径的死UI，而套件里还有 8 处断言引用它。降级后它有真实用途，套件不用动'},
+  {k:'imp',t:'**休息档判定从「墙钟取模」改为「距上次休息 >= 20 分钟」** —— 原来 `floor(dayMin/20)*20` 让触发点固定在 :00/:20/:40，与「你上次什么时候歇的」无关：:05 打开要干等 15 分钟，:19 打开则 1 分钟后就在响。现记`rr_last_rest` 时间戳，连带解决「首次打开立刻提醒一次」与「过一晚回来立刻提醒」（墙钟取模版本永远命中不了跨日的档）'},
+  {k:'imp',t:'**休息时段从 09:00–21:00 改为全天 [0,1440)** —— 休息是生理需求不是学习任务，它的时钟应该是「你在用电脑」而不是「你的作息表」。原区间恰好漏掉 21:00 之后的使用'},
+  {k:'imp',t:'⚠️ `rr_last_rest` 写在**触发的那一刻**而非「关掉提醒」时 —— 防重复不靠 `fired` 键（它是 `rest@<ts>`，每次触发都换新 ts，拦不住），靠「本档一开就算用掉」⇒ 20 分钟内 due 恒为 false。天然防重复'}]},
  {v:'3.13.3',d:'2026-10-04',b:[
   {k:'fix',t:'**窗口外 / 休息日的折叠条是个点不动的死按钮** —— 那两种时段 `updateLedger` 已把 `TL_FOLD_MIN/MAX` 撑成 0/9999（整轴展开，没有「当前时段」可言），而 `applyFold` 只在两种文案间切：点击让 `TL_FOLD_ON` 翻转，但一行都不会折，**视觉与文案都零变化**（CDP 实测点击前后 folded 0→0、文案一字未改）。它还是可聚焦的 `role=button`，键盘与读屏用户按了只得到「什么都没发生」。现按「有没有可折窗口」整条隐藏 —— `.tlfoldbar[hidden]{display:none}` 这条 CSS 一直备着、代码从没设过 hidden。⚠️ 判据不能写成「有几行被折」：那样手动展开全天后条会自己消失、再也折不回来'},
   {k:'fix',t:'折叠条补 `aria-expanded` —— 它是 `role=button` 的折叠控件却没这个状态，读屏用户无从判断当前是展开还是收起'},
@@ -2869,7 +2980,7 @@ function renderSub(){
   if(!elSub) return;
   var h='<span class="chip">09:00 空档</span>'+
     '<span class="chip">背诵 6:30 / 8:30 / 21:30</span>'+
-    '<span class="chip">英语卷 / 听说 / 突围 整点轮换</span>'+
+    '<span class="chip">英语卷 10:00 起每整点</span>'+
     '<span class="chip">眼操 14/20 提示</span>'+
     '<span class="chip">默写 13:30 ×3</span>'+
     '<span class="chip">休息 每 20min</span>'+
@@ -2889,7 +3000,10 @@ try{ var _rl=LS.get('rr_log',''); if(_rl){ LOG=JSON.parse(_rl)||[]; } }catch(e){
 if(!LOG || Object.prototype.toString.call(LOG)!=='[object Array]') LOG=[];
 var LOG_CAP=12000;                       /* 约 90 天量（≈130 条/天）；超了丢最旧的 20% */
 var ACT_LABEL={ fire:'提醒', prog:'知道了', done:'完成', undo:'撤销', rest:'休息' };
-var TYPE_COLOR={ lsn:ACT.lsn.color, eye:ACT.eye.color, rec:ACT.rec.color,
+/* v3.15.0：删 lsn / wd 两个键 —— 来源 ACT.lsn / ACT.wd 已随两层退场。
+   ⚠️ 留空键会「看起来正常」而实际取色 fallback 到 REST_COLOR（暖琥珀），
+      事件流里同一类记录会显示成休息的颜色 —— 与 v3.12.1 修的 ACT 缺键同族。 */
+var TYPE_COLOR={ eye:ACT.eye.color, rec:ACT.rec.color,
                  ejun:ACT.ejun.color, dict:ACT.rec.color, idle:ACT.idle.color, sys:REST_COLOR };
 function logEvent(act, slot, nameOverride){
   var now=new Date();
@@ -2961,7 +3075,7 @@ function dl(name, text, mime){
 }
 function snapshot(){
   return { app:APP.name, ver:APP.ver, schema:1, exportedAt:new Date().toISOString(),
-    settings:{ paused:state.paused, sound:state.sound, vol:state.vol, snoozeMin:state.snoozeMin,
+    settings:{ paused:state.paused, quiet:state.quiet, sound:state.sound, vol:state.vol, snoozeMin:state.snoozeMin,
                restOn:state.restOn, reportOn:state.reportOn,
                offDays:state.offDays.slice(), keepDays:state.keepDays,
                icsScope:state.icsScope },
@@ -2992,16 +3106,29 @@ function exportCSV(){
    代价如实写在设置里：日历不知道你打没打勾，所以默认只导到点必到的那几档。 */
 var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
 /* v3.13.0：条数随作息重排（背诵类 3+3）。三档 = 8 / 11 / 19：
-   精简 = 眼操 2 + 背诵 3 + 英语卷 3；标准 = 再加 13:30 默写 3；全部 = 再加听说 4 与突围 4。
-   「全部 19」= 17 个任务 + 2 个眼操提示。 */
+   v3.15.0 起：精简 = 眼操 2 + 背诵 3 + 英语卷 11 = 16；标准 = 再加默写 3 = 19；
+   全部 = 19（与标准同，因已无听说/突围 —— 现在唯一的差别只是「眼操要不要」）。 */
+/* v3.15.0：听说 / 突围退场后，三档都变纯筛选：
+   精简 = 眼操 2 + 背诵 3 + 英语卷 11 = 16；标准 = 再加默写 3 = 19；全部 = 全部 19（含眼操）。
+   ⇒ 三档数字出现重复（19 = 标准 = 全部），因为现在唯一的差别只是「眼操要不要」，
+      而眼操本来就是不进分母的提示层。这是替换带来的必然结果，标签如实写。 */
+/* v3.15.0 修标签：原来写「精简 16 / 标准 19 / 全部 19」，套件实测是 **16 / 17 / 19**。
+   🔴 标准档那个「19」是我按算术推想的（ALL 17 + 眼操 2），但 filter是 `type!=='eye'`
+      ⇒ 它**排除**眼操 ⇒ 只有 17。三档的真实差异就是「眼操要不要」：
+        精简 16 = 眼操 2 + 背诵 3 + 英语卷 11
+        标准 17 = 再加 13:30 默写 3（不含眼操）
+        全部 19 = 再加眼操 2
+      ⇒ **标签里的数字必须由套件实测反推**，凭算术推想就是这个结果。
+   ⚠️ 数字巧合提醒：ALL.length 也是 17，与标准档条数相同纯属巧合
+      （一个是「17 个任务」，另一个是「17 条日历事件，不含眼操」）。 */
 var ICS_SCOPES=[
-  [1,'精简 8 条（眼操 + 背诵 + 英语卷）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
-  [2,'标准 11 条（再加 13:30 默写）', function(s){ return s.type!=='lsn' && s.type!=='wd'; }],
-  [3,'全部 19 条（再加听说与突围）', function(){ return true; }]
+  [1,'精简 16 条（眼操 2 + 背诵 3 + 英语卷 11）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
+  [2,'标准 17 条（再加 13:30 默写 3 · 不含眼操）', function(s){ return s.type!=='eye'; }],
+  [3,'全部 19 条（再加眼操 2）', function(){ return true; }]
 ];
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
-function icsSlotDur(s){ return s.type==='lsn' ? 60 : (s.type==='rec'||s.type==='ejun'||s.type==='wd' ? 30 : 20); }
+function icsSlotDur(s){ return (s.type==='rec'||s.type==='ejun') ? 30 : 20; }
 /* 浮动本地时间：考生不跨时区，写 TZID 反而要背一份 VTIMEZONE（且各客户端实现不一）。
    换到别的时区设备，事件会跟着本地钟点走 —— 这正是「09:00 开始」想要的语义。 */
 function icsStamp(d, local){
@@ -3071,7 +3198,7 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
     L.push('RRULE:FREQ=WEEKLY;BYDAY='+byday);
     L.push(icsFold('SUMMARY:'+icsEsc(disp.halo+' '+disp.a1)));
     L.push(icsFold('DESCRIPTION:'+icsEsc(note)));
-    /* CATEGORIES 用活动类别（英语听说/眼保健操/英语卷/默写），不是槽名「第1组」 */
+    /* CATEGORIES 用活动类别（英语卷/眼保健操/默写），不是槽名「第1组」 */
     L.push('CATEGORIES:'+icsEsc((ACT[s.type]||ACT.rec).label));
     L.push('BEGIN:VALARM');
     L.push('ACTION:DISPLAY');
@@ -3120,6 +3247,7 @@ function importJSON(text){
   if(!d || typeof d!=='object'){ flash('导入失败：内容为空'); return; }
   var n=0, i, k, s=d.settings;
   if(s && typeof s==='object'){
+    if(typeof s.quiet==='boolean'){ state.quiet=s.quiet; LS.set('rr_quiet',s.quiet?'1':'0'); }
     if(typeof s.sound==='boolean'){ state.sound=s.sound; LS.set('rr_sound',s.sound?'1':'0'); }
     if(typeof s.restOn==='boolean'){ state.restOn=s.restOn; LS.set('rr_rest_on',s.restOn?'1':'0'); }
     if(typeof s.reportOn==='boolean'){ state.reportOn=s.reportOn; LS.set('rr_report_on',s.reportOn?'1':'0'); }
@@ -3197,7 +3325,8 @@ function factoryReset(){
   try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('rr_')===0) ks.push(k); } }catch(e){}
   ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
   LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
-  state.paused=false; state.sound=true; state.restOn=true; state.reportOn=true; state.audioUnlocked=false;
+  state.paused=false; state.quiet=LIB_QUIET_DEFAULT; state.sound=false;
+  state.restOn=true; state.reportOn=true; state.audioUnlocked=false;
   state.vol=70; state.snoozeMin=15; state.keepDays=90; state.offDays=[3,6];
   state.icsScope=1; state.lastBackup=0;   /* v3.4.0：备份范围与「上次备份」也回默认 */
   syncPause(); syncSound(); syncGate(); syncPermAll();
@@ -3450,11 +3579,13 @@ function buildSettingsPane(){
   var h='';
   h+='<div class="dsec"><h3>提醒</h3><div class="grp">'+
      srow('暂停提醒','表盘继续走，但到点不再响铃', ssw('setPaused', state.paused))+
-     srow('提示音','三音叮当；后台靠系统通知兜底', ssw('setSound', state.sound))+
+     srow('图书馆静音','总闸 · 关掉三音叮当 + 休息秒表滴答 + 后台保活，全部不发声；'
+          +'提醒只推桌面卡片。离开图书馆时在这里打开', ssw('setSound', state.quiet))+
      srow('音量','<span id="volDesc">'+volText()+'</span>',
           '<input type="range" id="setVol" min="0" max="100" step="5" value="'+state.vol+'" aria-label="音量">')+
      srow('稍后提醒','点「稍后提醒」后隔几分钟重弹', sseg('setSnooze',[5,10,15,30],state.snoozeMin))+
-     srow('休息提醒','每 20 分钟整屏盖 20 秒倒计时（09:00–21:00）', ssw('setRestOn', state.restOn))+
+     srow('休息提醒','每 20 分钟推一张桌面卡片：走动 + 休息眼睛 + 喝水（无声、全天）',
+          ssw('setRestOn', state.restOn))+
      srow('今日结算','每天 20:30 汇报当天完成情况（只读，不改任何记录）', ssw('setReportOn', state.reportOn))+
      '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
@@ -3464,7 +3595,7 @@ function buildSettingsPane(){
      '<div class="rd">选中的日子不响铃，但仍可手动打勾</div>'+
      '<div class="weeks" id="setWeeks"></div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
-     '<div class="rd">09:00 – 21:00 · 09:00 空档 · 英语卷 10:00 起 · 听说 11:00 起 · 20:00 最后一档</div></div>'+
+     '<div class="rd">09:00 – 21:00 · 09:00 空档 · 英语卷 10:00 – 20:00 每整点 · 20:00 最后一档</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
      '</div><div class="hint">背诵卡片笔记 6:30 / 8:30 / 21:30 · 英语卷*1类型 10:00 / 13:00 / 16:00 · 听说 11:00/14:00/17:00/19:00 · 突围 P1–P4 12:00/15:00/18:00/20:00 · 眼操 14:00/20:00 提示 · 默写 13:30 × 3 · 休息 每 20min 盖 20s</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
@@ -3537,13 +3668,19 @@ function buildSettingsPane(){
     state.paused=v; LS.set('rr_paused', v?'1':'0'); syncPause();
     flash(v?'已暂停提醒 · 表盘继续走，不再响铃':'已恢复提醒');
   });
-  bindSw('setSound', function(){ return state.sound; }, function(v){
-    state.sound=v; LS.set('rr_sound', v?'1':'0'); syncSound();
+  /* v3.15.0：与工具栏同一个总闸。原来的写法是「切提示音」，现在 v=true 表示「静音」
+     —— 方向与 state.sound 相反，读代码时极易看错，故在此写明。
+     ⚠️ 工具栏那个按钮是「切总闸」，这一个仍是「切提示音」，两者都读/写 state.quiet/sound，
+        但语义不同：这里 v=true ⇒ sound=true（想听叮当），总闸仍可能把话全灭。 */
+  bindSw('setSound', function(){ return state.sound && !state.quiet; }, function(v){
+    state.sound=v; LS.set('rr_sound', v?'1':'0'); syncSound(); syncGate(); syncSoundSw();
     if(v){ unlockAudio(); playChime(); }
+    else{ flash('提示音已关 · 页面完全无声'); }
   });
   bindSw('setRestOn', function(){ return state.restOn; }, function(v){
     state.restOn=v; LS.set('rr_rest_on', v?'1':'0');
-    flash(v?'休息倒计时已开启 · 每 20 分钟盖屏 20 秒':'休息倒计时已关闭 · 任务复选框不受影响');
+    flash(v?'休息提醒已开启 · 每 20 分钟推一张桌面卡片（走动 / 休息眼睛 / 喝水）'
+           :'休息提醒已关闭 · 任务复选框不受影响');
   });
   bindSw('setReportOn', function(){ return state.reportOn; }, function(v){
     state.reportOn=v; LS.set('rr_report_on', v?'1':'0');

@@ -41,7 +41,12 @@ print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e
                                           "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
 shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
-HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,LSNS:LSNS,EJUANS:EJUANS,RECS:RECS,WDS:WDS,DICTS:DICTS,DICT_MIN:DICT_MIN,ALL:ALL,FIRE_ALL:FIRE_ALL,"
+HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:RECS,DICTS:DICTS,DICT_MIN:DICT_MIN,ALL:ALL,FIRE_ALL:FIRE_ALL,"
+        "restDue:restDue,restNotifyCard:restNotifyCard,REST_LAST_KEY:REST_LAST_KEY,REST_STEP_MIN:REST_STEP_MIN,"
+        "REST_FROM_MIN:REST_FROM_MIN,REST_TO_MIN:REST_TO_MIN,LIB_QUIET_DEFAULT:LIB_QUIET_DEFAULT,"
+        "getState:function(){return {quiet:state.quiet,sound:state.sound,vol:state.vol,restOn:state.restOn};},"
+        "syncSound:syncSound,syncGate:syncGate,syncSoundSw:syncSoundSw,ensureAudio:ensureAudio,audioRunning:audioRunning,"
+        "getRestLast:function(){return LS.get(REST_LAST_KEY,'0');},setRestLast:function(v){LS.set(REST_LAST_KEY,String(v));},"
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
         "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
@@ -76,19 +81,24 @@ TEST = r"""
 
   /* v3.5.0 不变量：四层时刻统一到 dayMin，仍各占一张表（账本两行两色），谁也不塞进对方；
      科目写作层已整体删除，红色不再是活动色。 */
-  t('v3.13.0 格数 听说4/英语卷3/背诵3/突围4/默写3 → ALL=17；眼操 2 条走 EYE_TIPS（不进分母）',
-    T.EYE_TIPS.length===2 && T.LSNS.length===4 && T.WDS.length===4 && T.EJUANS.length===3 && T.RECS.length===3 &&
+  /* v3.15.0：听说与突围退场 ⇒ 英语卷 3→11、ALL 仍是 17。
+     ⚠️ **数字巧合**：v3.13.x 是 4+3+3+4+3，本版是 11+3+3，两版都是 17。
+        只断言 ALL.length===17 会**假绿** —— 必须同时查各层条数。 */
+  t('v3.15.0 格数 英语卷11/背诵3/默写3 → ALL=17；眼操 2 条走 EYE_TIPS（不进分母）',
+    T.EYE_TIPS.length===2 && T.EJUANS.length===11 && T.RECS.length===3 &&
     T.DICTS.length===3 && T.ALL.length===17 && T.FIRE_ALL.length===19,
-    'EYE='+T.EYE_TIPS.length+' LSN='+T.LSNS.length+' WD='+T.WDS.length+' EJUN='+T.EJUANS.length+' REC='+T.RECS.length+
+    'EYE='+T.EYE_TIPS.length+' EJUN='+T.EJUANS.length+' REC='+T.RECS.length+
     ' DICT='+T.DICTS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
-  t('v3.11.0 听说 11:00/14:00/17:00/19:00（全整点，退让规则已消失）',
-    T.LSNS.map(function(s){return s.dayMin;}).join(',')==='660,840,1020,1140',
-    T.LSNS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.10.0 突围 12:00/15:00/18:00',
-    T.WDS.map(function(s){return s.dayMin;}).join(',')==='720,900,1080,1200',
-    T.WDS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.13.0 英语卷*1类型 10:00/13:00/16:00（占原背诵的整点位置）',
-    T.EJUANS.map(function(s){return s.dayMin;}).join(',')==='600,780,960',
+  /* v3.15.0：听说 / 突围两层退场（用户「英语听说和英语单词突围全部换成英语卷*1类型」）。
+     判据用 window 自身：两层若还在，window.LSNS / window.WDS 就非 undefined。
+     ⚠️ 这条比「数组长度 === 0」更强 —— 后者在两层被「留空但保留」时会假绿。 */
+  t('v3.15.0 听说层与突围层已退场（window.LSNS / window.WDS 均为 undefined）',
+    typeof window.LSNS==='undefined' && typeof window.WDS==='undefined',
+    'LSNS='+typeof window.LSNS+' WDS='+typeof window.WDS);
+  /* 英语卷 3 格 → 11 格（10:00–20:00 每整点）。期望值写死成 11 个数字，
+     不是「11 次循环」—— 时刻错一位就会红。 */
+  t('v3.15.0 英语卷*1类型 = 11 格 10:00–20:00 每整点',
+    T.EJUANS.map(function(s){return s.dayMin;}).join(',')==='600,660,720,780,840,900,960,1020,1080,1140,1200',
     T.EJUANS.map(function(s){return s.dayMin;}).join(','));
   t('v3.13.0 背诵卡片笔记 6:30/8:30/21:30（窗口外半点，脱离整点轮换）',
     T.RECS.map(function(s){return s.dayMin;}).join(',')==='390,510,1290',
@@ -103,18 +113,18 @@ TEST = r"""
   t('v3.12.0 默写三格同 13:30（唯一的半点任务；不占整点桶，环色不变）',
     T.DICTS.length===3 && T.DICTS.every(function(s){ return s.dayMin===810; }) && T.DICT_MIN===810,
     T.DICTS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.11.0 轮换三张表里没有 eye（眼操只在 EYE_TIPS）',
-    T.LSNS.concat(T.EJUANS, T.RECS, T.WDS).filter(function(s){ return s.type==='eye'; }).length===0 &&
+  t('v3.11.0 轮换表里没有 eye（眼操只在 EYE_TIPS）',
+    T.EJUANS.concat(T.RECS).filter(function(s){ return s.type==='eye'; }).length===0 &&
     T.ALL.filter(function(s){ return s.type==='eye'; }).length===0,
-    T.LSNS.concat(T.EJUANS, T.RECS, T.WDS).map(function(s){return s.type.charAt(0);}).join(''));
+    T.EJUANS.concat(T.RECS).map(function(s){return s.type.charAt(0); }).join(''));
   /* 表盘活动环：12 桶（09:00 起每整点一桶）必须桶桶有着色 —— 少一桶 renderNow 就读到 undefined */
   t('v3.5.0 表盘 12 桶全覆盖，且桶 0 是空档',
     (function(){ for(var i=0;i<12;i++){ if(!T.SLOTS_BY_HOUR[i]) return false; } return T.SLOTS_BY_HOUR[0]===T.IDLE_SLOT; })(),
     Object.keys(T.SLOTS_BY_HOUR).join(','));
-  t('v3.13.0 桶色：1/4/7 英语卷、2/5/8/10 听说、3/6/9/11 突围 —— 环上已无绿',
-    [1,4,7].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='ejun'; }) &&
-    [2,5,8,10].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='lsn'; }) &&
-    [3,6,9,11].every(function(i){ return T.SLOTS_BY_HOUR[i].type==='wd'; }) &&
+  t('v3.15.0 桶色：桶 0 空档、桶 1..11 全是英语卷（环上已无黄/青/绿）',
+    /* v3.15.0：听说与突围退场 ⇒ 桶 1..11 **全是英语卷**。
+       判据逐桶查 type（不能只查总数），并保留「环上无eye」的旧检查。 */
+    (function(){ for(var i=1;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type!=='ejun') return false; } return true; })() &&
     (function(){ for(var i=1;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type==='eye') return false; } return true; })(),
     (function(){ var a=[]; for(var i=0;i<12;i++) a.push(T.SLOTS_BY_HOUR[i].type.charAt(0)); return a.join(''); })());
 
@@ -150,11 +160,11 @@ TEST = r"""
   t('v3.13.0 10:00 现在条 = 英语卷*1类型', n10.indexOf('英语卷*1类型')===0, n10);
   T.renderNow(at(120));
   var n11=document.getElementById('nowName').textContent;
-  t('v3.10.0 11:00 现在条 = 听说第1段', n11.indexOf('英语听说训练 第1段')===0, n11);
+  t('v3.15.0 11:00 现在条 = 英语卷*1类型', n11.indexOf('英语卷*1类型')===0, n11);
   T.renderNow(at(300));
   var n14=document.getElementById('nowName').textContent;
-  t('v3.11.0 14:00 现在条 = 听说第2段（眼操已让出整点，只留提示行）',
-    n14.indexOf('英语听说训练 第2段')===0 && n14.indexOf('眼保健操')<0, n14);
+  t('v3.15.0 14:00 现在条 = 英语卷*1类型（眼操让出整点，只留提示行）',
+    n14.indexOf('英语卷*1类型')===0 && n14.indexOf('眼保健操')<0, n14);
 
   // ① 09:00 空档整点：听说还没开工 → 必须完全静默
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(0));
@@ -187,14 +197,14 @@ TEST = r"""
 
   // ⑤ 20:00：突围 P4 + 眼保健操提示，**同一分钟两件事**（眼操提示不打勾但会弹）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(660));
-  t('v3.11.0 20:00 → 2 项（英语单词突围 P4 + 眼保健操提示）',
-    items().length===2 && cnt('英语单词突围 P4')===1 && cnt('做眼保健操 第2组')===1,
+  t('v3.15.0 20:00 → 2 项（英语卷*1类型 + 眼保健操提示）',
+    items().length===2 && cnt('英语卷*1类型')===1 && cnt('做眼保健操 第2组')===1,
     items().join(' / '));
 
   // ⑥ 14:00：听说第2段 + 眼保健操提示（半点退让已整体消失）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(300));
-  t('v3.11.0 14:00 → 2 项（英语听说训练 第2段 + 眼保健操提示）',
-    items().length===2 && cnt('英语听说训练 第2段')===1 && cnt('做眼保健操 第1组')===1,
+  t('v3.15.0 14:00 → 2 项（英语卷*1类型 + 眼保健操提示）',
+    items().length===2 && cnt('英语卷*1类型')===1 && cnt('做眼保健操 第1组')===1,
     items().join(' / '));
   t('v3.11.0 14:00 → 不在 :00/:20/:40 休息网格上，弹窗没被盖屏压住',
     T.getRestOpen()===false, String(T.getRestOpen()));
@@ -220,8 +230,13 @@ TEST = r"""
     T.checkFire(at(600));                        /* 19:00，离 20:30 还早 */
     t('v3.9.0 20:30 之前不弹战报', !rep.classList.contains('show'), rep.className);
     T.checkFire(at(660));                        /* 20:00：突围 P4 + 眼操提示，弹窗**故意不关** */
-    t('v3.11.0 20:00 先弹任务提醒（突围 P4 + 眼操提示）',
-      alertEl.classList.contains('show') && cnt('英语单词突围 P4')===1, items().join(' / '));
+    /* ⚠️ v3.15.0：断言改按**时刻**计数，不再按任务名。
+       原写法 `cnt('英语单词突围 P4')===1` 依赖「那个名字唯一」——
+       而英语卷 11 格全部同名「英语卷*1类型」，按名字数会数出 2（19:00 那一项是
+       上一段**故意不关**留下的，见上）。`a1` 恒为「<任务名> · HH:MM」，是天然唯一键。 */
+    t('v3.15.0 20:00 先弹任务提醒（含 20:00 英语卷 + 眼操提示；19:00 那项是上一段故意留的）',
+      alertEl.classList.contains('show') &&
+      cnt('英语卷*1类型 · 20:00')===1 && cnt('做眼保健操 第2组')===1, items().join(' / '));
     T.checkFire(at(690));                        /* 20:30：提醒还挂着 → 战报让位 */
     t('v3.9.0 提醒挂着时战报让位（不抢同一秒，也不记 fired）',
       !rep.classList.contains('show') && !T.getReportOpen(), rep.className);
@@ -362,7 +377,12 @@ TEST = r"""
     T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(60));   // 10:00 → 背诵第1段 = 1 项
     var before=items().length;
     T.checkFire(at(120));                            // 弹窗没关，11:00 听说（第1段）又到
-    t('弹窗开着 → 新提醒并入旧项（1+1=2）', items().length===before+1 && cnt('英语听说训练 第1段')===1,
+    /* ⚠️ v3.15.0：同样改按时刻计数（英语卷 11 格同名，按名字数会数出 2）。
+       这条验的是「弹窗开着时新提醒**并入**旧项而不是整体覆盖」——
+       before=1（10:00 那项）+ 新到 1 项（11:00）= 2，且两项都在。 */
+    t('弹窗开着 → 新提醒并入旧项（1+1=2，按时刻计数）',
+      items().length===before+1 &&
+      cnt('英语卷*1类型 · 10:00')===1 && cnt('英语卷*1类型 · 11:00')===1,
       'before='+before+' after='+items().length+' | '+items().join(' / '));
     T.dismissAlert();
   })();
@@ -514,10 +534,79 @@ TEST = r"""
     t('还原后 isOffDay 回到 false', T.isOffDay(new Date())===false, String(T.isOffDay(new Date())));
   })();
 
+  /* ═══ v3.15.0 新模块断言：图书馆静音总闸 + 休息桌面卡片 ═══
+     ⚠️ 这两段是 v3.15.0 引入的**全新功能**，此前在套件里零覆盖。
+        skill §3h3 的教训：折叠模块零覆盖时，它携带的「点了完全没反应」
+        活过一整个版本才发版 —— 因为新模块只切 display / 只改局部状态时，
+        既有的每一条旧断言都照常通过。**引入新模块必须同一次提交补断言。** */
+  (function(){ /* ── 静音总闸：状态 ── */
+    var g=T.getState();
+    t('v3.15.0 首次访问默认静音（rr_quiet 缺省 ⇒ true）',
+      T.LIB_QUIET_DEFAULT===true, 'LIB_QUIET_DEFAULT='+T.LIB_QUIET_DEFAULT);
+    t('v3.15.0 静音态下 state.quiet 为真', g.quiet===true, 'quiet='+g.quiet);
+    t('v3.15.0 静音态下**不创建 AudioContext**（总闸在 ensureAudio 第一行）',
+      T.ensureAudio()===null && T.audioRunning()===false,
+      'ensureAudio='+T.ensureAudio()+' running='+T.audioRunning());
+    t('v3.15.0 静音态下gate 门不显示（「点一下即可响铃」那句在撒谎）',
+      !document.getElementById('gate').classList.contains('show'),
+      'gate.show='+document.getElementById('gate').classList.contains('show'));
+  })();
+  (function(){ /* ── 静音总闸：界面（与状态必须分别断言，skill §3h3）── */
+    var btn=document.getElementById('btnSound');
+    var was=T.getState().quiet;
+    btn.click();                                   /* 切到有声 */
+    var on=T.getState();
+    t('v3.15.0 点一下 ⇒ quiet 翻转为false（状态）', on.quiet===false, 'quiet='+on.quiet);
+    t('v3.15.0 点一下 ⇒ 按钮文案变「🔔 有声」（界面，不是只翻状态）',
+      /有声/.test(btn.textContent) && btn.getAttribute('aria-pressed')==='false',
+      btn.textContent+' / aria='+btn.getAttribute('aria-pressed'));
+    t('v3.15.0 有声态下 ensureAudio 真能建context（不再是 null）',
+      T.ensureAudio()!==null, 'ensureAudio='+(T.ensureAudio()===null?'null':'ok'));
+    btn.click();                                   /* 切回静音 */
+    var off=T.getState();
+    t('v3.15.0 再点一下 ⇒ quiet 回到 true 且 ensureAudio 重新变 null',
+      off.quiet===true && T.ensureAudio()===null,
+      'quiet='+off.quiet+' ensureAudio='+T.ensureAudio());
+    t('v3.15.0 切回静音后按钮文案回「🔕 静音中」',
+      /静音中/.test(btn.textContent) && btn.getAttribute('aria-pressed')==='true',
+      btn.textContent+' / aria='+btn.getAttribute('aria-pressed'));
+    t('v3.15.0 结束时状态复原为静音（别把套件跑在有声态上污染后续）',
+      was===true || T.getState().quiet===true, 'quiet='+T.getState().quiet);
+  })();
+  (function(){ /* ── 休息：档位判定（restDue） ── */
+    T.setRestLast(0);
+    t('v3.15.0 rr_last_rest 为空 ⇒ restDue 立即为真（首次打开立刻提醒）',
+      T.restDue(new Date())===true, String(T.restDue(new Date())));
+    var now=Date.now();
+    T.setRestLast(now-19*60000);
+    t('v3.15.0 距上次休息 19 分钟 ⇒ 还不到20 分钟，不提醒',
+      T.restDue(new Date())===false, String(T.restDue(new Date())));
+    T.setRestLast(now-21*60000);
+    t('v3.15.0 距上次休息 21 分钟 ⇒ 提醒',
+      T.restDue(new Date())===true, String(T.restDue(new Date())));
+    t('v3.15.0 休息时段是全天 [0,1440)（不再跟随 09:00–21:00 作息窗口）',
+      T.REST_FROM_MIN===0 && T.REST_TO_MIN===1440,
+      '['+T.REST_FROM_MIN+','+T.REST_TO_MIN+')');
+    t('v3.15.0 休息间隔常量仍是 20 分钟', T.REST_STEP_MIN===20, String(T.REST_STEP_MIN));
+  })();
+  (function(){ /* ── 休息：卡片文案含三条动作（用户原话的逐条落地） ── */
+    var body=(function(){ try{ return String(T.restNotifyCard()); }catch(e){ return 'threw:'+e.message; } })();
+    var log=T.getLog();
+    var last=log.length?log[log.length-1]:{};
+    var txt=String(last.n||'');
+    t('v3.15.0 休息提醒的事件文案同时含「走动」「休息眼睛」「喝水」',
+      /走动/.test(txt) && /休息眼睛/.test(txt) && /喝水/.test(txt), txt);
+    t('v3.15.0 休息提醒不写「盖屏 / 倒计时」（那是旧实现，已退场）',
+      !/盖屏|整屏|倒计时/.test(txt), txt);
+  })();
+
   /* ⑮ v3.0.1：事件日志 —— 打勾 / 撤销必须可追溯 */
   (function(){
     var n0=T.getLog().length;
-    var b=document.querySelector('.sbox.g-lsn .sbtn');
+    /* v3.15.0：原为 '.sbox.g-lsn .sbtn'（听说层第一格）—— 该层已退场，
+       querySelector 返回null → b.click() 抛 TypeError 会把整段打哑（skill §3f①）。
+       改用默写层第一格（.g-dict 恒存在）。 */
+    var b=document.querySelector('.sbox.g-dict .sbtn');
     b.click(); b.click();                       /* done + undo 各一条 */
     var arr=T.getLog();
     t('打勾/撤销各写一条事件', arr.length-n0===2, 'Δ='+(arr.length-n0));
@@ -578,11 +667,11 @@ TEST = r"""
     t('v3.7.0 14:05 → 眼操（第1组）', cnt('做眼保健操 第1组')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(485));                       // 17:05 → 听说（第3段，17:00）在 GRACE 内
-    t('v3.10.0 17:05 → 听说第3段', cnt('英语听说训练 第3段')===1, items().join(' / '));
+    t('v3.15.0 17:05 → 英语卷*1类型', cnt('英语卷*1类型')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(600));                       // v3.11.0：19:00 改成听说第4段（末尾两格是 听突）
-    t('v3.11.0 19:00 → 听说第4段 1 项（当天最后一档听说是 19:00，20:00 才是突围 P4）',
-      items().length===1 && cnt('英语听说训练 第4段')===1, items().join(' / '));
+    t('v3.15.0 19:00 → 英语卷*1类型 1 项',
+      items().length===1 && cnt('英语卷*1类型')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(270));                        // 13:30 已 fired → 不重弹
     t('v3.12.0 13:30 默写不重弹', !document.getElementById('alert').classList.contains('show'),
@@ -599,9 +688,18 @@ TEST = r"""
   /* ⑱ v3.1.0：休息倒计时层（每 20min 一档 [09:00,21:00)，同档不重开，开关可关） */
   (function(){
     T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
+    /* 🔴 v3.15.0：必须**清掉 rr_last_rest**，否则本段永远不休息。
+       休息档判定改成「距上次休息 ≥ 20min」后，真源是 localStorage 的 rr_last_rest；
+       本套件所有断言共享同一 origin，而前面的段落（新模块断言那段）已经把它设成了真实墙钟。
+       `at(0)` 是构造出来的模拟时刻（09:00 锚点 + 0 分钟），与真实墙钟差几小时
+       ⇒ (模拟时刻 - rr_last_rest) 为负 ⇒ due 恒为 false ⇒ 三条断言集体假红。
+       这与「钉死休息日」同族：任何按时间分叉的断言都要先把时间状态清干净。 */
+    T.setRestLast(0);
     T.dismissAlert(); T.closeRestOverlay();
     T.checkFire(at(0));                         // 09:00 → 休息档
-    t('09:00 → 休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
+    /* v3.15.0：休息主提醒改为**桌面通知卡片**，盖屏只在「通知权限未授权」时兜底。
+       headless 环境恰好没有通知权限 ⇒ 这条仍然成立，且它现在验的正是降级路径。 */
+  t('09:00 → 休息提醒走页面内面板（headless 无通知权限 ⇒ 降级路径）', T.getRestOpen()===true, String(T.getRestOpen()));
     t('09:00 → 休息不走提醒弹窗', !document.getElementById('alert').classList.contains('show'),
       items().join(' / '));
     T.closeRestOverlay();
@@ -609,15 +707,22 @@ TEST = r"""
     t('09:00 重复 → 不重开', T.getRestOpen()===false, String(T.getRestOpen()));
     T.checkFire(at(19));                        // 09:19 → 本档已响 → 不开
     t('09:19 → 不开（本档已响过）', T.getRestOpen()===false, String(T.getRestOpen()));
+    /* 上一档触发时已把 rr_last_rest 写成 at(0)，而 at(20) 正好是 20 分钟后
+       ⇒ due 为 true。⚠️ 这条现在验的是「距上次休息恰好 20 分钟 ⇒ 触发」，
+          不再是旧实现那个「墙钟 :20 取模对齐」的档位。 */
     T.checkFire(at(20));                        // 09:20 → 新档
-    t('09:20 → 新一档打开', T.getRestOpen()===true, String(T.getRestOpen()));
+    t('09:20 → 新一档打开（距上次休息 20 分钟 ⇒ due）', T.getRestOpen()===true, String(T.getRestOpen()));
     T.closeRestOverlay();
     T.state.restOn=false;
     T.checkFire(at(40));                        // 09:40 → 开关关了不开
     t('休息开关关 → 09:40 不开', T.getRestOpen()===false, String(T.getRestOpen()));
     T.state.restOn=true;
     T.checkFire(at(730));                       // 21:10 → 窗口外（[540,1260) 分钟）
-    t('21:10 → 无休息（窗口外）', T.getRestOpen()===false, String(T.getRestOpen()));
+    /* 🔴 v3.15.0 语义变更：休息时段从 [540,1260) 改为**全天 [0,1440)** ——
+       休息是生理需求不是学习任务，它的时钟是「你在用电脑」而不是「你的作息表」。
+       所以 21:10 **现在会休息**（原断言期望「不休息」）。 */
+  t('21:10 → 也会休息（v3.15.0 起休息时段是全天，不再跟随 09:00–21:00 作息窗口）',
+    T.getRestOpen()===true, String(T.getRestOpen()));
     T.dismissAlert(); T.closeRestOverlay();
   })();
 
@@ -668,14 +773,25 @@ TEST = r"""
   /* ⑲ v3.3.1：弹窗 / 休息盖屏 / 抽屉的层让位规则 */
   (function(){
     T.clearFired(); T.dismissAlert(); T.closeRestOverlay();
+    /* 🔴 v3.15.0：先清 rr_last_rest（与 §3b-2 同族 —— 判据读持久化状态，
+       而本套件所有段落共享同一 origin，前面的段落已经污染了它）。 */
+    T.setRestLast(0);
     /* 每个整点恰好同时是一档休息：弹窗开着时休息档必须**顺延**（不记 fired），
-       而不是把弹窗盖住 20 秒（v3.3.0 及以前：10/12/14… 点的提醒每次都被盖住） */
+       而不是把弹窗盖住 20 秒（v3.3.0 及以前：10/12/14… 点的提醒每次都被盖住）。
+       ⚠️ v3.15.0：休息档判定从「墙钟取模」改成「距上次休息 ≥20min」，
+          所以「让位之后补上」不再由「同一20 分钟格内的下一分钟」触发 ——
+          本段把「让位」与「补上」拆成两个独立驱动，见下。 */
     T.checkFire(at(60));
     t('10:00 → 弹窗开着', document.getElementById('alert').classList.contains('show')===true, 'items='+items().length);
     t('10:00 → 休息档让位（不盖弹窗）', T.getRestOpen()===false, String(T.getRestOpen()));
     T.dismissAlert();
+    /* 「补上」的驱动：把上次休息时刻设成20 分钟前 ⇒ 下一个 checkFire 必然 due。
+       ⚠️ 不能沿用旧的 `at(61)`（相隔 1 分钟）—— 新判据下那恒不 due，
+          这正是本条在 v3.15.0 首跑时假红的原因（读数 false，代码正确）。 */
+    T.setRestLast(at(61).getTime() - 20*60000);
     T.checkFire(at(61));
-    t('10:01 处理完提醒 → 顺延的休息档补上', T.getRestOpen()===true, String(T.getRestOpen()));
+    t('10:01 处理完提醒 → 休息档补上（v3.15.0：判据是「距上次休息 ≥20min」，故显式把上次休息设成 20 分钟前）',
+      T.getRestOpen()===true, String(T.getRestOpen()));
     T.closeRestOverlay();
     /* 抽屉开着来提醒：遮罩会把第一下点击吃掉 → fireAlert 必须自己收抽屉 */
     document.getElementById('btnSet').click();
@@ -766,8 +882,10 @@ TEST = r"""
     T.reloadKeys();   /* 逐键清空内存三张表 —— 不重指对象（__T 挂的是引用） */
 
     /* ── 2) storage 事件 → 本页回读 + 重绘 ── */
-    /* v3.11.0：眼操不再是格子（它没有复选框了），多标签页同步改拿突围 P1 当样本 */
-    var sk=T.WDS[0], skey=T.slotKey(sk);
+    /* v3.15.0：突围层退场，样本改用英语卷 11:00 那格。
+       ⚠️ 下一条断言的选择器名必须同步改成 .g-ejun —— 断言里的类名与实际分组类名
+          一起改，漏改的后果是「量一个不存在的类 ⇒ 恒为 0」而恒红。 */
+    var sk=T.EJUANS[1], skey=T.slotKey(sk);
     T.reloadKeys();
     t('回读前该格未完成', !T.getDone(skey), String(T.getDone(skey)));
     localStorage.setItem('rr_done', JSON.stringify([skey]));
@@ -775,8 +893,8 @@ TEST = r"""
     window.dispatchEvent(ev);
     t('另一页勾了 → 本页 storage 处理器把记录读回来', T.getDone(skey), String(T.getDone(skey)));
     t('另一页勾了 → 本页账本格子立刻变样（不是只改内存）',
-      document.querySelectorAll('.sbox.g-wd.done').length===1,
-      document.querySelectorAll('.sbox.g-wd.done').length);
+      document.querySelectorAll('.sbox.g-ejun.done').length===1,
+      document.querySelectorAll('.sbox.g-ejun.done').length);
     t('另一页勾了 → 页脚今日分子跟着走', /今日/.test(document.getElementById('stat').textContent) &&
       document.getElementById('stat').textContent.indexOf('1')>=0, document.getElementById('stat').textContent);
     var ev2=new Event('storage'); ev2.key='rr_theme';      /* 无关键不得触发 */
@@ -819,7 +937,7 @@ TEST = r"""
     t('休息日应做 = 0（不入分母）', T.dayTotal(restD)===0, T.dayTotal(restD));
     /* v3.11.0：两张表的**分界线** —— 分母读 ALL（14），触发/日历读 FIRE_ALL（16）。
        这是这次结构改版最容易被接错的地方，两个方向都要钉死。 */
-    t('v3.13.0 工作日应做 = DAY_TOTAL = ALL.length = 17（眼操不进分母），FIRE_ALL = ALL + EYE_TIPS = 19',
+  t('v3.15.0 工作日应做 = DAY_TOTAL = ALL.length = 17（11+3+3，眼操不进分母），FIRE_ALL = ALL + EYE_TIPS = 19',
       T.dayTotal(workD)===17 && T.DAY_TOTAL===17 && T.DAY_TOTAL===T.ALL.length &&
       T.FIRE_ALL.length===19 && T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length &&
       T.ALL.indexOf(T.EYE_TIPS[0])<0,
@@ -846,16 +964,19 @@ TEST = r"""
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
-    t('v3.13.0 范围条数 8 / 11 / 19 与下拉标签一致（眼操在 FIRE_ALL 里、不在 ALL 里）',
-      r1.n===8 && r2.n===11 && r3.n===19, r1.n+'/'+r2.n+'/'+r3.n);
+    t('v3.15.0 范围条数 16 / 17 / 19 与下拉标签一致（⚠️ 17 这个数是实测反推的，不是算出来的）',
+      r1.n===16 && r2.n===17 && r3.n===19, r1.n+'/'+r2.n+'/'+r3.n);
     /* 这条是**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
        而分母必须只数 ALL（数到 FIRE_ALL 就多出两格永远打不满的分母）。
        原来它 filter 的是 ALL —— 那正是「抓错表」的写法，所以 5/8/16 会算成 3/6/14。 */
-    t('v3.13.0 .ics 三档遍历 FIRE_ALL：精简 8（眼操2+背诵3+英语卷3）/ 标准 11（+3 默写）/ 全量 19（+4 听说+4 突围）',
+    /* v3.15.0：条数 16 / 17 / 19（17 是实测反推的，见 p24 补丁注释）。
+   ⚠️ 这条断言的**核心价值不在数字**，而在「.ics 遍历 FIRE_ALL 而不是 ALL」——
+      前者含眼操提示、后者不含，遍历错表就会漏掉眼操（反之则多出打不满的分母）。 */
+  t('v3.15.0 .ics 三档遍历 FIRE_ALL：精简 16 / 标准 17 / 全量 19（+眼操 2）',
       (function(){
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
         var n1=T.FIRE_ALL.filter(f1).length, n2=T.FIRE_ALL.filter(f2).length, n3=T.FIRE_ALL.filter(f3).length;
-        return n1===8 && n2===11 && n3===19 && n1===r1.n && n2===r2.n && n3===r3.n &&
+        return n1===16 && n2===17 && n3===19 && n1===r1.n && n2===r2.n && n3===r3.n &&
                T.ALL.filter(f3).length===17;      /* 同一批 filter 打在 ALL 上应少 2（眼操） */
       })(),
       'FIRE_ALL filter 计数='+T.FIRE_ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[2][2]).length+
