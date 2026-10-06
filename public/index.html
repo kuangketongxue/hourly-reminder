@@ -500,7 +500,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .ahint{margin-top:10px;font-size:9.5px;color:var(--muted);letter-spacing:1px}   /* v3.3.1：muted-2 在弹窗底色上 4.38:1，差一口气 */
 
 /* ============ 今日结算（v3.9.0） ============ */
-/* 每天 20:30 自动汇报当天完成情况 —— **只读不改**：不落盘、不动 done/prog，
+/* 每天 21:00 自动汇报当天完成情况 —— **只读不改**：不落盘、不动 done/prog，
    纯派生视图（与账本上的 miss 态同一条纪律）。
    排版取票据 / 收据的语言：左对齐名目、右对齐数字、细虚线分隔、一条黄铜线压住抬头；
   可视化交给那排打卡条刻度（一天所有任务按钟点排，背诵类 6 格中 3 格在窗口外半点），
@@ -553,7 +553,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .repline{margin:15px 0 0;padding-left:11px;border-left:2px solid rgba(201,162,39,.5);
   font-family:var(--cjk);font-size:12px;line-height:1.65;color:var(--parch-2);letter-spacing:.4px}
 .repfoot{margin-top:17px;display:flex;justify-content:flex-end;gap:8px}
-/* 页脚入口：战报不该只在 20:30 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
+/* 页脚入口：战报不该只在 21:00 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
 .statbtn{background:none;border:none;padding:5px 9px;border-radius:9px;cursor:pointer;
   font:inherit;color:inherit;letter-spacing:inherit;
   transition:background .18s,color .18s}
@@ -2389,15 +2389,21 @@ restSkipEl.addEventListener('click', function(){
 /* ══════════ 今日结算（v3.9.0） ══════════
    「每天 20:30 自动汇报当天完成情况」——**只读**：不落盘、不动 done / prog，
    纯派生视图（与账本上的 miss 态同一条纪律：它只读「时钟 + done」）。
-   触发复用 fired 那张表（键 report@<当日 20:30>），于是跨天自动失效、重启后不重弹、
-   休息日整日不响、暂停时不响 —— 全是既有规则，没有第二套时间逻辑。
+   触发复用 fired 那张表（键 report@<当日 21:00>），于是跨天自动失效、重启后不重弹、
+   暂停时不响 —— 全是既有规则，没有第二套时间逻辑。
+   v3.18.0：**休息日不自动弹**（原先靠 isOffDay 只在结语里体现，自动弹仍会发生；
+   现在自动路径显式加 `!isOffDay`，手动从页脚翻开的入口不受影响）。
    ⚠️ 让位逻辑留着不是多余：它保证「结算永远不抢任何东西的秒」。
-      v3.11.0 起 20:30 已无任务到点（当天最后一件事是 20:00 的英语卷），
+      当天 21:00 无任务到点（最后一件事是 20:00 的英语卷，21:30 背诵还在后面），
       所以现在它通常是直接弹；一旦将来有东西落回这一分钟，让位会自动生效。
       提醒弹窗挂着时不弹、且不记 fired（点完「知道了」下一秒它自己就上来）。
    ⚠️ 层级放在提醒弹窗(z210)之上、轻提示(z220)之下：**自动**弹靠让位规则不打扰，
       **手动**从页脚翻开时是用户主动要看，不该被还挂着的提醒压住。 */
-var REPORT_MIN=20*60+30;      /* 20:30 —— 当天最后一件事落地之后收尾 */
+/* v3.18.0：20:30 → **21:00**（用户 2026-10-06 定版）。
+   21:00 是「一天结束」的位置（20:00 是最后一档任务，21:30 是晚间背诵）。
+   ⚠️ 改时刻必须逐处对齐（skill「窗口内外文案逐个对时刻」纪律）：本常量、
+      设置面板那行文案、CSS 段与本段注释、以及 reportLine 注释里对「结算那一刻」的描述。 */
+var REPORT_MIN=21*60;/* 21:00 —— 当天最后一件事落地之后收尾 */
 var REPORT_GRACE=30*60000;    /* 与 catchupMissed 同窗口：那一刻没开着页面，半小时内进来也补上 */
 var reportOpen=false, repLastFocus=null;
 var repEl=document.getElementById('report'),
@@ -2419,7 +2425,7 @@ function rowDoneCount(row){
    所以「今天过了线」和抽屉历史面板里的完成率是同一句话。 */
 /* 下一个**还没到点**的时刻（HH:MM）；今天全到点了返回空串。
    真源只有 ALL（与 dayDueToday 同一张表）—— 绝不另写一份时刻表，否则改作息必漏。
-   v3.13.1 新增：20:30 自动结算那一刻 21:30 背诵还没到点，结语要能点出「是哪一件」。 */
+   v3.13.1 新增：自动结算那一刻 21:30 背诵还没到点，结语要能点出「是哪一件」。 */
 function nextPendingHHMM(now){
   var t=now.getTime(), all=ALL, best=-1, i;
   for(i=0;i<all.length;i++){
@@ -2433,7 +2439,7 @@ function reportLine(ns, due, done, total, nextAt){
   if(done===0) return '今天还一件都没打勾。';
   if(done>=total) return '今天的 '+total+' 件都做完了。';
   /* v3.13.1：这一支的语义是「到点的都做完了，但今天还剩 total-due 件」。
-     那批件**可能还没到点**（20:30 结算时唯一没到点的是 21:30 背诵）——
+     那批件**可能还没到点**（21:00 结算时唯一没到点的是 21:30 背诵）——
      旧文案写「后面还有 N 件」，等于把「还没到」说成「欠着」，故改为带时刻的诚实表述。
      ⚠️ 显式处理 nextAt 为空：nextPendingHHMM 返回空串 = 今天的档已**全部到点**。
      此时不该出现「还没到点」字样，也不该出现「0 件」—— 差额是真正漏做的部分。
@@ -2509,7 +2515,7 @@ repEl.addEventListener('keydown', function(e){
   if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
   else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
 });
-/* 页脚入口：战报不该只在 20:30 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
+/* 页脚入口：战报不该只在 21:00 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
 document.getElementById('btnReport').addEventListener('click', function(){
   if(reportOpen){ closeReport(); return; }
   openReport(new Date());
@@ -2690,9 +2696,15 @@ function checkFire(now){
      → 整点提醒每次都被盖住 20 秒。弹窗开着时这一档**顺延**（不记 fired），
      点了「知道了」立刻补上，两个都不丢。（v3.5.0–v3.10.x 靠「任务退到 :30」避让，
      v3.11.0 起眼操不再占整点，这条退让规则整体消失 —— 只留覆盖层的顺延。） */
-  /* 今日结算（v3.9.0）：20:30 自动汇报当天完成情况。
-     与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired。 */
-  if(state.reportOn && !reportOpen && !alertOpen){
+  /* 今日结算（v3.9.0）：**21:00** 自动汇报当天完成情况。
+     与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired。
+     v3.18.0（用户 2026-10-06）：**休息日不自动弹**（默认周三/六）。
+     ⚠️ 只挡「自动」这一条路径，手动从页脚翻开的入口一个字节都没动 ——
+        休息日仍然可以主动翻开看当天（那时是 17 格全「不要求」+ 结语「不计分」，不撒谎）。
+        ⚠️ 别用 `isOffDay` 把整条分支包起来：那会把手动路径也一起关掉。
+     ⚠️ 判据要在 checkFire 里现算，不要在别处缓存「今天是不是休息日」——
+        与 §3d「读持久化的时间型断言要先清状态」同族。 */
+  if(state.reportOn && !reportOpen && !alertOpen && !isOffDay(now)){
     var rbm=dayStartTs()+REPORT_MIN*60000, rbk='report@'+rbm;
     if(t>=rbm && t-rbm<=REPORT_GRACE && !fired[rbk]){
       fired[rbk]=true; saveFired();
@@ -2920,7 +2932,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.17.0', build:'2026-10-06' };
+var APP={ name:'复习提醒', ver:'3.18.0', build:'2026-10-06' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2928,6 +2940,12 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.18.0',d:'2026-10-06',b:[
+  {k:'fix',t:'**修掉「到点没提醒、点一下页面才出来」的第二个根因** —— v3.16.2 修的是 Chrome 对隐藏标签页主线程定时器的分级节流（改由 Worker 心跳驱动），但**那次修复自己的降级路径也是断的**：`workerAlive` 是一个**粘性布尔**（只在 `onHeartbeat` 置 true、在 `onerror` / `visibilitychange` 置 false）。Worker 被浏览器**静默回收或挂起**时这两条都不触发 ⇒ true 永不复位 ⇒ `fallbackTick()` 里 `if(!workerAlive)` 恒假 ⇒ **兜底巡检永久不再驱动 tick**，而主时钟已死 ⇒ 提醒整体停摆。点一下页面触发 `focus`/`visibilitychange` → 重启 Worker → 又活了。✅ 判据改成按「距上次心跳的毫秒数」现场判定（`heartbeatFresh()`，容差 12s > 5s 巡检间隔），不再缓存结论'},
+  {k:'imp',t:'今日结算从 **20:30 改到 21:00** —— 更贴近「一天结束」（20:00 是最后一档任务，21:30 是晚间背诵）'},
+  {k:'imp',t:'**休息日不自动弹结算** —— 自动路径加 `!isOffDay`。⚠️ 只挡自动路径，页脚手动翻开的入口没动，休息日仍能主动查看当天（结语照旧明说「不计分」）'},
+  {k:'doc',t:'套件：结算相关断言 at(690)→at(720)、新增 10 条（心跳新鲜度 5 + 结算 4 + 反向 1），21:10 那条改写成「结算让位 + 关掉后补上」两条 —— **让位纪律从此有断言**'}
+ ]},
  {v:'3.17.0',d:'2026-10-06',b:[
   {k:'fix',t:'**抽屉里的小字对比度不达 WCAG AA**（用户「扫描修复所有问题」）—— `--muted` / `--muted-2` 当初是按抽屉**裸底色** `rgb(33,27,20)` 定的，忘了抽屉里还有两层叠色：`.grp` 的 `rgba(244,236,217,.035)` 与 `.seg`/`.wbtn` 自己的 `.05~.06`。两层叠完底被抬到 `rgb(50,44,36)`（像素实测），于是 **10.5px 的「稍后提醒」分段按钮只剩 4.24:1**、**11px 的星期选择按钮 4.36:1**，AA 要 4.5。🔴 **小字最吃亏，因为它最没有余量** —— 同一段文字改到 13px 就可能「不达标」变「达标」，所以按大字样本定的值在小字上会集体跌破。✅ 修法**只提亮变量、不动任何 alpha（视觉零改动）**：`--muted` → `#a09482`、`--muted-2` → `#958a7a`，最差叠层回到 **4.60 / 4.65**，卡片底 5.87 / 5.03，层级差从 0.74 拉到 1.09。⚠️ 没有顺手把 `.grp`/`.seg` 的底色撤掉 —— 那套是 v3.12.1 对 `.bars` 用的（那里没有文字），这里撤了会丢掉分组块的视觉分隔'},
   {k:'fix',t:'**三个零引用 CSS 变量** —— `--ink-2` / `--brass-dk` / `--parch-line` 定义了但全文件零引用（删前已grep 两份套件确认不是测试锚点；见 CLAUDE.md「零引用符号 ≠ 死代码」那条）'},
@@ -3793,7 +3811,7 @@ function buildSettingsPane(){
      srow('稍后提醒','点「稍后提醒」后隔几分钟重弹', sseg('setSnooze',[5,10,15,30],state.snoozeMin))+
      srow('休息提醒','每 20 分钟推一张桌面卡片：走动 + 休息眼睛 + 喝水（无声、全天）',
           ssw('setRestOn', state.restOn))+
-     srow('今日结算','每天 20:30 汇报当天完成情况（只读，不改任何记录）', ssw('setReportOn', state.reportOn))+
+     srow('今日结算','每天 21:00 汇报当天完成情况（休息日不自动弹，仍可手动翻开；只读，不改任何记录）', ssw('setReportOn', state.reportOn))+
      '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
      '</div></div>';
@@ -4085,6 +4103,13 @@ if(fileImp) fileImp.addEventListener('change', function(){
       （CLAUDE.md 硬底线：零依赖 + 完全离线）。 */
 var TICK_SRC = "setInterval(function(){postMessage(Date.now());},1000);";
 var workerClock=null, workerAlive=false, tickTimer=null;
+/* v3.18.0：**「心跳还活着吗」不能是一个粘性布尔**。
+   原 `workerAlive` 只在 onHeartbeat（置 true）/ onerror / visibilitychange（置 false）里改，
+   而 Worker 被浏览器**静默回收或挂起**时这两条都不触发 ⇒ true 永不复位 ⇒
+   `fallbackTick()` 的 `if(!workerAlive)` 恒假 ⇒ 兜底永久不再驱动 tick，
+   主时钟又已死 ⇒ **到点提醒整体停摆，点一下页面（触发 focus/visibilitychange 重启 Worker）才恢复**。
+   ⇒ 真源改成「距上次心跳的毫秒数」，由 `heartbeatFresh()` 现场判定，不缓存结论。 */
+var lastBeatAt=0;
 /* v3.16.2：心跳计数。**它存在的唯一理由是让套件能观测「心跳到底有没有驱动 tick」**——
    没有可观测量，「Worker 心跳驱动提醒」这件事在回归测试里就是不可验证的断言。
    ⚠️ 生产环境里它只是个自增整数（每秒一次，量级可忽略）；不要拿它当业务计数器。 */
@@ -4097,11 +4122,22 @@ var BEAT_COUNT=0;
 var FALLBACK_RUNS=0, FALLBACK_TICK_CALLS=0;
 
 /* 心跳收到 ⇒ 跑 tick。这是唯一的「按秒」入口，判定逻辑一行未改。 */
+/* 心跳新鲜度：距上次心跳是否在容差内。
+   ⚠️ 容差必须**大于**兜底巡检间隔（5s），否则会出现「还没到下一轮巡检、上一轮已超时」
+       的窗口，白白驱动一次 tick（功能无害，但计数会脏、断言会假红）。
+       取 12s = 5s 巡检 + 7s 余量：连续丢 10 个心跳周期才判死。 */
+var BEAT_STALE_MS = 12000;
+function heartbeatFresh(){
+  if(!workerAlive) return false;
+  if(!lastBeatAt) return true;      /* 刚建起来还没收到第一拍：不算死，否则建起来就误判 */
+  return (Date.now()-lastBeatAt) <= BEAT_STALE_MS;
+}
 function onHeartbeat(){
   /* v3.16.2：**每次心跳都对一次真实时钟**。心跳只是「提醒我去看一眼」的信号，
      判定本身永远以 Date.now() 为准 —— 这样即使心跳偶尔迟到/丢一个，
      提醒仍会在下一个心跳被正确补上（tick 里的 checkFire/catchupMissed 本就幂等）。 */
   workerAlive=true;
+  lastBeatAt=Date.now();
   BEAT_COUNT++;
   tick();
 }
@@ -4109,7 +4145,12 @@ function onHeartbeat(){
    ⚠️ `arguments.callee` 在严格模式下不可用 —— 这里改用具名函数引用。 */
 function fallbackTick(){
   FALLBACK_RUNS++;
-  if(!workerAlive){ FALLBACK_TICK_CALLS++; tick(); workerAlive=false; return; }
+  /* v3.18.0：判据从「workerAlive 这个粘性布尔」换成「心跳是否仍然新鲜」——
+     Worker 被静默回收时既不触发 onerror 也不触发 visibilitychange，
+     布尔永不复位，兜底巡检就此永久失效。 */
+  if(!heartbeatFresh()){
+    FALLBACK_TICK_CALLS++; tick(); workerAlive=false; return;
+  }
   /* 心跳活着：本轮什么都不做，等下一轮哨兵 */
 }
 var TICK_FALLBACK_MS = 5000, TICK_SENTINEL_MS = 60000;

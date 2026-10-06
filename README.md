@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.17.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.18.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -118,7 +118,7 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring (green left the ring when the eye exercises became a prompt), current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
 - ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**17** total: **11 English paper* type-1** + 3 recitation + 3 dictation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 2 eye-exercise prompts have no checkbox)
-- 🧾 **Daily settlement at 20:30**: a read-only receipt of the day — a 17-tick ruler (done / due-but-missed / not-yet-due), three group subtotals, and one plain-language line. It never writes anything. Opens by itself at 20:30 (yields to the reminder modal if one fires at the same minute) and any time from the footer. Toggleable in Settings
+- 🧾 **Daily settlement at 21:00**: a read-only receipt of the day — a 17-tick ruler (done / due-but-missed / not-yet-due), three group subtotals, and one plain-language line. It never writes anything. Opens by itself at 21:00 (yields to the reminder modal if one fires at the same minute; **not on rest days** — the footer button still works then) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
 - 🛌 Configurable rest days (default Wed/Sat) — no reminders, but the ledger stays clickable

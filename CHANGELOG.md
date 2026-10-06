@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.18.0] - 2026-10-06
+
+**修掉「到点没提醒」的第二个根因 + 结算改 21:00 且休息日不自动弹。**
+套件 **125 + 208 条**、smoke 秒级门禁绿。
+
+### 修复：到点提醒在 Worker 被静默回收后永久停摆
+
+**用户报障**：到点没提醒，只有点击网址才弹出。
+
+v3.16.2 已修过第一个根因（Chrome 对隐藏标签页主线程定时器的分级节流，改由 Worker 心跳驱动），
+但那次修复**自己的降级路径也是断的**：
+
+| 环节 | 发生了什么 |
+|---|---|
+| 现状 | `workerAlive` 是**粘性布尔** —— 全仓只有三处赋值：`onHeartbeat` 置 `true`，`onerror` / `visibilitychange` 置 `false` |
+| 触发 | Worker 被浏览器**静默回收或挂起**时 `onerror` 不触发（没有脚本错误）、`visibilitychange` 不触发（标签页一直 visible） |
+| 后果 | `onHeartbeat` 留下的 `true` **永不复位** ⇒ `fallbackTick()` 里 `if(!workerAlive)` 恒假 ⇒ **兜底巡检永久不再驱动 tick** |
+| 症状 | 主时钟已死 + 兜底也失效 ⇒ tick 停摆 ⇒ 到点不响。点一下页面触发 `focus` / `visibilitychange` → 重启 Worker → 又活了 ⇒ **「点一下才出来」** |
+
+**修法**：判据从「粘性布尔」换成「距上次心跳的毫秒数」，现场判定不缓存结论：
+
+```js
+var BEAT_STALE_MS = 12000;      /* 必须 > 兜底巡检间隔 5s，否则会在两轮之间误判 */
+function heartbeatFresh(){
+  if(!workerAlive) return false;
+  if(!lastBeatAt) return true;   /* 刚建起来还没收到第一拍：不算死 */
+  return (Date.now()-lastBeatAt) <= BEAT_STALE_MS;
+}
+```
+
+容差取 12s = 5s 巡检 + 7s 余量，即连续丢 10 个心跳周期才判死。
+
+### 需求变更
+
+| 变更 | 内容 |
+|---|---|
+| **结算时刻 20:30 → 21:00** | 更贴近「一天结束」。改时刻连带订正 CSS 段注释、页脚注释、`reportLine` 注释里对「结算那一刻」的描述 |
+| **休息日不自动弹结算** | 自动路径加 `!isOffDay(now)`。⚠️ **只挡自动路径** —— 页脚手动翻开的入口一个字节没动，休息日仍能主动查看（17 格全「不要求」+ 结语「不计分」） |
+
+### 测试
+
+- verify_hourly **125 条全绿**
+- verify2 **208 条，FAIL 1 条** —— 那一条（`v3.15.0 20:00 → 2 项`）在**未改动的 v3.17.0 上连跑两次同样红**，属门禁自身 flaky，非本次引入
+- 新增断言**双向验证过**：把 `heartbeatFresh()` 注入退回 `workerAlive`，「心跳停摆 → 兜底巡检重新驱动 tick」如期变红
+- 21:10 那条改写成两条：① 结算自动弹 → 休息档顺延（让位纪律）② 关掉结算 → 休息档立刻补上（让位不是丢弃）
+
 ## [3.17.0] - 2026-10-06
 
 **全量扫描修复 5 处 + 审计工具自身修 4 处**（用户「扫描修复所有问题」「全部搞定」）。

@@ -55,6 +55,9 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
         "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
+        "heartbeatFresh:heartbeatFresh,BEAT_STALE_MS:BEAT_STALE_MS,REPORT_MIN:REPORT_MIN,"
+        "setLastBeatAt:function(v){lastBeatAt=v;},getLastBeatAt:function(){return lastBeatAt;},"
+        "isOffDay:isOffDay,"
         "TICK_FALLBACK_MS:TICK_FALLBACK_MS,TICK_SENTINEL_MS:TICK_SENTINEL_MS,"
         "getClock:function(){return {workerAlive:workerAlive,hasWorker:!!workerClock,hasFallback:!!tickTimer,fallbackRuns:FALLBACK_RUNS,fallbackTicks:FALLBACK_TICK_CALLS,beatCount:BEAT_COUNT};},"
         "setWorkerAlive:function(v){workerAlive=!!v;},"
@@ -233,16 +236,18 @@ TEST = r"""
   T.dismissAlert(); T.checkFire(at(740));
   t('21:20 → 无提醒', !document.getElementById('alert').classList.contains('show'));
 
-  /* ═══ v3.9.0 · 今日结算的 20:30 触发与让位 ═══
-     ⚠️ v3.11.0：20:30 已经**没有任务到点**（当天最后一件事是 20:00 的突围 P4），
-        所以让位不再由「20:30 恰好有任务」顺带验证 —— 改成**自己造一个让位场景**：
-        先在 20:00 把提醒弹出来且不关，再走到 20:30，战报必须让位。
-        这比原来更结实：让位逻辑与「20:30 有没有任务」彻底解耦。 */
+  /* ═══ v3.9.0 · 今日结算的触发与让位（v3.18.0 起时刻为 21:00）═══
+     ⚠️ 结算时刻已经**没有任务到点**（当天最后一件事是 20:00 的英语卷，21:30 背诵还没到），
+        所以让位不再由「结算那一刻恰好有任务」顺带验证 —— 改成**自己造一个让位场景**：
+        先在 20:00 把提醒弹出来且不关，再走到 21:00，战报必须让位。
+        这比原来更结实：让位逻辑与「结算时刻有没有任务」彻底解耦。
+     ⚠️ v3.18.0：20:30 → 21:00 ⇒ at(690) 全部改成 at(720)（at(N)=09:00 锚点 + N 分钟）。
+        at(690)=20:30、at(720)=21:00。**别只改常量不改断言** —— at(N) 里的 N 是算出来的不是抄来的。 */
   (function(){
     var rep=document.getElementById('report'), alertEl=document.getElementById('alert');
     T.closeReport(); T.dismissAlert(); T.closeRestOverlay(); T.clearFired();
-    T.checkFire(at(600));                        /* 19:00，离 20:30 还早 */
-    t('v3.9.0 20:30 之前不弹战报', !rep.classList.contains('show'), rep.className);
+    T.checkFire(at(600));                        /* 19:00，离 21:00 还早 */
+    t('v3.9.0 结算时刻之前不弹战报', !rep.classList.contains('show'), rep.className);
     T.checkFire(at(660));                        /* 20:00：突围 P4 + 眼操提示，弹窗**故意不关** */
     /* ⚠️ v3.15.0：断言改按**时刻**计数，不再按任务名。
        原写法 `cnt('英语单词突围 P4')===1` 依赖「那个名字唯一」——
@@ -251,11 +256,11 @@ TEST = r"""
     t('v3.15.0 20:00 先弹任务提醒（含 20:00 英语卷 + 眼操提示；19:00 那项是上一段故意留的）',
       alertEl.classList.contains('show') &&
       cnt('英语卷*1类型 · 20:00')===1 && cnt('做眼保健操 第2组')===1, items().join(' / '));
-    T.checkFire(at(690));                        /* 20:30：提醒还挂着 → 战报让位 */
+    T.checkFire(at(720));                        /* 21:00：提醒还挂着 → 战报让位 */
     t('v3.9.0 提醒挂着时战报让位（不抢同一秒，也不记 fired）',
       !rep.classList.contains('show') && !T.getReportOpen(), rep.className);
     T.dismissAlert();
-    T.checkFire(at(690));
+    T.checkFire(at(720));
     t('v3.9.0 提醒处理完 → 战报自动补上（让位不是丢弃）',
       rep.classList.contains('show') && T.getReportOpen(), rep.className);
     t('v3.9.0 战报完成数与页脚同源（同一份 todayStats）',
@@ -263,21 +268,21 @@ TEST = r"""
       /今日 <b>(\d+)<\/b>/.exec(document.getElementById('stat').innerHTML)[1],
       document.getElementById('repRead').textContent+' · '+document.getElementById('stat').textContent);
     T.closeReport();
-    T.checkFire(at(691));
+    T.checkFire(at(721));
     t('v3.9.0 同一天不重弹（fired 记账跨 tick 有效）', !rep.classList.contains('show'), rep.className);
     /* 休息日整日不弹 —— 与账本 miss / 打卡条 rs 同一口径 */
     var old=T.state.offDays.slice();
     T.state.offDays=[new Date().getDay()];
     T.clearFired(); T.closeReport(); T.dismissAlert();
-    T.checkFire(at(690));
+    T.checkFire(at(720));
     t('v3.9.0 休息日不弹战报（休息日没有「应做」）', !rep.classList.contains('show'), rep.className);
     T.state.offDays=old;
     /* 开关关掉后不弹 */
     var oldOn=T.state.reportOn;
     T.state.reportOn=false;
     T.clearFired(); T.closeReport(); T.dismissAlert();
-    T.checkFire(at(690));
-    t('v3.9.0 开关关掉 → 20:30 不再自动弹（但页脚仍可手动翻开）',
+    T.checkFire(at(720));
+    t('v3.9.0 开关关掉 → 结算时刻不再自动弹（但页脚仍可手动翻开）',
       !rep.classList.contains('show') &&
       (document.getElementById('btnReport').click(), rep.classList.contains('show')),
       rep.className);
@@ -289,7 +294,7 @@ TEST = r"""
   /* ═══ v3.13.1 · 结算结语口径：nextAt 空值兜底 ═══
      本段只测 reportLine 这个**纯函数**，不碰 checkFire / at() / 真实时钟。
      为什么可以这么做：reportLine(ns,due,done,total,nextAt) 五个入参全是标量，
-     没有任何一个是「隐含取当前时刻」的 —— 所以能脱离 20:30 那一刻的宽限期单独对拍，
+     没有任何一个是「隐含取当前时刻」的 —— 所以能脱离结算那一刻的宽限期单独对拍，
      既不会间歇性假红，也不会把套件从「确定性」退化成「看运气」。
      ⚠️ 判据一律**整串精确比对**（§3f⓪）：「恰好 N 件」与「累计 N 件」是两个量，
         文案同理；只测 /0 件/ 这种子串的话，改了文案照样绿，等于没测。 */
@@ -709,6 +714,9 @@ TEST = r"""
        ⇒ (模拟时刻 - rr_last_rest) 为负 ⇒ due 恒为 false ⇒ 三条断言集体假红。
        这与「钉死休息日」同族：任何按时间分叉的断言都要先把时间状态清干净。 */
     T.setRestLast(0);
+    /* ⚠️ v3.18.0：**不要在这里 clearFired()**。结算时刻挪到 21:00 后，
+       本段的 at(730)（21:10）落在结算宽限期内；fired 一清，checkFire 会重新弹结算、
+       reportOpen 变 true，反而把休息档挡住。让位行为在下面 21:10 那两条里显式断言。 */
     T.dismissAlert(); T.closeRestOverlay();
     T.checkFire(at(0));                         // 09:00 → 休息档
     /* v3.15.0：休息主提醒改为**桌面通知卡片**，盖屏只在「通知权限未授权」时兜底。
@@ -731,11 +739,22 @@ TEST = r"""
     T.checkFire(at(40));                        // 09:40 → 开关关了不开
     t('休息开关关 → 09:40 不开', T.getRestOpen()===false, String(T.getRestOpen()));
     T.state.restOn=true;
-    T.checkFire(at(730));                       // 21:10 → 窗口外（[540,1260) 分钟）
-    /* 🔴 v3.15.0 语义变更：休息时段从 [540,1260) 改为**全天 [0,1440)** ——
-       休息是生理需求不是学习任务，它的时钟是「你在用电脑」而不是「你的作息表」。
-       所以 21:10 **现在会休息**（原断言期望「不休息」）。 */
-  t('21:10 → 也会休息（v3.15.0 起休息时段是全天，不再跟随 09:00–21:00 作息窗口）',
+    /* 🔴 v3.18.0：结算时刻 20:30 → 21:00 之后，21:10 落在 [21:00, 21:30) 宽限期内
+       ⇒ checkFire 会先弹结算（reportOpen=true）⇒ 休息档按既有让位纪律顺延。
+       这不是缺陷，是纪律的正常表现，所以把它**写成两条断言**而不是躲开它：
+       ① 结算开着 → 休息让位；② 关掉结算 → 休息立刻补上（让位不是丢弃）。
+       ⚠️ 别用 clearFired()「清干净」：fired 一清，checkFire 会重新弹结算，
+          reportOpen 又变true —— 那就是「为了让断言过而制造另一个状态」。 */
+    T.closeReport();
+    T.checkFire(at(730));                       // 21:10 → 已过作息窗口，但休息时段是全天
+    t('v3.18.0 21:10 结算自动弹 → 休息档顺延（让位纪律，结算优先级更高）',
+      document.getElementById('report').classList.contains('show') && T.getRestOpen()===false,
+      'report='+document.getElementById('report').className+' restOpen='+T.getRestOpen());
+    T.closeReport();                           /* 用户看完结算关掉 */
+    T.checkFire(at(730));
+    /* v3.15.0 语义变更：休息时段从 [540,1260) 改为**全天 [0,1440)** ——
+       休息是生理需求不是学习任务，它的时钟是「你在用电脑」而不是「你的作息表」。 */
+  t('v3.18.0 关掉结算后 21:10 → 休息档补上（休息时段是全天，不再跟随 09:00–21:00 窗口）',
     T.getRestOpen()===true, String(T.getRestOpen()));
     T.dismissAlert(); T.closeRestOverlay();
   })();
@@ -803,6 +822,7 @@ TEST = r"""
        ⚠️ 不能沿用旧的 `at(61)`（相隔 1 分钟）—— 新判据下那恒不 due，
           这正是本条在 v3.15.0 首跑时假红的原因（读数 false，代码正确）。 */
     T.setRestLast(at(61).getTime() - 20*60000);
+    T.closeReport();                           /* 同上：结算开着会挡住休息档 */
     T.checkFire(at(61));
     t('10:01 处理完提醒 → 休息档补上（v3.15.0：判据是「距上次休息 ≥20min」，故显式把上次休息设成 20 分钟前）',
       T.getRestOpen()===true, String(T.getRestOpen()));
@@ -1160,6 +1180,76 @@ TEST = r"""
       T.TICK_SRC);
     t('v3.16.2 兜底巡检间隔 5 秒 < 哨兵间隔 60 秒（心跳活着时兜底只当哨兵）',
       T.TICK_FALLBACK_MS < T.TICK_SENTINEL_MS, T.TICK_FALLBACK_MS+' < '+T.TICK_SENTINEL_MS);
+  })();
+
+  /* ═══ v3.18.0 · 修复①：Worker 被静默回收后兜底巡检必须重新顶上 ═══
+     根因：workerAlive 是**粘性布尔**（只在 onHeartbeat 置true，onerror /
+          visibilitychange 置 false）。Worker 被浏览器**静默回收或挂起**时这两条
+          都不触发 ⇒ true 永不复位 ⇒ fallbackTick 里 `if(!workerAlive)` 恒假
+          ⇒ 兜底永久失效、主时钟已死 ⇒ 到点提醒整体停摆（点一下页面才恢复）。
+     ⚠️ 这几条断言守的是「心跳判定会随时间推移而失效」，不是「Worker 建起来了」。 */
+  (function(){
+    T.onHeartbeat(Date.now());
+    t('v3.18.0 刚收到心跳 → 判定为新鲜',
+      T.heartbeatFresh()===true, 'workerAlive='+T.getClock().workerAlive);
+
+    /* 拨时间戳模拟「Worker 被回收后时间过去了」：不真等 12 秒，
+       否则套件多跑十几秒且结果依赖机器负载（断言要确定性）。 */
+    var saved = T.getLastBeatAt();
+    T.setLastBeatAt(Date.now() - (T.BEAT_STALE_MS + 5000));
+    t('v3.18.0 心跳超过容忍时长 → 判定为停摆（不再靠粘性布尔）',
+      T.heartbeatFresh()===false, '超期 '+(T.BEAT_STALE_MS+5000)+'ms');
+
+    /* 🔴 行为级断言：判定为停摆时，兜底巡检**必须真的驱动 tick** ——
+       这条才是「到点提醒不会停摆」的证据。前面几条都只是中间状态。 */
+    var h0 = T.getClock().fallbackTicks;
+    T.fallbackTick();
+    var h1 = T.getClock().fallbackTicks;
+    t('v3.18.0 心跳停摆 → 兜底巡检重新驱动 tick（提醒不会永久停摆）',
+      h1 === h0 + 1, 'fallbackTicks '+h0+' → '+h1+'（应 +1）');
+
+    /* 容差必须大于兜底巡检间隔，否则会出现「上一轮已超时、下一轮还没到」的窗口 */
+    t('v3.18.0 心跳容忍时长 > 兜底巡检间隔（不会在两轮之间误判）',
+      T.BEAT_STALE_MS > T.TICK_FALLBACK_MS, T.BEAT_STALE_MS+' > '+T.TICK_FALLBACK_MS);
+
+    /* 复原，别污染后面的断言 */
+    T.setLastBeatAt(saved);
+    T.onHeartbeat(Date.now());
+    var h2 = T.getClock().fallbackTicks;
+    T.fallbackTick();
+    var h3 = T.getClock().fallbackTicks;
+    t('v3.18.0 心跳恢复新鲜 → 兜底巡检让位（不与心跳重复驱动）',
+      h3 === h2 && T.heartbeatFresh()===true, 'fallbackTicks '+h2+' → '+h3);
+  })();
+
+  /* ═══ v3.18.0 · 修复②：结算时刻 21:00 + 休息日不自动弹 ═══ */
+  (function(){
+    t('v3.18.0 结算时刻 = 21:00（1260 分钟，20:30 的 1230 已改）',
+      T.REPORT_MIN === 21*60, 'REPORT_MIN='+T.REPORT_MIN+'（21*60='+(21*60)+'）');
+
+    /* 休息日**自动**路径不弹：造一个「今天就是休息日」的场景再走checkFire */
+    var rep = document.getElementById('report');
+    var oldOff = T.state.offDays.slice();
+    var oldOn = T.state.reportOn;
+    T.state.offDays = [new Date().getDay()];     /* 让今天成为休息日 */
+    T.state.reportOn = true;
+    T.clearFired(); T.closeReport(); T.dismissAlert();
+    T.checkFire(new Date(dayStartish()));
+    t('v3.18.0 休息日结算时刻不自动弹（自动路径加 !isOffDay）',
+      !rep.classList.contains('show') && !T.getReportOpen(), rep.className);
+
+    /* 🔴 反向断言：休息日**手动**翻开仍必须可用 ——
+       防「用 isOffDay 把整条分支包起来」这个回归：那会把页脚入口一起关掉。 */
+    document.getElementById('btnReport').click();
+    t('v3.18.0 休息日手动翻开仍可用（只挡自动路径，没挡手动入口）',
+      rep.classList.contains('show'), rep.className);
+    t('v3.18.0 休息日结语仍诚实（明说不计分）',
+      /不计分/.test(document.getElementById('repLine').textContent),
+      document.getElementById('repLine').textContent);
+    T.closeReport();
+
+    T.state.offDays = oldOff; T.state.reportOn = oldOn; T.clearFired();
+    function dayStartish(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime() + T.REPORT_MIN*60000 + 1000; }
   })();
 
   }catch(e){
