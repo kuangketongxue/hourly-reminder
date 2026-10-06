@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.15.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.17.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -60,7 +60,7 @@ Then open `public/index.html` in your browser. Or visit the [live site](https://
 
 ## Usage
 
-The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **yellow / purple / teal**, plus a grey **idle** colour for "nothing scheduled". The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Since v3.13.0 **card recitation has moved out of the hourly rotation** (it now fires at 6:30 / 8:30 / 21:30, three half-hours outside the active window), and the hour slots rotate **English paper → listening → word breakout** with counts **paper 3 / listening 4 / word breakout 4**, all on the hour:
+The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **purple** (recitation class — card recitation, dictation, English paper), plus a grey **idle** colour for "nothing scheduled"; yellow and teal left the ring in v3.15.0. The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Card recitation sits outside the hourly rotation (it fires at 6:30 / 8:30 / 21:30, three half-hours outside the active window), and every hour from 10:00 to 20:00 is English paper* type-1 — **11 slots**:
 
 | Time | Activity | Color |
 |------|----------|-------|
