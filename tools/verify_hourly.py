@@ -310,6 +310,41 @@ ASSERT = r"""
   var verEl=document.getElementById('btnVer');
   t('页脚版本 = vX.Y.Z', !!verEl && /^v\d+\.\d+\.\d+$/.test(verEl.textContent.trim()),
     verEl ? verEl.textContent : 'missing');
+  /* v3.16.1：版本号**三源同源**。原来只有上面两条（格式 + 页脚/关于一致），
+     而页脚读的正是 APP.ver ⇒ 两处一起错、互相一致 ⇒ 两条断言全绿。
+     真源有三份：① APP.ver ② 内置 CHANGELOG 数组首条的 v ③ 仓库 CHANGELOG.md 标题。
+     ⚠️ 第三份在盘上、套件读不到 ⇒ 这条锁前两 + 显示，③ 靠发布清单人工对。
+     真实结构（renderAbout 查证）：#paneAbout > details.logv > summary.lh > span.lv */
+  t('v3.16.1 版本号：内置更新日志首条 = 页脚版本',
+    (function(){
+      var vEl=document.getElementById('btnVer');
+      if(!vEl) return false;
+      var shown=vEl.textContent.trim().replace(/^v/,'');
+      var lv=document.querySelector('#paneAbout details.logv .lh .lv');
+      var first=lv ? (lv.textContent||'').match(/\d+\.\d+\.\d+/) : null;
+      return first ? first[0]===shown : false;
+    })(),
+    '页脚='+ (document.getElementById('btnVer')||{textContent:'?'}).textContent.trim()+
+    ' 日志首条='+ (function(){
+      var lv=document.querySelector('#paneAbout details.logv .lh .lv');
+      return lv ? (lv.textContent||'').match(/\d+\.\d+\.\d+/) : '(选择器未命中)'; })());
+  /* v3.16.1：14 天柱状图不应有 NaN 高度。
+     ⚠️ **这条在正常时刻恒真**（`dayDueToday()` 至少返回 1）⇒ 不能只断言「值不是 NaN」。
+     会坏的窗口是 00:00–06:29：第一个任务 06:30 还没到 ⇒ `tot=0` ⇒ `x.n/x.tot` = 0/0。
+     CDP 伪造时钟 03:10 实测过（修前 allNaN 命中 1 处、修后 0 处）。
+     这里锁的是「两处口径已统一」：柱高与 tooltip 都判 `tot<=0`。 */
+  t('v3.16.1 柱状图：没有 NaN 高度，也没有「完成 n/0」这种无意义分母',
+    (function(){
+      var bars=[].slice.call(document.querySelectorAll('#paneHist .bar'));
+      var zeroDenom=bars.filter(function(b){
+        return /完成 \d+\/0(\D|$)/.test(b.getAttribute('title')||''); });
+      var nanH=[].slice.call(document.querySelectorAll('#paneHist .bar .bx'))
+        .filter(function(e){ return /NaN|Infinity/i.test(e.style.height||''); });
+      return zeroDenom.length===0 && nanH.length===0;
+    })(),
+    'bars='+document.querySelectorAll('#paneHist .bar').length+
+    ' NaN高='+document.querySelectorAll('#paneHist .bar .bx[style*="NaN"]').length);
+
   t('关于面板版本 = 页脚版本',
     !!verEl && document.getElementById('paneAbout').textContent.indexOf(verEl.textContent.trim())>=0,
     verEl ? verEl.textContent : 'missing');

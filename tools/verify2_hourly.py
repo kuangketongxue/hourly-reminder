@@ -53,7 +53,12 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow};"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
+        "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
+        "TICK_FALLBACK_MS:TICK_FALLBACK_MS,TICK_SENTINEL_MS:TICK_SENTINEL_MS,"
+        "getClock:function(){return {workerAlive:workerAlive,hasWorker:!!workerClock,hasFallback:!!tickTimer,fallbackRuns:FALLBACK_RUNS,fallbackTicks:FALLBACK_TICK_CALLS,beatCount:BEAT_COUNT};},"
+        "setWorkerAlive:function(v){workerAlive=!!v;},"
+        "beatCount:BEAT_COUNT,fireBeat:function(){onHeartbeat(Date.now());return BEAT_COUNT;}};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -167,6 +172,15 @@ TEST = r"""
     n14.indexOf('英语卷*1类型')===0 && n14.indexOf('眼保健操')<0, n14);
 
   // ① 09:00 空档整点：听说还没开工 → 必须完全静默
+  /* 🔴 v3.16.2 补：这里原来漏了 `T.setRestLast(0)`，是条**顺序依赖**的断言 ——
+     休息档判据读持久化的 rr_last_rest（v3.15.0 起），而本套件所有段落共享同一 origin。
+     它平时侥幸通过，是因为跑它的时候 rr_last_rest 还「恰好」是 0；
+     v3.16.2 改了启动序列（startClock 里多跑了一次 tick），
+     rr_last_rest 被更早的段落写成了真实墙钟 ⇒ 这条开始假红。
+     ⚠️ **判据：「读持久化 / 读全局」的时间型断言，开跑前必须先把时间状态清干净** ——
+        与「钉死休息日」「套件必须跑在非休息日」是同一条纪律的三种形态。
+        症状长得极像「我的改动引发了一个无关的老 bug」，但根因是这条断言自己没站稳。 */
+  T.setRestLast(0);
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(0));
   t('09:00 → 弹窗静默（空档，听说未开工）',
     !document.getElementById('alert').classList.contains('show'), items().join(' / '));
@@ -1090,6 +1104,62 @@ TEST = r"""
       (function(){
         try{ T.paintClock(new Date()); T.paintClock(new Date()); }catch(e){ return false; }
         return true; })(), 'reduceMotion()='+T.reduceMotion());
+  })();
+
+  /* ═══ v3.16.2 Worker 心跳时钟 ═══
+     用户原话：「经常到点了还没有提醒，只有点击网址才弹出」。
+     根因是 Chrome 对隐藏标签页主线程定时器的 intensive throttling
+     （官方 developer.chrome.com/blog/timer-throttling-in-chrome-88/：
+       隐藏 >5min + 链数≥5 ⇒ 每分钟才检查一次）。
+     实测（Chrome 154，开 grace_period_seconds/10 复现节流）：
+       主线程 95 秒只跑 9 次（0.06Hz）· Worker 心跳 93 次（1Hz）· 端到端延迟 353ms。
+
+     ⚠️ 这几条断言守的是**「心跳真的驱动了 tick」**，不是「Worker 建起来了」——
+        后者只证明 new Worker 没抛，与提醒准不准毫无关系。 */
+  (function(){
+    var c0 = T.getClock();
+    t('v3.16.2 Worker 心跳已建起来，且兜底巡检也在跑（两级并存才是真降级）',
+      c0.hasWorker===true && c0.hasFallback===true,
+      'hasWorker='+c0.hasWorker+' hasFallback='+c0.hasFallback+' workerAlive='+c0.workerAlive);
+
+    var b0 = T.beatCount;
+    T.fireBeat(); T.fireBeat(); T.fireBeat();
+    var b1 = T.getClock().beatCount;
+    t('v3.16.2 推 3 次心跳 → 计数正好 +3（心跳 → onHeartbeat 这条链真的通）',
+      b1 - b0 === 3, b0+' → '+b1);
+
+    /* 心跳必须真的把 workerAlive 置真，否则兜底巡检会误判「心跳死了」而重复跑 tick */
+    t('v3.16.2 心跳到达后 workerAlive=true（兜底巡检据此判断心跳死活）',
+      T.getClock().workerAlive===true, 'workerAlive='+T.getClock().workerAlive);
+
+    /* 兜底巡检的两种分支都要钉住，且必须用**可观测计数**判：
+       ① 心跳活着 ⇒ 兜底**不**驱动 tick（否则两条路径重复驱动）
+       ② 心跳不活 ⇒ 兜底**要**驱动 tick（这正是 Worker 被回收后的救命路径）
+       ⚠️ 量的不是 fallbackRuns（兜底被调了几次，它每 5 秒都在涨），
+          而是 fallbackTicks（兜底真的驱动了几次 tick）——
+          v3.16.2 首跑时误量了前者，两条断言一起红。 */
+    var savedAlive = T.getClock().workerAlive;
+    T.onHeartbeat(Date.now());                 /* 确保 workerAlive=true */
+    var f0 = T.getClock().fallbackTicks;
+    T.fallbackTick();
+    var f1 = T.getClock().fallbackTicks;
+    t('v3.16.2 心跳活着时兜底巡检不驱动 tick（避免两条路径重复驱动）',
+      f1 === f0, 'fallbackTicks '+f0+' → '+f1+'（心跳活着时应不变）');
+
+    var g0 = T.getClock().fallbackTicks;
+    T.setWorkerAlive(false);                   /* 模拟心跳停了 */
+    T.fallbackTick();
+    var g1 = T.getClock().fallbackTicks;
+    T.setWorkerAlive(savedAlive);              /* 复原，别污染后面的断言 */
+    t('v3.16.2 心跳停摆时兜底巡检顶上（Worker 被回收后的救命路径）',
+      g1 === g0 + 1, 'fallbackTicks '+g0+' → '+g1+'（应 +1）');
+
+    /* 源码常量：Worker 必须是纯 Blob 拼的（零依赖底线），且间隔 1 秒 */
+    t('v3.16.2 Worker 源码是 Blob 拼出的 setInterval 1000ms（零依赖 · 不引外部 .js）',
+      /setInterval/.test(T.TICK_SRC) && /1000/.test(T.TICK_SRC) && /postMessage/.test(T.TICK_SRC),
+      T.TICK_SRC);
+    t('v3.16.2 兜底巡检间隔 5 秒 < 哨兵间隔 60 秒（心跳活着时兜底只当哨兵）',
+      T.TICK_FALLBACK_MS < T.TICK_SENTINEL_MS, T.TICK_FALLBACK_MS+' < '+T.TICK_SENTINEL_MS);
   })();
 
   }catch(e){

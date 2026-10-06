@@ -13,3 +13,8 @@ _*.json
 # Python 编译残留（tools/ 下跑 py_compile 会生成）
 __pycache__/
 *.pyc
+
+# v3.16.2：后台节流实测脚本（Worker 心跳 A/B 对照用）。
+# ⚠️ 刻意**不入仓**：它们依赖 Node + ws + CDP，且是临时探针不是回归套件。
+#    真正的判据固化在 tools/verify2_hourly.py 的 7 条断言 + CLAUDE.md §不要回退。
+_probe*/

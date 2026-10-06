@@ -175,6 +175,46 @@ g.Notification = function () { return {}; };
 g.Notification.permission = 'denied';
 g.Blob = function () {}; g.FileReader = function () { return {}; };
 g.URL = { createObjectURL: () => 'blob:x', revokeObjectURL() {} };
+/* v3.16.2：Worker 桩。提醒时钟改用 Worker 心跳驱动后，启动代码会 `new Worker(...)`——
+   没有这个桩，smoke.js 会在启动段抛 `Worker is not defined`，
+   而那正是 CLAUDE.md §㊷ 记录的「整页瘫痪且看上去一切正常」的形态。
+   ⚠️ 桩里**不模拟心跳**：心跳由 §BEAT 那段手动推，模拟会让 smoke 测不到真实时序。 */
+let __beatSink = null;
+g.__onMsgCount = 0;
+g.Worker = function (url) {
+  const self = this;
+  this.onmessage = null; this.onerror = null;
+  this.postMessage = function () {};
+  this.terminate = function () {};
+  /* ⚠️ v3.16.2 二跑：这里原来直接 `this.onmessage({data:ts})`，
+     结果**测的是桩自己**——把应用的 workerClock.onmessage 置成 null，
+     计数照样 +1、门禁照样绿，等于什么都没测（第二次踩「恒真断言」）。
+     现在改成记录「被调用的是谁」，且桩自己不再主动调用 onmessage：
+     真实驱动路径必须由外部显式触发（见 __dispatchBeat），
+     这样「应用有没有把 onmessage 接上」才会真正暴露成红灯。 */
+  this.__registered = null;
+  this.__beat = function (ts) {
+    g.__onMsgCount++;
+    g.__lastHandler = self.__registered;
+    if (typeof self.__registered === 'function') self.__registered({ data: ts });
+  };
+  /* 用 defineProperty 拦截 onmessage 的赋值，
+     这样「应用把 onmessage 设成函数」与「应用没设」是可区分的两件事。 */
+  let _handler = null;
+  Object.defineProperty(this, 'onmessage', {
+    get: function () { return _handler; },
+    set: function (fn) { _handler = fn; self.__registered = fn; },
+    configurable: true
+  });
+  g.__workerInstance = this;
+};
+/* 由「桩记录的已注册回调」派发心跳 —— 与真实 Worker 一样，桩自己不主动调 onmessage。 */
+g.__dispatchBeat = function () {
+  if (!g.__workerInstance) return 'no-instance';
+  g.__workerInstance.__beat(Date.now());
+  return typeof g.__workerInstance.__registered === 'function' ? 'ok' : 'no-handler';
+};
+g.__fireBeat = g.__dispatchBeat;
 g.fetch = () => Promise.reject(new Error('offline'));
 g.performance = { now: () => Date.now() };
 g.requestIdleCallback = f => setTimeout(f, 0);
@@ -254,6 +294,23 @@ try {
   console.log('  #clock          =', JSON.stringify(clk ? clk.textContent : '(元素不存在)'));
   console.log('  #clockDay       =', JSON.stringify(byId('clockDay') ? byId('clockDay').textContent : '-'));
   console.log('  #stat           =', JSON.stringify(byId('stat') ? byId('stat').innerHTML : '-'));
+  /* v3.16.2：心跳驱动链必须真的通。
+     ⚠️ v3.16.2 首跑时这条断言写的是「推心跳后 #clock 读数会变」—— **那是恒真的**：
+        时钟读数由 rAF 驱动，而 smoke 的最小 DOM 桩里 rAF 回调从不循环，
+        读数必然不变 ⇒ 这条断言无论心跳通没通都「绿」，等于没有断言。
+        （恒真断言比没有断言更糟：它给人虚假保障。）
+        现在改成验**可观测的因果**：桩里记下 onmessage 被调用次数，
+        推一次心跳 ⇒ 回调次数 +1。这证明「Worker 的消息真的接到了、onHeartbeat 真的被调了」。 */
+  const beatRes = g.__fireBeat();
+  if (beatRes !== 'ok') {
+    console.log('  !! 心跳驱动链未建立（__fireBeat=%s）—— Worker 心跳方案在这套环境里不成立', beatRes);
+    process.exit(1);
+  }
+  if (!(g.__onMsgCount >= 1)) {
+    console.log('  !! 推了心跳但 onmessage 没被调到（count=%s）—— Worker 消息没接上', g.__onMsgCount);
+    process.exit(1);
+  }
+  console.log('  心跳链：__fireBeat=ok  onmessage 被调 %s 次 ✓', g.__onMsgCount);
   process.exit(0);
 } catch (e) {
   console.error('!! 启动代码抛异常：');

@@ -5,6 +5,62 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.16.2] - 2026-10-06
+
+**到点提醒经常不弹，点一下页面才出来**（用户 2026-10-05 原话）的根因修复。
+**125 + 198 条套件全绿**，smoke 秒级门禁绿。
+
+**根因（不是「代码写错了」，是浏览器在掐主线程的定时器）**：
+Chrome 对**隐藏标签页**的主线程 `setTimeout`/`setInterval` 做分级节流 ——
+隐藏 <5min 时每 **1 秒**检查一次（看着像正常，其实已对齐）；
+隐藏 >5min 且定时器链数 ≥5 时降到每 **1 分钟**才检查一次（intensive throttling，Chrome 88 引入）。
+旧版把整条提醒逻辑挂在裸 `setInterval(tick, 1000)` 上，而到点判定是
+「绝对时刻到了没」⇒ 分辨率一降到 60 秒，提醒就迟到最多一分钟；
+撞不上那一分钟的批量唤醒就再等一分钟 ⇒ **表现为「到点没提醒，过一会儿或点一下才弹」**。
+
+📌 **实测数据**（Chrome 154 headless，开官方自测 flag
+`--enable-features=IntensiveWakeUpThrottling:grace_period_seconds/10`
+把 5 分钟阈值压到 10 秒；探测脚本 `_probe2/throttle_test2.js` / `_probe2/e2e_hidden.js`）：
+
+| | 主线程 `setInterval` | Worker 心跳 | 端到端 |
+|---|---|---|---|
+| 隐藏 95 秒 | **9 次**（0.06 Hz，节流复现） | **93 次**（1 Hz） | 提醒延迟 **353 ms** |
+| 同一套后台测试跑改动前的版本 | 40 秒内心跳 **0 次** | — | — |
+| 改动后 | — | 40 秒内 **33 次** | 到点弹窗成功 |
+
+### Fixed
+
+- **提醒时钟改由 Web Worker 心跳驱动**：Worker 里的定时器不受主线程节流。
+  Worker 只做一件事 —— 每秒 `postMessage` 一个绝对时刻，主线程收到就重跑 `tick()`。
+  ⚠️ **`tick()` 一行没改**（仍是每秒全量扫 `checkFire` + `catchupMissed`），
+  变的只是「谁按秒」⇒ 判定口径与全部既有断言完全不变，行为可逐条对照。
+
+### Added
+
+- **两级时钟并存**（真降级，不是「Worker 成功率高就只留一条」）：
+  ① Worker 心跳（主时钟，1 Hz）；② 兜底巡检（`setInterval` 5 秒一轮）——
+  Worker 创建失败 / 被浏览器回收 / 系统休眠时它顶上。
+  两者用 `workerAlive` 区分：**心跳活着时兜底不驱动 tick**（避免重复驱动），
+  心跳停摆才驱动。⚠️ Worker 走 Blob 拼源码，**不引入任何 .js 资源文件**
+  （守住「零依赖 + 完全离线」底线）。
+- **补上两条此前缺失的唤醒触发点**：
+  ① 切回前台时**重启** Worker 心跳（它可能已被浏览器回收）；
+  ② `pageshow` / `resume` 事件上跑一次 tick ——
+  合盖休眠、锁屏再打开时 `visibilitychange` 与 `focus` **都不触发**
+  （v3.12.1 已实测过合盖一小时那条路径）。
+
+### 测试债（本版一并还掉，非本次改动引入）
+
+- `verify2_hourly.py` 的「09:00 → 但休息倒计时打开」是条**顺序依赖**的断言：
+  它读持久化的 `rr_last_rest`，而套件所有段落共享同一 origin，
+  平时侥幸通过只因为跑它时 `rr_last_rest` 恰好是 0。
+  判据已补 `T.setRestLast(0)`（与「钉死休息日」同族：
+  **读持久化/读全局的时间型断言，开跑前必须先把时间状态清干净**）。
+- `smoke.js` 的心跳门禁第一版是**恒真**的（拿「时钟读数有没有变」当判据，
+  而读数由 rAF 驱动、桩里 rAF 从不循环 ⇒ 无论心跳通没通都「绿」）。
+  已改成验「应用注册的 `onmessage` 被调用」，并**双向验证过**：
+  把 `workerClock.onmessage` 置 null 时门禁 `exit=1`，正常时 `exit=0`。
+
 ## [3.16.0] - 2026-10-05
 
 全量扫描修复 6 处 + **时间轴按真实时间段重排**（用户需求：「优化那个时间轴，
