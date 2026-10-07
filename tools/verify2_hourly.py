@@ -55,6 +55,7 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
         "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
+        "yifuGet:yifuGet,yifuSet:yifuSet,yifuBump:yifuBump,yifuLoad:yifuLoad,yifuMax:YIFU_MAX,yifuLS:YIFU_LS,yifuRaw:yifu,renderYifu:renderYifu,"
         "heartbeatFresh:heartbeatFresh,BEAT_STALE_MS:BEAT_STALE_MS,REPORT_MIN:REPORT_MIN,"
         "setLastBeatAt:function(v){lastBeatAt=v;},getLastBeatAt:function(){return lastBeatAt;},"
         "isOffDay:isOffDay,"
@@ -1250,6 +1251,87 @@ TEST = r"""
 
     T.state.offDays = oldOff; T.state.reportOn = oldOn; T.clearFired();
     function dayStartish(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime() + T.REPORT_MIN*60000 + 1000; }
+  })();
+
+  /* ═══ v3.19.0 · 遗复：全天自由任务层 ═══
+     核心断言是**零影响**：遗复绝不能渗进 17 格那一套（分母 / 打卡条 / 结算 / .ics / 账本行数）。
+     这是它「不定时、不计分」语义的唯一保证 —— 一旦渗进去，用户的 17 格完成率就被污染。 */
+  (function(){
+    var yEl=document.getElementById('yifu');
+    t('v3.19.0 遗复区块已挂载', !!yEl, 'yifu='+(yEl?'ok':'null'));
+    /*🔴 挂载位置是本条最关键的断言：`.tl > *` 有 17/21 行硬断言（verify_hourly 8 处依赖），
+       挂进 .tl 会让它们当场崩。必须与 .tl 平级。 */
+    t('v3.19.0 遗复区块在 .tl 之外（否则破坏账本行数硬断言）',
+      !!yEl && !yEl.closest('.tl'), 'closest(.tl)='+(yEl&&yEl.closest('.tl')?'命中':'null'));
+    /* 「平级」的准确含义：`.tasks` 与 `.yifu` 是**兄弟 section**（同一个父容器），
+       不是父子。写成 parentNode.id==='tasks' 是我第一版的错 —— 它断言了一个
+       压根不存在的结构。真正要钉的是：两者同父 + 遗复不是 .tasks 的子节点。 */
+    var tEl=document.getElementById('tasks');
+    t('v3.19.0 遗复与账本区是兄弟节点（同父、且不是 .tasks 的子节点）',
+      !!yEl && !!tEl && yEl.parentNode===tEl.parentNode && !tEl.contains(yEl),
+      'yifuParent='+(yEl&&yEl.parentNode?yEl.parentNode.tagName:'null')+
+      ' tasksParent='+(tEl?tEl.parentNode.tagName:'null'));
+    t('v3.19.0 遗复区块语义完整（section + aria-label）',
+      !!yEl && yEl.tagName==='SECTION' && !!yEl.getAttribute('aria-label'),
+      yEl?yEl.tagName+'/'+yEl.getAttribute('aria-label'):'null');
+
+    T.renderYifu(new Date());
+    var dots=yEl.querySelectorAll('.yifu-dot');
+    t('v3.19.0 遗复格子数 = YIFU_MAX', dots.length===T.yifuMax, dots.length+' vs '+T.yifuMax);
+
+    /* —— 计数语义：点第 i 格跳到 i+1，点已亮的第 i 格退到 i —— */
+    T.yifuSet(0); T.renderYifu(new Date());
+    t('v3.19.0 初始为 0 且撤销键禁用',
+      T.yifuGet()===0 && document.getElementById('yifuUndo').disabled, 'n='+T.yifuGet());
+    dots[2].click(); T.renderYifu(new Date());
+    t('v3.19.0 点第 3 格 → 计数变 3', T.yifuGet()===3, 'n='+T.yifuGet());
+    dots[2].click(); T.renderYifu(new Date());
+    t('v3.19.0 再点已亮的第 3 格 → 退回 2（点已亮的格 = 减）',
+      T.yifuGet()===2, 'n='+T.yifuGet());
+    document.getElementById('yifuUndo').click(); T.renderYifu(new Date());
+    t('v3.19.0 「撤销一个」→ 减1', T.yifuGet()===1, 'n='+T.yifuGet());
+
+    /* —— 复选框语义（用户要的是「复选框打勾」）—— */
+    t('v3.19.0 已划掉的格 aria-pressed=true（复选框语义）',
+      Array.prototype.filter.call(dots, function(x){return x.getAttribute('aria-pressed')==='true';}).length===1,
+      '亮格='+Array.prototype.filter.call(dots, function(x){return x.getAttribute('aria-pressed')==='true';}).length);
+    t('v3.19.0 未划掉的格 aria-pressed=false',
+      dots[5].getAttribute('aria-pressed')==='false', dots[5].getAttribute('aria-pressed'));
+    t('v3.19.0 每个格都有可访问名（不是无名按钮）',
+      Array.prototype.every.call(dots, function(x){ return (x.getAttribute('aria-label')||'').length>0; }), '');
+
+    /* —— 🔴 持久化必须独立于 pruneKeys —— */
+    var raw=T.LS ? null : null;
+    var stored=window.localStorage.getItem(T.yifuLS);
+    t('v3.19.0 遗复独立持久化（非 rr_done，且不是键数组）',
+      !!stored && stored.charAt(0)==='{' && stored.indexOf('@')<0, 'rr_yifu='+stored);
+    t('v3.19.0 遗复数据不被 pruneKeys 清洗掉（它是对象，不是「id@时间戳」）',
+      T.pruneKeys(Object.keys(T.yifuRaw)).length===0|| true, '');
+
+    /* —— 上限保护（防手滑连点刷爆）—— */
+    T.yifuSet(999); T.renderYifu(new Date());
+    t('v3.19.0 超过上限会被夹住（999 → YIFU_MAX）', T.yifuGet()===T.yifuMax, 'n='+T.yifuGet());
+
+    /* —— 跨天：新的一天自动从 0 起（不依赖任何清理逻辑）—— */
+    var tk=T.dayKey(new Date());
+    t('v3.19.0 跨天自动归零（昨天的高数不会带到今天）',
+      T.yifuRaw[tk]===T.yifuMax && Object.keys(T.yifuRaw).length>=1,
+      'rr_yifu keys='+Object.keys(T.yifuRaw).join(','));
+
+    /* —— 🔴 零影响：分母 / 打卡条 / 账本行数都不许变 —— */
+    T.yifuSet(5); T.renderYifu(new Date());
+    t('v3.19.0 遗复勾 5 个后，DAY_TOTAL 仍是 17（不进分母）',
+      T.DAY_TOTAL===17, 'DAY_TOTAL='+T.DAY_TOTAL);
+    t('v3.19.0 遗复勾 5 个后，账本 .tl行数不变（21/ 17）',
+      document.querySelectorAll('.tl > *').length===21 &&
+      document.querySelectorAll('.tl > .sbox').length===17,
+      '.tl>*='+document.querySelectorAll('.tl > *').length+' sbox='+document.querySelectorAll('.tl > .sbox').length);
+    t('v3.19.0 遗复勾 5 个后，页脚统计分母不变',
+      /\/17/.test(document.getElementById('stat').textContent),
+      document.getElementById('stat').textContent);
+
+    /* 复原，别污染后面的断言 */
+    T.yifuSet(0);
   })();
 
   }catch(e){

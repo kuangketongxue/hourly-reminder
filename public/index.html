@@ -554,6 +554,48 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   font-family:var(--cjk);font-size:12px;line-height:1.65;color:var(--parch-2);letter-spacing:.4px}
 .repfoot{margin-top:17px;display:flex;justify-content:flex-end;gap:8px}
 /* 页脚入口：战报不该只在 21:00 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
+/* ══ 遗复区（v3.19.0）══
+   全天自由任务：不定时、不计分、做完一个划掉一个。
+   ⚠️ 独立区块，**不进 .tl**（`.tl > *` 有 17/21 行硬断言，见 CLAUDE.md §3h3）。
+   视觉沿用既有 .sbox 语汇（同样的复选框形状与 --box-c 取色），但整体降一级：
+   它不是「到点该做的事」，不该跟英语卷/背诵/默写抢同一层的注意力。 */
+.yifu{margin:14px 0 0;padding:12px 13px 13px;border-radius:14px;
+  background:rgba(244,236,217,.035);border:1px solid rgba(201,162,74,.20)}
+.yifu-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+.yifu-nm{font-size:13px;font-weight:700;color:var(--parch);letter-spacing:.3px}
+.yifu-hint{font-size:10.5px;color:var(--muted-2);letter-spacing:.2px;margin-left:auto;text-align:right}
+.yifu-body{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.yifu-tally{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
+.yifu-tally b{font-size:19px;font-weight:700;color:#d9a520;line-height:1}
+.yifu-tally span{font-size:10.5px;color:var(--muted-2)}
+.yifu-dots{display:flex;gap:0;flex-wrap:wrap;margin-left:-5.5px}
+.yifu-dots>.yifu-dot{margin:0 0 0 -5.5px}   /* 26px 命中区 − 15px 视觉 ≈ 视觉间距 5px */
+/* WCAG 2.5.8：命中区 ≥24×24（verify_hourly 有硬断言）。做法是「视觉小、命中大」——
+   元素本身 26×26 透明命中区，内层::before 画15px 的可见方点。
+   ⚠️ 不能把方点直接放大到 24px：12 个 ×(24+5gap)=348px，加上「撤销一个」
+   在 390px 宽的手机上会挤爆换行。两条约束要同时满足。 */
+.yifu-dot{width:26px;height:26px;border:none;background:none;padding:0;
+  cursor:pointer;position:relative;display:grid;place-items:center;
+  transition:transform .18s}
+.yifu-dot::before{content:"";width:15px;height:15px;border-radius:5px;
+  border:1.5px solid rgba(201,162,74,.42);background:rgba(6,5,3,.22);
+  transition:background .18s,border-color .18s}
+.yifu-dot:hover::before{border-color:#d9a520;background:rgba(201,162,74,.14)}
+.yifu-dot:active{transform:scale(.92)}
+.yifu-dot:focus-visible{outline:none}
+.yifu-dot:focus-visible::before{outline:2px solid var(--brass);outline-offset:2px}
+.yifu-dot[aria-pressed="true"]::before{background:#d9a520;border-color:#d9a520}
+.yifu-dot[aria-pressed="true"]::after{content:"✓";position:absolute;
+  display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#1a1508;
+  line-height:1;pointer-events:none}
+.yifu-undo{background:none;border:1px solid rgba(244,236,217,.16);border-radius:8px;
+  min-height:26px;padding:5px 10px;font-size:10.5px;color:var(--muted);cursor:pointer;
+  font-family:inherit;margin-left:auto;transition:color .18s,border-color .18s}
+.yifu-undo:hover{color:var(--parch);border-color:rgba(244,236,217,.34)}
+.yifu-undo:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.yifu-undo[disabled]{opacity:.36;cursor:default}
+.yifu-msg{font-size:10.5px;color:var(--muted-2);flex-basis:100%;line-height:1.55;margin:1px 0 0}
+.yifu.is-rest{opacity:.62}
 .statbtn{background:none;border:none;padding:5px 9px;border-radius:9px;cursor:pointer;
   font:inherit;color:inherit;letter-spacing:inherit;
   transition:background .18s,color .18s}
@@ -1070,6 +1112,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     </div>
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
+    <!-- v3.19.0 遗复区：与 .tasks 平级（**不是 .tl 的子节点**）——
+         `.tl > *` 在套件里有 17 / 21 行硬断言，挂进去会让断言崩（CLAUDE.md §3h3）。 -->
+    <section class="yifu" id="yifu" aria-label="遗复（全天自由任务）"></section>
 
     <nav class="ctrl">
       <button class="btn pri" id="btnPause" type="button" aria-pressed="false">暂停提醒</button>
@@ -1470,6 +1515,47 @@ function saveProg(){  saveKeys(prog, 'rr_prog'); }
 /* 日期键：仅用于跨午夜检测（点选区已于 v2.4.0 移除，不再有按日期的科目持久化） */
 function dayKey(now){ return now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()); }
 
+/* ══════════ 遗复（v3.19.0）：全天自由任务 ══════════
+   用户需求（2026-10-07 原话）：「加一个新的任务，全天不限制什么时候做遗复，
+   做一个就复选框打一个勾」。
+
+   ⭐ 它与现有 17 格是**两种不同的东西**，不要往那张表里塞：
+     · 17 格：每格绑定固定 dayMin、到点弹窗、不做记 miss、进分母/打卡条/结算/.ics
+     · 遗复：不定时、不弹窗、不计分、做完一个划掉一个（可做任意多个）
+   ⇒ 独立区块 + 独立持久化，**不进 ROWS / ALL / DAY_TOTAL / FIRE_ALL / tlSeq / pruneKeys**。
+     对既有统计是**零影响**，这也是「不进那些表」的直接收益。
+
+   🔴 持久化必须自己一套：`pruneKeys` 只保留 `槽id@时间戳` 形态的键
+      （`ts=+String(k).split('@')[1]`），而这里是 `{ 'YYYY-MM-DD': n }` ——
+      走 persistKey 会被**自己清空**且被 try 静默吞掉。
+   ⚠️ 只存当天累计数、按 dayKey 分键 ⇒ 跨天自动是新的一天，不存在「昨天没清今天的」这类脏数据。
+   ⚠️ 上限 YIFU_MAX 只是防手滑连点把数字刷爆，不参与任何统计口径。 */
+var YIFU_MAX=12, YIFU_LS='rr_yifu';
+var yifu={};                                  /* { 'YYYY-MM-DD': 已划掉个数 } */
+function yifuLoad(){
+  try{ var o=JSON.parse(LS.get(YIFU_LS,''));
+       if(Object.prototype.toString.call(o)==='[object Object]'){
+         for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k) && typeof o[k]==='number' && o[k]>0)
+           yifu[k]=Math.min(YIFU_MAX, Math.floor(o[k])); }
+       }
+  }catch(e){}
+}
+function yifuSave(){ try{ LS.set(YIFU_LS, JSON.stringify(yifu)); }catch(e){} }
+function yifuGet(now){ var v=yifu[dayKey(now||new Date())]; return v>0 ? Math.floor(v) : 0; }
+function yifuSet(n, now){
+  var k=dayKey(now||new Date());
+  if(n>0) yifu[k]=Math.min(YIFU_MAX, n); else delete yifu[k];
+  yifuSave();
+}
+function yifuBump(delta, now){
+  var n=Math.max(0, Math.min(YIFU_MAX, yifuGet(now)+delta));
+  yifuSet(n, now);
+  /* 事件流复用既有的 logEvent(act, slot, nameOverride)：
+     第三参传名字即可（它就是为「非 slot 事件」留的口子）。只记增/减，不记每次点同一个格。*/
+  logEvent(delta>0?'yifu':'yifu-undo', null, '遗复'+delta);
+  return n;
+}
+
 /* ══════════ 时间与边界 ══════════ */
 function hhmm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
 function hhmmss(d){ return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()); }
@@ -1852,6 +1938,71 @@ tlSeq.forEach(function(seq){
 });
 tasksEl.appendChild(tlEl);
 tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 的行计数 */
+/* ══════════ 遗复区块渲染（v3.19.0）══════════
+   独立于 .tl 的第二个容器。🔴 **绝不能挂进 .tl**——
+   套件里 `.tl > .sbox`===17 / `.tl > *`===21 是硬断言（verify_hourly 有 8 处依赖），
+   多一个子节点会让它们当场崩（CLAUDE.md §3h3 记录的正是这类事故）。
+   DOM 只建一次，之后只改class / aria-pressed / 计数文本 —— 与 updateLedger 同一条纪律
+   （每秒重建 DOM 会打断焦点、让键盘用户丢位置）。 */
+var yifuEl=document.getElementById('yifu');
+var yifuLastKey='';
+function buildYifu(){
+  if(!yifuEl || yifuEl.dataset.built==='1') return;
+  var i, dots='';
+  for(i=0;i<YIFU_MAX;i++){
+    dots+='<button class="yifu-dot" type="button" aria-pressed="false" '+
+          'aria-label="遗复第 '+(i+1)+' 个" data-yifu-i="'+i+'"></button>';
+  }
+  yifuEl.innerHTML=
+    '<div class="yifu-hd">'+
+      '<span class="yifu-nm">🔁 遗复</span>'+
+      '<span class="yifu-hint">全天随时 · 做几个划几个 · 不计入今日 17 格</span>'+
+    '</div>'+
+    '<div class="yifu-body">'+
+      '<span class="yifu-tally"><b id="yifuN">0</b><span>个</span></span>'+
+      '<span class="yifu-dots" id="yifuDots">'+dots+'</span>'+
+      '<button class="yifu-undo" type="button" id="yifuUndo" disabled>撤销一个</button>'+
+    '</div>'+
+    '<p class="yifu-msg">做过一个就点一格（点最右边那格 +1，点已亮的格 −1）。'+
+      '它不进打卡条 / 结算 / 每日格数，只在这里记账。</p>';
+  yifuEl.dataset.built='1';
+  yifuEl.addEventListener('click', function(e){
+    var dot=e.target.closest ? e.target.closest('.yifu-dot') : null;
+    if(dot){
+      var idx=+dot.getAttribute('data-yifu-i'), cur=yifuGet();
+      /* 点第 i 格：已亮则退到 i，未亮则跳到 i+1 —— 与「划掉一个」的直觉一致 */
+      yifuBump(idx<cur ? -(cur-idx) : (idx+1-cur));
+      renderYifu(new Date());
+      return;
+    }
+    if(e.target && e.target.id==='yifuUndo'){
+      yifuBump(-1);
+      renderYifu(new Date());
+    }
+  });
+}
+function renderYifu(now){
+  if(!yifuEl) return;
+  buildYifu();
+  now=now||new Date();
+  var n=yifuGet(now), i;
+  /* key 变了才写 DOM：跨天时数字自然归零，不必额外清状态 */
+  var key=n+'|'+isOffDay(now);
+  if(key===yifuLastKey) return;
+  yifuLastKey=key;
+  var nEl=document.getElementById('yifuN');
+  if(nEl) nEl.textContent=String(n);
+  var dots=yifuEl.querySelectorAll('.yifu-dot');
+  for(i=0;i<dots.length;i++){
+    var on=i<n;
+    dots[i].setAttribute('aria-pressed', on?'true':'false');
+    dots[i].setAttribute('aria-label', '遗复第 '+(i+1)+' 个'+(on?'（已划掉）':'（未划掉）'));
+  }
+  var u=document.getElementById('yifuUndo');
+  if(u) u.disabled=(n<=0);
+  /* 休息日压暗：与账本同一口径（v3.12.1 只压三个色块，不压整块账本） */
+  yifuEl.classList.toggle('is-rest', isOffDay(now));
+}
 /* v3.16.0：首帧就要定位一次（applyFold 里那次调用发生在 tl 还没进文档时，
    getBoundingClientRect 全是 0 —— 所以进文档后再补一次）。 */
 requestAnimationFrame(placeNowLine);
@@ -2869,9 +3020,16 @@ var lastStatKey='';          /* v2.6.0：每秒跑 tick 时，状态不变就不
 function updateStat(){
   var s=todayStats();
   var key=s.done+'/'+s.total+'|'+s.prog;
-  if(key===lastStatKey) return;
+  if(key===lastStatKey){
+    /* v3.19.0：遗复不进 17 格统计，但它的数字要在页脚区块里同步 ——
+       勾一下之后若因为 lastStatKey 命中而整段 return，遗复的计数就停在旧值。
+       渲染函数自带 key 去重，所以这里无条件调它成本可忽略。 */
+    renderYifu(new Date());
+    return;
+  }
   lastStatKey=key;
   elStat.innerHTML='今日 <b>'+s.done+'</b>/'+s.total+' · '+s.prog+' 进行中';
+  renderYifu(new Date());   /* v3.19.0：遗复区块与页脚同步渲染 */
 }
 
 /* ══════════ 主循环 ══════════ */
@@ -2932,7 +3090,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.18.0', build:'2026-10-06' };
+var APP={ name:'复习提醒', ver:'3.19.0', build:'2026-10-07' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -2940,6 +3098,14 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.19.0',d:'2026-10-07',b:[
+  {k:'add',t:'**新增「遗复」全天任务层** —— 用户需求（2026-10-07 原话）：「加一个新的任务，全天不限制什么时候做遗复，做一个就复选框打一个勾」。12 个可点方格，点亮的个数=今天已划掉的遗复个数，另配「撤销一个」。'},
+  {k:'imp',t:'**它与现有 17 格是两种不同的东西，不进那张表**：17 格每格绑定固定 dayMin、到点弹窗、不做记 miss、进分母/打卡条/结算/.ics；遗复不定时、不弹窗、不计分、做完一个划掉一个（可做任意多个）。⇒ 独立区块 + 独立持久化，**不进 ROWS / ALL / DAY_TOTAL / FIRE_ALL / tlSeq / pruneKeys**，对既有统计零影响'},
+  {k:'imp',t:'**挂载位置是 `.tasks` 的兄弟节点，绝不能挂进 `.tl`** —— 套件里 `.tl > .sbox`===17 / `.tl > *`===21 是硬断言（verify_hourly 8 处依赖），多一个子节点会让它们当场崩'},
+  {k:'imp',t:'**持久化必须自己一套**：`pruneKeys` 只保留「槽id@时间戳」形态的键（判据是取 @ 后面的毫秒数），而遗复是「日期 → 个数」的对象 ⇒ 走 `persistKey` 会被**自己清空**且被 try 静默吞掉。独立 `rr_yifu` 键 + 自己的 JSON 读写'},
+  {k:'imp',t:'触控目标合规（WCAG 2.5.8 ≥24px）：方点视觉 15px、命中区 26px（透明元素 + `::before` 画可见方点）。⚠️ 不能直接把方点放大到 24px —— 12 个 ×(24+5gap)=348px，在 390px 宽的手机上加上「撤销一个」会挤爆换行'},
+  {k:'doc',t:'套件新增 19 条遗复断言（零影响 / 计数语义 / 复选框语义 / 独立持久化 / 上限 / 跨天归零），并**双向验证过**：把遗复塞进 `ALL` 后「不进分母」「页脚分母不变」如期变红（DAY_TOTAL 18）。verify_hourly 125 全绿'}
+ ]},
  {v:'3.18.0',d:'2026-10-06',b:[
   {k:'fix',t:'**修掉「到点没提醒、点一下页面才出来」的第二个根因** —— v3.16.2 修的是 Chrome 对隐藏标签页主线程定时器的分级节流（改由 Worker 心跳驱动），但**那次修复自己的降级路径也是断的**：`workerAlive` 是一个**粘性布尔**（只在 `onHeartbeat` 置 true、在 `onerror` / `visibilitychange` 置 false）。Worker 被浏览器**静默回收或挂起**时这两条都不触发 ⇒ true 永不复位 ⇒ `fallbackTick()` 里 `if(!workerAlive)` 恒假 ⇒ **兜底巡检永久不再驱动 tick**，而主时钟已死 ⇒ 提醒整体停摆。点一下页面触发 `focus`/`visibilitychange` → 重启 Worker → 又活了。✅ 判据改成按「距上次心跳的毫秒数」现场判定（`heartbeatFresh()`，容差 12s > 5s 巡检间隔），不再缓存结论'},
   {k:'imp',t:'今日结算从 **20:30 改到 21:00** —— 更贴近「一天结束」（20:00 是最后一档任务，21:30 是晚间背诵）'},
