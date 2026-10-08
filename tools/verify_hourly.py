@@ -98,16 +98,25 @@ ASSERT = r"""
      v3.11.0：眼操退出任务（不再打勾），在轴上是 .tlrow.tipeye 的**提示行**。
      v3.12.0：默写 06:00 → 13:30 入轴，轴范围 06:00–21:00 → 09:00–21:00，
      06/07/08 三个空刻度随之消失（20 行 → 18 行，空档刻度 4 → 2：只剩 09 与 21）。 */
-  t('v3.13.0 时间轴 = 18 个任务行 + 2 个眼操提示行 + 1 个空档刻度（21:00）',
-    q('.tl > .sbox').length===18 && q('.tl > .tlrow.tipeye').length===2 &&
-    q('.tl > .tlrow').length===3,
-    'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length);
+  /* 🔴 v3.23.0：眼操从「提示行」升级成「可打勾任务格」⇒ 这一行的三个数字全变：
+     · sbox   18 → **20**（12 整点 + 3 背诵 + 3 默写 + **2 眼操**）
+     · tipeye  2 → **0**（眼操不再走 .tlrow.tipeye；那一类现在只服务周三大题层，
+              而大题层**只在周三上轴** ⇒ 非周三恒为 0，这是**正确行为**不是 bug）
+     · tlrow   3 → **1**（只剩 21:00 那个空档刻度）
+     ⚠️ 必须同时钉这三个数：只查 sbox===20 会在「眼操 2 格 + 别的重复 2 格」时假绿。*/
+  t('v3.23.0 时间轴 = 20 个任务行（含眼操 2 格）+ 0 个提示行 + 1 个空档刻度（21:00）',
+    q('.tl > .sbox').length===20 && q('.tl > .tlrow.tipeye').length===0 &&
+    q('.tl > .tlrow').length===1,
+    'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length+
+    ' tlrow='+q('.tl > .tlrow').length);
   /* 轴 21 行 = 17 任务 + 2 眼操提示 + 2 空档刻度。v3.13.0 起首行是 06:30 背诵、
      末行是 21:30 背诵（范围外的半点任务由归并循环尾部的 while 追加进轴）。 */
   /* v3.15.0：听说组与突围组退场 ⇒ 5 枚 chip → **3 枚**（英语卷 / 背诵 / 默写）。 */
-  t('v3.15.0 轴顶 4 枚分组 chip（英语卷 / 语文卷 / 背诵 / 默写）',
-    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-ejun,lc-cjun,lc-rec,lc-dict' &&
-    q('.tlhead .gnx').length===4,
+  /* v3.23.0：新增「眼保健操」分组 ⇒ chip 4 枚 → **5 枚**（末尾追加 lc-eye，
+     顺序跟着 ROWS 走 —— 眼操组刻意排在末位，不打断上午整点节奏）。*/
+  t('v3.23.0 轴顶 5 枚分组 chip（英语卷 / 语文卷 / 背诵 / 默写 / 眼保健操）',
+    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-ejun,lc-cjun,lc-rec,lc-dict,lc-eye' &&
+    q('.tlhead .gnx').length===5,
     q('.tlhead .gv b').map(function(b){ return b.id; }).join(','));
   /* v3.21.0：加 cj（语文卷）。⚠️ 这一条不是「顺手加个变量」——
      少了它，这条断言会在「英语卷 7 格对、语文卷 0 格」时照样通过（总sbox 数对得上）。*/
@@ -120,8 +129,13 @@ ASSERT = r"""
      的判据。光查英语卷 11 格不够（英语卷 11 格在「只加不减」时也能成立）。
      ⚠️ 两个类名 g-lsn / g-wd 已不在 ROWS 里，但查询保留 —— 它们恒为 0，
         这正是「层退场」的可执行证据（skill §3h2：标记要与元素解耦）。 */
-  t('v3.15.0 格子 英语卷7/语文卷5/背诵3/默写3 = 18；听说(g-lsn)与突围(g-wd)各 0 格；眼操 0 格改 2 行提示；无写作行',
-    wr===0 && e===0 && l===0 && wd===0 && ej===7 && cj===5 && rc===3 && dc===3 && tip===2,
+  /* 🔴 v3.23.0：眼操从「0 格 + 2 行提示」变成「**2 格**」⇒ e 由 0 变 2、tip 由 2 变 0。
+     ⚠️ 这是本轮**最关键的一条结构断言**：e===2 证明「眼操真的变成了任务格」，
+        而 e===0 && tip===2 证明「眼操还在提示行形态」。两者互斥 ⇒ 不会同时通过。
+     ⚠️ 但 sbox 合计必须仍是 20（不是 22）—— 若有人在别处又 push 了一次 EYE_TIPS，
+        这条会红（sbox 会变 22）⇒ 防的是「重复渲染」这个我差点犯的错。*/
+  t('v3.23.0 格子 英语卷7/语文卷5/背诵3/默写3/眼操2 = 20；听说(g-lsn)与突围(g-wd)各 0 格；无写作行；提示行归零',
+    wr===0 && e===2 && l===0 && wd===0 && ej===7 && cj===5 && rc===3 && dc===3 && tip===0,
     'sbox='+(l+e+wd+ej+cj+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/ej/cj/rc/dc='+[wr,l,e,wd,ej,cj,rc,dc].join('/'));
   var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel'),
       el2j=q('.sbox.g-ejun .slabel');
@@ -136,11 +150,41 @@ ASSERT = r"""
     el2j.length+' 格 · '+el2j.map(function(x){return x.textContent;}).join('/'));
   t('v3.12.0 默写 3 格全 13:30', dl2.length===3 && dl2.every(function(x){return x.textContent==='13:30';}),
     dl2.map(function(x){return x.textContent;}).join('/'));
-  var el2=q('.tl > .tlrow.tipeye .slabel');
-  t('v3.11.0 眼操是 2 行提示（14:00/20:00），且提示行里**一个复选框都没有**',
-    el2.map(function(x){return x.textContent;}).join('/')==='14:00/20:00' &&
-    q('.tl > .tlrow.tipeye .sbtn').length===0,
-    el2.map(function(x){return x.textContent;}).join('/')+' sbtn='+q('.tl > .tlrow.tipeye .sbtn').length);
+  /* 🔴 v3.23.0 判据**反向**：旧版断言「提示行里一个复选框都没有」，
+     新版必须断言「**任务格里有复选框**」—— 否则改了实现却没改断言，
+     这条会静默失去审计价值（它原本正是用来钉「眼操没有勾选框」这个口径的）。
+     ⚠️ 时刻期望写死 '10:30/15:30'，不是「2 次循环」—— 时刻错一位就会红。*/
+  var el2=q('.sbox.g-eye .slabel');
+  t('v3.23.0 眼操 = 2 个**可打勾任务格**，时刻 10:30 / 15:30',
+    el2.map(function(x){return x.textContent;}).join('/')==='10:30/15:30' &&
+    q('.sbox.g-eye .sbtn').length===2,
+    el2.map(function(x){return x.textContent;}).join('/')+' sbtn='+q('.sbox.g-eye .sbtn').length);
+  /* 🔴 v3.23.0 新增覆盖：打勾**真的能生效**（前面那条只验「有复选框」，
+     没验「点了会记上、且不影响分母」—— 这两块是本轮需求的核心，
+     零覆盖就会活过一整个版本）。
+     ⚠️ 判据分三块，因为它们是**三个独立维度**：
+        ① 打勾生效：点一下 ⇒ .sbox 变 .done、done map 里出现该slotKey
+        ② 撤销生效：再点一下 ⇒ 状态回退（打勾能undo 才算真能用）
+        ③ **分母不受影响**：打勾前后页脚都还是 /18（眼操不进 ALL）
+     ⚠️ 用真实的 .sbtn.click() 触发，不直接调 toggleDone —— 前者走完整事件链，
+        若事件监听没挂上，测试会假绿（这正是 v3.13.3「零覆盖模块点了没反应」的教训）。*/
+  t('v3.23.0 眼操打勾真的生效，且**不影响分母**（打勾前后都是 /18）',
+    (function(){
+      var before=document.getElementById('stat').textContent;
+      var g=q('.sbox.g-eye'), sbtn=g[0].querySelector('.sbtn');
+      if(!sbtn) return false;
+      sbtn.click();                            // ① 打勾
+      var doneCls=g[0].classList.contains('done');
+      var statAfter=document.getElementById('stat').textContent;
+      sbtn.click();                            // ② 撤销
+      var backCls=g[0].classList.contains('done');
+      var statFinal=document.getElementById('stat').textContent;
+      return doneCls && !backCls &&
+             before.indexOf('/18')>=0 && statAfter.indexOf('/18')>=0 &&
+             statFinal.indexOf('/18')>=0 &&
+             statAfter===before && statFinal===before;   /* 分母与页脚读数完全不变 */
+    })(),
+    (function(){ return 'stat='+document.getElementById('stat').textContent; })());
   t('休息覆盖层存在', !!document.getElementById('restcov') && !!document.getElementById('restSkip'),
     String(!!document.getElementById('restcov')));
   t('toast 在抽屉之上(z>=150)', parseInt(getComputedStyle(document.getElementById('toast')).zIndex,10)>=150,
@@ -150,12 +194,16 @@ ASSERT = r"""
   /* 行为联动（不是静态文案）：v3.13.0 起**首行是 06:30 背诵**（范围外半点由归并循环
      头部的前置 while 追加进轴），09:00 空档刻度仍在，13:30 三格默写落在
      13:00 英语卷与 14:00 听说之间，末行是 21:30 背诵 —— 位置本身就是断言。 */
-  t('v3.13.0 时间轴首行 = 06:30 背诵，第 4 行 = 09:00 空档，末行 = 21:30 背诵',
+  /* 🔴 v3.23.0：眼操变成 10:30 的任务格 ⇒ **插在 10:00 与 11:00 之间**，
+     后面的行号全部后移1 位。实测读数：前11= 06:30 08:30 09:00 10:00 **10:30** 11:00 12:00 13:00 13:30 13:30 13:30
+     ⚠️ 行号是**写死的**（不是查时刻）—— 那样「顺序整体错位」这类bug 才抓得到。*/
+  t('v3.23.0 时间轴首行 = 06:30 背诵，第 5 行 = 10:30 眼操，末行 = 21:30 背诵',
     (function(){ var a=q('.tl > *');
       if(a.length!==21) return false;
       var lab=function(i){ return a[i].querySelector('.slabel').textContent; };
       return lab(0)==='06:30' && lab(1)==='08:30' && lab(2)==='09:00' && lab(3)==='10:00' &&
-             lab(7)==='13:30' && lab(8)==='13:30' && lab(9)==='13:30' && lab(10)==='14:00' &&
+             lab(4)==='10:30' &&
+             lab(8)==='13:30' && lab(9)==='13:30' && lab(10)==='13:30' && lab(11)==='14:00' &&
              lab(19)==='21:00' && lab(20)==='21:30'; })(),
     q('.tl > *').length+' 行 · 前11='+q('.tl > *').slice(0,11).map(function(r){
       return r.querySelector('.slabel').textContent; }).join(' '));
@@ -173,15 +221,14 @@ ASSERT = r"""
   t('v3.8.0 轴上不残留旧分组卡片（.lrow / .lhead / .lgrid 全数除名）',
     q('.lrow').length===0 && q('.lhead').length===0 && q('.lgrid').length===0,
     'lrow='+q('.lrow').length+' lhead='+q('.lhead').length+' lgrid='+q('.lgrid').length);
-  /* v3.11.0：`.tlrow` 现在有两位成员 —— 空档刻度（07/08/09/21）与眼操**提示行**。
-     提示行说的是「做眼保健操 第N组 · 提示」，本来就不含「空档」二字，
-     所以这条要先把提示行摘出去，再单独钉一句「提示行说的是提示、且没有复选框」。 */
-  t('v3.11.0 空档刻度只说空档/收工（眼操提示行不算刻度，另立一条）',
-    q('.tl > .tlrow').filter(function(r){ return !r.classList.contains('tipeye'); })
-      .every(function(r){ return /空档|收工/.test(r.textContent); }) &&
-    q('.tl > .tlrow.tipeye').length===2 &&
-    q('.tl > .tlrow.tipeye').every(function(r){
-      return /提示/.test(r.textContent) && !r.querySelector('.sbtn'); }),
+  /* 🔴 v3.23.0：`.tlrow` 现在**只剩空档刻度**一种成员 —— 眼操已升级为.sbox 任务格，
+     所以「先把提示行摘出去再判断」这套过滤**不再需要**，直接 every 即可。
+     ⚠️ 保留 tipeye 的检查是有意义的：它证明「眼操确实不再走提示行形态」
+        （若有人把眼操改回 tip:true，tipeye 会变2 ⇒ 这条红）。*/
+  t('v3.23.0 空档刻度只说空档/收工（眼操已不是提示行，tipeye 恒为 0）',
+    q('.tl > .tlrow').length===1 &&
+    q('.tl > .tlrow').every(function(r){ return /空档|收工/.test(r.textContent); }) &&
+    q('.tl > .tlrow.tipeye').length===0,
     q('.tl > .tlrow').map(function(r){ return r.querySelector('.stx').textContent; }).join('/'));
   /* ══════ v3.16.0：行间距按真实时间差分档（原先21 行等距 38px）══════════
      ⚠️ 这批断言是**新增模块的唯一覆盖**（v3.13.3 实踩：新模块零覆盖时，
@@ -193,14 +240,19 @@ ASSERT = r"""
       var g=r.getAttribute('data-gap');
       return g!==null && g!=='' && +g>=0 && +g<=4; }),
     q('.tl > *').map(function(r){ return r.getAttribute('data-gap'); }).join(''));
-  t('v3.16.0 同刻多任务的 gap=0（13:30 三科默写 / 14:00 与 20:00 眼操提示各贴行）',
+  t('v3.16.0 同刻多任务的 gap=0（13:30 三科默写三格互贴；眼操已挪到 10:30 / 15:30）',
     (function(){ var a=q('.tl > *').map(function(r){
         return {m:+r.getAttribute('data-min'), g:+r.getAttribute('data-gap')};
-        // 期望：13:30 三格互 gap=0；14:00 那两行、20:00 那两行各自 gap=0
+        // v3.23.0：眼操变独立任务格后，14:00 / 20:00 不再是「同刻两行」
       }), z=[];
       for(var i=1;i<a.length;i++) if(a[i].m===a[i-1].m) z.push(a[i].g);
-      /* 同刻的相邻对：13:30 有 2 对、14:00 有 1 对、20:00 有 1 对 = 4 对，全部须为 0 */
-      return z.length===4 && z.every(function(g){ return g===0; });
+      /* 🔴 v3.23.0：同刻的相邻对从 4 降到 **2**（这个数是**实测读数精确数出来的**）。
+         旧版 4 对 = 13:30 两对（三科默写互贴）+ 14:00 一对（英语卷+眼操提示）+ 20:00 一对（语文卷+眼操提示）。
+         眼操挪到 10:30 / 15:30 且成为独立时刻 ⇒ 后两对消失，只剩 13:30 三格并排产生的 **2 对**。
+         ⚠️ 我第一版凭眼算成「3 对」被套件打回—— **同刻三格只产生 2 对相邻**（3-1=2），不是 3。
+            这类「看起来该有几个」的数必须实测，不能推算（§3h3）。
+         ⚠️ 写死 2 而不是「>=1」：13:30 三格若不再互贴（gap>0）就该红。*/
+      return z.length===2 && z.every(function(g){ return g===0; });
     })(),
     (function(){ var a=q('.tl > *').map(function(r){ return r.getAttribute('data-min')+':'+r.getAttribute('data-gap'); });
       return a.join(' '); })());
@@ -276,8 +328,12 @@ ASSERT = r"""
      lcEl/nxEl 挂成 null（headEl 游离时 getElementById 取不到）时这条照样假绿。
      现在要求它长得像一个时刻，并把四个 chip 一起查。 */
   var lx=document.getElementById('nx-ejun');
-  t('v3.21.0 四枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
-    q('.tlhead .gnx').length===4 && q('.tlhead .gnx').every(function(e){
+  /* v3.23.0：新增眼保健操组 ⇒ chip 4 → **5** 枚。
+     ⚠️ 眼操那枚的 NEXT 必须是 **10:30**（实测读数 09:00|16:00|06:30|13:30|10:30）
+        —— 这条同时钉住了「眼操时刻已改成 10:30」，
+        因为 chip 的 NEXT 取的是该组最早未完成档的时刻。*/
+  t('v3.23.0 五枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
+    q('.tlhead .gnx').length===5 && q('.tlhead .gnx').every(function(e){
       return /^(休息日|明日 \d{2}:\d{2}|\d{2}:\d{2})$/.test(e.textContent.trim()); }),
     q('.tlhead .gnx').map(function(e){ return e.textContent; }).join('|'));
   t('v3.13.0 stat 总数 18（眼操与大题不进分母）', document.getElementById('stat').textContent.indexOf('/18')>=0,
@@ -359,8 +415,11 @@ ASSERT = r"""
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
-  t('v3.12.0 副标题含「眼操 14/20 提示」「默写 13:30」「休息 每 20min」',
-    !!sub && sub.textContent.indexOf('眼操 14/20 提示')>=0
+  /* 🔴 v3.23.0：副标题的「眼操 14/20 提示」改成「眼操 10:30 / 15:30 · 各一组」。
+     这条断言的**价值**正在于它同时钉住「副标题与实际排程一致」——
+     改了时刻忘了改副标题（stale 文案），它就会红（CLAUDE.md㊼的老坑）。*/
+  t('v3.23.0 副标题含「眼操 10:30 / 15:30 · 各一组」「默写 13:30」「休息 每 20min」',
+    !!sub && sub.textContent.indexOf('眼操 10:30 / 15:30 · 各一组')>=0
     && sub.textContent.indexOf('默写 13:30')>=0
     && sub.textContent.indexOf('休息 每 20min')>=0, sub ? sub.textContent : 'missing');
   t('v3.5.0 副标题不再提写作（chip 不许留着已下线的层）', !!sub && sub.textContent.indexOf('写作')<0,
@@ -610,8 +669,13 @@ ASSERT = r"""
     q('#repGrid .nt.dn').length+q('#repGrid .nt.pg').length+q('#repGrid .nt.ms').length+q('#repGrid .nt.ut').length===18,
     q('#repGrid .nt').length+' 格');
   /* v3.15.0：听说组与突围组退场 ⇒ 战报小计 5 组 → **3 组**（英语卷 / 背诵 / 默写）。 */
-  t('v3.21.0 战报四组小计都是 N/M 形式（英语/语文/背诵/默写），且有一句结语',
-    q('#repList li').length===4 &&
+  /* v3.23.0：眼操独立成组 ⇒ 战报小计 4 组 → **5 组**（英语/语文/背诵/默写/眼保健操）。
+     ⚠️ 注意与「分母」区分：战报列出眼操（因为它有 checkbox、有完成记录），
+        但页脚分母仍是 18（todayStats().total / DAY_TOTAL 只数 ALL，眼操不进 ALL）。
+        这**正是**用户确认的口径（可打勾但不影响完成率）——
+        若哪天这两处数字对不上，就是「眼操混进分母」了。*/
+  t('v3.23.0 战报五组小计都是 N/M 形式（英语/语文/背诵/默写/眼保健操），且有一句结语',
+    q('#repList li').length===5 &&
     q('#repList li').every(function(li){ return /\d\/\d/.test(li.textContent); }) &&
     (document.getElementById('repLine').textContent||'').length>0,
     q('#repList li').map(function(li){ return li.textContent; }).join(' / ')+' → '+document.getElementById('repLine').textContent);

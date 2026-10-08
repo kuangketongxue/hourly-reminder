@@ -142,10 +142,17 @@ TEST = r"""
   t('v3.13.0 背诵的三个半点不占整点桶（off 为 -3/-1/12，SLOTS_BY_HOUR 只喂整点表）',
     T.RECS.every(function(s){ var off=Math.floor(s.dayMin/60)-9; return off<0 || off>11; }),
     T.RECS.map(function(s){return Math.floor(s.dayMin/60)-9;}).join(','));
-  t('v3.11.0 眼操提示在 EYE_TIPS（14:00/20:00），且条条带 tip 标记',
-    T.EYE_TIPS.map(function(s){return s.dayMin;}).join(',')==='840,1200' &&
-    T.EYE_TIPS.every(function(s){ return s.tip===true; }),
-    T.EYE_TIPS.map(function(s){return s.dayMin;}).join(','));
+  /* 🔴 v3.23.0 判据**双重反转**（用户 2026-10-09：时刻改 10:30/15:30 + 要有复选框）：
+       时刻：840,1200（14:00/20:00）→ **630,930**（10:30/15:30）
+       tip： 每条都带 tip:true → **每条都不带**（`tip:true` 正是「渲染成无复选框提示行」的开关，
+            去掉它才走普通 .sbox 任务格渲染分支 ⇒ 才有复选框）
+     ⚠️ 期望值写死 '630,930' 两位数，不是「h*60 算出来」——
+        写成计算式会让断言恒真（skill §3h3）。*/
+  t('v3.23.0 眼操在 EYE_TIPS（10:30/15:30 = 630/930 分钟），且**不再带 tip 标记**（才有复选框）',
+    T.EYE_TIPS.map(function(s){return s.dayMin;}).join(',')==='630,930' &&
+    T.EYE_TIPS.every(function(s){ return s.tip!==true; }),
+    T.EYE_TIPS.map(function(s){return s.dayMin;}).join(',')+
+    ' tip='+T.EYE_TIPS.map(function(s){return String(s.tip);}).join(','));
   t('v3.12.0 默写三格同 13:30（唯一的半点任务；不占整点桶，环色不变）',
     T.DICTS.length===3 && T.DICTS.every(function(s){ return s.dayMin===810; }) && T.DICT_MIN===810,
     T.DICTS.map(function(s){return s.dayMin;}).join(','));
@@ -173,11 +180,34 @@ TEST = r"""
   (function(){
     var cells=document.querySelectorAll('.sbox').length;
     T.updateLedger(at(185));
+    /* 🔴 v3.23.0：exp 的推算基从**ALL 改成 FIRE_ALL** —— 因为眼操现在
+       「可打勾、在账本上有格子、会变miss」，但**不在 ALL 里**（不进分母）。
+       旧写法只遍历 ALL ⇒ exp 少算眼操那1 格（实测 miss=7 / exp=6）。
+       ⚠️ 这不是断言写错，是**「可打勾」与「进分母」两件事的必然差异**：
+          ALL管分母，FIRE_ALL 管「哪些格子会亮红」。两个集合本就不相等
+          （大题层也在 FIRE_ALL 里但只周三上轴）。
+       ⚠️ 用 FIRE_ALL推算不会让断言恒真 —— 它仍是「按当前时刻与done 状态算期望」，
+          而不是从实现拿答案。*/
     var exp=0;
-    T.ALL.forEach(function(s){ if(T.slotStartTs(s)<=at(185).getTime() && !T.done[T.slotKey(s)]) exp++; });
+    T.FIRE_ALL.forEach(function(s){ if(T.slotStartTs(s)<=at(185).getTime() && !T.done[T.slotKey(s)]) exp++; });
     var got=document.querySelectorAll('.sbox.miss').length;
-    t('v3.11.0 12:05 到点未打勾 = miss（现推 '+exp+' 格 / 共 '+cells+'）；格数跟着 DAY_TOTAL 走',
-      got===exp && cells===T.DAY_TOTAL, 'miss='+got+' exp='+exp+' cells='+cells+' DAY_TOTAL='+T.DAY_TOTAL);
+    /* 🔴 v3.23.0：exp 从 6 变**7** —— 眼操 10:30 那格现在也是「到点未打勾 = miss」。
+       ⚠️ 但 `cells===T.DAY_TOTAL` 这条**依然成立且仍是 18**：
+          打卡条的格子数走 DAY_TOTAL（只数 ALL，眼操不进 ALL），
+          而 .sbox.miss 是**账本上的可见格子**（含眼操 2 格）⇒ 20。
+          两者不同不是 bug，正是「可打勾但不进分母」的实现方式（用户已确认的口径）。*/
+    /* 🔴 v3.23.0：判据的**两半现在是两件事**，必须分开写：
+       · `got===exp`        —— miss 数与「到点未打勾」的实际推算一致（exp 已改用 FIRE_ALL 推算）
+       · `cells===20`       —— 账本上有 20 个 .sbox（含眼操 2 格）
+       · `T.DAY_TOTAL===18` —— **打卡条刻度**仍跟分母 18（眼操不进 ALL）
+       ⚠️ 旧判据写的是 `cells===T.DAY_TOTAL`（.sbox 数 === 分母）——
+          v3.23.0 之后这两个数**故意不等**（20 ≠ 18），因为眼操「可打勾但不进分母」。
+          继续断言它们相等，等于强行要求「眼操必须进分母」—— 与用户确认的口径相反。
+       ⚠️ 三半都要写：只查got===exp 会放过「眼操格子没渲染出来但 miss 恰好对」；
+          只查 cells===20 会放过「miss 推算没算眼操」。*/
+    t('v3.23.0 12:05 miss = 7（含眼操 10:30 那格）；账本 20 格 / 分母仍 18（眼操不进分母）',
+      got===exp && cells===20 && T.DAY_TOTAL===18,
+      'miss='+got+' exp='+exp+' cells='+cells+' DAY_TOTAL='+T.DAY_TOTAL);
     /* 休息日整日没有「应做」—— 把没勾的格子画红是撒谎（同 todayNotches 的口径） */
     var old=T.state.offDays.slice();
     T.state.offDays=[new Date().getDay()];
@@ -251,21 +281,30 @@ TEST = r"""
   T.dismissAlert(); T.checkFire(at(60));
   t('10:00 重复调用 → 不重弹', !document.getElementById('alert').classList.contains('show'));
 
-  // ④ 10:30：错题层已删除 → 本档无任务，静默
+  // ④ 10:30：v3.23.0 起**不再是静默** —— 眼操第 1 组正好在 10:30（dayMin=630）
   T.dismissAlert(); T.checkFire(at(90));
-  t('10:30 → 静默（错题层已删除）', !document.getElementById('alert').classList.contains('show'),
+  /* 🔴 v3.23.0 判据反转：旧版断言「10:30 静默」（那时错题层删除后该档无任务）。
+     现在眼操落在 10:30 ⇒ 到点必弹窗。
+     ⚠️ 这条与「20:00 只剩 1 项」「14:00 只剩 1 项」是同一组连带变化，
+        三处必须一起改，否则会以为「少了一件事」是bug（其实是挪时刻了）。*/
+  t('v3.23.0 10:30 → 弹窗（眼保健操第1组；错题层删除后本档的唯一任务）',
+    document.getElementById('alert').classList.contains('show') &&
+    items().length===1 && cnt('做眼保健操 第1组')===1,
     items().join(' / '));
 
-  // ⑤ 20:00：突围 P4 + 眼保健操提示，**同一分钟两件事**（眼操提示不打勾但会弹）
+  // ⑤ 20:00：v3.23.0 起**只有 1 项**（眼操第 2 组已挪到 15:30）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(660));
-  t('v3.21.0 20:00 → 2 项（语文卷*1类型 + 眼保健操提示）',
-    items().length===2 && cnt('语文卷*1类型')===1 && cnt('做眼保健操 第2组')===1,
+  /* 🔴 v3.23.0：旧版是「语文卷 + 眼操提示」两项同一分钟；眼操挪走后只剩语文卷。
+     ⚠️ 同时钉「眼操**不**在这一档出现」——
+        若有人把 EYE_HOURS 改回含 20 的值，items.length 会变 2 ⇒ 这条红。*/
+  t('v3.23.0 20:00 → 只1 项（语文卷*1类型；眼操已挪到 15:30）',
+    items().length===1 && cnt('语文卷*1类型')===1 && cnt('做眼保健操')===0,
     items().join(' / '));
 
-  // ⑥ 14:00：听说第2段 + 眼保健操提示（半点退让已整体消失）
+  // ⑥ 14:00：v3.23.0 起**只有 1 项**（眼操第 1 组已挪到 10:30）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(300));
-  t('v3.15.0 14:00 → 2 项（英语卷*1类型 + 眼保健操提示）',
-    items().length===2 && cnt('英语卷*1类型')===1 && cnt('做眼保健操 第1组')===1,
+  t('v3.23.0 14:00 → 只 1 项（英语卷*1类型；眼操已挪到 10:30）',
+    items().length===1 && cnt('英语卷*1类型')===1 && cnt('做眼保健操')===0,
     items().join(' / '));
   t('v3.11.0 14:00 → 不在 :00/:20/:40 休息网格上，弹窗没被盖屏压住',
     T.getRestOpen()===false, String(T.getRestOpen()));
@@ -297,9 +336,12 @@ TEST = r"""
        原写法 `cnt('英语单词突围 P4')===1` 依赖「那个名字唯一」——
        而英语卷 11 格全部同名「英语卷*1类型」，按名字数会数出 2（19:00 那一项是
        上一段**故意不关**留下的，见上）。`a1` 恒为「<任务名> · HH:MM」，是天然唯一键。 */
-    t('v3.21.0 20:00 先弹任务提醒（含 20:00 语文卷 + 眼操提示；19:00 那项是上一段故意留的）',
+    /* 🔴 v3.23.0：眼操第 2 组挪到 15:30 ⇒ 20:00 只剩语文卷一项。
+       ⚠️ 19:00 那项是上一段故意留下的（没dismiss），所以 items() 里会有两条 ——
+          判据用 cnt() 精确数 20:00 那一档，不受前一段残留影响。*/
+    t('v3.23.0 20:00 先弹任务提醒（只 20:00 语文卷；眼操已挪到 15:30）',
       alertEl.classList.contains('show') &&
-      cnt('语文卷*1类型 · 20:00')===1 && cnt('做眼保健操 第2组')===1, items().join(' / '));
+      cnt('语文卷*1类型 · 20:00')===1 && cnt('做眼保健操')===0, items().join(' / '));
     T.checkFire(at(720));                        /* 21:00：提醒还挂着 → 战报让位 */
     t('v3.9.0 提醒挂着时战报让位（不抢同一秒，也不记 fired）',
       !rep.classList.contains('show') && !T.getReportOpen(), rep.className);
@@ -726,8 +768,15 @@ TEST = r"""
     t('v3.13.0 13:05 → 英语卷*1类型 1 项（第 4 格 = ejun，显式序列 KIND_SEQ，不再靠取模）',
       items().length===1 && cnt('英语卷*1类型')===1, items().join(' / '));
     T.dismissAlert();
-    T.checkFire(at(305));                       // 14:05 → 眼操第1组在 GRACE 内（14:30 听说未到）
-    t('v3.7.0 14:05 → 眼操（第1组）', cnt('做眼保健操 第1组')===1, items().join(' / '));
+    /* 🔴 v3.23.0：测试时刻从 14:05 改成 **10:35**（眼操第 1 组从 14:00 挪到 10:30）。
+       at(305) = 09:00 + 305min = 14:05；at(95) = 09:00 + 95min = 10:35。
+       ⚠️ 选 10:35 而不是 10:30 —— GRACE 窗口内**稍晚**触发才是真实场景
+          （人在 10:35 才看到提醒），若写 at(90)=10:30 整点，
+          会被前面「10:30 会弹窗」那条断言的 fired 状态影响而读到 0 项。*/
+    T.checkFire(at(95));                        // 10:35 → 眼操第 1 组在 GRACE 内
+    t('v3.23.0 10:35 → 眼操（第1组，GRACE 内触发）',
+      cnt('做眼保健操 第1组')===1 && cnt('英语卷*1类型 · 14:00')===0,
+      items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(485));                       // 17:05 → 听说（第3段，17:00）在 GRACE 内
     t('v3.21.0 17:05 → 语文卷*1类型（16:00 起是语文卷时段）', cnt('语文卷*1类型')===1, items().join(' / '));
@@ -741,9 +790,17 @@ TEST = r"""
       'show='+document.getElementById('alert').classList.contains('show'));
     T.dismissAlert();
     var before90=items().length;                // 上一段弹窗的项数（dismissAlert 不清列表，故用增量判断）
-    T.checkFire(at(90));                        // 10:30：交替循环没有半点任务 → 不弹、不新增
-    t('v3.5.0 10:30 → 本档静默（交替只在整点/:30 排事）',
-      !document.getElementById('alert').classList.contains('show') && items().length===before90,
+    /* 🔴 v3.23.0 判据反转：at(90) 是 **09:30**（WIN_START=9:00 的第 90 分钟），
+       原注释写「10:30」是 v3.5.0 遗留的错标。
+       v3.23.0 之前 09:30 确实没任务（交替只在整点排事）⇒ 静默；
+       现在 **10:30 有眼操第 1 组** ⇒ 09:30 仍应静默，但 10:30 会弹。
+       ⚠️ 这条仍应成立（at(90)=09:30 那一档确实无任务）——
+          若它变红，说明有人把眼操错放到了 09:30，而不是「静默行为失效」。
+       ⚠️ 但判据要跟着加一条：确认 09:30 **没有**眼操。*/
+    T.checkFire(at(90));                        // 09:30：整点轮换从 09:00 起，09:30 无任务
+    t('v3.23.0 09:30 → 本档静默（整点轮换从 09:00 起，09:30 无任务；眼操在 10:30 不是 09:30）',
+      !document.getElementById('alert').classList.contains('show') && items().length===before90 &&
+      cnt('做眼保健操')===0,
       'items '+before90+'→'+items().length+' show='+document.getElementById('alert').classList.contains('show'));
     T.dismissAlert(); T.closeRestOverlay();
   })();
@@ -1098,7 +1155,11 @@ TEST = r"""
       /DTSTART:202609\d\dT133000/.test(un) && un.indexOf('DTSTART:20260919T133000')<0,
       (un.match(/DTSTART:2026\d{4}T13\d{4}/g)||[]).join(','));
     t('UID 稳定：重复导出同一档不会在日历里长第二份',
-      (r3.text.match(/UID:rr-eye14@/g)||[]).length===1 && (T.buildICS(3,fixNow).text===r3.text),
+      /* 🔴 v3.23.0：眼操 id 从 eye14/eye20 改成 **eye630/eye930**（分钟数）——
+         换键名是**故意的**：旧键 eye14 已在用户 localStorage 里，
+         若沿用会导致「旧的勾」错位命中今天的新格。
+         ⚠️ 这条断言同时钉住「同一档重复导出不长第二份」（UID 稳定性）。*/
+      (r3.text.match(/UID:rr-eye630@/g)||[]).length===1 && (T.buildICS(3,fixNow).text===r3.text),
       (r3.text.match(/UID:[^\r\n]*/g)||[]).length);
     /* ⚠️ v3.12.2 订正：这条原来用 /T133000/g 全文匹配，期望 3 次、实际 4 次。
        少写了一个 `DTSTART:` 前缀锚点 —— 13:00 背诵那格（30min）的 **DTEND** 恰好也是
@@ -1395,12 +1456,18 @@ TEST = r"""
     t('v3.21.0 遗复勾 5 个后，DAY_TOTAL 仍是 18（不进分母）',
       T.DAY_TOTAL===18, 'DAY_TOTAL='+T.DAY_TOTAL);
     t('v3.21.0 遗复勾 5 个后，账本 .tl行数不变（22/ 18）',
-      /* v3.21.0：构成 = 18 个任务格（12 整点 + 3 背诵 + 3 默写）+ 2 个眼操提示行 + 1 个空档刻度 = 21。
-         ⚠️ `.tl > *` 恰好也等于 21（旧版是 17 任务 + 2 眼操 + 2 空档 = 21）——
-            **数字相同但构成不同**，所以这条断言必须同时查 sbox===18，否则
-            「英语卷 7 格对、语文卷 5 格全丢」这种 bug 会照样通过（总数还是 21）。*/
+      /* 🔴 v3.23.0：构成 = **20 个任务格**（12 整点 + 3 背诵 + 3 默写 + 2 眼操）+ 1 个空档刻度 = 21。
+         ⚠️ `.tl > *` 连续两版都是 21，但**构成三次都不同**：
+            v3.15.0 = 17 任务 + 2 眼操提示 + 2 空档
+            v3.21.0 = 18 任务 + 2 眼操提示 + 1 空档
+            v3.23.0 = 20 任务（含眼操）+ 0 提示 + 1 空档
+            ⇒ 光查总数 21 会放过任何一种「构成错了但总数对」的 bug，
+               所以下面**必须同时**查 sbox===20。*/
       document.querySelectorAll('.tl > *').length===21 &&
-      document.querySelectorAll('.tl > .sbox').length===18,
+      document.querySelectorAll('.tl > .sbox').length===20,
+      /* ⚠️ sbox 从 18 变 20：新增的 2 格正是眼操（英语卷 7 + 语文卷 5 + 背诵 3 + 默写 3 = 18，
+         眼操在 ROWS 里但**不在 ALL 里**⇒ 分母仍是 18，账本格子却是 20）。
+         这两个数字**故意不等**，是「可打勾但不进分母」的实现方式。*/
       '.tl>*='+document.querySelectorAll('.tl > *').length+' sbox='+document.querySelectorAll('.tl > .sbox').length);
     t('v3.21.0 遗复勾 5 个后，页脚统计分母不变（仍是 18）',
       /\/18/.test(document.getElementById('stat').textContent),
