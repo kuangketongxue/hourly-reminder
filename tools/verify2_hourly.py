@@ -59,6 +59,7 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
         "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
         "yifuGet:yifuGet,yifuSet:yifuSet,yifuBump:yifuBump,yifuLoad:yifuLoad,yifuMax:YIFU_MAX,yifuLS:YIFU_LS,yifuRaw:yifu,renderYifu:renderYifu,"
+        "yifuGetOf:yifuGetOf,yifuSetOf:yifuSetOf,YIFU_SUBJ:YIFU_SUBJ,"
         "CJUANS:CJUANS,BIG_TIPS:BIG_TIPS,BIG_DAY:BIG_DAY,ACT:ACT,"
         "heartbeatFresh:heartbeatFresh,BEAT_STALE_MS:BEAT_STALE_MS,REPORT_MIN:REPORT_MIN,"
         "setLastBeatAt:function(v){lastBeatAt=v;},getLastBeatAt:function(){return lastBeatAt;},"
@@ -1337,7 +1338,15 @@ TEST = r"""
 
     T.renderYifu(new Date());
     var dots=yEl.querySelectorAll('.yifu-dot');
-    t('v3.19.0 遗复格子数 = YIFU_MAX', dots.length===T.yifuMax, dots.length+' vs '+T.yifuMax);
+    /* v3.22.0：两科（政治大题 / 英语作文）各 YIFU_MAX 格 ⇒ 合计 24。
+       ⚠️ 必须**逐科查**而不是只查总数 —— 只查 `dots.length===24` 的话，
+          「政治 24 格、作文 0 格」也照样通过（这正是 §3h3 说的零覆盖形态）。*/
+    t('v3.22.0 遗复格子 = 两科各 YIFU_MAX（政治 12 + 作文 12 = 24）',
+      dots.length===T.yifuMax*2 &&
+      yEl.querySelectorAll('.yifu-dot[data-yifu-s="pol"]').length===T.yifuMax &&
+      yEl.querySelectorAll('.yifu-dot[data-yifu-s="cpo"]').length===T.yifuMax,
+      '总='+dots.length+' pol='+yEl.querySelectorAll('.yifu-dot[data-yifu-s="pol"]').length+
+      ' cpo='+yEl.querySelectorAll('.yifu-dot[data-yifu-s="cpo"]').length);
 
     /* —— 计数语义：点第 i 格跳到 i+1，点已亮的第 i 格退到 i —— */
     T.yifuSet(0); T.renderYifu(new Date());
@@ -1374,9 +1383,12 @@ TEST = r"""
 
     /* —— 跨天：新的一天自动从 0 起（不依赖任何清理逻辑）—— */
     var tk=T.dayKey(new Date());
-    t('v3.19.0 跨天自动归零（昨天的高数不会带到今天）',
-      T.yifuRaw[tk]===T.yifuMax && Object.keys(T.yifuRaw).length>=1,
-      'rr_yifu keys='+Object.keys(T.yifuRaw).join(','));
+    /* v3.22.0：结构从 `{日期: 数字}` 变成 `{日期: {pol, cpo}}`。
+       判据改成「两科之和 = 上限」—— 直接写 `T.yifuRaw[tk]===12` 会在新结构下永远为假。*/
+    t('v3.22.0 跨天自动归零 + 新结构 {pol,cpo}（昨天的高数不会带到今天）',
+      T.yifuRaw[tk] && typeof T.yifuRaw[tk]==='object' &&
+      (T.yifuRaw[tk].pol||0)===T.yifuMax && Object.keys(T.yifuRaw).length>=1,
+      'rr_yifu['+tk+']='+JSON.stringify(T.yifuRaw[tk]));
 
     /* —— 🔴 零影响：分母 / 打卡条 / 账本行数都不许变 —— */
     T.yifuSet(5); T.renderYifu(new Date());
@@ -1393,6 +1405,45 @@ TEST = r"""
     t('v3.21.0 遗复勾 5 个后，页脚统计分母不变（仍是 18）',
       /\/18/.test(document.getElementById('stat').textContent),
       document.getElementById('stat').textContent);
+
+    /* ══ v3.22.0：两科独立计数的行为断言 ══
+       🔴 前面那些只验了「渲染出24 个格子」，**没验「点政治格不会点亮作文格」**
+          —— 那正是本轮最容易出的bug（querySelectorAll('.yifu-dot') 一把梭）。
+          §3h3：新模块零覆盖＝死按钮能活过一整个版本。 */
+    T.yifuSetOf('pol',0); T.yifuSetOf('cpo',0); T.renderYifu(new Date());
+    t('v3.22.0 两科独立：政治 2 / 作文 1 各自写入，互不干扰',
+      (function(){
+        T.yifuSetOf('pol',2); T.yifuSetOf('cpo',1); T.renderYifu(new Date());
+        return T.yifuGetOf('pol')===2 && T.yifuGetOf('cpo')===1 && T.yifuGet()===3;
+      })(), 'pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo')+' 总='+T.yifuGet());
+    t('v3.22.0 点政治第 3 格 → 只亮政治那 3 格（作文 1 格不动）',
+      (function(){
+        var el=document.getElementById('yifu');
+        var d=el.querySelector('.yifu-dot[data-yifu-s="pol"][data-yifu-i="2"]');
+        if(!d) return false;
+        d.click();
+        var onPol=el.querySelectorAll('.yifu-dot[data-yifu-s="pol"][aria-pressed="true"]').length;
+        var onCpo=el.querySelectorAll('.yifu-dot[data-yifu-s="cpo"][aria-pressed="true"]').length;
+        return T.yifuGetOf('pol')===3 && onPol===3 && onCpo===1;
+      })(), 'pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo'));
+    t('v3.22.0 撤销「最后一个」退的是做得更多的那科（此例政治 3 > 作文 1 ⇒ 退政治）',
+      (function(){
+        document.getElementById('yifuUndo').click();
+        return T.yifuGetOf('pol')===2 && T.yifuGetOf('cpo')===1;
+      })(), 'pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo'));
+    /* 迁移：旧结构 `{日期: 数字}` 必须被读成政治，**不能静默归零** */
+    t('v3.22.0 旧结构 {日期:数字} 迁移为 {pol:数字, cpo:0}（不静默丢数据）',
+      (function(){
+        var d=new Date(); var k=(function(){
+          var z=d.getHours(), y=d.getFullYear(), mo=d.getMonth()+1, da=d.getDate();
+          function p(n){ return n<10?'0'+n:''+n; } return y+'-'+p(mo)+'-'+p(da);
+        })();
+        localStorage.setItem(T.yifuLS, JSON.stringify((function(){ var o={}; o[k]=7; return o; })()));
+        var saved=T.yifuRaw[k]; T.yifuRaw={}; T.yifuLoad();
+        var ok=(T.yifuGetOf('pol',d)===7 && T.yifuGetOf('cpo',d)===0);
+        T.yifuRaw[k]=saved;
+        return ok;
+      })(), '迁移后 pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo'));
 
     /* 复原，别污染后面的断言 */
     T.yifuSet(0);
