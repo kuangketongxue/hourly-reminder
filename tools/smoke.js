@@ -248,6 +248,32 @@ if (DUMP || DUMP_EXPR) {
   runJs = js.replace(/\n\}\)\(\);\s*$/, '\n' + hook + '\n})();\n');
 }
 
+/* v3.22.0：CHANGELOG 裸单引号守卫（skill §3z — 同日踩三次，可机械检查）
+   🔴 **必须放在 `new Function` 之前**：CHANGELOG 文案里的裸单引号会让整个 script
+   抛 SyntaxError，try 块里的检查根本走不到 —— 而那条报错只说「Unexpected token」，
+   不告诉你是 CHANGELOG 里的哪一行。这个守卫先把位置指出来。
+   CHANGELOG 的 t: 值用单引号包裹，文案里任何 ASCII ' 都会提前闭合字符串。 */
+(function(){
+  const i = html.indexOf('var CHANGELOG=[');
+  if(i<0){ console.log('  （未找到 CHANGELOG，跳过单引号守卫）'); return; }
+  const j = html.indexOf('];', i);
+  const blk = html.slice(i, j<0? html.length : j);
+  const bad = [];
+  blk.split('\n').forEach((line, n)=>{
+    const k = line.indexOf("t:'");
+    if(k<0) return;
+    const tail = line.slice(k+3);
+    const c = (tail.match(/'/g)||[]).length;
+    if(c > 1) bad.push('第'+(n+1)+'行有'+c+'个');
+  });
+  if(bad.length){
+    console.error('!! CHANGELOG 文案含裸 ASCII 单引号（会整页 SyntaxError）：' + bad.join(' / '));
+    console.error('   修法：把文案里的 ASCII 引号改成中文表述，如「值的类型为数字」');
+    process.exit(1);   /* 🔴 退出码必须非 0 —— 否则 CI 不会拦（本条实测发现过）*/
+  }
+  console.log('  CHANGELOG 单引号守卫 OK（无裸单引号）');
+})();
+
 try {
   new Function(runJs)();
   if (DUMP_EXPR) {
@@ -288,6 +314,28 @@ try {
     });
     process.exit(0);
   }
+  /* v3.22.0：CHANGELOG 裸单引号守卫（skill §3z — 同日踩三次，可机械检查）
+     CHANGELOG 的 t: 值用单引号包裹，文案里任何 ASCII ' 都会提前闭合字符串 ⇒ 整页 SyntaxError，
+     而报错行号指向那个 t:（看起来完全合法）。此守卫在 1 秒内抓到它。 */
+  (function(){
+    const i = html.indexOf('var CHANGELOG=[');
+    if(i<0){ console.log('  （未找到 CHANGELOG，跳过单引号守卫）'); return; }
+    const j = html.indexOf('];', i);
+    const blk = html.slice(i, j<0? html.length : j);
+    const bad = [];
+    blk.split('\n').forEach((line, n)=>{
+      const k = line.indexOf("t:'");
+      if(k<0) return;
+      const tail = line.slice(k+3);
+      const c = (tail.match(/'/g)||[]).length;
+      if(c > 1) bad.push('第'+(n+1)+'行有'+c+' 个');
+    });
+    if(bad.length){
+      console.log('!! CHANGELOG 文案含裸 ASCII 单引号（会整页 SyntaxError）：' + bad.join(' / '));
+    } else {
+      console.log('  CHANGELOG 单引号守卫 OK（无裸单引号）');
+    }
+  })();
   console.log('通过：启动代码在最小 DOM 桩下完整执行，无 ReferenceError');
   // 额外检查：读数区是否被真正写过（不是占位符）
   const clk = byId('clock');
