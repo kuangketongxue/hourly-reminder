@@ -266,6 +266,20 @@ if (DUMP || DUMP_EXPR) {
     const c = (tail.match(/'/g)||[]).length;
     if(c > 1) bad.push('第'+(n+1)+'行有'+c+'个');
   });
+  /* 🔴 v3.22.1 补盲区（本守卫第一版漏掉的两种）：
+     ① 批次头 `{v:'3.22.1',d:..,b:[` 也含裸单引号 —— 第一版只查 t: 行，漏了它；
+     ② **重复的 var CHANGELOG=[ 声明** —— 本轮第三次栽在这上面
+        （插入新批次时把旧的声明行留下了 ⇒ Unexpected token 'var'）。
+        两者症状都是「SyntaxError 指向一个看起来合法的位置」。*/
+  const decl = (html.match(/var CHANGELOG=\[/g) || []).length;
+  if(decl !== 1) bad.push('var CHANGELOG 声明出现 ' + decl + ' 次（应为 1）');
+  /* 批次头裸单引号：{v:'x',d:'y',b:[ ⇒ t: 之后不应再有单引号 */
+  blk.split('\n').forEach((line, n)=>{
+    if(line.indexOf("{v:'") !== 0 && line.indexOf(" {v:'") < 0) return;
+    const parts = line.split("'");
+    /*合法形态：v / d / b 各一对 + 闭合 = 6 个单引号；超过说明文案里混进了裸单引号 */
+    if((line.match(/'/g)||[]).length > 6) bad.push('批次头第'+(n+1)+'行单引号过多');
+  });
   if(bad.length){
     console.error('!! CHANGELOG 文案含裸 ASCII 单引号（会整页 SyntaxError）：' + bad.join(' / '));
     console.error('   修法：把文案里的 ASCII 引号改成中文表述，如「值的类型为数字」');

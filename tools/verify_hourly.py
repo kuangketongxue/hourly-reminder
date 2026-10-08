@@ -745,7 +745,34 @@ ASSERT = r"""
     t('v3.20.0 提示条挂在 .stage 直属下（不进 .tl / .ctrl）',
       !!pb && pb.parentNode && !pb.closest('.tl') && !pb.closest('.ctrl'),
       'parent='+(pb&&pb.parentNode?pb.parentNode.className:'null'));
-  })();
+      /* 🔴 v3.22.1：**位置本身就是可用性缺陷**（用户报「没有看到开启桌面卡片」）。
+       实测定责：提示条原挂在 `.ctrl` 与 footer 之间，而 `.ctrl` 在账本 + 政治大题区之后
+       ⇒ 按钮 top≈1370px / 文档高 1400px ⇒ **首屏完全看不到**，
+          元素本身却是 `hidden=false / display:flex / visible`（所以「它在」与「你看得到」是两件事）。
+       ⚠️ 判据必须钉**几何位置**而不是「元素存在」—— 只查存在性会放过这个 bug。
+       ⚠️ 阈值 900px 是按 1400px 视口量的；换视口后这条会先红，那是对的（要重新量）。*/
+    t('v3.22.1 授权提示条在首屏内（按钮 top < 900px，不需要滚动就能看到）',
+      (function(){
+        var go=document.getElementById('permbarGo');
+        if(!go) return false;
+        var r=go.getBoundingClientRect();
+        return r.top>0 && r.top<900 && r.height>0;
+      })(),
+      (function(){
+        var go=document.getElementById('permbarGo');
+        if(!go) return 'noGo';
+        var r=go.getBoundingClientRect();
+        return 'top='+Math.round(r.top)+' h='+Math.round(r.height)+
+               ' docH='+document.documentElement.scrollHeight;
+      })());
+    t('v3.22.1 提示条挂在 .ledger **之前**（DOM 顺序，不在账本下方）',
+      (function(){
+        var bar=document.getElementById('permbar'), led=document.getElementById('tasks');
+        if(!bar||!led) return false;
+        return !!(bar.compareDocumentPosition(led) & Node.DOCUMENT_POSITION_FOLLOWING);
+      })(),
+      'permbar→tasks 顺序');
+})();
   var aOk=document.getElementById('alertOk').getBoundingClientRect(),
       aSn=document.getElementById('alertSnooze').getBoundingClientRect();
   t('弹窗两按钮顶边对齐', Math.abs(aOk.top-aSn.top)<=1, aOk.top.toFixed(1)+' / '+aSn.top.toFixed(1));
