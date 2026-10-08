@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.19.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.20.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 

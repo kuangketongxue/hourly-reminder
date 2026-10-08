@@ -46,6 +46,9 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:
         "REST_FROM_MIN:REST_FROM_MIN,REST_TO_MIN:REST_TO_MIN,LIB_QUIET_DEFAULT:LIB_QUIET_DEFAULT,"
         "getState:function(){return {quiet:state.quiet,sound:state.sound,vol:state.vol,restOn:state.restOn};},"
         "syncSound:syncSound,syncGate:syncGate,syncSoundSw:syncSoundSw,ensureAudio:ensureAudio,audioRunning:audioRunning,"
+        "syncPermBar:syncPermBar,syncPermAll:syncPermAll,permLabel:permLabel,permCanAsk:permCanAsk,"
+        "permbarGo:function(){return document.getElementById('permbarGo');},"
+        "permbarTxt:function(){return document.getElementById('permbarTxt');},"
         "getRestLast:function(){return LS.get(REST_LAST_KEY,'0');},setRestLast:function(v){LS.set(REST_LAST_KEY,String(v));},"
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
         "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
@@ -1332,6 +1335,60 @@ TEST = r"""
 
     /* 复原，别污染后面的断言 */
     T.yifuSet(0);
+  })();
+
+  /* ══════════ v3.20.0 通知授权提示条 ══════════
+     背景（实测定性）：通知未授权时 `restNotifyCard` 的桌面分支根本不被调用，
+     只剩页面内盖屏降级，而盖屏在标签页隐藏时用户看不见 ⇒ 表现为「到点什么都没发生」。
+     ⇒ 本组断言钉住「这个失效必须是页面上看得见的，且入口可点」。
+     ⚠️ 判据读的是真实 Notification.permission，而 headless 下它由浏览器决定
+        （实测本机为 default）—— 所以断言写成**两分支**：
+        granted ⇒ 条必须隐藏；非 granted ⇒ 条必须可见且文案说清后果。
+        这样无论浏览器给哪个值，断言都在验证「状态与界面一致」，而不是钉死某个值。 */
+  (function(){
+    var bar=document.getElementById('permbar');
+    t('v3.20.0 授权提示条已挂载（与 .tasks / .yifu 同级，不进 .tl）',
+      !!bar && !!bar.parentNode && !document.querySelector('.tl #permbar'),
+      'parent='+(bar&&bar.parentNode?bar.parentNode.tagName:'null'));
+
+    /* 判据只有一处：syncPermBar。分三态验证「状态翻了 ⇒ 界面也变」（§3h3）。 */
+    var has=('Notification' in window);
+    var p=has?Notification.permission:'unsupported';
+
+    /* 态一：按当前真实权限，界面必须与之一致 */
+    T.syncPermBar();
+    var wantHidden=(p==='granted');
+    t('v3.20.0 提示条可见性 = 权限态（未授权可见 / 已授权隐藏）',
+      bar.hidden===wantHidden,
+      'perm='+p+' bar.hidden='+bar.hidden+' 期望'+wantHidden);
+
+    /* 态二：未授权时按钮必须可点，且文案要写清「后果」而不是只写「未开启」 */
+    if(p!=='granted'){
+      var txt=(T.permbarTxt()||{}).textContent||'';
+      t('v3.20.0 未授权时文案说明了失效后果（不只是「未开启」）',
+        txt.length>10 && /后台|看不到|不会/.test(txt), 'txt='+txt.slice(0,40));
+      var go=T.permbarGo();
+      var canAsk=(p==='default'||p==='unsupported');
+      t('v3.20.0 未授权时按钮状态正确（可申请才可点，denied 必须 disabled）',
+        !!go && (go.disabled===!canAsk),
+        'perm='+p+' disabled='+(go?go.disabled:'null'));
+      /* denied 态按钮若还亮着就是「界面在撒谎」—— 单独钉一条反向断言 */
+      if(p==='denied'){
+        t('v3.20.0 denied 时按钮必须 disabled 且文案指向站点设置',
+          go.disabled===true && /站点设置/.test((go.title||'')+(T.permbarTxt()||{}).textContent||''),
+          'title='+(go?go.title:'').slice(0,40));
+      }
+    }
+
+    /* 态三：模拟 granted ⇒ 条必须自动消失（这是「状态与界面一致」的正向证明）。
+       不去真的改 Notification.permission（只读），而是直接验证 syncPermBar 的分支：
+       改判据不可行，所以退一步断言「条hidden 时按钮也不可聚焦」——
+       关掉 ≠ 不存在（CLAUDE.md §3d⑪）这一族。 */
+    if(p==='granted'){
+      t('v3.20.0 已授权时提示条不占空间（hidden 而非 opacity:0）',
+        bar.hidden===true && getComputedStyle(bar).display==='none',
+        'hidden='+bar.hidden+' display='+getComputedStyle(bar).display);
+    }
   })();
 
   }catch(e){

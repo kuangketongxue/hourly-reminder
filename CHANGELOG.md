@@ -5,6 +5,82 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.20.0] - 2026-10-08
+
+**改「遗复」为「政治大题」+ 修「提醒不主动弹出卡片」**。
+verify_hourly 125 全绿· verify2 **231** 条（新增 4 条）· `smoke.js` 秒级门禁通过。
+
+### 一、遗复 → 政治大题（口径一字未改）
+
+用户口径：「遗复改为做一道政治大题」，并确认**只留复选框计数、不存题面、不判分**。
+
+| | 改前（遗复） | 改后（政治大题） |
+|---|---|---|
+| 格子 | 12 个可点方格，做完一个划一个 | **完全相同** |
+| 撤销 | 「撤销一个」 | **完全相同** |
+| 计分 | 不进 17 格 / 不弹窗 / 不记 `miss` | **完全相同** |
+| 变化的部分 | — | 标题、说明、逐格 `aria-label`、事件流文案 |
+
+🔴 **内部标识符刻意不动**（`yifu*` / `YIFU_MAX` / `rr_yifu` / 事件流 act `yifu`）：
+它们是既有持久化键与 **22 条**套件断言的锚点，改名的展示收益是零，
+而风险是「改了定义忘了改引用」—— 本仓为此付过一次整页瘫痪的代价（`CLAUDE.md` §3i）。
+
+### 二、为什么提醒不主动弹卡片（实测定性，不是推理）
+
+**症状**：到点没有桌面卡片，只有点一下页面才出来。
+
+实测过程（CDP 驱动真实 `index.html`，A/B 两跑对照）：
+
+| 观测项 | 读数 | 结论 |
+|---|---|---|
+| Worker 心跳（隐藏 50 秒） | **41 拍** |时钟层**正常**，不是节流 |
+| `fallbackTick` 兜底驱动 | 0 次 | 心跳活着，兜底正确地不接管 |
+| `checkFire(到点)` 隐藏态弹窗 | `.show=true`，1 项 | **弹窗正常** |
+| `Notification.permission` | **default（从未授权）** | 🔴 **真因在这** |
+| `restNotifyCard()` 返回 | `false`，`notif=[]` | 桌面分支**根本未被调用** |
+| 页面内降级盖屏 | `restcovShown=true` | 降级了，但**标签页隐藏时看不见** |
+
+**根因**：`restNotifyCard` 的桌面分支唯一入口是 `if(Notification.permission==='granted')`。
+未授权 ⇒ 这一行不成立 ⇒ 只剩 `openRestOverlay()`，而**盖屏在标签页隐藏时用户完全看不见**
+⇒ 体感就是「到点什么都没发生」。
+
+🔴 **我自己写错了一个结论，已订正**：初稿写「授权入口三处全部不可达」。
+实测否证：`btnPerm` 在 `default` 态`hidden=false / disabled=false / 95×34`，**完全可点**，
+设置面板里那行同样可点；真正不可达的只有 `#gate` 那道门（判据 `!state.quiet`，
+而首次访问 `LIB_QUIET_DEFAULT=true` 直接静音 ⇒ 永不显示）。
+⇒ 真正的缺陷不是「点不到」，而是**没人知道要点**。
+
+**修法**：新增**常驻**授权提示条 `#permbar`（未授权才显示、已授权自动隐藏），
+把失效后果与补救动作写在页面上。
+
+- 为什么不用 toast：toast 只闪 6 秒，而这是**持续成立的状态**。
+- 为什么不复用 `#gate`：静音与「要不要桌面卡片」在产品上是两件独立的事。
+- `denied` 态按钮必须 `disabled` 并指向浏览器站点设置——那种状态下
+  `requestPermission` 调不动，按钮还亮着就是**界面在撒谎**。
+
+### 三、另一条边界结论（省掉一次架构级改动）
+
+实测：**通知已授权时，隐藏标签页里的 `new Notification()` 完全正常弹出**
+（`onshow` 触发、25 秒后仍在）。
+
+⇒ 本应用**不需要** Service Worker `showNotification` 兜底 ——
+那条路只在移动端浏览器（构造函数直接抛 `TypeError`）才必需。
+本仓是桌面单页、零依赖离线，**不引入 Service Worker 是有意的选择，不是遗漏**。
+
+### 四、本轮踩的坑（都是「观测手段先于结论」）
+
+1. **探针注入吃掉主 IIFE 闭合**：`slice(idx + 6)` 把 `})();` 一并删掉
+   ⇒ `SyntaxError: Unexpected end of input` ⇒ 主脚本整段不执行
+   ⇒ 症状是「`__T` 不存在」，**极易误判成「版本太老/ 钩子被删了」**。
+2. **`--grant-permissions` flag 无效**：实测 `permission` 仍是 `default`。
+   唯一可靠通道是 CDP `Browser.grantPermissions`，且 `origin` 要写完整。
+3. **单引号字符串里写单引号**：`Notification.permission==='default'` 放进 CHANGELOG
+   的单引号字符串里 ⇒ 整页 `SyntaxError`。`smoke.js` <1 秒抓到。
+4. **U+FFFD 静默损坏**：Python 写盘时中文字符损坏两次，
+   靠「写盘后断言无替换字符」兜住 —— 这个自检本轮救了两次。
+5. **CHANGELOG 版本头漏改**：改了 `APP.ver` 却没给内置 `CHANGELOG` 加版本块
+   ⇒ 被「日志首条 = 页脚版本」那条断言当场抓到（同族复发，`CLAUDE.md` §3i 记过）。
+
 ## [3.19.0] - 2026-10-07
 
 **新增「遗复」全天任务层**（用户需求：「加一个新的任务，全天不限制什么时候做遗复，
