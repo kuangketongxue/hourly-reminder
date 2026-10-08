@@ -718,6 +718,29 @@ ASSERT = r"""
   t('控件行按钮等高（.sec 类名不再撞车）',
     Math.abs(bPri.height-bSec.height)<=1 && Math.abs(bPri.top-bSec.top)<=1,
     'pri='+bPri.height.toFixed(1)+' sec='+bSec.height.toFixed(1));
+
+  /* v3.20.0 新增 .permbar 通知授权提示条 —— 把两个实测出来的对比度钉死。
+     ⚠️ 为什么必须钉：这两个值当初是**离线算出来的**（skill §3c-0），
+     而「调低透明度让它看起来更轻」是改CSS 时最顺手的动作 ——
+     一旦被下调，套件会立刻抓到，而不是等到某天有人读不出字。
+     ① .pgo 边框承载「这是个可点的东西」⇒ WCAG 1.4.11 需 3:1（实测 .70 → 3.91:1，
+        原 .34 只有 1.94:1）；② 静音态 opacity 连乘后 .pt 正文需 4.5:1
+        （实测 .90 → 4.53:1，原 .78 只有 3.76:1）。
+     ⚠️ 判据读的是**源码里的字面值**，不是 computed —— 审计脚本的输入必须来自源码。 */
+  (function(){
+    var css=document.querySelector('style')?document.querySelector('style').textContent:'';
+    var m=/\.permbar \.pgo\{[^}]*border:1px solid rgba\(201,162,39,([.\d]+)\)/.exec(css);
+    t('v3.20.0 .permbar 按钮边框透明度 ≥ .70（WCAG 1.4.11 需 3:1）',
+      !!m && parseFloat(m[1])>=0.70, m?('alpha='+m[1]):'未找到该规则');
+    var m2=/body\.is-quiet \.permbar\{opacity:([.\d]+)\}/.exec(css);
+    t('v3.20.0 静音态 .permbar opacity ≥ .90（连乘后正文需 4.5:1）',
+      !!m2 && parseFloat(m2[1])>=0.90, m2?('opacity='+m2[1]):'未找到该规则');
+    /* 挂在 .ctrl 与 footer 之间 —— 不进 .tl（21 行硬断言）、不进 .ctrl（等高断言） */
+    var pb=document.getElementById('permbar');
+    t('v3.20.0 提示条挂在 .stage 直属下（不进 .tl / .ctrl）',
+      !!pb && pb.parentNode && !pb.closest('.tl') && !pb.closest('.ctrl'),
+      'parent='+(pb&&pb.parentNode?pb.parentNode.className:'null'));
+  })();
   var aOk=document.getElementById('alertOk').getBoundingClientRect(),
       aSn=document.getElementById('alertSnooze').getBoundingClientRect();
   t('弹窗两按钮顶边对齐', Math.abs(aOk.top-aSn.top)<=1, aOk.top.toFixed(1)+' / '+aSn.top.toFixed(1));
