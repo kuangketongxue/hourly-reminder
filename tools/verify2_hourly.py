@@ -59,6 +59,7 @@ HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
         "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
         "yifuGet:yifuGet,yifuSet:yifuSet,yifuBump:yifuBump,yifuLoad:yifuLoad,yifuMax:YIFU_MAX,yifuLS:YIFU_LS,yifuRaw:yifu,renderYifu:renderYifu,"
+        "CJUANS:CJUANS,BIG_TIPS:BIG_TIPS,BIG_DAY:BIG_DAY,ACT:ACT,"
         "heartbeatFresh:heartbeatFresh,BEAT_STALE_MS:BEAT_STALE_MS,REPORT_MIN:REPORT_MIN,"
         "setLastBeatAt:function(v){lastBeatAt=v;},getLastBeatAt:function(){return lastBeatAt;},"
         "isOffDay:isOffDay,"
@@ -96,11 +97,11 @@ TEST = r"""
   /* v3.15.0：听说与突围退场 ⇒ 英语卷 3→11、ALL 仍是 17。
      ⚠️ **数字巧合**：v3.13.x 是 4+3+3+4+3，本版是 11+3+3，两版都是 17。
         只断言 ALL.length===17 会**假绿** —— 必须同时查各层条数。 */
-  t('v3.15.0 格数 英语卷11/背诵3/默写3 → ALL=17；眼操 2 条走 EYE_TIPS（不进分母）',
-    T.EYE_TIPS.length===2 && T.EJUANS.length===11 && T.RECS.length===3 &&
-    T.DICTS.length===3 && T.ALL.length===17 && T.FIRE_ALL.length===19,
-    'EYE='+T.EYE_TIPS.length+' EJUN='+T.EJUANS.length+' REC='+T.RECS.length+
-    ' DICT='+T.DICTS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
+  t('v3.21.0 格数 英语7/语文5/背诵3/默写3 → ALL=18；眼操 2 + 大题 15 走不进分母',
+    T.EYE_TIPS.length===2 && T.EJUANS.length===7 && T.CJUANS.length===5 && T.RECS.length===3 &&
+    T.DICTS.length===3 && T.ALL.length===18 && T.FIRE_ALL.length===35,
+    'EYE='+T.EYE_TIPS.length+' EJUN='+T.EJUANS.length+' CJUN='+T.CJUANS.length+
+    ' REC='+T.RECS.length+' DICT='+T.DICTS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
   /* v3.15.0：听说 / 突围两层退场（用户「英语听说和英语单词突围全部换成英语卷*1类型」）。
      判据用 window 自身：两层若还在，window.LSNS / window.WDS 就非 undefined。
      ⚠️ 这条比「数组长度 === 0」更强 —— 后者在两层被「留空但保留」时会假绿。 */
@@ -109,9 +110,31 @@ TEST = r"""
     'LSNS='+typeof window.LSNS+' WDS='+typeof window.WDS);
   /* 英语卷 3 格 → 11 格（10:00–20:00 每整点）。期望值写死成 11 个数字，
      不是「11 次循环」—— 时刻错一位就会红。 */
-  t('v3.15.0 英语卷*1类型 = 11 格 10:00–20:00 每整点',
-    T.EJUANS.map(function(s){return s.dayMin;}).join(',')==='600,660,720,780,840,900,960,1020,1080,1140,1200',
+  t('v3.21.0 英语卷*1类型 = 7 格 09:00–15:00 每整点',
+    T.EJUANS.map(function(s){return s.dayMin;}).join(',')==='540,600,660,720,780,840,900',
     T.EJUANS.map(function(s){return s.dayMin;}).join(','));
+  /* v3.21.0 语文卷 5 格 16:00–20:00。逐格写死时刻，不是「5 次循环」——错一位就红。 */
+  t('v3.21.0 语文卷*1类型 = 5 格 16:00–20:00 每整点',
+    T.CJUANS.map(function(s){return s.dayMin;}).join(',')==='960,1020,1080,1140,1200',
+    T.CJUANS.map(function(s){return s.dayMin;}).join(','));
+  /* 🔴 结构断言（v3.21.0 新增，**这不是恒真**）：分母必须等于各层之和。
+     它防的是「改了某一层却忘了改另一层」—— 只断言 ALL.length 的话，
+     11 格改 7 格而分母忘改，这种 bug 会一路假绿到发布（v3.15.0 注释里的原话）。 */
+  t('v3.21.0 分母 = 各层之和（7+5+3+3），且大题层不进分母',
+    T.DAY_TOTAL === T.EJUANS.length + T.CJUANS.length + T.RECS.length + T.DICTS.length &&
+    T.BIG_TIPS.length===15 && T.ALL.indexOf(T.BIG_TIPS[0])===-1,
+    'DAY_TOTAL='+T.DAY_TOTAL+' 7+5+3+3='+(7+5+3+3)+' BIG_TIPS='+T.BIG_TIPS.length);
+  /* 大题层：15 档、三科各 5、严格交替、且 onlyDay=3（只周三触发）*/
+  t('v3.21.0 周三大题层 15 档（数学/物理/化学各 5）严格交替，只在周三触发',
+    T.BIG_TIPS.length===15 &&
+    T.BIG_TIPS.filter(function(s){return s.type==='math';}).length===5 &&
+    T.BIG_TIPS.filter(function(s){return s.type==='phys';}).length===5 &&
+    T.BIG_TIPS.filter(function(s){return s.type==='chem';}).length===5 &&
+    T.BIG_TIPS.map(function(s){return s.type;}).join(',')===
+      'math,phys,chem,math,phys,chem,math,phys,chem,math,phys,chem,math,phys,chem' &&
+    T.BIG_TIPS.every(function(s){ return s.onlyDay===3; }) &&
+    T.BIG_TIPS[0].dayMin===810 && T.BIG_TIPS[14].dayMin===1230,
+    T.BIG_TIPS.map(function(s){return s.type+'@'+s.dayMin;}).join(' '));
   t('v3.13.0 背诵卡片笔记 6:30/8:30/21:30（窗口外半点，脱离整点轮换）',
     T.RECS.map(function(s){return s.dayMin;}).join(',')==='390,510,1290',
     T.RECS.map(function(s){return s.dayMin;}).join(','));
@@ -130,14 +153,16 @@ TEST = r"""
     T.ALL.filter(function(s){ return s.type==='eye'; }).length===0,
     T.EJUANS.concat(T.RECS).map(function(s){return s.type.charAt(0); }).join(''));
   /* 表盘活动环：12 桶（09:00 起每整点一桶）必须桶桶有着色 —— 少一桶 renderNow 就读到 undefined */
-  t('v3.5.0 表盘 12 桶全覆盖，且桶 0 是空档',
-    (function(){ for(var i=0;i<12;i++){ if(!T.SLOTS_BY_HOUR[i]) return false; } return T.SLOTS_BY_HOUR[0]===T.IDLE_SLOT; })(),
+  t('v3.21.0 表盘 12 桶全覆盖，且桶 0 已是英语卷（09:00 不再是空档）',
+    (function(){ for(var i=0;i<12;i++){ if(!T.SLOTS_BY_HOUR[i]) return false; }
+      return T.SLOTS_BY_HOUR[0].type==='ejun' && T.SLOTS_BY_HOUR[0].dayMin===540; })(),
     Object.keys(T.SLOTS_BY_HOUR).join(','));
-  t('v3.15.0 桶色：桶 0 空档、桶 1..11 全是英语卷（环上已无黄/青/绿）',
-    /* v3.15.0：听说与突围退场 ⇒ 桶 1..11 **全是英语卷**。
-       判据逐桶查 type（不能只查总数），并保留「环上无eye」的旧检查。 */
-    (function(){ for(var i=1;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type!=='ejun') return false; } return true; })() &&
-    (function(){ for(var i=1;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type==='eye') return false; } return true; })(),
+  t('v3.21.0 桶色：桶 0..6 全英语卷、桶 7..11 全语文卷（环上无黄/青/绿）',
+    /* v3.21.0：09:00 纳入 ⇒ 桶 0..6 = 英语（7 格）、桶 7..11 = 语文（5 格）。
+       逐桶查type（不能只查总数），并保留「环上无 eye」的旧检查。 */
+    (function(){ for(var i=0;i<=6;i++){ if(T.SLOTS_BY_HOUR[i].type!=='ejun') return false; } return true; })() &&
+    (function(){ for(var i=7;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type!=='cjun') return false; } return true; })() &&
+    (function(){ for(var i=0;i<12;i++){ if(T.SLOTS_BY_HOUR[i].type==='eye') return false; } return true; })(),
     (function(){ var a=[]; for(var i=0;i<12;i++) a.push(T.SLOTS_BY_HOUR[i].type.charAt(0)); return a.join(''); })());
 
   /* ═══ v3.6.0 · 到点未完成（miss）═══
@@ -165,8 +190,11 @@ TEST = r"""
   /* v2.9.0 起保留：空档整点（09:00）真的什么都不排 —— 现在条只显示空档语义 */
   T.renderNow(at(5));
   var n09=document.getElementById('nowName').textContent;
-  t('09:05 现在条 = 纯空档（无听说领读）',
-    n09.indexOf('空档')===0 && (n09.match(/英语听说/g)||[]).length===0, n09);
+  /* v3.21.0：09:00 纳入整点轮换 ⇒ 现在条不再是空档，而是英语卷*1类型。
+     ⚠️ 这条断言的判据从「空档」翻转成「英语卷」—— 它同时证明「空档让出来了」，
+        若将来有人把 09:00 又退回空档，它会当场变红。*/
+  t('09:05 现在条 = 英语卷*1类型 · 09:00（09:00 已不再是空档）',
+    n09.indexOf('英语卷*1类型')===0 && n09.indexOf('空档')<0, n09);
   T.renderNow(at(60));
   var n10=document.getElementById('nowName').textContent;
   t('v3.13.0 10:00 现在条 = 英语卷*1类型', n10.indexOf('英语卷*1类型')===0, n10);
@@ -189,9 +217,20 @@ TEST = r"""
         症状长得极像「我的改动引发了一个无关的老 bug」，但根因是这条断言自己没站稳。 */
   T.setRestLast(0);
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(0));
-  t('09:00 → 弹窗静默（空档，听说未开工）',
-    !document.getElementById('alert').classList.contains('show'), items().join(' / '));
-  t('09:00 → 但休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
+  /* v3.21.0：09:00 已是英语卷 ⇒ 到点会弹窗，不再是「静默」。
+     ⚠️ 这条与上一条同源改动：09:00 的性质从「空档」变成「任务」，
+        所以「不弹」这个判据必须跟着翻转，否则断言与实现相反。*/
+  t('09:00 → 弹窗响起（09:00 已是英语卷任务，不再静默）',
+    document.getElementById('alert').classList.contains('show') && cnt('英语卷*1类型')>=1,
+    items().join(' / '));
+  /* v3.21.0：休息档此刻**顺延**，这是让位纪律（v3.12.1 起）的正确行为 ——
+     弹窗开着时 `checkFire` 的 `!alertOpen` 闸门会挡住休息档。
+     ⚠️ 这条断言的**前提**变了（09:00 从空档变成任务），所以先关掉英语卷弹窗
+     再验休息档 —— 顺延本身另有独立断言钉住（下一行），不会漏测。 */
+  t('09:00 → 休息档顺延（让位纪律：弹窗开着时不叠休息盖屏）',
+    T.getRestOpen()===false, String(T.getRestOpen()));
+  T.dismissAlert(); T.closeRestOverlay(); T.setRestLast(0); T.checkFire(at(0));
+  t('09:00 关掉英语卷弹窗后 → 休息倒计时打开', T.getRestOpen()===true, String(T.getRestOpen()));
   T.closeRestOverlay();
 
   // ② 09:30：默写已挪到 13:30 → 恢复静默档
@@ -218,8 +257,8 @@ TEST = r"""
 
   // ⑤ 20:00：突围 P4 + 眼保健操提示，**同一分钟两件事**（眼操提示不打勾但会弹）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(660));
-  t('v3.15.0 20:00 → 2 项（英语卷*1类型 + 眼保健操提示）',
-    items().length===2 && cnt('英语卷*1类型')===1 && cnt('做眼保健操 第2组')===1,
+  t('v3.21.0 20:00 → 2 项（语文卷*1类型 + 眼保健操提示）',
+    items().length===2 && cnt('语文卷*1类型')===1 && cnt('做眼保健操 第2组')===1,
     items().join(' / '));
 
   // ⑥ 14:00：听说第2段 + 眼保健操提示（半点退让已整体消失）
@@ -257,9 +296,9 @@ TEST = r"""
        原写法 `cnt('英语单词突围 P4')===1` 依赖「那个名字唯一」——
        而英语卷 11 格全部同名「英语卷*1类型」，按名字数会数出 2（19:00 那一项是
        上一段**故意不关**留下的，见上）。`a1` 恒为「<任务名> · HH:MM」，是天然唯一键。 */
-    t('v3.15.0 20:00 先弹任务提醒（含 20:00 英语卷 + 眼操提示；19:00 那项是上一段故意留的）',
+    t('v3.21.0 20:00 先弹任务提醒（含 20:00 语文卷 + 眼操提示；19:00 那项是上一段故意留的）',
       alertEl.classList.contains('show') &&
-      cnt('英语卷*1类型 · 20:00')===1 && cnt('做眼保健操 第2组')===1, items().join(' / '));
+      cnt('语文卷*1类型 · 20:00')===1 && cnt('做眼保健操 第2组')===1, items().join(' / '));
     T.checkFire(at(720));                        /* 21:00：提醒还挂着 → 战报让位 */
     t('v3.9.0 提醒挂着时战报让位（不抢同一秒，也不记 fired）',
       !rep.classList.contains('show') && !T.getReportOpen(), rep.className);
@@ -690,11 +729,11 @@ TEST = r"""
     t('v3.7.0 14:05 → 眼操（第1组）', cnt('做眼保健操 第1组')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(485));                       // 17:05 → 听说（第3段，17:00）在 GRACE 内
-    t('v3.15.0 17:05 → 英语卷*1类型', cnt('英语卷*1类型')===1, items().join(' / '));
+    t('v3.21.0 17:05 → 语文卷*1类型（16:00 起是语文卷时段）', cnt('语文卷*1类型')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(600));                       // v3.11.0：19:00 改成听说第4段（末尾两格是 听突）
-    t('v3.15.0 19:00 → 英语卷*1类型 1 项',
-      items().length===1 && cnt('英语卷*1类型')===1, items().join(' / '));
+    t('v3.21.0 19:00 → 语文卷*1类型 1 项',
+      items().length===1 && cnt('语文卷*1类型')===1, items().join(' / '));
     T.dismissAlert();
     T.checkFire(at(270));                        // 13:30 已 fired → 不重弹
     t('v3.12.0 13:30 默写不重弹', !document.getElementById('alert').classList.contains('show'),
@@ -722,10 +761,20 @@ TEST = r"""
        本段的 at(730)（21:10）落在结算宽限期内；fired 一清，checkFire 会重新弹结算、
        reportOpen 变 true，反而把休息档挡住。让位行为在下面 21:10 那两条里显式断言。 */
     T.dismissAlert(); T.closeRestOverlay();
-    T.checkFire(at(0));                         // 09:00 → 休息档
+    T.checkFire(at(0));                         // 09:00 → 英语卷弹窗先响
+    /* v3.21.0：先钉住让位纪律，再关掉弹窗验休息档。
+       09:00 已是英语卷任务 ⇒ 弹窗会先开，而休息档的闸门是 `!alertOpen`
+       ⇒ 休息档顺延。这是 v3.12.1 起的既有设计，不是本轮引入的行为。 */
+  t('09:00 → 休息档先顺延（弹窗优先，让位纪律）',
+    T.getRestOpen()===false && document.getElementById('alert').classList.contains('show'),
+    'restOpen='+T.getRestOpen()+' items='+items().join(' / '));
+    T.dismissAlert();                            // 🔴 v3.21.0：关掉英语卷弹窗，腾出闸门
+    T.closeRestOverlay(); T.setRestLast(0);
+    T.checkFire(at(0));                         // 再跑一次 → 这次休息档可开
     /* v3.15.0：休息主提醒改为**桌面通知卡片**，盖屏只在「通知权限未授权」时兜底。
        headless 环境恰好没有通知权限 ⇒ 这条仍然成立，且它现在验的正是降级路径。 */
-  t('09:00 → 休息提醒走页面内面板（headless 无通知权限 ⇒ 降级路径）', T.getRestOpen()===true, String(T.getRestOpen()));
+  t('09:00 关掉英语卷弹窗后 → 休息提醒走页面内面板（headless 无通知权限 ⇒ 降级路径）',
+    T.getRestOpen()===true, String(T.getRestOpen()));
     t('09:00 → 休息不走提醒弹窗', !document.getElementById('alert').classList.contains('show'),
       items().join(' / '));
     T.closeRestOverlay();
@@ -975,15 +1024,18 @@ TEST = r"""
     t('休息日应做 = 0（不入分母）', T.dayTotal(restD)===0, T.dayTotal(restD));
     /* v3.11.0：两张表的**分界线** —— 分母读 ALL（14），触发/日历读 FIRE_ALL（16）。
        这是这次结构改版最容易被接错的地方，两个方向都要钉死。 */
-  t('v3.15.0 工作日应做 = DAY_TOTAL = ALL.length = 17（11+3+3，眼操不进分母），FIRE_ALL = ALL + EYE_TIPS = 19',
-      T.dayTotal(workD)===17 && T.DAY_TOTAL===17 && T.DAY_TOTAL===T.ALL.length &&
-      T.FIRE_ALL.length===19 && T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length &&
-      T.ALL.indexOf(T.EYE_TIPS[0])<0,
+  /* v3.21.0：分母 18（7+5+3+3）；FIRE_ALL 35 = ALL 18 + 眼操 2 + 大题 15。
+     ⚠️ 判据写成「各层之和」而不是写死 35 —— 后者在有人加一层时不会变红。*/
+  t('v3.21.0 工作日应做 = DAY_TOTAL = ALL.length = 18（7+5+3+3），FIRE_ALL = ALL+眼操+大题 = 35',
+      T.dayTotal(workD)===18 && T.DAY_TOTAL===18 && T.DAY_TOTAL===T.ALL.length &&
+      T.FIRE_ALL.length===35 &&
+      T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length+T.BIG_TIPS.length &&
+      T.ALL.indexOf(T.EYE_TIPS[0])<0 && T.ALL.indexOf(T.BIG_TIPS[0])<0,
       T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
     var t23=new Date(); t23.setHours(23,59,0,0);
     var t05=new Date(); t05.setHours(5,0,0,0);
     var t1330=new Date(); t1330.setHours(13,30,0,0);
-    t('v3.13.0 今日分母：23:59 = 全部 17 项都到点了（眼操不在分母里）', T.dayDueToday(t23)===17, T.dayDueToday(t23));
+    t('v3.21.0 今日分母：23:59 = 全部 18 项都到点了（眼操与大题不在分母里）', T.dayDueToday(t23)===18, T.dayDueToday(t23));
     t('v3.12.0 今日分母：05:00 = 一项都没到点（不是 0% 的假低；背诵最早 6:30 尚未到）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
     /* ⚠️ v3.12.2 订正：这条原来写 `===3`，断言作者把「13:30 **恰好**到点 3 格默写」
        误当成「13:30 时刻**累计**到点 3 项」，漏算了当天更早的那几项。
@@ -992,9 +1044,11 @@ TEST = r"""
        + 11:00 听说 + 12:00 突围 + 13:00 英语卷 + 默写×3。
        判据要从「时刻」改成「差值」：13:30 那一刻到点的**恰好**是 3 格 —— 用 13:29 对比 13:30。 */
     var t1329=new Date(); t1329.setHours(13,29,0,0);
-    t('v3.13.0 今日分母：13:30 = 累计 9 项已到点（6:30+8:30 背诵 / 10/13 英语卷 / 11 听说 / 12 突围 / 默写 3）',
-      T.dayDueToday(t1330)===9, T.dayDueToday(t1330));
-    t('v3.13.0 13:30 那一刻恰好新到点 3 格默写（13:29 的 6 → 13:30 的 9）',
+    /* v3.21.0：09:00 纳入整点 ⇒ 13:30 时累计到点 10 项（比旧版多 09:00 那一格）。
+       旧版 9 = 6:30+8:30 背诵 / 10:00 / 13:00 / 默写 3。*/
+    t('v3.21.0 今日分母：13:30 = 累计 10 项已到点（背诵 2 + 英语卷 09/10/13 + 默写 3）',
+      T.dayDueToday(t1330)===10, T.dayDueToday(t1330));
+    t('v3.21.0 13:30 那一刻恰好新到点 3 格默写（13:29 的 7 → 13:30 的 10）',
       T.dayDueToday(t1330)-T.dayDueToday(t1329)===3,
       (T.dayDueToday(t1330)-T.dayDueToday(t1329))+' / 13:29='+T.dayDueToday(t1329));
     T.getLog().length=before;
@@ -1002,20 +1056,20 @@ TEST = r"""
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
-    t('v3.15.0 范围条数 16 / 17 / 19 与下拉标签一致（⚠️ 17 这个数是实测反推的，不是算出来的）',
-      r1.n===16 && r2.n===17 && r3.n===19, r1.n+'/'+r2.n+'/'+r3.n);
+    t('v3.21.0 范围条数 12 / 33 / 35 与下拉标签一致（⚠️ 这些数是实测反推的，不是算出来的）',
+      r1.n===12 && r2.n===33 && r3.n===35, r1.n+'/'+r2.n+'/'+r3.n);
     /* 这条是**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
        而分母必须只数 ALL（数到 FIRE_ALL 就多出两格永远打不满的分母）。
        原来它 filter 的是 ALL —— 那正是「抓错表」的写法，所以 5/8/16 会算成 3/6/14。 */
     /* v3.15.0：条数 16 / 17 / 19（17 是实测反推的，见 p24 补丁注释）。
    ⚠️ 这条断言的**核心价值不在数字**，而在「.ics 遍历 FIRE_ALL 而不是 ALL」——
       前者含眼操提示、后者不含，遍历错表就会漏掉眼操（反之则多出打不满的分母）。 */
-  t('v3.15.0 .ics 三档遍历 FIRE_ALL：精简 16 / 标准 17 / 全量 19（+眼操 2）',
+  t('v3.21.0 .ics 三档遍历 FIRE_ALL：精简 12 / 标准 33 / 全量 35',
       (function(){
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
         var n1=T.FIRE_ALL.filter(f1).length, n2=T.FIRE_ALL.filter(f2).length, n3=T.FIRE_ALL.filter(f3).length;
-        return n1===16 && n2===17 && n3===19 && n1===r1.n && n2===r2.n && n3===r3.n &&
-               T.ALL.filter(f3).length===17;      /* 同一批 filter 打在 ALL 上应少 2（眼操） */
+        return n1===12 && n2===33 && n3===35 && n1===r1.n && n2===r2.n && n3===r3.n &&
+               T.ALL.filter(f3).length===18;      /* 同一 filter 打在 ALL 上 = 18（全量档不过滤任何东西）*/
       })(),
       'FIRE_ALL filter 计数='+T.FIRE_ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[2][2]).length+
       ' · 同一 filter 打在 ALL 上='+T.ALL.filter(T.ICS_SCOPES[2][2]).length);
@@ -1055,7 +1109,10 @@ TEST = r"""
     var nStart1330=(r2.text.match(/DTSTART:\d{8}T133000/g)||[]).length,
         nEnd1330  =(r2.text.match(/DTEND:\d{8}T133000/g)||[]).length;
     t('v3.12.0 默写三格共享 13:30（DTSTART 恰好 3 个；DTEND 另有 13:00 背诵那格 1 个）',
-      nStart1330===3 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length>=3,
+      /* v3.21.0：DTSTART 落在 13:30 的行数从 3 变 4 —— 因为 13:30 那一档现在
+         除了默写 3 格，还多了「13:00 英语卷」的 30 分钟时长事件（icsSlotDur 给英语卷 30 分钟，
+         DTSTART 13:00 + DTEND 13:30）。⚠️ 这不是新 bug，是时长口径的必然结果。*/
+      nStart1330===4 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length>=3,
       'DTSTART='+nStart1330+' DTEND='+nEnd1330+' 默写='+(r2.text.match(/默写/g)||[]).length);
     var saveOff=T.state.offDays.slice();
     T.state.offDays=[0,1,2,3,4,5,6];
@@ -1323,14 +1380,18 @@ TEST = r"""
 
     /* —— 🔴 零影响：分母 / 打卡条 / 账本行数都不许变 —— */
     T.yifuSet(5); T.renderYifu(new Date());
-    t('v3.19.0 遗复勾 5 个后，DAY_TOTAL 仍是 17（不进分母）',
-      T.DAY_TOTAL===17, 'DAY_TOTAL='+T.DAY_TOTAL);
-    t('v3.19.0 遗复勾 5 个后，账本 .tl行数不变（21/ 17）',
+    t('v3.21.0 遗复勾 5 个后，DAY_TOTAL 仍是 18（不进分母）',
+      T.DAY_TOTAL===18, 'DAY_TOTAL='+T.DAY_TOTAL);
+    t('v3.21.0 遗复勾 5 个后，账本 .tl行数不变（22/ 18）',
+      /* v3.21.0：构成 = 18 个任务格（12 整点 + 3 背诵 + 3 默写）+ 2 个眼操提示行 + 1 个空档刻度 = 21。
+         ⚠️ `.tl > *` 恰好也等于 21（旧版是 17 任务 + 2 眼操 + 2 空档 = 21）——
+            **数字相同但构成不同**，所以这条断言必须同时查 sbox===18，否则
+            「英语卷 7 格对、语文卷 5 格全丢」这种 bug 会照样通过（总数还是 21）。*/
       document.querySelectorAll('.tl > *').length===21 &&
-      document.querySelectorAll('.tl > .sbox').length===17,
+      document.querySelectorAll('.tl > .sbox').length===18,
       '.tl>*='+document.querySelectorAll('.tl > *').length+' sbox='+document.querySelectorAll('.tl > .sbox').length);
-    t('v3.19.0 遗复勾 5 个后，页脚统计分母不变',
-      /\/17/.test(document.getElementById('stat').textContent),
+    t('v3.21.0 遗复勾 5 个后，页脚统计分母不变（仍是 18）',
+      /\/18/.test(document.getElementById('stat').textContent),
       document.getElementById('stat').textContent);
 
     /* 复原，别污染后面的断言 */
