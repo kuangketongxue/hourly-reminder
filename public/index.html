@@ -628,6 +628,35 @@ body.is-quiet .permbar{opacity:.90}
 .yifu-undo:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .yifu-undo[disabled]{opacity:.36;cursor:default}
 .yifu-msg{font-size:10.5px;color:var(--muted-2);flex-basis:100%;line-height:1.55;margin:1px 0 0}
+
+/* ══ v3.22.0 · 两科分组（政治大题 / 英语作文）══
+   WCAG 1.4.1：颜色**不是唯一区分手段** —— 每组还有组标题文字（政治 / 作文）、
+   每格 aria-label 带科目全名，视觉与读屏都靠文字。
+   ⚠️ 配色是**离线算过**的（§3c-0，不必等 headless）：
+     亮起方点 政治橙 #c8862f = 5.30:1 · 作文青 #3f9e8c = 4.97:1（需 ≥3，WCAG 1.4.11）
+     未亮边框 alpha .70 = 3.31:1 / 3.11:1（同上）—— ⚠️ 别为了「看起来轻」调回 .42，
+       那是 2.03:1，不达标；而这层边框**承载「这里有一个可点的格子」这个信息**。
+   ⚠️ 组标签沿用各自科目色（5.30 / 4.97:1，满足正文 4.5:1），不另提亮。 */
+.yifu-2col{gap:9px 14px;align-items:flex-start}
+.yifu-grp{flex:1 1 168px;min-width:0;
+  padding:7px 9px 6px;border-radius:10px;
+  background:rgba(6,5,3,.20);border:1px solid rgba(201,162,39,.14)}
+.yifu-glab{display:flex;align-items:center;gap:5px;margin-bottom:5px}
+.yifu-gico{font-size:12px;line-height:1}
+.yifu-gnm{font-size:11.5px;font-weight:700;letter-spacing:.3px;
+  color:var(--dot-c);white-space:nowrap}
+.yifu-glab .yifu-tally{margin-left:auto}
+.yifu-glab .yifu-tally b{font-size:15px;color:var(--dot-c)}
+.yifu-foot{display:flex;justify-content:flex-end;margin-top:8px}
+/* 组内格子沿用 .yifu-dot 的 26px 命中区，仅取色跟随科目 */
+.yifu-grp .yifu-dot::before{border-color:color-mix(in srgb,var(--dot-c) 70%,transparent);
+  background:rgba(6,5,3,.22)}
+.yifu-grp .yifu-dot:hover::before{border-color:var(--dot-c);
+  background:color-mix(in srgb,var(--dot-c) 16%,transparent)}
+.yifu-grp .yifu-dot[aria-pressed="true"]::before{background:var(--dot-c);border-color:var(--dot-c)}
+/* 亮起态的勾是深色（--dot-c 都是浅色系），与既有 .yifu-dot 一致 */
+.yifu-grp .yifu-dot[aria-pressed="true"]::after{color:#1a1508}
+.yifu-grp .yifu-dot:focus-visible::before{outline:2px solid var(--brass);outline-offset:2px}
 .yifu.is-rest{opacity:.62}
 .statbtn{background:none;border:none;padding:5px 9px;border-radius:9px;cursor:pointer;
   font:inherit;color:inherit;letter-spacing:inherit;
@@ -1642,28 +1671,80 @@ function dayKey(now){ return now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad
    ⚠️ 只存当天累计数、按 dayKey 分键 ⇒ 跨天自动是新的一天，不存在「昨天没清今天的」这类脏数据。
    ⚠️ 上限 YIFU_MAX 只是防手滑连点把数字刷爆，不参与任何统计口径。 */
 var YIFU_MAX=12, YIFU_LS='rr_yifu';
-var yifu={};                                  /* { 'YYYY-MM-DD': 已划掉个数 } */
+/* v3.22.0：从「单科目计数」改为「政治大题 + 英语作文」两科。
+   存储结构 `{日期: {pol: n, cpo: n}}`；
+   ⚠️ **旧结构是 `{日期: 数字}`**，不迁移的话老用户当天的政治大题会**静默归零**
+      —— 判据是 `typeof o[k]==='number'`：是数字就当成政治大题（旧口径只可能记政治）。
+   ⚠️ 两科上限各自12（互不影响）—— 「交替做」时某一科做超了也不该卡住另一科。 */
+var YIFU_SUBJ = [
+  { id:'pol', nm:'政治大题', short:'政治', ico:'📝', color:'#c8862f', halo:'📝' },
+  { id:'cpo', nm:'英语作文', short:'作文', ico:'✍️', color:'#3f9e8c', halo:'✍️' }
+];
+var yifu={};       /* { 'YYYY-MM-DD': {pol:n, cpo:n} } */
 function yifuLoad(){
   try{ var o=JSON.parse(LS.get(YIFU_LS,''));
        if(Object.prototype.toString.call(o)==='[object Object]'){
-         for(var k in o){ if(Object.prototype.hasOwnProperty.call(o,k) && typeof o[k]==='number' && o[k]>0)
-           yifu[k]=Math.min(YIFU_MAX, Math.floor(o[k])); }
+         for(var k in o){
+           if(!Object.prototype.hasOwnProperty.call(o,k)) continue;
+           var v=o[k];
+           /* 🔴 v3.22.0旧结构迁移：老版本存的是 `{日期: 数字}`，新版本是 `{日期:{pol,cpo}}`。
+              不迁移的后果是**静默丢数据** —— 老用户当天的政治大题计数会归零且无任何提示
+              （比报错更糟：界面看起来一切正常，只是数据没了）。
+              判据 `typeof v==='number'`：老口径下唯一可能记的就是政治大题。*/
+           if(typeof v==='number' && v>0){
+             yifu[k]={pol:Math.min(YIFU_MAX, Math.floor(v)), cpo:0};
+           }else if(v && typeof v==='object'){
+             yifu[k]={pol:Math.min(YIFU_MAX, Math.floor(v.pol)||0),
+                      cpo:Math.min(YIFU_MAX, Math.floor(v.cpo)||0)};
+           }
+         }
        }
   }catch(e){}
 }
 function yifuSave(){ try{ LS.set(YIFU_LS, JSON.stringify(yifu)); }catch(e){} }
-function yifuGet(now){ var v=yifu[dayKey(now||new Date())]; return v>0 ? Math.floor(v) : 0; }
+/* v3.22.0：yifuGet 返回**总数**（两科之和），yifuGetOf 返回单科。
+   ⚠️ 套件里 20+ 条断言用的是 yifuGet()，签名与「总数」语义都保持不变 ⇒ 断言不用改。*/
+function yifuGet(now){
+  var d=yifu[dayKey(now||new Date())];
+  if(!d) return 0;
+  if(typeof d==='number') return d>0 ? Math.floor(d) : 0;    /* 迁移前兜底 */
+  return (d.pol||0)+(d.cpo||0);
+}
+function yifuGetOf(subj, now){
+  var d=yifu[dayKey(now||new Date())];
+  if(!d) return 0;
+  if(typeof d==='number') return (subj==='pol'&&d>0) ? Math.floor(d) : 0;
+  return d[subj]||0;
+}
 function yifuSet(n, now){
   var k=dayKey(now||new Date());
-  if(n>0) yifu[k]=Math.min(YIFU_MAX, n); else delete yifu[k];
+  /* ⚠️ **旧签名必须继续能用**：套件用 yifuSet(n) 验「上限夹住 / 跨天归零 / 不进分母」，
+     语义是**总数**。所以 n>0 时总数**全部记到政治** ——
+     既让老断言继续成立，也与上面迁移时「旧数字归政治」同一口径。*/
+  if(n>0) yifu[k]={pol:Math.min(YIFU_MAX, n), cpo:0}; else delete yifu[k];
   yifuSave();
 }
-function yifuBump(delta, now){
-  var n=Math.max(0, Math.min(YIFU_MAX, yifuGet(now)+delta));
-  yifuSet(n, now);
+function yifuSetOf(subj, n, now){
+  var k=dayKey(now||new Date());
+  if(!yifu[k] || typeof yifu[k]==='number') yifu[k]={pol:(typeof yifu[k]==='number'?yifu[k]:0), cpo:0};
+  if(n>0) yifu[k][subj]=Math.min(YIFU_MAX, Math.floor(n));
+  else delete yifu[k][subj];
+  var empty=!(yifu[k].pol>0) && !(yifu[k].cpo>0);
+  if(empty) delete yifu[k];
+  yifuSave();
+}
+/* v3.22.0：delta 作用于**指定科目**（默认政治，保持旧调用点语义不变）。
+   ⚠️ 上限是**每科各自 12**，不是两科合计 12 ——
+      「交替做」时某一科做超了不该卡住另一科，这是本轮的关键区分。 */
+function yifuBump(delta, subj, now){
+  if(subj===undefined || subj===null || typeof subj!=='string'){ now=subj; subj='pol'; }
+  var n=Math.max(0, Math.min(YIFU_MAX, yifuGetOf(subj, now)+delta));
+  yifuSetOf(subj, n, now);
   /* 事件流复用既有的 logEvent(act, slot, nameOverride)：
-     第三参传名字即可（它就是为「非 slot 事件」留的口子）。只记增/减，不记每次点同一个格。*/
-  logEvent(delta>0?'yifu':'yifu-undo', null, '政治大题'+delta);
+     第三参传名字即可（它就是为「非 slot 事件」留的口子）。只记增/减，不记每次点同一个格。
+     ⚠️ v3.22.0：名字带科目（政治大题 / 英语作文），否则事件流里两科分不清。 */
+  var _nm=(YIFU_SUBJ.filter(function(x){ return x.id===subj; })[0]||YIFU_SUBJ[0]).nm;
+  logEvent(delta>0?'yifu':'yifu-undo', null, _nm+delta);
   return n;
 }
 
@@ -2067,38 +2148,62 @@ tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 
    （每秒重建 DOM 会打断焦点、让键盘用户丢位置）。 */
 var yifuEl=document.getElementById('yifu');
 var yifuLastKey='';
-function buildYifu(){
-  if(!yifuEl || yifuEl.dataset.built==='1') return;
+/* ══ v3.22.0：政治大题 + 英语作文 两科，交替显示 ══
+   🔴 **为什么两科要各自独立计数，而不是一个总数**：
+      用户口径是「一天两种都做」——总数记在一个格子里的话，
+      「今天做了 3 道」根本看不出是政治 3 道还是政治 2 + 作文 1，
+      而这两种情况的「下一步该做什么」完全不同。
+   ⚠️ **WCAG 1.4.1：颜色不是唯一区分手段** ⇒ 每组除颜色外还有
+      组标题文字（政治 / 作文）、每格 aria-label 带科目全名，
+      视觉与读屏都靠文字区分，不依赖辨色。
+   ⚠️ 每科上限各12（互不影响）：交替做时某科做超了不该卡住另一科。 */
+function yifuGroupHtml(sj){
   var i, dots='';
   for(i=0;i<YIFU_MAX;i++){
     dots+='<button class="yifu-dot" type="button" aria-pressed="false" '+
-          'aria-label="政治大题第 '+(i+1)+' 道" data-yifu-i="'+i+'"></button>';
+          'style="--dot-c:'+sj.color+'" '+
+          'aria-label="'+sj.nm+'第 '+(i+1)+' 道" data-yifu-i="'+i+'" data-yifu-s="'+sj.id+'"></button>';
   }
+  return '<div class="yifu-grp" data-yifu-g="'+sj.id+'" style="--dot-c:'+sj.color+'">'+
+    '<div class="yifu-glab"><span class="yifu-gico" aria-hidden="true">'+sj.ico+'</span>'+
+      '<span class="yifu-gnm">'+sj.nm+'</span>'+
+      '<span class="yifu-tally"><b id="yifuN_'+sj.id+'">0</b><span>道</span></span>'+
+    '</div>'+
+    '<div class="yifu-dots" id="yifuDots_'+sj.id+'">'+dots+'</div>'+
+  '</div>';
+}
+function buildYifu(){
+  if(!yifuEl || yifuEl.dataset.built==='1') return;
+  var i, groups='';
+  for(i=0;i<YIFU_SUBJ.length;i++) groups+=yifuGroupHtml(YIFU_SUBJ[i]);
   yifuEl.innerHTML=
     '<div class="yifu-hd">'+
-      '<span class="yifu-nm">📝 政治大题</span>'+
-      '<span class="yifu-hint">全天随时 · 做一道划一道 · 不计入今日 17 格</span>'+
+      '<span class="yifu-nm">📝 每日大题· 交替做</span>'+
+      '<span class="yifu-hint">全天随时 · 政治与作文交替 · 不计入今日 18 格</span>'+
     '</div>'+
-    '<div class="yifu-body">'+
-      '<span class="yifu-tally"><b id="yifuN">0</b><span>个</span></span>'+
-      '<span class="yifu-dots" id="yifuDots">'+dots+'</span>'+
-      '<button class="yifu-undo" type="button" id="yifuUndo" disabled>撤销一个</button>'+
+    '<div class="yifu-body yifu-2col">'+ groups +'</div>'+
+    '<div class="yifu-foot">'+
+      '<button class="yifu-undo" type="button" id="yifuUndo" disabled>撤销最后一个</button>'+
     '</div>'+
-    '<p class="yifu-msg">做完一道政治大题就点一格（点最右边那格 +1，点已亮的格 −1）。'+
-      '题面与作答写在纸上，这里只记「今天做了几道」。'+
-      '它不进打卡条 / 结算 / 每日格数。</p>';
+    '<p class="yifu-msg">两科各自计数：做完一科就点那一科的格子'+
+      '（点最右那格 +1，点已亮的格 −1）。题面与作答写在纸上，这里只记「今天各做了几道」。'+
+      '两科都不进打卡条 / 结算 / 每日格数。</p>';
   yifuEl.dataset.built='1';
   yifuEl.addEventListener('click', function(e){
     var dot=e.target.closest ? e.target.closest('.yifu-dot') : null;
     if(dot){
-      var idx=+dot.getAttribute('data-yifu-i'), cur=yifuGet();
+      var idx=+dot.getAttribute('data-yifu-i'), sj=dot.getAttribute('data-yifu-s');
+      var cur=yifuGetOf(sj);
       /* 点第 i 格：已亮则退到 i，未亮则跳到 i+1 —— 与「划掉一个」的直觉一致 */
-      yifuBump(idx<cur ? -(cur-idx) : (idx+1-cur));
+      yifuBump(idx<cur ? -(cur-idx) : (idx+1-cur), sj);
       renderYifu(new Date());
       return;
     }
     if(e.target && e.target.id==='yifuUndo'){
-      yifuBump(-1);
+      /* 撤销「最后一个」：哪科做得更多就退哪科；平手时退政治（先做的那个）。
+         ⚠️ 不能只退政治 —— 那是旧口径遗留，用户会看到「撤销」对作文无效。*/
+      var a=yifuGetOf('pol'), b=yifuGetOf('cpo');
+      if(a+b>0) yifuBump(-1, a>=b?'pol':'cpo');
       renderYifu(new Date());
     }
   });
@@ -2107,21 +2212,27 @@ function renderYifu(now){
   if(!yifuEl) return;
   buildYifu();
   now=now||new Date();
-  var n=yifuGet(now), i;
-  /* key 变了才写 DOM：跨天时数字自然归零，不必额外清状态 */
-  var key=n+'|'+isOffDay(now);
+  var i, si;
+  /* v3.22.0：key 用「两科各自计数」而不是总数 ——
+     旧版 `n+'|'+isOffDay` 在两科之间挪一格时总数不变 ⇒ 界面不刷新（漏更新）。*/
+  var key=YIFU_SUBJ.map(function(s){ return yifuGetOf(s.id, now); }).join(',')+'|'+isOffDay(now);
   if(key===yifuLastKey) return;
   yifuLastKey=key;
-  var nEl=document.getElementById('yifuN');
-  if(nEl) nEl.textContent=String(n);
-  var dots=yifuEl.querySelectorAll('.yifu-dot');
-  for(i=0;i<dots.length;i++){
-    var on=i<n;
-    dots[i].setAttribute('aria-pressed', on?'true':'false');
-    dots[i].setAttribute('aria-label', '政治大题第 '+(i+1)+' 道'+(on?'（已做）':'（未做）'));
+  /* 🔴 按 data-yifu-s 逐组渲染，不能用 querySelectorAll('.yifu-dot') 一把梭 ——
+     那样两组会共用同一个 n，点政治格会把作文格也点亮。 */
+  for(si=0; si<YIFU_SUBJ.length; si++){
+    var sj=YIFU_SUBJ[si], n=yifuGetOf(sj.id, now);
+    var nEl=document.getElementById('yifuN_'+sj.id);
+    if(nEl) nEl.textContent=String(n);
+    var dots=yifuEl.querySelectorAll('.yifu-dot[data-yifu-s="'+sj.id+'"]');
+    for(i=0;i<dots.length;i++){
+      var on=i<n;
+      dots[i].setAttribute('aria-pressed', on?'true':'false');
+      dots[i].setAttribute('aria-label', sj.nm+'第 '+(i+1)+' 道'+(on?'（已做）':'（未做）'));
+    }
   }
   var u=document.getElementById('yifuUndo');
-  if(u) u.disabled=(n<=0);
+  if(u) u.disabled=(yifuGet(now)<=0);
   /* 休息日压暗：与账本同一口径（v3.12.1 只压三个色块，不压整块账本） */
   yifuEl.classList.toggle('is-rest', isOffDay(now));
 }
@@ -3241,7 +3352,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.21.0', build:'2026-10-08' };
+var APP={ name:'复习提醒', ver:'3.22.0', build:'2026-10-08' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3249,6 +3360,18 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.22.0',d:'2026-10-08',b:[
+  {k:'chg',t:'**遗复层从「政治大题单科」改为「政治大题 + 英语作文」两科交替**（用户 2026-10-08 口径「除了政治大题*1，应该还有英语作文*1套，即政治大题和英语作文交替进行」，已确认「一天两种都做」）。每科各 12 格、各自计数，视觉上分两组交错排列'},
+  {k:'fix',t:'**🔴 漏做说明**：v3.20.0 只把「遗复」改名为「政治大题」，英语作文这一层**没做** —— 用户反馈「为什么没有看到变化」。本版补齐'},
+  {k:'imp',t:'**旧结构必须迁移**：老数据 rr_yifu 是 `{日期: 数字}`，新结构是 `{日期: {pol, cpo}}`。不迁移 ⇒ 老用户当天的政治大题**静默归零**且无任何提示（比报错更糟）。判据是「值的类型为数字」⇒ 旧数字归政治'},
+  {k:'imp',t:'**两科上限各12，不是合计12** —— 交替做时某一科做超了不该卡住另一科'},
+  {k:'imp',t:'⚠️ **渲染必须逐科查格子**（按 data-yifu-s 属性逐科查），不能用 `.yifu-dot` 一把梭 —— 否则点政治格会连带点亮作文格。新断言已双向验证：注入回归后如期变红'},
+  {k:'imp',t:'⚠️ **撤销「最后一个」退的是做得更多的科**（平手退政治）。旧实现只退政治，用户会看到「撤销对作文无效」'},
+  {k:'imp',t:'**配色离线算过**（WCAG，§3c-0）：政治橙 #c8862f 亮起 5.30:1 · 作文青 #3f9e8c 亮起 4.97:1（1.4.11 需 3）；未亮边框 alpha .70 = 3.31/3.11:1。⚠️ 别为「看起来轻」调回 .42（那是 2.03:1，且这层边框承载「这里有个可点的格子」这个信息）'},
+  {k:'imp',t:'**WCAG 1.4.1：颜色不是唯一区分手段** ⇒ 每组除颜色外还有组标题文字（政治 / 作文）+ 每格 aria-label 带科目全名，视觉与读屏都靠文字'},
+  {k:'imp',t:'`renderYifu` 的 key 从「总数」改成「两科各自计数」—— 旧 key 只含总数，在两科之间挪一格时总数不变 ⇒ 界面不刷新（漏更新）'},
+  {k:'doc',t:'套件：verify2 236 → **240**（格子数改两科 / 跨天归零改新结构 / 新增 4 条两科行为断言含迁移验证）；verify_hourly 128 全绿'},
+ ]},
  {v:'3.21.0',d:'2026-10-08',b:[
   {k:'chg',t:'**整点轮换：11 格全英语卷 → 12 格 = 7 英语 + 5 语文**（用户 2026-10-08 口径「每天复习，除了背诵，有没有 12 个，即可以完成一整张英语卷共 7 个类型 + 一整张语文卷共 5 个类型」）。已确认：启用 09:00（原空档）、上午英语下午语文。不做英语语文交错，避免同一科被切成碎片'},
   {k:'chg',t:'**新增周三大题层**：周三 13:30–21:00 每 30 分钟一档，数学大题 / 物理大题 / 化学大题 严格交替（用户 2026-10-08 口径）。已确认是「额外加一层」，不替换周三的英语/语文卷 ⇒ 分母不受影响'},
