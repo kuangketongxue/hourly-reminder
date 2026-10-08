@@ -474,7 +474,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .permbar .pt b{color:var(--brass-lt);font-weight:600}
 .permbar .pgo{flex:0 0 auto;min-height:26px;padding:5px 11px;font-size:10.5px;
   color:var(--brass-lt);background:rgba(201,162,39,.10);
-  border:1px solid rgba(201,162,39,.34);border-radius:8px;cursor:pointer;
+  border:1px solid rgba(201,162,39,.70);border-radius:8px;cursor:pointer;
   font-family:inherit;letter-spacing:inherit;transition:background .18s}
 .permbar .pgo:hover{background:rgba(201,162,39,.18)}
 .permbar .pgo:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
@@ -482,7 +482,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .permbar .pgo[disabled]:hover{background:rgba(201,162,39,.10)}
 /* 静音态不隐藏这条提示 —— 静音与桌面卡片是两件事（见上）。但要降一级语气，
    避免在图书馆里显得刺眼（与 .yifu.is-rest 同一手法：压暗，不隐藏）。 */
-body.is-quiet .permbar{opacity:.78}
+body.is-quiet .permbar{opacity:.90}
 
 .credit{margin-top:11px;font-size:9.5px;color:var(--muted-2);line-height:1.85;letter-spacing:.4px}
 .credit .k{font-family:var(--mono);color:var(--brass);padding:0 1px}
@@ -3168,6 +3168,7 @@ var CHANGELOG=[
   {k:'imp',t:'⚠️ **「静默」是这里最贵的失败形态**：未授权时 `restNotifyCard` 会静默退到页面内盖屏，而盖屏在标签页隐藏时用户完全看不见 ⇒ 表现就是「到点什么都没发生」。⇒ 凡走降级路径，必须同时给一条**用户能在页面上读到的**说明（`syncPermAll` 现在会把原因写进页脚与设置面板）'},
   {k:'imp',t:'⚠️ **别用 `--grant-permissions` flag 做这个对照**（本机实测无效，permission 仍是 `default`）—— 唯一可靠通道是 CDP `Browser.grantPermissions`，且 `origin` 必须写完整（`http://127.0.0.1:<port>`，不能只写 host）'},
   {k:'imp',t:'⚠️ **探针注入锚点的坑（今天踩了）**：`\\n})();` 是主 IIFE 的**闭合**，注入时必须 `slice(idx)` 原样保留；写成 `slice(idx + 6)` 会把闭合吃掉 ⇒ `SyntaxError: Unexpected end of input` ⇒ 主脚本整段不执行 ⇒ 症状是「`__T` 不存在」，**极易误判成「版本太老 / 钩子被删了」**。⇒ 与 CLAUDE.md §3f①「合计 0 条 = 断言炸了不是没断言」同族：读数异常时先分清「注入层炸了」与「被测物坏了」'},
+  {k:'imp',t:'⚠️ **新提示条的两个不达标项是离线算出来的，没等 headless**（§3c-0 的价值）：① `.pgo` 边框 `rgba(201,162,39,.34)` 只有 **1.94:1**，而按钮边框承载「这是个可点的东西」⇒ 需 3:1（WCAG 1.4.11）→ 提到 `.70` = **3.91:1**；② 静音态 `opacity:.78` 连乘后 `.pt` 正文掉到 **3.76:1**（AA 要 4.5）→ 提到 `.90` = **4.53:1**。⚠️ 同族提醒：`opacity` 是**第二次**向底色收敛（skill §3b-1），算对比度时必须连乘，否则会算出一个假的达标值'},
   {k:'doc',t:'本次同时**升级探针为可复用形态**（`_probe2/diag_grant.js`）：A/B 两跑（未授权 / CDP 授权）把「通知能不能弹」变成一条可量化读数。⚠️ 收尾纪律不变：只杀自己 `spawn` 的 `child.pid`，绝不用 `taskkill //IM chrome.exe`（§3o血泪）'}]},
  {v:'3.19.0',d:'2026-10-07',b:[
   {k:'add',t:'**新增「遗复」全天任务层** —— 用户需求（2026-10-07 原话）：「加一个新的任务，全天不限制什么时候做遗复，做一个就复选框打一个勾」。12 个可点方格，点亮的个数=今天已划掉的遗复个数，另配「撤销一个」。'},
