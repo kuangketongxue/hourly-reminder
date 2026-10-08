@@ -341,7 +341,10 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tlrow .slabel{color:var(--muted-2)}
 .tlrow .tnode{width:7px;height:7px;background:transparent;
   border:1px solid rgba(244,236,217,.28)}
-/* v3.11.0 · 眼操提示行（.tlrow.tipeye）：14:00 / 20:00 到点会弹窗提醒，但**不用打勾**、
+/* v3.11.0 起眼操曾是「提示行」（.tlrow.tipeye）：到点弹窗但**不用打勾**。
+   ⚠️ **v3.23.0 已改版**：眼操 10:30 / 15:30 正式进 ROWS、走普通 .sbox 任务格（有复选框）。
+   下面这套 .tipeye 样式**只服务剩下的大题层**（周三数/物/化，仍是 tip:true）。
+   原注释（保留供追溯）：14:00 / 20:00 到点会弹窗提醒，但**不用打勾**、
    不进分母 —— 版式复用空档刻度的「无复选框」，只把节点与文字染成眼操绿，
    与真正的任务行分得开（也跟 07/08/09/21 那几行灰刻度分得开）。
    ⚠️ 文字仍走「活动色混羊皮纸」（视觉系统规则⑲），纯绿实测 5.43:1（这条纪律本来只针对朱砂 2.90:1 与旧写作红 3.45:1，混色只是更稳）。 */
@@ -1355,13 +1358,35 @@ var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（
    表盘整点桶序号改由 dayMin 派生：slotHourOff(s)。12 桶 = 09:00–21:00，桶 0 空档。
    ⚠️ 21:00 不再是「收工眼操」时刻：桶 12 / slotBoundary / 「off<12」三元分支一并移除。 */
 
-/* 眼保健操：14:00 / 20:00 各一组（绝对钟点，都在「已经用过眼睛」之后）。
-   ⚠️ **v3.11.0 起不再占复选框**（用户 2026-09-22：「眼保健操不需要复选框，提示即可」）——
-   它仍然到点弹窗 + 系统通知 + .ics + 表盘菱形放大（走 `EYE_TIPS`，进 `fired`），
-   但**不进 `ALL`、不进分母、不上账本复选框**：账本上它是一行「提示」（.tlrow.tipeye，无 .sbtn）。
-   连带后果（改前先想清楚）：活动环 14/20 两桶改归当刻的轮换任务，**绿从 12 段环上消失**，
-   只活在这两枚菱形里 —— 图例相应 5 → 4 格，别把绿加回图例（图例只讲环上有什么）。 */
-var EYE_HOURS = [14,20];
+/* 眼保健操：10:30 / 15:30 各一组（绝对钟点，都在「已经用过眼睛」之后）。
+   🔴 **v3.23.0 语义升级**（用户 2026-10-09：「改为10点30和15点30并且都要有复选框可以打勾」）：
+   从「纯提示行（无复选框）」改成「**可打勾的提示**」——
+   · 时刻：14:00 / 20:00 → **10:30 / 15:30**（前者挪到上午第二节课后、后者在下午中段）；
+   · 有了自己的复选框与划掉记录，能看到「今天做了几组」；
+   · ⚠️ **仍然不进 `ALL`、不进分母**（用户已确认）—— 页脚仍是 N/18、完成率不含眼操。
+     这是刻意的：眼操是「护眼间歇」，不是学习任务；把它算进完成率会让
+     「完成率 100%」变得廉价（少做两组眼操也能 100%）。
+
+   ✅ 打勾状态复用**既有通用机制**（`slotKey(slot)` = `id@当日毫秒` ⇒ `done`/`prog` 两张map），
+      **不新造一套持久化** —— 新造就会漏掉「撤销 / prog / 跨天归零 / 结算」这四条既有链路。
+   ⚠️ 连带后果（改前先想清楚）：
+      · 活动环的两枚菱形从 14/20 两桶改到 10:30 / 15:30 —— 10:30 那桶**不是整点**，
+        表盘 `slotHourOff(s)` 取模会把它落到 09:00 或 10:00 那一格，
+        所以眼操的菱形必须走自己的定位函数（见下方 eyeEls），**不许复用整点取模**；
+      · 图例：绿**仍不进图例**（图例只讲 12 段环上有什么，眼操不在环上）。
+   ⚠️ 旧数据：已打过勾的 `eye14` / `eye20` 键会**留在 localStorage 里成为孤儿**。
+      不主动清理（清理要遍历 done/prog 两张 map，风险大于收益），
+      但 slotKey 已改 ⇒ 自然失效，不会误命中。 */
+var EYE_HOURS = [10.5, 15.5];
+/*⚠️ EYE_HOURS 现在是**小数小时**（10.5 = 10:30）。凡是用它做整点运算的地方都要改：
+   - `pad(h)+':00'` 之类直接格式化会写出「10:00」这种错值；
+   - `slotHourOff(s)` 取模定位对非整点无意义。
+   ⇒ 统一走 `eyeMinOf(h)` 取分钟数、`eyeLabel(h)` 取「HH:MM」文本。 */
+function eyeMinOf(h){ return Math.round(h*60); }
+function eyeLabel(h){
+  var m=eyeMinOf(h);
+  return pad(Math.floor(m/60))+':'+pad(m%60);
+}
 var EYE_TIPS = [];
 
 /* ══ 周三大题层（v3.21.0）：周三 13:30–21:00 · 数学/物理/化学交替 ══
@@ -1402,11 +1427,19 @@ for(_b=BIG_FROM_MIN, _bi=0; _b<BIG_TO_MIN; _b+=BIG_STEP_MIN, _bi++){
     tip:true, onlyDay:BIG_DAY            /* onlyDay 是新语义：只在周三触发 */
   });
 }
+/* v3.23.0：时刻改成10:30 / 15:30（**非整点**），且**不再带 tip:true**。
+   ⚠️ `tip:true` 是「账本上渲染成 .tlrow.tipeye 提示行、无复选框」的开关；
+      去掉它才会走普通 .sbox 任务格的渲染分支（带 .sbtn）。
+   ⚠️ `dayMin` 必须是**真实分钟数**（630 / 930）—— 打卡条刻度、结算漏做、
+      .ics 的 DTSTART 全部读它，写错会让「到点判定」整体偏移。
+   ⚠️ id 用 `eye630` / `eye930`（分钟数），**不要用旧的 `eye14` / `eye20`**：
+      旧键已在用户 localStorage 里，换键名才能让「旧的勾」自然失效而不是错位命中。 */
 EYE_HOURS.forEach(function(h, i){
+  var m=eyeMinOf(h), lab=eyeLabel(h), e2=eyeMinOf(h+0.5);
   EYE_TIPS.push({
-    id:'eye'+h, type:'eye', dayMin:h*60, name:'第'+(i+1)+'组', ico:String(i+1), halo:'👀', color:ACT.eye.color,
+    id:'eye'+m, type:'eye', dayMin:m, name:'第'+(i+1)+'组', ico:String(i+1), halo:'👀', color:ACT.eye.color,
     a1:'做眼保健操 第'+(i+1)+'组',
-    a2:pad(h)+':00 – '+pad(h+1)+':00 · 闭目 · 转睛 · 远眺', tip:true
+    a2:lab+' – '+eyeLabel(h+0.5)+' · 闭目 · 转睛 · 远眺'
   });
 });
 
@@ -1535,7 +1568,8 @@ function slotHourOff(slot){ return Math.floor(slot.dayMin/60) - WIN_START; }
    v3.15.0：听说与突围退场后，12 桶 = 0 空档 + 11 桶全英语卷 ⇒ 桶色序列 = `i e e e e e e e e e e e`。
    ⚠️ 环上不再有黄/青 —— **不要把黄/青加回图例**（图例只讲环上有什么，v3.11.0 已为此删过一次）。
    ⚠️ 眼操自 v3.11.0 起**不再是任务**（只是提示），所以**环上不再有绿段** ——
-      14/20 两桶归当刻的轮换任务，绿只活在 `#eyes` 那两枚菱形里。别把绿加回活动环。 */
+      眼操让出整点桶（10:30 / 15:30 是半点，不占桶），绿只活在 `#eyes` 那两枚菱形里。
+      别把绿加回活动环。 */
 var SLOTS_BY_HOUR = {};
 /* 桶 0 是空档：不是任务、没有复选框、不在 ALL 里，只在表盘/现在条上显示「刚到 · 安顿」 */
 /* v3.21.0：IDLE_SLOT 从「09:00 那一格」退成「整点无任务时的兜底占位」——
@@ -1570,7 +1604,15 @@ var ROWS = [
   { id:'ejun', sname:'英语卷', name:'英语卷*1类型', d:'09:00 – 15:00 每整点 · 7 格', ico:'📝', cls:'rec', slots:EJUANS },
   { id:'cjun', sname:'语文卷', name:'语文卷*1类型', d:'16:00 – 20:00 每整点 · 5 格', ico:'📖', cls:'rec', slots:CJUANS },
   { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'6:30 / 8:30 / 21:30', ico:'🃏', cls:'rec', slots:RECS },
-  { id:'dict', sname:'默写', name:'默写',         d:'13:30 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS }
+  { id:'dict', sname:'默写', name:'默写',         d:'13:30 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS },
+  /* v3.23.0：眼操独立成组（用户 2026-10-09 口径，已确认「新增一组」）。
+     `cls:'rec'` 是**故意借用**背诵类的样式类 —— 它只控制圆角/边框风格，
+     真正的颜色来自每个 slot 自带的 `--box-c`（由 ACT.eye.color 注入），
+     所以视觉上仍是**绿**，不会和紫色背诵类混为一谈。
+     ⚠️ 排序放在**最后** —— 眼操是护眼间歇，放末位不抢主任务的位置；
+     若放中间，10:30 那格会插在英语卷 10:00 与 11:00 之间，把上午的整点节奏打断。
+     ⚠️ 不进 ALL ⇒ 分母天然不变（todayStats / DAY_TOTAL / .ics 全量 三处同源于 ALL）。 */
+  { id:'eye',   sname:'眼保健操', name:'眼保健操', d:'10:30 / 15:30 · 各一组', ico:'👀', cls:'rec', slots:EYE_TIPS }
 ];
 
 /* slot → 展示字段。科目/时段信息在生成时就烘焙进 slot 本身，
@@ -1877,7 +1919,13 @@ for(i=0;i<12;i++){
 var EYE_MARK_R=176;
 var eyeEls=[];
 EYE_HOURS.forEach(function(h){
-  var pos=h%12;
+  var pos=h%12;   /* 🔴 v3.23.0：h 现在是**小数小时**（10.5 / 15.5）。
+     ⚠️ `h%12` 对小数**仍然正确**（10.5%12=10.5，15.5%12=3.5）——
+        取模只要求「小时数减 12 的整数倍」，小数不影响。
+        所以**定位不用改**，但下面 renderClock() 里的高亮判据必须改（off 是整点桶号，
+        拿10.5 去比== = 永远 false ⇒ 菱形永远不会放大）。
+     ⚠️ 15.5%12 = 3.5 ⇒ 下午那枚落在表盘 3 点半方向（不是 15 点方向），
+        这是「表盘 = 12 小时制」的既有语义，不是 bug。 */
   var g=el('g',{transform:'translate('+px(EYE_MARK_R,pos).toFixed(2)+','+py(EYE_MARK_R,pos).toFixed(2)+') rotate('+(pos/12*360)+')'});
   var p=el('path',{d:'M0 -6.6 L5.2 0 L0 6.6 L-5.2 0 Z',
     fill:ACT.eye.color, stroke:'rgba(253,248,236,.85)','stroke-width':1.1});
@@ -2028,7 +2076,14 @@ function gapTier(m){
       「轮换任务行」在上、「眼操提示行」在下 —— 先看要做什么，再看还有什么提示。 */
 var flatSlots=[];
 ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:s,row:row}); }); });
-EYE_TIPS.forEach(function(t){ flatSlots.push({slot:t, row:null, tip:true}); });
+/* v3.23.0：眼操**已正式进 ROWS**（新增 eye 组）⇒ 原来这行
+   `EYE_TIPS.forEach(function(t){ flatSlots.push({slot:t, row:null, tip:true}); });`
+   已**删除**。
+   🔴 千万**别再加回来** —— ROWS.forEach 已把 EYE_TIPS 展开了两次份（每格重复），
+     症状是「10:30 / 15:30 各出现两个格子」，而所有计数类断言只会显示「多了 2 个」
+     ⇒ 很容易被当成「分母变了」去误修。
+   ⚠️ bigTips 那段（大题层）**保持不变** —— 它仍走 tip:true
+     （不进分母、账本上是一行提示、只在周三上轴）。 */
 /* v3.21.0：大题层只在周三出现在时间轴上 —— 非周三列出 15 条「周三专属」提醒
    是纯噪音（而且会让人以为今天该做大题）。
    ⚠️ 判据用 `new Date().getDay()`，与 checkFire 的 onlyDay 判据**同一口径** ——
@@ -3188,6 +3243,8 @@ var elClock=document.getElementById('clock'),
     elNowTime=document.getElementById('nowTime'),
     elNowLeft=document.getElementById('nowLeft');
 var lastSector=-99;         /* 活动环「当前段」缓存（-99 = 保证首次调用一定画一遍，含窗口外压暗态） */
+var lastEyeWin='';          /* v3.23.0：眼操菱形「窗口命中状态」缓存 —— 必须与 lastSector 一起进缓存键，
+   否则 10:30–10:59 期间桶号恒为 10 ⇒ renderBand 提前返回 ⇒ 眼操到点无反馈（实测判据）。 */
 var lastNowKey='';          /* 现在条内容缓存 */
 var lastDayKey=dayKey(new Date());
 
@@ -3219,8 +3276,19 @@ function renderArcs(now){
 /* 活动环 + 眼操菱形：当前桶加粗高亮，其余压暗。只在跨桶时才重绘。 */
 function renderBand(now){
   var off=currentHourOff(now);
-  if(off===lastSector) return;
-  lastSector=off;
+  /* 🔴 v3.23.0：提前返回的条件从「桶号没变」改成「**桶号与眼操窗口状态都没变**」。
+     旧写法 `if(off===lastSector) return;` 是为了省 DOM 操作，但眼操改成 10:30 / 15:30
+     **半点**后：10:30→ 10:59 期间桶号恒为 10 ⇒ 提前返回 ⇒ 眼操菱形**永远不会放大**。
+     ⇒ 必须把「眼操是否在窗口内」也算进缓存键，否则到点无反馈。
+     ⚠️ 缓存键用「哪些档命中」的字符串（而不是布尔），因为两档理论上可同时在窗口内
+        ——虽然 10:30 与 15:30 不重叠，但键写成通用形式更不容易在改时刻时崩。 */
+  var eyeNow='';
+  for(var ke=0;ke<EYE_HOURS.length;ke++){
+    var em=Math.round(EYE_HOURS[ke]*60), nm=now.getHours()*60+now.getMinutes();
+    eyeNow += (nm>=em && nm<em+30) ? '1' : '0';
+  }
+  if(off===lastSector && eyeNow===lastEyeWin) return;
+  lastSector=off; lastEyeWin=eyeNow;
   var bandCur=off;      /* hourBucket 现在最多到 11，不再有「环外的桶 12」 */
   for(var i=0;i<12;i++){
     var on=(i===bandCur);
@@ -3228,7 +3296,16 @@ function renderBand(now){
     bandEls[i].setAttribute('opacity', off<0 ? .30 : (on ? 1 : .42));
   }
   for(var k=0;k<eyeEls.length;k++){
-    var hit=(off===EYE_HOURS[k]-WIN_START);   /* eyeEls 按 EYE_HOURS 顺序生成，不依赖 SLOTS 排序 */
+    /* 🔴 v3.23.0：判据从「桶号相等」改成「**当前时刻落在这一档的 30 分钟窗口内**」。
+       旧写法 `off===EYE_HOURS[k]-WIN_START` 在 h 为整数时成立（14/20 各落一个整点桶），
+       但眼操改成 **10:30 / 15:30 半点**后，`off`（整点桶号 0..11）永远不等于 10.5
+       ⇒ 菱形**永远不会放大** —— 而「到点时表盘有反馈」是这套设计的核心。
+       ⚠️ 窗口取 [dayMin, dayMin+30)：眼操时长按 30 分钟（与 .ics 的 icsSlotDur 一致）。
+       ⚠️ 分钟数从**形参 now** 直接取（`getHours()*60+getMinutes()`）——
+          不要引用 renderBand 里没有的变量（我第一版写了 hMinNow，是不存在的 ⇒ ReferenceError）。 */
+    var emin=Math.round(EYE_HOURS[k]*60);
+    var nowMin=now.getHours()*60 + now.getMinutes();
+    var hit=(nowMin>=emin && nowMin<emin+30);
     eyeEls[k].setAttribute('transform', hit ? 'scale(1.5)' : 'scale(1)');
     eyeEls[k].setAttribute('opacity', hit ? 1 : .82);
   }
@@ -3326,7 +3403,7 @@ function tick(){
      catchupMissed 自己是幂等的：已响过的 key 都在 fired 里，每秒扫一次开销可忽略。 */
   catchupMissed(now);
   var dk=dayKey(now);
-  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; }  /* 跨午夜：强制重绘活动环高亮 */
+  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; lastEyeWin=''; }  /* 跨午夜：强制重绘活动环 + 眼操菱形 */
   renderBand(now);
   updateLedger(now);
   updateStat();
@@ -3364,7 +3441,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.22.1', build:'2026-10-08' };
+var APP={ name:'复习提醒', ver:'3.23.0', build:'2026-10-09' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3372,6 +3449,20 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.23.0',d:'2026-10-09',b:[
+  {k:'chg',t:'**眼操时刻 14:00 / 20:00 → 10:30 / 15:30**，并从「纯提示行」升级为「**可打勾任务格**」（用户 2026-10-09 口径「都要有复选框可以打勾」；已确认**不进分母**+**独立成组**）'},
+  {k:'chg',t:'**眼操新增为独立分组**（ROWS 里 eye 组，排在末位）—— 排在中间会把 10:30 那格插进英语卷 10:00 与 11:00 之间，打断上午的整点节奏'},
+  {k:'imp',t:'**分母仍是 18**（7 英语 + 5 语文 + 3 背诵 + 3 默写）—— 眼操**不进 ALL**，而分母三处（todayStats().total / DAY_TOTAL / .ics 全量）都同源于 ALL ⇒天然不受影响。这是「可打勾但不进完成率」的实现方式'},
+  {k:'imp',t:'⚠️ **「可打勾」与「进分母」是两个独立维度**：眼操有复选框、会上miss、会在战报列出（5 组），但打卡条刻度与页脚仍是 18。两者**故意不等**，套件里必须分开断言 —— 只查总数会放过「眼操混进分母」'},
+  {k:'imp',t:'**打勾状态复用既有通用机制**（slotKey = id + 当日毫秒 ⇒ done/prog 两张 map），不新造持久化 —— 新造就会漏掉「撤销 / prog / 跨天归零 / 结算」四条既有链路'},
+  {k:'imp',t:'**id 从 eye14 / eye20 换成 eye630 / eye930**（分钟数）—— 换键名是故意的：旧键已在用户localStorage 里，沿用会导致「旧的勾」错位命中今天的新格'},
+  {k:'fix',t:'🔴 **表盘菱形到点无反馈**：renderBand 的缓存键只含「整点桶号」，而 10:30–10:59 期间桶号恒为 10 ⇒ 提前 return ⇒ 菱形永不放大。修法：缓存键加上眼操窗口命中状态（新增 lastEyeWin），并把判据从「桶号相等」改成「当前时刻落在 [dayMin, dayMin+30) 窗口内」'},
+  {k:'fix',t:'🔴 **高亮判据在半点必然失效**：旧写法拿整点桶号（0..11）去比 10.5，永远不等 ⇒ 到点无反馈。同时 EYE_HOURS 改成小数小时后，pad(h)+冒号零 这类格式化会写出「10:00」这种错值 —— 已统一走 eyeMinOf / eyeLabel两个真源'},
+  {k:'imp',t:'**flatSlots 里那行 EYE_TIPS.push 必须删** —— 眼操进了 ROWS 后会被forEach 自动展开；留着会每格重复一次（症状是 10:30 / 15:30 各出现两个格子，而计数类断言只显示「多了 2 个」，极易被误当成「分母变了」）'},
+  {k:'imp',t:'WCAG 离线算过：眼操绿沿用 #5f9e5a（未改色），时刻正文 7.80:1（AA 需 4.5）；与背诵紫 #8d7ad6 色相差 **137°**（远超 30° 阈值）⇒ 绿紫易区分。且**颜色是第四重区分** —— 分组标题文字 + 组图标 + 每格时刻文本都不依赖颜色'},
+  {k:'doc',t:'套件：verify_hourly 130 条（改 9 处判据，含**3 处判据反转**：眼操从「提示行无复选框」反转为「任务格有复选框」）；verify2 240 条（改 11 处，含 UID 锚点 eye14→eye630）'},
+  {k:'doc',t:'⚠️ 「现在线在活跃时段可见」这条在凌晨跑会红（轴首行 09:00 > 当前时刻 ⇒ data-now-on=0）。已用 git stash 在改动前基线复跑确认**与本轮无关**，是时序现象不是回归'},
+ ]},
  {v:'3.22.1',d:'2026-10-08',b:[
   {k:'fix',t:'**授权提示条移到首屏**（用户报「没有看到开启桌面卡片」）。实测定责：元素**一直在**（hidden=false / display:flex / visible），但挂在 .ctrl 与 footer 之间，而 .ctrl 在账本 + 政治大题区之后 ⇒ 按钮 top≈1370px、文档高 1400px ⇒ **首屏完全看不到**'},
   {k:'imp',t:'**位置本身就是可用性缺陷**：DOM 顺序已对（`#permbar` 在 `.ledger` 之前），但几何位置不对 ⇒ 「它在」与「你看得到」是两件事，断言必须钉**几何**而不是「元素存在」'},
@@ -3688,7 +3779,7 @@ function renderSub(){
   var h='<span class="chip">09:00 空档</span>'+
     '<span class="chip">背诵 6:30 / 8:30 / 21:30</span>'+
     '<span class="chip">英语卷 09:00 起 · 语文卷 16:00 起 每整点</span>'+
-    '<span class="chip">眼操 14/20 提示</span>'+
+    '<span class="chip">眼操 10:30 / 15:30 · 各一组</span>'+
     '<span class="chip">默写 13:30 ×3</span>'+
     '<span class="chip">休息 每 20min</span>'+
     '<span class="chip rest">'+offDaysChip()+'</span>';
@@ -4010,7 +4101,7 @@ function importJSON(text){
 }
 /* 刷新所有渲染缓存，清空/导入后必须调用，否则增量重绘认为「没变」而不重画 */
 function refreshCaches(){
-  lastStatKey=''; lastNowKey=''; lastSector=-99;
+  lastStatKey=''; lastNowKey=''; lastSector=-99; lastEyeWin='';
   ROWS.forEach(function(r){ r.slotEls.forEach(function(se){ se.lastSt=null; }); });
 }
 function repaintAll(){
@@ -4360,7 +4451,7 @@ function buildSettingsPane(){
         整层退场后**这三行全成了假话**（英语卷实际是 10:00–20:00 每整点 11 格）。
         「休息 每 20min 盖 20s」同样过期：v3.15.0 已改成桌面通知卡片（未授权才降级为页面内面板）。
         ⚠️ 这条是本轮唯一漏网的可见文案 stale —— 前几轮只 grep JS 段与 README，没扫 HTML body。 */
-     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 默写 13:30 × 3 · 眼操 14:00 / 20:00 提示 · 休息 每 20 分钟推一张桌面卡片</div></div>';
+     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 默写 13:30 × 3 · 眼保健操 10:30 / 15:30 各一组（可打勾· 不计入每日格数）· 休息 每 20 分钟推一张桌面卡片</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays,'保留时长'))+
