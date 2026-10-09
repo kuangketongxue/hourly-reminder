@@ -323,6 +323,116 @@ ASSERT = r"""
     (function(){ var n=document.querySelector('.tlnow'); if(!n) return 'no .tlnow';
       return 'on='+n.getAttribute('data-now-on')+' y='+n.style.getPropertyValue('--now-y')+
              ' op='+getComputedStyle(n).opacity; })());
+  /* 🔴 v3.25.0 WCAG 2.5.3 Label in Name (A)：axe-core 报 label-content-name-mismatch。
+     判据 = **aria-label 以可见文字原文开头**（不是「包含」—— axe 判的是首词可达性）。
+     ⚠️ 这条不能只靠 axe 门禁：axe 把它归 incomplete（要逐实例核对可见文字），
+        套件能给确定判据 ⇒ 两层都要有，各覆盖不同失败模式。*/
+  t('v3.25.0 折叠条 aria-label 以可见文字开头（WCAG 2.5.3）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
+      if(bar.hidden) return true;
+      var ft=(bar.querySelector('.ft')||{}).textContent||'';
+      return ft.length>0 && (bar.getAttribute('aria-label')||'').indexOf(ft)===0; })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? ('txt="'+(bar.querySelector('.ft')||{}).textContent+'" al="'+bar.getAttribute('aria-label')+'"') : 'no bar'; })());
+  t('v3.25.0 折叠条 aria-label 保留行数与遮住时长（钉真实读数，不是钉存在性）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar || bar.hidden) return true;
+      var al=bar.getAttribute('aria-label')||'';
+      return /\d+ 行/.test(al) && /遮住约/.test(al); })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? bar.getAttribute('aria-label') : 'no bar'; })());
+  /* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe 报 20 个 .yifu-dot 全部 <24px。
+     根因**不是元素自身小**（26px 达标），而是负 margin 让相邻命中区**互相重叠**。
+     ⚠️ 判据必须量「**相邻两格中心的距离**」，不能只量单格宽高 ——
+        单格 26px 永远达标，重叠只有量间距才看得见（这正是自研脚本漏掉的那一类）。*/
+  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return false;
+      var bad=0, checked=0;
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)>2) continue;      /* 换行时距离判据不适用 */
+        checked++;
+        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
+      }
+      return checked>0 && bad===0;
+    })(),
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return '只有 '+dots.length+' 格';
+      var w=dots[0].getBoundingClientRect().width, gaps=[];
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
+      }
+      return '单格宽='+Math.round(w*10)/10+' 同行中心距='+gaps.join(',');
+    })());
+  t('v3.25.0 遗复方格单格命中区 ≥24px（26px 不能退）',
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return false;
+      var r=d.getBoundingClientRect(); return r.width>=23.5 && r.height>=23.5; })(),
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return 'no .yifu-dot';
+      var r=d.getBoundingClientRect(); return Math.round(r.width*10)/10+'x'+Math.round(r.height*10)/10; })());
+  /* 🔴 v3.25.0：#sub 曾是 <p aria-label> —— ARIA 规范禁止（<p> 无该支持角色），读屏忽略。 */
+  t('v3.25.0 #sub 不是 <p aria-label>，改用 role=group（ARIA 合规）',
+    (function(){ var e=document.getElementById('sub'); if(!e) return false;
+      return e.tagName!=='P' && e.getAttribute('role')==='group' && !!e.getAttribute('aria-label'); })(),
+    (function(){ var e=document.getElementById('sub');
+      return e? e.tagName+' role='+e.getAttribute('role') : 'no #sub'; })());
+  /* 🔴 v3.25.0 WCAG 2.5.3 Label in Name (A)：axe-core 报 label-content-name-mismatch。
+     判据 = **aria-label 以可见文字原文开头**（不是「包含」—— axe 判的是首词可达性）。
+     ⚠️ 这条不能只靠 axe 门禁：axe 把它归 incomplete（要逐实例核对可见文字），
+        套件能给确定判据 ⇒ 两层都要有，各覆盖不同失败模式。*/
+  t('v3.25.0 折叠条 aria-label 以可见文字开头（WCAG 2.5.3）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
+      if(bar.hidden) return true;
+      var ft=(bar.querySelector('.ft')||{}).textContent||'';
+      return ft.length>0 && (bar.getAttribute('aria-label')||'').indexOf(ft)===0; })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? ('txt="'+(bar.querySelector('.ft')||{}).textContent+'" al="'+bar.getAttribute('aria-label')+'"') : 'no bar'; })());
+  t('v3.25.0 折叠条 aria-label 保留行数与遮住时长（钉真实读数，不是钉存在性）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar || bar.hidden) return true;
+      var al=bar.getAttribute('aria-label')||'';
+      return /\d+ 行/.test(al) && /遮住约/.test(al); })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? bar.getAttribute('aria-label') : 'no bar'; })());
+  /* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe 报 20 个 .yifu-dot 全部 <24px。
+     根因**不是元素自身小**（26px 达标），而是负 margin 让相邻命中区**互相重叠**。
+     ⚠️ 判据必须量「**相邻两格中心的距离**」，不能只量单格宽高 ——
+        单格 26px 永远达标，重叠只有量间距才看得见（这正是自研脚本漏掉的那一类）。*/
+  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return false;
+      var bad=0, checked=0;
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)>2) continue;      /* 换行时距离判据不适用 */
+        checked++;
+        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
+      }
+      return checked>0 && bad===0;
+    })(),
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return '只有 '+dots.length+' 格';
+      var w=dots[0].getBoundingClientRect().width, gaps=[];
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
+      }
+      return '单格宽='+Math.round(w*10)/10+' 同行中心距='+gaps.join(',');
+    })());
+  t('v3.25.0 遗复方格单格命中区 >=24px（26px 不能退）',
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return false;
+      var r=d.getBoundingClientRect(); return r.width>=23.5 && r.height>=23.5; })(),
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return 'no .yifu-dot';
+      var r=d.getBoundingClientRect(); return Math.round(r.width*10)/10+'x'+Math.round(r.height*10)/10; })());
+  /* 🔴 v3.25.0：#sub 曾是 <p aria-label> —— ARIA 规范禁止（<p> 无该支持角色），读屏忽略。 */
+  t('v3.25.0 #sub 不是 <p aria-label>，改用 role=group（ARIA 合规）',
+    (function(){ var e=document.getElementById('sub'); if(!e) return false;
+      return e.tagName!=='P' && e.getAttribute('role')==='group' && !!e.getAttribute('aria-label'); })(),
+    (function(){ var e=document.getElementById('sub');
+      return e? e.tagName+' role='+e.getAttribute('role') : 'no #sub'; })());
   t('v3.16.0 折叠条文案带「遮住 X」/「收起」（行数不再是唯一口径）',
     (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
       var txt=bar.querySelector('.ft').textContent;
