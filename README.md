@@ -60,7 +60,7 @@ Then open `public/index.html` in your browser. Or visit the [live site](https://
 
 ## Usage
 
-The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **purple** (recitation class — card recitation, dictation, English paper), plus a grey **idle** colour for "nothing scheduled"; yellow and teal left the ring in v3.15.0. The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Card recitation sits outside the hourly rotation (it fires at 6:30 / 8:30 / 21:30, three half-hours outside the active window), and every hour from 10:00 to 20:00 is English paper* type-1 — **11 slots**:
+The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10, 10–11, … 20–21), one activity per bucket. Activities are colour-coded **purple** (recitation class — card recitation, English paper), **teal** (Chinese paper, afternoon) and **green** (eye exercise), plus a grey **idle** colour for "nothing scheduled"; yellow left the ring in v3.15.0. The same palette drives the dial's activity ring, the ledger timeline, the alert modal, and the "now" bar. Card recitation sits outside the hourly rotation (it fires at 6:30 / 8:30 / 21:30, three half-hours outside the active window), and every hour from 10:00 to 20:00 is English paper* type-1 — **11 slots**:
 
 | Time | Activity | Color |
 |------|----------|-------|
@@ -77,7 +77,9 @@ The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10
 | 19:00 – 20:00 | English paper* type-1 | Purple |
 | 20:00 – 21:00 | English paper* type-1 (last, plus eye exercises — **a prompt**) | Purple |
 
-**Four moments do not sit on an hour boundary**: **6:30 / 8:30 / 21:30 card recitation** (morning / mid-morning / evening, one each) and **13:30 dictation** of three subjects (Chinese classics / English essay templates / Politics key points) — all three dictation subjects arrive in the same alert (3 items).
+**Three moments do not sit on an hour boundary**: **6:30 / 8:30 / 21:30 card recitation** (morning / mid-morning / evening, one each). The two **10:30 / 15:30 eye-exercise** sets are also off-hour, and they do have a checkbox — but they are deliberately kept out of the daily count.
+
+> **Since v3.24.0 the three-subject dictation slot (13:30) has been removed** — it is no longer needed.
 These half-hour slots sit outside the 09:00–21:00 window, so they **do not occupy a bucket on the dial's activity ring** (the ring only reflects the 10:00–20:00 hourly rotation), but **they still ring at their exact clock time**. **Nothing fires after 21:30.**
 The dial ring colours each bucket by whatever lands at `:00`. **Since v3.15.0 all eleven buckets are
 English paper* type-1**, so the ring runs purple from 10:00 to 21:00 — yellow and teal are gone from the
@@ -92,10 +94,10 @@ By task:
 | Eye exercises | 14:00 / 20:00 — **a prompt, not a checkbox** | — |
 | Dictation | **13:30**, three subjects (Chinese classics / English essay templates / Politics key points) | 3 |
 
-**17 checkboxes in total** — **11 on the hourly rotation** (English paper* type-1, every hour from 10:00 to 20:00), **3 recitation slots at 6:30 / 8:30 / 21:30**, and 3 dictation slots at 13:30; 09:00–10:00 stays idle, and the eye exercises are **prompts** (they ring, but there is nothing to tick).
+**15 checkboxes count toward the daily score** — **12 on the hourly rotation** (English paper* type-1 for 09:00–15:00, Chinese paper* type-1 for 16:00–20:00) plus **3 recitation slots at 6:30 / 8:30 / 21:30**; 09:00–10:00 stays idle. The **2 eye-exercise sets (10:30 / 15:30)** do have checkboxes and can be ticked, but are **intentionally not counted** — an eye break should not dilute what "100% completion" means. The ledger shows 17 boxes in total while the progress bar keeps 15 notches.
 Since v3.8.0 all 17 sit on **one vertical 09:00–21:00 timeline**: each row reads time → task name → checkbox, and the three groups are interleaved by clock time so the order you see is the order of your day. Hours with nothing scheduled (09:00 / 21:00) stay on the axis as empty ticks — no checkbox, not counted.
 
-**Since v3.16.0 the row spacing on that axis follows real elapsed time** instead of being uniform: gaps of 0 minutes (the three 13:30 dictation subjects, the second item at 14:00 and 20:00) sit flush, 30-minute gaps are tight, hour-to-hour gaps are standard, and the two-hour gap (06:30 → 08:30) is the widest. So *how long since the previous row* is readable straight off the layout. Whole hours also get a short horizontal tick on the axis (half hours do not), and a brass **"now" line** tracks the real clock — the dial tells you the time, the timeline tells you which stretch of the day you are in.
+**Since v3.16.0 the row spacing on that axis follows real elapsed time** instead of being uniform: 30-minute gaps (09:00, 10:30, 15:30, 21:30) are tight, hour-to-hour gaps are standard, and the two-hour gap (06:30 → 08:30) is the widest. So *how long since the previous row* is readable straight off the layout. Whole hours also get a short horizontal tick on the axis (half hours do not), and a brass **"now" line** tracks the real clock — the dial tells you the time, the timeline tells you which stretch of the day you are in.
 > **Since v3.15.0 the hourly rotation is a single kind of task.** English listening and word breakout are both gone — every hour from 10:00 to 20:00 is now English paper* type-1. The total stays at **17**, but the composition changed (was 3 + 4 + 4, now 11).
 The every-20-minutes **rest break** is not a task and is not part of those 17. **Since v3.15.0 it arrives as a silent desktop notification card** — *move around / rest your eyes / drink water* — instead of a full-screen overlay. If notification permission has not been granted it falls back to an in-page 20-second panel, so the reminder is never silently lost.
 
@@ -117,7 +119,7 @@ Wednesdays and Saturdays are **default** rest days — no reminders, no work. Th
 - 🔔 Boundary-triggered reminders with a 10-min grace window — one alert per boundary; when several tasks land on the same boundary they merge into a single alert
 - 🕰️ 12-hour brass clock with a 12-segment four-colour activity ring (green left the ring when the eye exercises became a prompt), current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
-- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**17** total: **11 English paper* type-1** + 3 recitation + 3 dictation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 2 eye-exercise prompts have no checkbox)
+- ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**15** counted: **7 English paper* type-1 + 5 Chinese paper* type-1** + 3 recitation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 2 eye-exercise boxes are ticked but not counted)
 - 🔁 **Yifu (all-day free task)**: an independent strip below the ledger with 12 tappable squares — do one whenever you like, tick one off, as many as you like. **Not counted in the 17 ticks**: no notch strip, no settlement, no daily total
 - 🧾 **Daily settlement at 21:00**: a read-only receipt of the day — a 17-tick ruler (done / due-but-missed / not-yet-due), three group subtotals, and one plain-language line. It never writes anything. Opens by itself at 21:00 (yields to the reminder modal if one fires at the same minute; **not on rest days** — the footer button still works then) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest countdown**: every 20 minutes from 09:00–21:00 the screen is fully covered by a 20-second ring countdown that dismisses itself until the next slot (toggleable in Settings, Esc to skip)

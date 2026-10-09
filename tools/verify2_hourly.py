@@ -41,7 +41,11 @@ print("[0] 休息日种子 = 周%s（今天 周%s）" % ("\u65e5\u4e00\u4e8c\u4e
                                           "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d"[_JS_TODAY]))
 shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u56fe\u7247.jpg")
 
-HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:RECS,DICTS:DICTS,DICT_MIN:DICT_MIN,ALL:ALL,FIRE_ALL:FIRE_ALL,"
+# ⚠️ v3.24.0：HOOK 里删掉 DICTS / DICT_MIN（默写层整层删除，源码已无这两个符号）。
+#   留着它们 ⇒ 注入层抛 ReferenceError ⇒ window.__T 从未定义 ⇒ **一条@@ 都不输出**
+#   （症状是「合计 0 条，FAIL 0 条」+ 退出码 0 —— 最容易被当成通过，§3f①）。
+#   纪律同§3g：删任何内部符号后，grep <符号名> tools/verify2_hourly.py 必须零命中。
+HOOK = ("\nwindow.__T={checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:RECS,ALL:ALL,FIRE_ALL:FIRE_ALL,"
         "restDue:restDue,restNotifyCard:restNotifyCard,REST_LAST_KEY:REST_LAST_KEY,REST_STEP_MIN:REST_STEP_MIN,"
         "REST_FROM_MIN:REST_FROM_MIN,REST_TO_MIN:REST_TO_MIN,LIB_QUIET_DEFAULT:LIB_QUIET_DEFAULT,"
         "getState:function(){return {quiet:state.quiet,sound:state.sound,vol:state.vol,restOn:state.restOn};},"
@@ -98,11 +102,17 @@ TEST = r"""
   /* v3.15.0：听说与突围退场 ⇒ 英语卷 3→11、ALL 仍是 17。
      ⚠️ **数字巧合**：v3.13.x 是 4+3+3+4+3，本版是 11+3+3，两版都是 17。
         只断言 ALL.length===17 会**假绿** —— 必须同时查各层条数。 */
-  t('v3.21.0 格数 英语7/语文5/背诵3/默写3 → ALL=18；眼操 2 + 大题 15 走不进分母',
+  /* ⚠️ v3.24.0：默写 3 格退场 ⇒ ALL 18 → **15**、FIRE_ALL 35 → **32**。
+     🔴 **数字巧合第三次出现**：18−3=15，而 15 恰好也是「英语 7 + 语文 5 + 背诵 3」。
+        也就是说只断言 ALL.length===15 完全无法区分「默写删了」与「别的东西变了」——
+        所以下面那条同时钉**各层条数** + 一条**反向断言**（默写已不在 FIRE_ALL 里）。*/
+  t('v3.24.0 格数 英语7/语文5/背诵3 → ALL=15；眼操 2 + 大题 15 走不进分母',
     T.EYE_TIPS.length===2 && T.EJUANS.length===7 && T.CJUANS.length===5 && T.RECS.length===3 &&
-    T.DICTS.length===3 && T.ALL.length===18 && T.FIRE_ALL.length===35,
+    T.ALL.length===15 && T.FIRE_ALL.length===32 &&
+    T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length===0,
     'EYE='+T.EYE_TIPS.length+' EJUN='+T.EJUANS.length+' CJUN='+T.CJUANS.length+
-    ' REC='+T.RECS.length+' DICT='+T.DICTS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
+    ' REC='+T.RECS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length+
+    ' dict残留='+T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length);
   /* v3.15.0：听说 / 突围两层退场（用户「英语听说和英语单词突围全部换成英语卷*1类型」）。
      判据用 window 自身：两层若还在，window.LSNS / window.WDS 就非 undefined。
      ⚠️ 这条比「数组长度 === 0」更强 —— 后者在两层被「留空但保留」时会假绿。 */
@@ -121,10 +131,10 @@ TEST = r"""
   /* 🔴 结构断言（v3.21.0 新增，**这不是恒真**）：分母必须等于各层之和。
      它防的是「改了某一层却忘了改另一层」—— 只断言 ALL.length 的话，
      11 格改 7 格而分母忘改，这种 bug 会一路假绿到发布（v3.15.0 注释里的原话）。 */
-  t('v3.21.0 分母 = 各层之和（7+5+3+3），且大题层不进分母',
-    T.DAY_TOTAL === T.EJUANS.length + T.CJUANS.length + T.RECS.length + T.DICTS.length &&
+  t('v3.24.0 分母 = 各层之和（7+5+3），且大题层不进分母',
+    T.DAY_TOTAL === T.EJUANS.length + T.CJUANS.length + T.RECS.length &&
     T.BIG_TIPS.length===15 && T.ALL.indexOf(T.BIG_TIPS[0])===-1,
-    'DAY_TOTAL='+T.DAY_TOTAL+' 7+5+3+3='+(7+5+3+3)+' BIG_TIPS='+T.BIG_TIPS.length);
+    'DAY_TOTAL='+T.DAY_TOTAL+' 7+5+3='+(7+5+3)+' BIG_TIPS='+T.BIG_TIPS.length);
   /* 大题层：15 档、三科各 5、严格交替、且 onlyDay=3（只周三触发）*/
   t('v3.21.0 周三大题层 15 档（数学/物理/化学各 5）严格交替，只在周三触发',
     T.BIG_TIPS.length===15 &&
@@ -153,9 +163,14 @@ TEST = r"""
     T.EYE_TIPS.every(function(s){ return s.tip!==true; }),
     T.EYE_TIPS.map(function(s){return s.dayMin;}).join(',')+
     ' tip='+T.EYE_TIPS.map(function(s){return String(s.tip);}).join(','));
-  t('v3.12.0 默写三格同 13:30（唯一的半点任务；不占整点桶，环色不变）',
-    T.DICTS.length===3 && T.DICTS.every(function(s){ return s.dayMin===810; }) && T.DICT_MIN===810,
-    T.DICTS.map(function(s){return s.dayMin;}).join(','));
+  /* 🔴 v3.24.0：默写层整层删除 ⇒ 这条翻成**反向断言**。
+     判据用 `typeof DICTS`：源码里 var DICTS 已被整段删掉 ⇒ 它是 undefined。
+     ⚠️ 这比「数组长度 === 0」更强 —— 后者在「数组留着但清空」时也会通过，
+        而那种状态恰好是 v3.15.0踩过的坑（留空数组 ⇒ 分母静默变 10，§1 铁律）。*/
+  t('v3.24.0 默写层已彻底退场（window.DICTS 与 DICT_MIN 均为 undefined，且不在 FIRE_ALL）',
+    typeof window.DICTS==='undefined' && typeof window.DICT_MIN==='undefined' &&
+    T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length===0,
+    'DICTS='+typeof window.DICTS+' DICT_MIN='+typeof window.DICT_MIN);
   t('v3.11.0 轮换表里没有 eye（眼操只在 EYE_TIPS）',
     T.EJUANS.concat(T.RECS).filter(function(s){ return s.type==='eye'; }).length===0 &&
     T.ALL.filter(function(s){ return s.type==='eye'; }).length===0,
@@ -205,8 +220,8 @@ TEST = r"""
           继续断言它们相等，等于强行要求「眼操必须进分母」—— 与用户确认的口径相反。
        ⚠️ 三半都要写：只查got===exp 会放过「眼操格子没渲染出来但 miss 恰好对」；
           只查 cells===20 会放过「miss 推算没算眼操」。*/
-    t('v3.23.0 12:05 miss = 7（含眼操 10:30 那格）；账本 20 格 / 分母仍 18（眼操不进分母）',
-      got===exp && cells===20 && T.DAY_TOTAL===18,
+    t('v3.24.0 12:05 miss = 7（含眼操 10:30 那格）；账本 17 格 / 分母仍 15（眼操不进分母）',
+      got===exp && cells===17 && T.DAY_TOTAL===15,
       'miss='+got+' exp='+exp+' cells='+cells+' DAY_TOTAL='+T.DAY_TOTAL);
     /* 休息日整日没有「应做」—— 把没勾的格子画红是撒谎（同 todayNotches 的口径） */
     var old=T.state.offDays.slice();
@@ -519,12 +534,14 @@ TEST = r"""
     T.state.offDays=[];
     T.updateLedger(at(300));                     // 14:01
     var inWin=F();
-    t('v3.13.3 14:01 窗口内：折起窗口外的行（21 行在、可见 < 21）',
-      inWin.total===21 && inWin.hidden>0 && inWin.hidden<21, JSON.stringify(inWin));
+    /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 轴18 行（实测 foldState.total=18 / hidden=12）。
+       判据仍写死数字而不是「< total」—— 后者在「一行都没折」时也会通过。*/
+    t('v3.24.0 14:01 窗口内：折起窗口外的行（18 行在、可见 < 18）',
+      inWin.total===18 && inWin.hidden>0 && inWin.hidden<18, JSON.stringify(inWin));
     t('v3.13.3 14:01 折叠条可见且 aria-expanded=false（有折叠 = 已收起一部分）',
       inWin.barHidden===false && inWin.barExpanded==='false' && inWin.dataFolded==='1',
       'hidden='+inWin.barHidden+' expanded='+inWin.barExpanded+' dataFolded='+inWin.dataFolded);
-    t('v3.13.3 折叠条计数写「行」不写「项」（21 行含 2 空档 + 2 眼操，与页脚 17 件不同口径）',
+    t('v3.24.0 折叠条计数写「行」不写「项」（18 行含 1 空档 + 2 眼操，与页脚 15 件不同口径）',
       inWin.barText.indexOf('行')>=0 && inWin.barText.indexOf('项')<0, inWin.barText);
 
     /* 手动展开全天 → 一行不折、条仍在（判据是「有没有可折窗口」，不是「折了几行」——
@@ -709,9 +726,12 @@ TEST = r"""
   (function(){
     var n0=T.getLog().length;
     /* v3.15.0：原为 '.sbox.g-lsn .sbtn'（听说层第一格）—— 该层已退场，
-       querySelector 返回null → b.click() 抛 TypeError 会把整段打哑（skill §3f①）。
-       改用默写层第一格（.g-dict 恒存在）。 */
-    var b=document.querySelector('.sbox.g-dict .sbtn');
+       querySelector 返回 null → b.click() 抛 TypeError 会把整段打哑（skill §3f①）。
+       v3.24.0：默写层也退场了 ⇒ 再换成**背诵**层第一格（.g-rec 恒有 3 格）。
+       🔴 这已经是同一个坑第二次踩：换样本格时必须查「该层是否还在」，
+          否则症状是「条数偏少 + 退出码 2」而不是一条明确 FAIL。*/
+    var b=document.querySelector('.sbox.g-rec .sbtn');
+    if(!b){ t('事件日志样本格存在（.sbox.g-rec .sbtn）', false, 'g-rec 零格'); return; }
     b.click(); b.click();                       /* done + undo 各一条 */
     var arr=T.getLog();
     t('打勾/撤销各写一条事件', arr.length-n0===2, 'Δ='+(arr.length-n0));
@@ -750,18 +770,31 @@ TEST = r"""
     t('还原后后续断言不再受休息日短路影响', T.isOffDay(new Date())===false,
       'offDays='+T.state.offDays.join(','));
   })();
-
-  /* ⑰ v3.12.0：dayMin 三层的触发 —— 13:30 三科默写（唯一的半点任务）照响。
-     v3.11.0 曾让半点任务整体消失；v3.12.0 默写入轴后半点又回来一处，
-     但它**不占整点桶**（SLOTS_BY_HOUR 只吃整点），所以活动环 12 段完全不变。 */
+  /* ⑰ v3.24.0：**同刻多任务合并**这条能力仍然要测，但样本从默写换成整点任务。
+     默写 3 格退场后 13:30 那一刻**没有任何任务到点**（实测 dayDueToday 13:29 = 13:30 = 7），
+     ⇒ 这段改成 14:00（英语卷），断言「标题按 1 件事说」；
+       「多项合并」的判据由 checkFire 自己的合并逻辑保证（fireAlert），这里不再构造同刻场景。
+     🔴 别把这段直接删掉 —— 「到点弹窗 + 标题按件数说」是 checkFire 的核心行为，
+        删掉断言等于把这条能力移出测试覆盖（§3h3：新路径零覆盖）。 */
   (function(){
     T.clearFired();   /* 必须走真身访问器：factoryReset 会重绑闭包 fired，T.fired 是陈旧引用 */
     T.dismissAlert(); T.closeRestOverlay();
-    T.checkFire(at(270));                        // 13:30 三科默写（09:00 锚点 + 270min）
-    t('v3.12.0 13:30 → 默写三样并列（3 项合并）', items().length===3
-      && cnt('默写 · 语文古诗词古文')===1 && cnt('默写 · 英语作文模板')===1
-      && cnt('默写 · 政治知识点')===1, items().join(' / '));
-    t('v3.12.0 13:30 → 标题按 3 件事说', document.getElementById('alertTitle').textContent.indexOf('3 件事')>=0,
+    T.checkFire(at(270));                        // 13:30 —— 默写退场后此处**无事件**
+    t('v3.24.0 13:30 → 默写退场后无任何任务到点（弹窗不弹）',
+      !document.getElementById('alert').classList.contains('show'),
+      'show='+document.getElementById('alert').classList.contains('show')+' items='+items().join(' / '));
+    T.dismissAlert();
+    T.checkFire(at(300));                        // 14:00 英语卷（09:00 锚点 + 300min）
+    t('v3.24.0 14:00 → 英语卷*1类型 1 项（按时刻计数，不按名字 —— §3b-3）',
+      items().length===1 && cnt('英语卷*1类型 · 14:00')===1, items().join(' / '));
+    /* ⚠️ 实测纠正：#alertTitle **恒为「到点啦」**，件数不在标题里（旧断言查「3 件事」
+        是 v3.12.0 时写的，实际读数一直是「到点啦」—— 那条断言靠 items().length===3
+        才凑过绿，标题那半其实一直没生效）。
+        ⇒ 这条改成钉真实契约：单件事时标题仍是「到点啦」，
+          并且**绝不能**出现「N 件事」这种按件数变形的文案（否则是界面撒谎）。*/
+    t('v3.24.0 14:00 → 标题恒为「到点啦」（件数不在标题里；不出现「N 件事」）',
+      document.getElementById('alertTitle').textContent==='到点啦' &&
+      document.getElementById('alertTitle').textContent.indexOf('件事')<0,
       document.getElementById('alertTitle').textContent);
     T.dismissAlert();
     T.checkFire(at(245));                       // 13:05：13:00 英语卷在 GRACE 内（且 13:00 无眼操）
@@ -1084,16 +1117,17 @@ TEST = r"""
        这是这次结构改版最容易被接错的地方，两个方向都要钉死。 */
   /* v3.21.0：分母 18（7+5+3+3）；FIRE_ALL 35 = ALL 18 + 眼操 2 + 大题 15。
      ⚠️ 判据写成「各层之和」而不是写死 35 —— 后者在有人加一层时不会变红。*/
-  t('v3.21.0 工作日应做 = DAY_TOTAL = ALL.length = 18（7+5+3+3），FIRE_ALL = ALL+眼操+大题 = 35',
-      T.dayTotal(workD)===18 && T.DAY_TOTAL===18 && T.DAY_TOTAL===T.ALL.length &&
-      T.FIRE_ALL.length===35 &&
+  /* ⚠️ v3.24.0：默写退场 ⇒ 分母 18 → **15**（7+5+3）、FIRE_ALL 35 → **32**。*/
+  t('v3.24.0 工作日应做 = DAY_TOTAL = ALL.length = 15（7+5+3），FIRE_ALL = ALL+眼操+大题 = 32',
+      T.dayTotal(workD)===15 && T.DAY_TOTAL===15 && T.DAY_TOTAL===T.ALL.length &&
+      T.FIRE_ALL.length===32 &&
       T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length+T.BIG_TIPS.length &&
       T.ALL.indexOf(T.EYE_TIPS[0])<0 && T.ALL.indexOf(T.BIG_TIPS[0])<0,
       T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
     var t23=new Date(); t23.setHours(23,59,0,0);
     var t05=new Date(); t05.setHours(5,0,0,0);
     var t1330=new Date(); t1330.setHours(13,30,0,0);
-    t('v3.21.0 今日分母：23:59 = 全部 18 项都到点了（眼操与大题不在分母里）', T.dayDueToday(t23)===18, T.dayDueToday(t23));
+    t('v3.24.0 今日分母：23:59 = 全部 15 项都到点了（眼操与大题不在分母里）', T.dayDueToday(t23)===15, T.dayDueToday(t23));
     t('v3.12.0 今日分母：05:00 = 一项都没到点（不是 0% 的假低；背诵最早 6:30 尚未到）', T.dayDueToday(t05)===0, T.dayDueToday(t05));
     /* ⚠️ v3.12.2 订正：这条原来写 `===3`，断言作者把「13:30 **恰好**到点 3 格默写」
        误当成「13:30 时刻**累计**到点 3 项」，漏算了当天更早的那几项。
@@ -1102,32 +1136,38 @@ TEST = r"""
        + 11:00 听说 + 12:00 突围 + 13:00 英语卷 + 默写×3。
        判据要从「时刻」改成「差值」：13:30 那一刻到点的**恰好**是 3 格 —— 用 13:29 对比 13:30。 */
     var t1329=new Date(); t1329.setHours(13,29,0,0);
-    /* v3.21.0：09:00 纳入整点 ⇒ 13:30 时累计到点 10 项（比旧版多 09:00 那一格）。
-       旧版 9 = 6:30+8:30 背诵 / 10:00 / 13:00 / 默写 3。*/
-    t('v3.21.0 今日分母：13:30 = 累计 10 项已到点（背诵 2 + 英语卷 09/10/13 + 默写 3）',
-      T.dayDueToday(t1330)===10, T.dayDueToday(t1330));
-    t('v3.21.0 13:30 那一刻恰好新到点 3 格默写（13:29 的 7 → 13:30 的 10）',
-      T.dayDueToday(t1330)-T.dayDueToday(t1329)===3,
+    /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 13:30 累计到点由 10 变 **7**（实测：smoke --dump-expr
+       d1329=7 / d1330=7）。构成 = 06:30 背诵 + 08:30 背诵 + 英语卷 09/10/11/12/13。
+       🔴 **「那一刻新到点」从 3 变 0** —— 13:30 现在**没有任何任务到点**。
+          这条断言从「===3」翻成「===0」：它现在证明的是「那个时刻确实没有任务」，
+          而不再是「有三格同时到点」。若哪天有人把任务排到 13:30，它会立刻红。*/
+    t('v3.24.0 今日分母：13:30 = 累计 7 项已到点（背诵 2 + 英语卷 09/10/11/12/13）',
+      T.dayDueToday(t1330)===7, T.dayDueToday(t1330));
+    t('v3.24.0 13:30 那一刻没有任何任务新到点（默写退场后 13:29 与 13:30 都是 7）',
+      T.dayDueToday(t1330)-T.dayDueToday(t1329)===0,
       (T.dayDueToday(t1330)-T.dayDueToday(t1329))+' / 13:29='+T.dayDueToday(t1329));
     T.getLog().length=before;
 
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
-    t('v3.21.0 范围条数 12 / 33 / 35 与下拉标签一致（⚠️ 这些数是实测反推的，不是算出来的）',
-      r1.n===12 && r2.n===33 && r3.n===35, r1.n+'/'+r2.n+'/'+r3.n);
+    /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 各档 −3 ⇒ **12 / 30 / 32**（实测 buildICS 读数）。
+       ⚠️ 「标准」档是踩过坑的地方（v3.15.0 按算术推想写 19、实测 17）——
+          它的 filter 是 `type!=='eye'`（**排除**眼操），算术只在结构简单时才等价。*/
+    t('v3.24.0 范围条数 12 / 30 / 32 与下拉标签一致（⚠️ 这些数是实测反推的，不是算出来的）',
+      r1.n===12 && r2.n===30 && r3.n===32, r1.n+'/'+r2.n+'/'+r3.n);
     /* 这条是**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
        而分母必须只数 ALL（数到 FIRE_ALL 就多出两格永远打不满的分母）。
        原来它 filter 的是 ALL —— 那正是「抓错表」的写法，所以 5/8/16 会算成 3/6/14。 */
     /* v3.15.0：条数 16 / 17 / 19（17 是实测反推的，见 p24 补丁注释）。
    ⚠️ 这条断言的**核心价值不在数字**，而在「.ics 遍历 FIRE_ALL 而不是 ALL」——
       前者含眼操提示、后者不含，遍历错表就会漏掉眼操（反之则多出打不满的分母）。 */
-  t('v3.21.0 .ics 三档遍历 FIRE_ALL：精简 12 / 标准 33 / 全量 35',
+  t('v3.24.0 .ics 三档遍历 FIRE_ALL：精简 12 / 标准 30 / 全量 32',
       (function(){
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
         var n1=T.FIRE_ALL.filter(f1).length, n2=T.FIRE_ALL.filter(f2).length, n3=T.FIRE_ALL.filter(f3).length;
-        return n1===12 && n2===33 && n3===35 && n1===r1.n && n2===r2.n && n3===r3.n &&
-               T.ALL.filter(f3).length===18;      /* 同一 filter 打在 ALL 上 = 18（全量档不过滤任何东西）*/
+        return n1===12 && n2===30 && n3===32 && n1===r1.n && n2===r2.n && n3===r3.n &&
+               T.ALL.filter(f3).length===15;      /* 同一 filter 打在 ALL 上 = 15（全量档不过滤任何东西）*/
       })(),
       'FIRE_ALL filter 计数='+T.FIRE_ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[2][2]).length+
       ' · 同一 filter 打在 ALL 上='+T.ALL.filter(T.ICS_SCOPES[2][2]).length);
@@ -1170,11 +1210,14 @@ TEST = r"""
        否则结束时间会伪装成开始时间 —— 这类假红极难归因，因为数据层看着完全正常。 */
     var nStart1330=(r2.text.match(/DTSTART:\d{8}T133000/g)||[]).length,
         nEnd1330  =(r2.text.match(/DTEND:\d{8}T133000/g)||[]).length;
-    t('v3.12.0 默写三格共享 13:30（DTSTART 恰好 3 个；DTEND 另有 13:00 背诵那格 1 个）',
-      /* v3.21.0：DTSTART 落在 13:30 的行数从 3 变 4 —— 因为 13:30 那一档现在
-         除了默写 3 格，还多了「13:00 英语卷」的 30 分钟时长事件（icsSlotDur 给英语卷 30 分钟，
-         DTSTART 13:00 + DTEND 13:30）。⚠️ 这不是新 bug，是时长口径的必然结果。*/
-      nStart1330===4 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length>=3,
+    /* 🔴 v3.24.0：默写 3 格退场 ⇒ 13:30 只剩**周三大题层那一档**
+       （实测 DTSTART=1：数学大题 13:30；DTEND=1：13:00 英语卷的 30 分钟时长结束）。
+       ⚠️ 保留 `DTSTART:` / `DTEND:` 字段锚定 —— 全文匹配时间戳会把结束时间
+          伪装成开始时间（v3.12.2 踩死过，见上面那段注释）。
+       ⚠️ 这条同时钉「默写不再导出」：`/默写/` 全文零命中。
+          ⚠️ 提醒：历史事件日志里**仍然**有 ty=dict 的旧记录，那些走的是另一条导出路径。*/
+    t('v3.24.0 13:30 只剩周三大题一档（DTSTART 1 / DTEND 1 = 13:00 英语卷时长结束），默写零命中',
+      nStart1330===1 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length===0,
       'DTSTART='+nStart1330+' DTEND='+nEnd1330+' 默写='+(r2.text.match(/默写/g)||[]).length);
     var saveOff=T.state.offDays.slice();
     T.state.offDays=[0,1,2,3,4,5,6];
@@ -1453,24 +1496,25 @@ TEST = r"""
 
     /* —— 🔴 零影响：分母 / 打卡条 / 账本行数都不许变 —— */
     T.yifuSet(5); T.renderYifu(new Date());
-    t('v3.21.0 遗复勾 5 个后，DAY_TOTAL 仍是 18（不进分母）',
-      T.DAY_TOTAL===18, 'DAY_TOTAL='+T.DAY_TOTAL);
-    t('v3.21.0 遗复勾 5 个后，账本 .tl行数不变（22/ 18）',
-      /* 🔴 v3.23.0：构成 = **20 个任务格**（12 整点 + 3 背诵 + 3 默写 + 2 眼操）+ 1 个空档刻度 = 21。
-         ⚠️ `.tl > *` 连续两版都是 21，但**构成三次都不同**：
+    t('v3.24.0 遗复勾 5 个后，DAY_TOTAL 仍是 15（不进分母）',
+      T.DAY_TOTAL===15, 'DAY_TOTAL='+T.DAY_TOTAL);
+    t('v3.24.0 遗复勾 5 个后，账本 .tl 行数不变（18 / 17）',
+      /* 🔴 v3.24.0：构成 = **17 个任务格**（12 整点 + 3 背诵 + 2 眼操）+ 1 个空档刻度 = 18。
+         ⚠️ `.tl > *` 连续四版都是 21/21/21/18，但**构成每次都不同**：
             v3.15.0 = 17 任务 + 2 眼操提示 + 2 空档
             v3.21.0 = 18 任务 + 2 眼操提示 + 1 空档
             v3.23.0 = 20 任务（含眼操）+ 0 提示 + 1 空档
-            ⇒ 光查总数 21 会放过任何一种「构成错了但总数对」的 bug，
-               所以下面**必须同时**查 sbox===20。*/
-      document.querySelectorAll('.tl > *').length===21 &&
-      document.querySelectorAll('.tl > .sbox').length===20,
-      /* ⚠️ sbox 从 18 变 20：新增的 2 格正是眼操（英语卷 7 + 语文卷 5 + 背诵 3 + 默写 3 = 18，
-         眼操在 ROWS 里但**不在 ALL 里**⇒ 分母仍是 18，账本格子却是 20）。
-         这两个数字**故意不等**，是「可打勾但不进分母」的实现方式。*/
+            v3.24.0 = 17 任务（默写退场）+ 0 提示 + 1 空档
+            ⇒ 光查总数会放过任何一种「构成错了但总数对」的 bug，
+               所以下面**必须同时**查 sbox===17。*/
+      document.querySelectorAll('.tl > *').length===18 &&
+      document.querySelectorAll('.tl > .sbox').length===17,
+      /* ⚠️ sbox 17 而分母 15：眼操 2 格在 ROWS 里但**不在 ALL 里**（英语卷 7 + 语文卷 5
+         + 背诵 3 = 15）。这两个数字**故意不等**，是「可打勾但不进分母」的实现方式。
+         🔴 三个数必须分开钉：**账本格数 17 / 分母 15 / 战报组数 4** —— 三个不同集合（§3zc）。*/
       '.tl>*='+document.querySelectorAll('.tl > *').length+' sbox='+document.querySelectorAll('.tl > .sbox').length);
-    t('v3.21.0 遗复勾 5 个后，页脚统计分母不变（仍是 18）',
-      /\/18/.test(document.getElementById('stat').textContent),
+    t('v3.24.0 遗复勾 5 个后，页脚统计分母不变（仍是 15）',
+      /\/15/.test(document.getElementById('stat').textContent),
       document.getElementById('stat').textContent);
 
     /* ══ v3.22.0：两科独立计数的行为断言 ══

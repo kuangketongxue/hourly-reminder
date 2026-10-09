@@ -240,7 +240,7 @@ if (DUMP || DUMP_EXPR) {
      纪律：hook 里加符号前先 grep 源码确认它还在；删层时记得回来删这一行。 */
   try { globalThis.__D = { buildICS: buildICS, FIRE_ALL: FIRE_ALL, ALL: ALL,
     EJUANS: EJUANS, DAY_TOTAL: DAY_TOTAL, APP: APP, state: state, EYE_TIPS: EYE_TIPS,
-    RECS: RECS, DICTS: DICTS, ROWS: ROWS, tlSeq: tlSeq, TL_FROM: TL_FROM, TL_TO: TL_TO,
+    RECS: RECS, ROWS: ROWS, tlSeq: tlSeq, TL_FROM: TL_FROM, TL_TO: TL_TO,
     todayStats: todayStats, dayDueToday: dayDueToday, slotStartTs: slotStartTs,
     dayStartTs: dayStartTs, TL_FOLD_MIN: TL_FOLD_MIN, TL_FOLD_MAX: TL_FOLD_MAX,
     TL_FOLD_ON: TL_FOLD_ON }; } catch(e){ globalThis.__DUMP_ERR = String((e && e.stack) || e); }
@@ -296,10 +296,23 @@ try {
     console.log(typeof val === 'string' ? val : JSON.stringify(val, null, 2));
     process.exit(0);
   }
-  if (DUMP && globalThis.__D) {
+  /* 🔴 v3.24.0：判据从 `globalThis.__D` 改成 `DUMP` 本身。
+     旧写法把「hook 注入层抛了ReferenceError」与「压根没进 dump 分支」当成同一件事 ——
+     症状是 **--dump 静默输出空、退出码 0**（skill §3b-1：工具自己假绿）。
+     v3.24.0 删DICTS 后真的踩了一次：hook 仍引用已删符号 ⇒ __D 为 undefined ⇒ 整段跳过、
+     __DUMP_ERR 明明写好了却永远没人打印。⇒ 先报 __DUMP_ERR，再判 __D 存不存在。 */
+  if (DUMP) {
+    if (globalThis.__DUMP_ERR) {
+      console.log('!! DUMP hook 抛异常（多半是引用了源码里已删除的符号）：');
+      console.log('   ' + String(globalThis.__DUMP_ERR).split('\n').slice(0, 6).join('\n   '));
+      process.exit(2);
+    }
+    if (!globalThis.__D) {
+      console.log('!! DUMP hook 根本没有建立 __D（注入锚点可能没命中）');
+      process.exit(2);
+    }
     const D = globalThis.__D;
     console.log('── DUMP ──');
-    if (globalThis.__DUMP_ERR) console.log('!! DUMP hook 抛异常：' + globalThis.__DUMP_ERR);
     console.log('APP.ver            =', D.APP.ver);
     console.log('DAY_TOTAL          =', D.DAY_TOTAL);
     console.log('ALL.length         =', D.ALL.length, ' FIRE_ALL.length =', D.FIRE_ALL.length);

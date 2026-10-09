@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格），背诵卡片笔记 6:30 / 8:30 / 21:30，13:30 三科默写，14:00 与 20:00 眼保健操提示，每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水，今日 18 格本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格），背诵卡片笔记 6:30 / 8:30 / 21:30，10:30 与 15:30 眼保健操各一组（可打勾），每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水，今日 15 格本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -30,14 +30,14 @@
      ⚠️ 别用「撤 .grp/.seg 底色」那套 —— v3.12.1 已对 .bars 用过一次，那是对的（那里没有文字）；
      这里撤了会丢掉分组块的视觉分隔。 */
   --muted:#a09482; --muted-2:#958a7a;
-  /* 活动色（真身在 JS ACT，这里只是同值镜像）：绿眼操 / 灰空档 / 紫背诵类（英语卷·背诵·默写）
+  /* 活动色（真身在 JS ACT，这里只是同值镜像）：绿眼操 / 灰空档 / 紫背诵类（英语卷·背诵）
      v3.15.0：听说与突围退场 ⇒ --c-lsn（黄）与 --c-wd（天青）一并删除。
      ⚠️ 留着不Referenced 的颜色变量不是「无害的备份」—— 它会被下一任改作息的人
         当成「还有这一类任务」而把它加回图例，那正是 v3.11.0 删过一次的东西。 */
      v3.5.0 删 --c-write：写作层下线后，红色不再是活动色（朱砂只留签名位/秒针） */
   --c-eye:#5f9e5a;    /* 绿 · 眼保健操 */
   --c-rest:#c48a3e;   /* 暖琥珀 · 休息日 / 非提醒时段提示 */
-  --c-rec:#8d7ad6;    /* 紫 · 背诵默写（真身在 JS ACT.rec，这里同值镜像） */
+  --c-rec:#8d7ad6;    /* 紫 · 背诵类（真身在 JS ACT.rec，这里同值镜像） */
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
   --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,"Courier New",monospace;
@@ -211,7 +211,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 
 /* ============ 今日进度账本（v3.8.0：竖向时间轴；v3.12.0 范围 09:00–21:00） ============ */
 .ledger{margin-top:13px}
-/* 3 组任务（英语卷 / 背诵 / 默写，v3.15.0 后）按时刻混排到同一条轴上
+/* 4 组任务（英语卷 / 语文卷 / 背诵 / 眼保健操，v3.23.0 后）按时刻混排到同一条轴上
    → 分组进度与「下一个」在轴上没有落脚处，
    提到顶部一组一枚 chip（计数仍走 #lc-* ，与 updateLedger 的缓存引用同源）。 */
 .tlhead{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;justify-content:center}
@@ -240,7 +240,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tl{position:relative;display:flex;flex-direction:column}
 /* v3.16.0：**行间距按真实时间差分档**（v3.8.0 起一直是 21 行等距 38px）。
    实测真实间隔是 0 / 30 / 60 / 120 分钟四档，跨度 4 倍 —— 等距排版把
-   「13:30 三科默写连着 13:00 英语卷」和「两小时只有一件事」画成同一个视觉密度，
+   「10:30 眼操连着 11:00 语文卷」和「两小时只有一件事」画成同一个视觉密度，
    于是「时间在流逝」这条信息在版面上完全丢失。
    ✅ 分档用 `margin-top`（行高本身不变）—— 折叠只切 display，行高/间距都还在 DOM 上，
       `.tl[data-folded="1"]::before` 那条虚线的定位也不受影响。
@@ -274,7 +274,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   background:rgba(244,236,217,.55);opacity:0;transition:opacity .2s}
 .tl>[data-hour="1"] .taxis::after{opacity:1}
 .tl>[data-hour="1"] .tnode{box-shadow:0 0 0 3px rgba(14,10,7,.92),0 0 0 4px rgba(244,236,217,.10)}
-/* 同刻多任务（13:30 三科默写 / 14:00 眼操提示）用小菱形节点区分，
+/* 同刻多任务（周三 13:30 大题 / 整点任务）用小菱形节点区分，
    不然「四个连续的点」看起来像四件独立的事，其实是一刻。 */
 .tl>[data-gap="0"] .tnode{width:7px;height:7px;border-radius:2px;
   transform:translate(-50%,-50%) rotate(45deg)}
@@ -602,7 +602,7 @@ body.is-quiet .permbar{opacity:.94}
    全天自由任务：不定时、不计分、做完一个划掉一个。
    ⚠️ 独立区块，**不进 .tl**（`.tl > *` 有 17/21 行硬断言，见 CLAUDE.md §3h3）。
    视觉沿用既有 .sbox 语汇（同样的复选框形状与 --box-c 取色），但整体降一级：
-   它不是「到点该做的事」，不该跟英语卷/背诵/默写抢同一层的注意力。 */
+   它不是「到点该做的事」，不该跟英语卷/背诵/眼操抢同一层的注意力。 */
 .yifu{margin:14px 0 0;padding:12px 13px 13px;border-radius:14px;
   background:rgba(244,236,217,.035);border:1px solid rgba(201,162,74,.20)}
 .yifu-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
@@ -1179,7 +1179,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
-    <div class="legend" role="img" aria-label="活动色图例：紫 背诵类（英语卷/背诵/默写）/ 青 语文卷 / 绿 眼保健操 / 灰 空档">
+    <div class="legend" role="img" aria-label="活动色图例：紫 背诵类（英语卷/背诵）/ 青 语文卷 / 绿 眼保健操 / 灰 空档">
       <span class="lg"><i style="background:#8d7ad6"></i>背诵类 · 英语卷</span>
       <span class="lg"><i style="background:#5b8c9e"></i>语文卷</span>
       <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
@@ -1320,15 +1320,6 @@ var LIB_QUIET_DEFAULT = true;         /* 首次访问（无 rr_quiet 键）默�
 /* 休息日默认值在 loadOffDays() 里（'3,6' = 周三、周六），存 localStorage rr_offdays */
 function pad(n){ return n<10?'0'+n:''+n; }
 
-/* 默写科目表：数组顺序 = 13:30 弹窗里并列的顺序（语文 → 英语 → 政治） */
-var SUBJECTS = [
-  { id:'cn',   name:'语文', ico:'语' },   /* v3.12.1：删 halo —— DICTS 那一行写死 '✒️'，sj.halo 从来没被读 */
-  { id:'en',   name:'英语', ico:'英' },
-  { id:'pol',  name:'政治', ico:'政' }
-];
-var SUBJ_BY_ID = {};
-SUBJECTS.forEach(function(s){ SUBJ_BY_ID[s.id] = s; });
-
 /* 活动色：表盘活动环 / 账本行 / 弹窗项 / 现在条 / 打卡条共用同一取值。
    CSS 里同值镜像为 --c-lsn / --c-eye / --c-rec（空档灰只在 ACT.idle）。
    ⚠️ v3.5.0 删掉「红 · 科目写作」这一类：朱砂红（--cinnabar #b03a2b）只留给签名位与秒针，
@@ -1341,8 +1332,13 @@ var ACT = {
   cjun:  { label:'语文卷*1类型', color:'#5b8c9e' },   // 青 · 语文卷（下午）—— 与英语紫冷暖区分
   /* v3.12.1：TYPE_COLOR 早就为 dict / sys 备好了取色，但 ACT 里没有这两个键 ——
      exportCSV 的「类型」列于是打印字面量 `dict` / `sys`，而同样两条记录在事件流里
-     显示的是正常色点 + 中文名。同一份数据两处呈现不一致，补齐即对齐。 */
-  dict:  { label:'默写',     color:'#8d7ad6' },    // 紫 · 与背诵同色（TYPE_COLOR 一直这么取）
+     显示的是正常色点 + 中文名。同一份数据两处呈现不一致，补齐即对齐。
+     ⚠️ v3.24.0：默写层整层删除，但**这两个键必须留着** ——
+        事件日志保留 90 天，用户 localStorage 里仍有大量 `ty:'dict'` 的旧记录。
+        删掉 ACT.dict 后exportCSV 的「类型」列会打印字面量 `dict`，
+        事件流里那一条也会掉色到 REST_COLOR（暖琥珀）—— 与 v3.15.0 删 lsn/wd 的
+        「留空键会静默取错色」是同一条纪律，只是方向相反：**新增层要补键，删除层要留键。** */
+  dict:  { label:'默写（旧）', color:'#8d7ad6' },    // 紫 · 仅供历史日志取色取名，不再有新记录
   math:  { label:'数学大题', color:'#6f9fd8' },    // 蓝 · 数学大题（周三大题层）
   phys:  { label:'物理大题', color:'#7fb98a' },    // 绿 · 物理大题 —— 与数学蓝形成冷暖区分
   chem:  { label:'化学大题', color:'#c98a86' },    // 赭 · 化学大题
@@ -1406,8 +1402,8 @@ var EYE_TIPS = [];
       默认值改成 '6' 对老用户无效 —— 所以要在 loadOffDays 里做一次迁移。
 
    ⚠️ 时刻表：13:30 起每 30 分钟一档，到 21:00 ⇒ 16 档（13:30/14:00…/20:30）。
-      13:30 那一档与默写同刻 ⇒ 会合并进同一个弹窗（语义不同：默写是背诵、大题是做题），
-      套件里「同一分钟多格」那条断言要重新核对。 */
+      13:30 那一档与整点任务不同刻、但同处一个多小时区间，弹窗按各自绝对分钟响。
+      ⚠️ v3.24.0：默写层删除后，「同一分钟多格」在全表只剩这一种情形（大题 16 档互不撞）。 */
 var BIG_DAY = 3;                /* 周三（getDay(): 0=周日） */
 var BIG_FROM_MIN = 13*60+30;    /* 13:30 起 */
 var BIG_TO_MIN   = 21*60;       /* 到 21:00 */
@@ -1449,7 +1445,7 @@ EYE_HOURS.forEach(function(h, i){
    · 背诵卡片笔记（type 'rec'，紫）移出整点轮换，改固定 3 次半点 6:30 / 8:30 / 21:30（见下 REC_TIMES）；
    · 听说 11/14/17/19、突围 12/15/18/20 完全不变（用户 2026-09-22 定版的 4+4）。
    两类背诵任务合计 6 格，DAY_TOTAL 由 14 → 17。
-   ⚠️ 紫 = 背诵 + 英语卷 + 默写（同色）；活动环 12 桶全由这些表派生。
+   ⚠️ 紫 = 背诵 + 英语卷（同色）；活动环 12 桶全由这些表派生。
    v3.15.0：听说与突围退场后，英语卷扩到 11 格、DAY_TOTAL 仍为 17（11+3+3）。 */
 /* v3.21.0：整点轮换 = 12 格 = 7 英语 + 5 语文（用户 2026-10-08 口径，已确认启用 09:00、上午英语下午语文）。
    🔴 真源必须参数化：分母从 17 变18，而「17 / 11 格」散落在两个套件的十余处断言里，
@@ -1505,28 +1501,15 @@ RECS = REC_TIMES.map(function(rt){
   };
 });
 
-/* 默写：13:30 一次、三科各一格（同一分钟到点 → 合并进同一个弹窗，并列 3 项）。
-   v3.12.0 从 06:00 挪到 13:30（13:00 背诵之后半小时）：半点无任务冲突、
-   休息档 13:20/13:40 也不撞。默写是**唯一的半点任务** —— 桶色不受影响
-  （SLOTS_BY_HOUR 只吃整点），表盘活动环 12 段完全不变。 */
-/* 默写时刻唯一真源：06:00 早读曾长期硬编码在 4 处文案 + dayMin:360 里，
-   v3.12.0 收成常量，3 个 slot 全读它 —— 改时刻只动这一行。 */
-var DICT_MIN = 13*60+30;                /* v3.12.0：默写时刻 13:30（距午夜 810 分钟） */
-var DICTS = [];
-[['cn','语文古诗词古文'],['en','英语作文模板'],['pol','政治知识点']].forEach(function(dc){
-  var sj = SUBJ_BY_ID[dc[0]];
-  DICTS.push({
-    id:'dict'+dc[0], type:'dict', dayMin:DICT_MIN, name:'默写', ico:sj.ico, halo:'✒️', color:ACT.rec.color,
-    a1:'默写 · '+dc[1], a2:'13:30 · 先默写再核对，错处标进错题本'
-  });
-});
-
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
-var ALL = EJUANS.concat(CJUANS, RECS, DICTS);
-var DAY_TOTAL = ALL.length;   /* v3.21.0：7 英语 + 5 语文 + 3 背诵 + 3 默写 = 18（眼操不进分母）
-   🔴 旧值 17 在三代里含义都不同（4+3+3+4+3 / 11+3+3 / 12+3+3）
-   ⇒ 套件里写死 17 的断言必须改成查「各层之和」，只查总数会假绿（v3.15.0 注释里的原话）。 */
+var ALL = EJUANS.concat(CJUANS, RECS);
+var DAY_TOTAL = ALL.length;   /* v3.24.0：7 英语 + 5 语文 + 3 背诵 = 15（眼操 2 也不进分母）
+   🔴 旧值 18/17 在四代里含义都不同（4+3+3+4+3 / 11+3+3 / 12+3+3 / 7+5+3+3）
+   ⇒ 套件里写死总数的断言必须改成查「各层之和」，只查总数会假绿（v3.15.0 注释里的原话）。
+   ⚠️ v3.24.0 删默写层时踩到的**数字巧合**再次出现：18 − 3 = 15，
+      而 15 恰好也是「英语 7 + 语文 5 + 背诵 3」—— 不同版本含义再次撞号。
+      所以断言只查各层条数（EJUANS 7 / CJUANS 5 / RECS 3），永不写死ALL.length。*/
 
 /* 触发层要扫的全部时刻 = 任务 + 眼操提示。
    分成两份不是重复：`ALL` 管**分母与账本**（只有要打勾的东西），
@@ -1559,7 +1542,7 @@ function restDue(now){
 
 function dayStartTs(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
 /* 槽起点：所有层都是 dayMin（距当日午夜），v3.5.0 起只剩这一种口径。
-   默写（13:30）落在 13:00 背诵之后半小时 —— 它按自己的绝对分钟响，不需要任何豁免。 */
+   眼操 10:30 / 背诵 06:30 落在整点之外 —— 按自己的绝对分钟响，不需要任何豁免。 */
 function slotStartTs(slot){ return dayStartTs()+slot.dayMin*60000; }
 /* 表盘整点桶序号：dayMin → 距 09:00 的第几个整点桶（0 = 09:00–10:00 空档） */
 function slotHourOff(slot){ return Math.floor(slot.dayMin/60) - WIN_START; }
@@ -1589,7 +1572,8 @@ for(var _o=0;_o<12;_o++){
   if(!SLOTS_BY_HOUR[_o]) SLOTS_BY_HOUR[_o]=makeIdle(WIN_START+_o);
 }
 
-/* 账本分组：v3.13.0 是 **5 组任务**，v3.15.0 听说与突围退场后 → **3 组**（紫英语卷 / 紫背诵 / 紫默写）。
+/* 账本分组：v3.13.0 是 **5 组任务**，v3.15.0 听说与突围退场后 → 3 组，
+   v3.23.0 语文卷与眼操各增一组 → **4 组**（英语卷 / 语文卷 / 背诵 / 眼保健操）。
    v3.13.0：背诵类拆成两组（英语卷 10/13/16、背诵卡片笔记 6:30/8:30/21:30），chip 由 4 枚回到 5 枚
       —— .tlhead 是 flex-wrap:wrap，第 5 枚自动换行，不会撑破 472px 卡片。
    v3.11.0：眼操退出分组（它不再打勾）—— 它在轴上是一行**提示**（.tlrow.tipeye），
@@ -1598,14 +1582,17 @@ for(var _o=0;_o<12;_o++){
    这里退化成**分组元数据**（图标 / 短名 / 颜色 / 计数分母 / NEXT），
    轴上的顺序由 slot.dayMin 现排，不再由本数组的次序决定。
    sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
-/* v3.15.0：听说组与突围组退场 ⇒ **5组 → 3 组**（英语卷 / 背诵 / 默写）。
-   .tlhead 是 flex-wrap:wrap，3 枚 chip 一行放得下，比 5 枚更宽松。 */
+/* v3.24.0：默写组退场 ⇒ **5 组 → 4 组**（英语卷 / 语文卷 / 背诵 / 眼保健操）。
+   .tlhead 是 flex-wrap:wrap，4 枚 chip 一行放得下（实测 1280px 下 0 溢出）。 */
 var ROWS = [
   { id:'ejun', sname:'英语卷', name:'英语卷*1类型', d:'09:00 – 15:00 每整点 · 7 格', ico:'📝', cls:'rec', slots:EJUANS },
   { id:'cjun', sname:'语文卷', name:'语文卷*1类型', d:'16:00 – 20:00 每整点 · 5 格', ico:'📖', cls:'rec', slots:CJUANS },
   { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'6:30 / 8:30 / 21:30', ico:'🃏', cls:'rec', slots:RECS },
-  { id:'dict', sname:'默写', name:'默写',         d:'13:30 · 语文古诗词古文 / 英语作文模板 / 政治知识点', ico:'✒️', cls:'rec', slots:DICTS },
-  /* v3.23.0：眼操独立成组（用户 2026-10-09 口径，已确认「新增一组」）。
+  /* ⚠️ v3.24.0：默写组（id:'dict'）整行删除 —— 用户 2026-10-09 口径「已经不需要做了」。
+     连带：账本 21 行 → **18 行**（20 个sbox − 3 格外+ 1 空档刻度）、chip 5枚 → **4 枚**、
+     分母 18 → **15**、.ics 标准/全部档各少 3 条。
+     🔴 改这一行之前必须先确认三处下游：flatSlots 是否还手工展开 DICTS、
+        套件里 `.sbox.g-dict` 取格断言是否已改用别的组、.TYPE_COLOR/ACT.dict 是否仍需保留。 */  /* v3.23.0：眼操独立成组（用户 2026-10-09 口径，已确认「新增一组」）。
      `cls:'rec'` 是**故意借用**背诵类的样式类 —— 它只控制圆角/边框风格，
      真正的颜色来自每个 slot 自带的 `--box-c`（由 ACT.eye.color 注入），
      所以视觉上仍是**绿**，不会和紫色背诵类混为一谈。
@@ -1854,7 +1841,7 @@ function todayStats(){
   var ds=dayStartTs(), d=0, p=0, i;
   /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 17（v3.12.1 曾写 16 是 v3.10.x 遗留；v3.13.0 背诵类拆两类后 14 → 17），
      分子直接遍历同一张 ALL 表，不再四张表各 concat 一遍。
-   日期口径用**当日午夜**（ds）而不是 09:00 锚点——默写（13:30）同样按自己的时刻参与过滤。 */
+   日期口径用**当日午夜**（ds）而不是 09:00 锚点 —— 眼操 10:30 这类半点任务同样按自己的时刻参与过滤。 */
   var all=ALL;
   for(i=0;i<all.length;i++){
     var s=all[i], k=slotKey(s), ts=+k.split('@')[1];
@@ -2025,14 +2012,14 @@ dialWrap.addEventListener('pointerup', endSpin);
 dialWrap.addEventListener('pointercancel', endSpin);
 dialWrap.addEventListener('dblclick', function(){ spin.x=0; spin.y=0; applySpin(); });
 
-/* ══════════ 账本生成（v3.8.0：竖向时间轴 09:00–21:00；v3.12.0 默写入轴） ══════════
+/* ══════════ 账本生成（v3.8.0：竖向时间轴 09:00–21:00） ══════════
    一行 = 一个时刻：左边时间列、中间轴线、右边「任务名 + 复选框」。
-   四组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
+   各组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
    「10:00 听说 → 11:00 背诵 → 12:00 听说」这种交错不再需要靠脑补。
    没有任务的整点（轴范围内只剩 09 与 21）留成空档刻度：只画空心点，不给复选框、不进分母。
    ⚠️ 时刻口径仍是唯一的 dayMin（不变量㉖）；这里只做排序与归并，不做任何换算。 */
 var tasksEl=document.getElementById('tasks');
-var TL_FROM=9, TL_TO=21;                     /* 轴的可见范围：09:00 – 21:00 整点（v3.12.0：默写入轴，06–08 无内容） */
+var TL_FROM=9, TL_TO=21;                     /* 轴的可见范围：09:00 – 21:00 整点（06–08 无内容） */
 var TL_IDLE_TXT={540:'空档 · 刚到 · 安顿',1260:'收工'};   /* v3.12.0：06/07/08 已移出轴范围 */
 
 /* ① 顶部：4 枚分组 chip —— 计数 #lc-* / 下一个 #nx-* 仍是原 id，updateLedger 原样驱动 */
@@ -2060,17 +2047,17 @@ tasksEl.appendChild(headEl);
 /* v3.16.0：行间距要按**真实时间差**分档，所以归并时顺手把「距上一行多少分钟」记下来
    （`gap`），挂载时写成 data-gap。分档函数 gapTier() 与 CSS 的
    `.tl>[data-gap="0..4"]` 一一对应 —— 两处口径必须同时改。
-   ⚠️ 判据是 `dayMin` 之差（真实时间），**不是行号之差**。13:30 三科默写是三行但
-   gap 全为 0；08:30→09:00 只隔 30 分钟却是两行。任何「按行号算间隔」的写法都会错。 */
+   ⚠️ 判据是 `dayMin` 之差（真实时间），**不是行号之差**。08:30 背诵与 09:00 英语卷
+   只隔 30 分钟却是两行。任何「按行号算间隔」的写法都会错。 */
 function gapTier(m){
-  if(m<=0)   return 0;   /* 同刻多任务：13:30 三科默写 / 14:00 眼操提示 */
+  if(m<=0)   return 0;   /* 同刻多任务：周三 13:30 大题层（唯一还活着的同刻多格） */
   if(m<=30)  return 1;   /* 紧凑：半点接整点 */
   if(m<=60)  return 2;   /* 标准：整点接整点 */
   if(m<=120) return 3;   /* 宽松：两小时档 */
   return 4;               /* 很宽：超过两小时 */
 }
 /* ══ ② 归并序列：整点刻度 + 落在该小时的整点任务。
-   排序用 dayMin，同刻的多条（13:30 三科默写）保持 ROWS 先后 —— Array#sort 在现代引擎里稳定。
+   排序用 dayMin，同刻的多条（仅周三的大题层）保持原序 —— Array#sort 在现代引擎里稳定。
    ⚠️ v3.11.0：半点任务已全部消失（眼操让出整点后退让规则不再需要）；
       眼操提示也占轴上一格，**push 在任务之后**，所以 14:00/20:00 那两刻是
       「轮换任务行」在上、「眼操提示行」在下 —— 先看要做什么，再看还有什么提示。 */
@@ -2183,7 +2170,7 @@ tlSeq.forEach(function(seq){
   el.className='sbox g-'+row.id+' pend';
     /* v3.12.1：g-<id> 这四个类**在 CSS 里确实一条规则都没有**（v3.8.0 竖排改造的残留），
        但它是两份验证套件取格子的唯一句柄 —— verify_hourly 有 8 处
-       `.sbox.g-lsn / .g-rec / .g-dict / .g-wd` 断言依赖它。
+       `.sbox.g-rec / .g-eye / .g-ejun / .g-cjun` 断言依赖它。
        删它 = 套件 8 条断言静默取不到元素（症状是「合计 0 条」，不是红）。
        所以留着，并在 CLAUDE.md 记一笔：它不是样式类，是测试锚点。 */
   el.setAttribute('style','--box-c:'+disp.color);
@@ -2336,7 +2323,7 @@ function applyFold(){
   var total=tlEl.querySelectorAll(':scope > [data-min]').length;
   var shown=total-hidden;
   /* v3.16.0：被折叠的**真实时长**。行数不是「工作量」的诚实度量 ——
-     折掉的 5 行可能只占 40 分钟（13:30 那组），另一次折掉的 16 行可能占 10 小时。
+     折掉的 3 行可能只占 30 分钟，另一次折掉的 14 行可能占 9 小时。
      累加被折行的「上一行 → 本行」时间差即得（用 dayMin，不含未显示的行）。 */
   var gapMin=0;
   tlEl.querySelectorAll(':scope > [data-min].folded').forEach(function(row){
@@ -2752,7 +2739,7 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
     /* v3.12.1：原来 `if(!alertOpen){ fireAlert(snoozeItems); }` 一带了之 —— alertOpen 为真时
        既不把新项并进正在显示的弹窗、也不重新排定时器，而 snoozeTimer 已在上一行置 null，
        这批提醒**再也不会出现**。可达路径：稍后 30min，13:00 背诵点稍后 →
-       13:30 三科默写到点开新弹窗 → 定时器触发时弹窗正开着 → 13:00 背诵永久丢失。
+       背诵到点开新弹窗 → 定时器触发时弹窗正开着 → 13:00 英语卷永久丢失。
        fireAlert 本身就带合并逻辑（把新项并进已显示的弹窗，见 1735 行上方），
        所以这里直接调它即可：开着就并进去，不开着就新弹。 */
     fireAlert(snoozeItems);
@@ -3139,11 +3126,11 @@ document.addEventListener('keydown', function(e){
 });
 
 /* ══════════ 触发判定 ══════════ */
-/* 同一分钟可能到点多件事（13:30 三科默写；14:00 眼保健操提示），全部合并进同一个弹窗。
+/* 同一分钟可能到点多件事（周三的大题层与整点任务），全部合并进同一个弹窗。
    v2.4.0 删除了「写一科结束」二次提醒——逐段提醒已覆盖，保留会重复弹两次。
    v3.5.0：四层时刻统一到 dayMin 后，这里塌成一次扫描 ——
-   原来的 inWin 闸门（整点桶 / 听说吃闸门、背诵默写豁免）一并废除：
-   每个槽按自己的绝对分钟响，默写不再需要「豁免」这种说法。 */
+   原来的 inWin 闸门（整点桶吃闸门、背诵豁免）一并废除：
+   每个槽按自己的绝对分钟响，半点任务不再需要「豁免」这种说法。 */
 function checkFire(now){
   if(state.paused) return;
   if(isOffDay(now)) return;
@@ -3441,7 +3428,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.23.0', build:'2026-10-09' };
+var APP={ name:'复习提醒', ver:'3.24.0', build:'2026-10-09' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3449,6 +3436,16 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.24.0',d:'2026-10-09',b:[
+  {k:'chg',t:'**三科默写整层删除** —— 用户 2026-10-09 口径「已经不需要做了」。连带清掉 `DICTS` / `DICT_MIN` / `SUBJECTS` / `SUBJ_BY_ID` 四个符号、`ROWS` 的 dict 组、副标题那枚默写 chip、设置页日程 hint 的默写一段、图例 aria-label 的默写二字、meta description 的一句'},
+  {k:'imp',t:'**分母 18 → 15**（7 英语 + 5 语文 + 3 背诵）；账本 **21 行 → 18 行**（17 个 sbox + 1 空档刻度）；轴顶 chip **5 枚 → 4 枚**；战报小计 5 组 → **4 组**；打卡条与战报刻度 18 → **15**；.ics 三档 12/33/35 → **12/30/32**'},
+  {k:'imp',t:'**同刻相邻对实测 2 → 0**：默写是全表最后一组「同一分钟多格」，它退场后非周三时全表再没有同刻两行（唯一剩下的同刻多格是周三大题层，只在周三上轴）'},
+  {k:'imp',t:'⚠️ `ACT.dict` 与 `TYPE_COLOR.dict` **保留不删** —— 事件日志留 90 天，用户 localStorage 里仍有大量 type 为 dict 的旧记录；删键会让 CSV 打印字面量、事件流那条掉色到休息色。**新增层要补键，删除层要留键**，与 v3.15.0 删 lsn/wd 是同一条纪律的方向相反版本'},
+  {k:'fix',t:'🔴 **`tools/smoke.js` 的 DUMP 分支自己假绿**：`if (DUMP && globalThis.__D)` 把「hook 注入层抛 ReferenceError」与「压根没进 dump 分支」当成同一件事，于是 `--dump` 静默输出空、退出码 0，而 `__DUMP_ERR` 明明写好了却永远没人打印。改成先报 `__DUMP_ERR`（退出码 2）、再判 `__D` 存不存在。**已反向验证**：把 DICTS 塞回 hook，立刻报 ReferenceError 且退出码 2'},
+  {k:'doc',t:'套件：verify_hourly **131 条全过**（改 20 处判据，含 3 处判据反转：默写格数 3 改成 0、同刻相邻对 2 改成 0、渲染间距的同刻档从「p0 等于 0」改成「该档无样本」）；verify2 **241 条全过**（改 16 处）。两条新写的反向断言：默写层已退场（window.DICTS 为 undefined / .g-dict 零格）'},
+  {k:'doc',t:'⚠️ **实测纠正一条旧断言的假设**：`#alertTitle` 恒为「到点啦」，件数从不在标题里 —— v3.12.0 那条查「3 件事」的断言其实靠 items().length 凑过绿，标题那半一直没生效。新断言钉真实契约：标题恒为「到点啦」且不出现「N 件事」'},
+  {k:'doc',t:'CDP 全量审计：12 档宽度（320–1280）横向溢出 0、越界元素 0；主页面 42 个文字元素对比度最低 **5.33:1**、抽屉 21 个最低 **4.85:1**（AA 门槛 4.5）；触控目标小于 24px 0 处；字号小于 8.5px 0 处；运行时错误 0。离线扫描报的 14 条 CSS 变量告警经核实全是假阳性（那些变量由 inline style 动态设置）'},
+ ]},
  {v:'3.23.0',d:'2026-10-09',b:[
   {k:'chg',t:'**眼操时刻 14:00 / 20:00 → 10:30 / 15:30**，并从「纯提示行」升级为「**可打勾任务格**」（用户 2026-10-09 口径「都要有复选框可以打勾」；已确认**不进分母**+**独立成组**）'},
   {k:'chg',t:'**眼操新增为独立分组**（ROWS 里 eye 组，排在末位）—— 排在中间会把 10:30 那格插进英语卷 10:00 与 11:00 之间，打断上午的整点节奏'},
@@ -3780,7 +3777,6 @@ function renderSub(){
     '<span class="chip">背诵 6:30 / 8:30 / 21:30</span>'+
     '<span class="chip">英语卷 09:00 起 · 语文卷 16:00 起 每整点</span>'+
     '<span class="chip">眼操 10:30 / 15:30 · 各一组</span>'+
-    '<span class="chip">默写 13:30 ×3</span>'+
     '<span class="chip">休息 每 20min</span>'+
     '<span class="chip rest">'+offDaysChip()+'</span>';
   if(elSub.innerHTML!==h) elSub.innerHTML=h;
@@ -3903,28 +3899,19 @@ function exportCSV(){
    导进手机/电脑日历后，标签页没开、锁屏、换设备都照样响，不申请任何权限。
    代价如实写在设置里：日历不知道你打没打勾，所以默认只导到点必到的那几档。 */
 var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
-/* v3.13.0：条数随作息重排（背诵类 3+3）。三档 = 8 / 11 / 19：
-   v3.15.0 起：精简 = 眼操 2 + 背诵 3 + 英语卷 11 = 16；标准 = 再加默写 3 = 19；
-   全部 = 19（与标准同，因已无听说/突围 —— 现在唯一的差别只是「眼操要不要」）。 */
-/* v3.15.0：听说 / 突围退场后，三档都变纯筛选：
-   精简 = 眼操 2 + 背诵 3 + 英语卷 11 = 16；标准 = 再加默写 3 = 19；全部 = 全部 19（含眼操）。
-   ⇒ 三档数字出现重复（19 = 标准 = 全部），因为现在唯一的差别只是「眼操要不要」，
-      而眼操本来就是不进分母的提示层。这是替换带来的必然结果，标签如实写。 */
-/* v3.15.0 修标签：原来写「精简 16 / 标准 19 / 全部 19」，套件实测是 **16 / 17 / 19**。
-   🔴 标准档那个「19」是我按算术推想的（ALL 17 + 眼操 2），但 filter是 `type!=='eye'`
-      ⇒ 它**排除**眼操 ⇒ 只有 17。三档的真实差异就是「眼操要不要」：
-        精简 16 = 眼操 2 + 背诵 3 + 英语卷 11
-        标准 17 = 再加 13:30 默写 3（不含眼操）
-        全部 19 = 再加眼操 2
-      ⇒ **标签里的数字必须由套件实测反推**，凭算术推想就是这个结果。
-   ⚠️ 数字巧合提醒：ALL.length 也是 17，与标准档条数相同纯属巧合
-      （一个是「17 个任务」，另一个是「17 条日历事件，不含眼操」）。 */
+/* ⚠️ v3.24.0：默写 3 格删除后，三档条数全部 −3。条数**不是算出来的，是实测反推的**：
+   🔴 v3.15.0 踩死过一次 —— 按算术推想写的标签（标准 19）被套件实测打回（真值 17），
+      因为 filter 是 `type!=='eye'`（**排除**眼操），而我按「ALL + 眼操」去推。
+      ⇒ 判据：每档的条数 = 它的 filter 在 FIRE_ALL 上跑出来的实际命中数，
+         算术只在 filter 与集合结构都简单时才等价。
+   ⚠️ 数字巧合提醒：ALL.length（15）与「标准档条数」是两个不同的量，撞号纯属巧合，
+      别拿其中一个当另一个的判据。 */
 var ICS_SCOPES=[
-  /* v3.21.0：条数按实测反推（12 / 33 / 35），不是算出来的 —— 精简档漏了 cjun（语文卷）
-     会导出 0 条语文卷，那是「界面撒谎」；周三大题层按用户要求**全量导出**。*/
+  /* v3.24.0：12 / 30 / 32（= 旧 12 / 33 / 35 各减默写 3）。
+     精简档含 eye，所以眼操那 2 格仍计入 —— 「可打勾但不计入每日格数」是分母口径，不是导出口径。*/
   [1,'精简 12 条（眼操 2 + 背诵 3 + 英语卷 7）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
-  [2,'标准 33 条（再加英语卷外全部任务 · 不含眼操）', function(s){ return s.type!=='eye'; }],
-  [3,'全部 35 条（再加眼操 2）', function(){ return true; }]
+  [2,'标准 30 条（再加语文卷 5 · 不含眼操）', function(s){ return s.type!=='eye'; }],
+  [3,'全部 32 条（再加眼操 2）', function(){ return true; }]
 ];
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
@@ -3999,7 +3986,7 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
     L.push('RRULE:FREQ=WEEKLY;BYDAY='+byday);
     L.push(icsFold('SUMMARY:'+icsEsc(disp.halo+' '+disp.a1)));
     L.push(icsFold('DESCRIPTION:'+icsEsc(note)));
-    /* CATEGORIES 用活动类别（英语卷/眼保健操/默写），不是槽名「第1组」 */
+    /* CATEGORIES 用活动类别（英语卷/眼保健操），不是槽名「第1组」 */
     L.push('CATEGORIES:'+icsEsc((ACT[s.type]||ACT.rec).label));
     L.push('BEGIN:VALARM');
     L.push('ACTION:DISPLAY');
@@ -4213,7 +4200,7 @@ function renderHistory(){
     if(days[i].tot>0 && days[i].n/days[i].tot>=STREAK_MIN) streak++;
     else break;
   }
-  /* ── 当日结算单：读数 + 17 格实物 + **五行**小计（ROWS = 5 组；原来这里是四张 KPI 卡）── */
+  /* ── 当日结算单：读数 + 当日格实物 + **四行**小计（ROWS = 4 组；原来这里是四张 KPI 卡）── */
   var nd=todayNotches(now), big=days[13].tot>0?Math.round(days[13].n/days[13].tot*100):null;
   if(days[13].rest) big=null;
   var h='<div class="settle">'+
@@ -4451,7 +4438,7 @@ function buildSettingsPane(){
         整层退场后**这三行全成了假话**（英语卷实际是 10:00–20:00 每整点 11 格）。
         「休息 每 20min 盖 20s」同样过期：v3.15.0 已改成桌面通知卡片（未授权才降级为页面内面板）。
         ⚠️ 这条是本轮唯一漏网的可见文案 stale —— 前几轮只 grep JS 段与 README，没扫 HTML body。 */
-     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 默写 13:30 × 3 · 眼保健操 10:30 / 15:30 各一组（可打勾· 不计入每日格数）· 休息 每 20 分钟推一张桌面卡片</div></div>';
+     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 眼保健操 10:30 / 15:30 各一组（可打勾 · 不计入每日格数）· 休息 每 20 分钟推一张桌面卡片</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays,'保留时长'))+
