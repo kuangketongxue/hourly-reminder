@@ -95,8 +95,19 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
 .card>*:nth-child(12){animation-delay:.54s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
+/* ⚠️ axe-core 对本元素报 color-contrast「incomplete」——**这是已知的假阳性**：
+   .eyebrow 用 `color:var(--brass)` + `opacity:.85`叠在背景图上，axe 拿不到
+   半透明与背景图合成后的最终色。**真值由像素采样给出（§3c-0）：6.96:1 ≥ 4.5，达标。**
+   ⇒ 下次 axe 又报它，不要去「修」—— 也不要用 axe 的 incomplete 覆盖像素采样的结论。
+      两者是**不同判据**：axe 判「元素自己的声明色」，像素判「屏幕上的实际呈现」。 */
 .eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:5.5px;
   color:var(--brass);opacity:.85;text-transform:uppercase}
+/* ⚠️ 渐变文字（background-clip:text + color:transparent）⇒ axe-core 永远判
+   color-contrast「incomplete」：它读到的 color 是 transparent，算不出比值。
+   **这是正确行为，不是缺陷。** 真值（§3c-0像素采样，最暗端 #d9c795）：**7.90:1 ≥ 4.5**。
+   ⚠️ 后果要记住：h1 的对比度**永远不会被任何 axe 类门禁覆盖** ——
+      若哪天有人改渐变的暗端，必须重跑像素采样，不能只看 axe 绿了就说没问题。
+      这也是「两个判据各自覆盖不同失败模式」的活例（§3c-0 与本条互补，不是重复）。 */
 h1{font-family:var(--display);font-size:clamp(20px,4.2vw,26px);font-weight:900;
   letter-spacing:5px;margin:5px 0 2px;
   background:linear-gradient(180deg,#fdf6e6 0%,#d9c795 100%);
@@ -612,8 +623,20 @@ body.is-quiet .permbar{opacity:.94}
 .yifu-tally{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
 .yifu-tally b{font-size:19px;font-weight:700;color:#d9a520;line-height:1}
 .yifu-tally span{font-size:10.5px;color:var(--muted-2)}
-.yifu-dots{display:flex;gap:0;flex-wrap:wrap;margin-left:-5.5px}
-.yifu-dots>.yifu-dot{margin:0 0 0 -5.5px}   /* 26px 命中区 − 15px 视觉 ≈ 视觉间距 5px */
+/* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe-core 报 20 个 .yifu-dot 全部 < 24px。
+   根因**不是** .yifu-dot 自身尺寸小（它是 26px，达标），而是
+   `margin-left:-5.5px` 让相邻两个 26px 盒子**互相重叠 5.5px**
+   ⇒ 命中区被邻居盖掉，每个格子的**可点区域实际只有 20.5px**。
+   🔴 「元素尺寸达标」≠「命中区达标」—— axe 量的是**实际可点面积**，
+      这正是自研脚本（量 getBoundingClientRect 宽高）**测不到**的那一类。
+   ✅ 修法：改用 flex `gap:5.5px` 表达同一视觉间距，去掉负 margin。
+      视觉间距不变（26 − 15 = 11px方块，gap 5.5 ⇒ 方块间净距 5.5px，与原来一致），
+      但**命中区不再重叠** ⇒ 每个都是完整 26×26。
+      ⚠️ 第一列的 margin-left:-5.5px 原本还兼了「抵消容器左边距」的作用 ——
+         去掉后整组会右移 5.5px，用 margin-left:-5.5px 补在**容器**上（不是子项上），
+         这样左边缘对齐不变，而子项之间不再重叠。*/
+.yifu-dots{display:flex;gap:5.5px;flex-wrap:wrap;margin-left:-5.5px}
+.yifu-dots>.yifu-dot{margin:0}   /* v3.25.0：负 margin 已换成父级 gap，命中区不再互相覆盖 */
 /* WCAG 2.5.8：命中区 ≥24×24（verify_hourly 有硬断言）。做法是「视觉小、命中大」——
    元素本身 26×26 透明命中区，内层::before 画15px 的可见方点。
    ⚠️ 不能把方点直接放大到 24px：12 个 ×(24+5gap)=348px，加上「撤销一个」
@@ -1091,7 +1114,16 @@ details.logv[open]{background:rgba(201,162,39,.045)}
         </nav>
       </div>
       <h1>复习提醒</h1>
-      <p class="sub" id="sub" aria-label="节奏速记"></p>
+      <!-- 🔴 v3.25.0 WCAG：<p> 上不允许 aria-label（ARIA 规范里 <p> 没有
+           aria-label 支持角色，浏览器读屏会**直接忽略**它）。
+             axe-core 判 aria-prohibited-attr（列为 incomplete 而非 violation，
+             但它确实是错的 —— 屏幕阅读器拿不到「节奏速记」这个名）。
+           ✅ 修法：改成 role="group" + aria-label。role="group" 明确支持
+              aria-label，且语义正确（它是一组 chip，不是段落）。
+           ⚠️ 别改成 <div>：那会丢掉 <p> 的语义标记；而这里它**本来也不是段落**
+              —— 内容全是 JS 拼进去的 <span class="chip">。
+           ⚠️ 判据要加进套件：aria-prohibited-attr 归零。这条**不会**被「元素存在」类断言覆盖。 -->
+      <div class="sub" id="sub" role="group" aria-label="节奏速记"></div>
     </header>
 
     <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
@@ -2353,9 +2385,18 @@ function applyFold(){
     tlFoldBar.querySelector('.ft').textContent =
       hidden ? ('展开全天 '+total+' 行（现显示 '+shown+' 行 · 遮住 '+gapText+'）')
              : '收起，只看当前时段';
+    /* 🔴 v3.25.0 WCAG 2.5.3 Label in Name (A) —— axe-core 报 label-content-name-mismatch：
+       可见文字是「展开全天 18 行（现显示 4 行 · 遮住 11 小时）」，而 aria-label 是
+       「展开全天时间轴，共 18 行，…」—— 两者**首词不同**（时间轴 vs 18）。
+       后果具体：语音控制用户说「点『展开全天』」匹配不到这个控件。
+       ⇒ 修法：aria-label **以可见文字原文开头**，再补细节。
+         ⚠️ 不要改成 aria-labelledby 指向 .ft —— 那样会丢掉括号里的数字，
+            而数字是「遮住多少」的唯一出口（§3zb：钉几何/钉真实读数，不是钉存在性）。
+         ⚠️ 折叠态的可见文字是「收起，只看当前时段」，也要同样处理。*/
+    var ftTxt=tlFoldBar.querySelector('.ft').textContent;
     tlFoldBar.setAttribute('aria-label', hidden
-      ? ('展开全天时间轴，共 '+total+' 行，当前显示 '+shown+' 行，遮住约 '+gapText)
-      : '收起时间轴，只看当前时段');
+      ? (ftTxt + '（时间轴：共 ' + total + ' 行，遮住约 ' + gapText + '）')
+      : (ftTxt + '（时间轴：只看当前时段）'));
     /* v3.13.3：补 aria-expanded —— role=button 的折叠控件没这个状态，
        读屏用户无从判断「现在是展开还是收起」。全展开 true / 有折叠 false。 */
     tlFoldBar.setAttribute('aria-expanded', hidden?'false':'true');
@@ -3428,7 +3469,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.24.0', build:'2026-10-09' };
+var APP={ name:'复习提醒', ver:'3.25.0', build:'2026-10-09' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3436,6 +3477,17 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.25.0',d:'2026-10-09',b:[
+  {k:'chg',t:'**axe-core 4.14.0 全量扫描落地**（6 状态：主页面 / 设置抽屉 / 到点弹窗 / 今日结算 / 休息盖屏 / 展开全天）。首次用真正的 WCAG 引擎审计，**抓到 2 类既有套件完全看不到的真违规**'},
+  {k:'fix',t:'🔴 **WCAG 2.5.3 Label in Name (A)**：折叠条可见文字是「展开全天 18 行（现显示 4 行 · 遮住 11 小时）」，而 aria-label 以「展开全天时间轴」开头 ⇒ 语音控制用户说「点展开全天」匹配不到。改成**以可见文字原文开头**，括号里再补行数与遮住时长（数字是「遮住多少」的唯一出口，不能丢）'},
+  {k:'fix',t:'🔴 **WCAG 2.2 · 2.5.8 Target Size (AA)**：20 个遗复方格全部被判<24px。根因**不是格子小**（26px 达标），而是负 margin 让相邻 26px 命中区**互相重叠 5.5px** ⇒ 实际可点区只剩 20.5px。改用 flex gap 表达同一视觉间距，命中区恢复完整 26px'},
+  {k:'fix',t:'**#sub 曾是 <p aria-label>** —— ARIA 规范里 <p> 没有 aria-label 支持角色，浏览器读屏**直接忽略**它。改成 role=group（语义也更准：它是一组 chip 不是段落）'},
+  {k:'doc',t:'⚠️ **两条 incomplete 是已定性的假阳性，不要去「修」**：h1 是 background-clip:text 渐变字（axe 读到的 color 是 transparent，算不出比值；真值 7.90:1）、eyebrow/chip 是半透明叠加（真值 6.96 / 7.45:1）。已把理由写进 CSS 注释，防止下次误判'},
+  {k:'add',t:'**tools/axe_audit.js 入仓**（可访问性门禁，--gate 模式退出码 1）。⚠️ 关键设计：状态没真打开就标 SKIP 而**不是**报 0 违规（第一版踩过：三个状态报同一批元素，差点被读成「抽屉通过了」）；incomplete 单独列出并附「已知假阳性清单」，**不许静默忽略**'},
+  {k:'doc',t:'套件同步：verify_hourly 131 → **141** 条、verify2 241 → **244** 条（新增 13 条，全部围绕 a11y 修复：aria-label 首词、命中区中心距、#sub 的 role）。⚠️ 命中区判据量的是**相邻两格中心距**而不是单格宽高 —— 单格 26px 永远达标，重叠只有量间距才看得见'},
+  {k:'doc',t:'🔴 **本轮的核心教训**：两套套件（合计 372 条）全绿，而 axe 抓到 2 类真违规。⇒「套件全绿」不等于「没问题」，只等于「现有断言覆盖的维度没问题」。**新覆盖维度必须同时进 axe 门禁与套件**，两层各覆盖不同失败模式（axe 判声明色、像素判呈现色；axe 判 incomplete、套件给确定判据）'},
+  {k:'doc',t:'**已双向验证**：把负 margin 注入回去后，axe 门禁立刻报 target-size ×20 且退出码 1'},
+ ]},
  {v:'3.24.0',d:'2026-10-09',b:[
   {k:'chg',t:'**三科默写整层删除** —— 用户 2026-10-09 口径「已经不需要做了」。连带清掉 `DICTS` / `DICT_MIN` / `SUBJECTS` / `SUBJ_BY_ID` 四个符号、`ROWS` 的 dict 组、副标题那枚默写 chip、设置页日程 hint 的默写一段、图例 aria-label 的默写二字、meta description 的一句'},
   {k:'imp',t:'**分母 18 → 15**（7 英语 + 5 语文 + 3 背诵）；账本 **21 行 → 18 行**（17 个 sbox + 1 空档刻度）；轴顶 chip **5 枚 → 4 枚**；战报小计 5 组 → **4 组**；打卡条与战报刻度 18 → **15**；.ics 三档 12/33/35 → **12/30/32**'},
