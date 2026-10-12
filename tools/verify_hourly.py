@@ -599,23 +599,40 @@ ASSERT = r"""
     !!verEl && document.getElementById('paneAbout').textContent.indexOf(verEl.textContent.trim())>=0,
     verEl ? verEl.textContent : 'missing');
   var sub=document.querySelector('.sub');
-  t('v3.15.0 副标题含「背诵 6:30 / 8:30 / 21:30」与「英语卷 09:00 起 · 语文卷 16:00 起 每整点」',
-    !!sub && sub.textContent.indexOf('背诵 6:30 / 8:30 / 21:30')>=0
-    /* v3.15.0：英语卷扩到每整点后，chip 文案从「英语卷 / 听说 / 突围 整点轮换」
-       改成「英语卷 10:00 起每整点」—— 期望串必须跟着改，否则拿旧文案当基准。 */
-    && sub.textContent.indexOf('英语卷 09:00 起 · 语文卷 16:00 起 每整点')>=0,
+  /* 🔴 v3.28.0：这两条断言**原来断言的是假文案** —— 写死「背诵 6:30 / 8:30 / 21:30」
+     「眼操 10:30 / 15:30 · 各一组」「休息 每 20min」，而眼操 v3.27.0 已收成 20:00 一次、
+     休息间隔 v3.26.0 起可配 10/15/20/30，chip 却仍是硬编码的旧值
+     ⇒ **套件与界面一起绿、一起撒谎**（SKILL §3b-1「审计工具在撒谎」的活教材：
+        「全绿」只等于「现有断言覆盖的维度没问题」）。
+     ⇒ 正解是**交叉对账**：期望值从 DOM 现场取（账本行的真实时刻、页脚的真实分母），
+       不写死任何一个数字。今后改节奏忘了让 chip 跟着派生，这条就会红。 */
+  function labs(sel){
+    var a=[].map.call(document.querySelectorAll(sel),function(x){return x.textContent.trim();});
+    return a.join(' / ');
+  }
+  var _mDen=((document.getElementById('stat')||{}).textContent||'').match(/\/(\d+)/);
+  t('v3.28.0 副标题「今日 N 格」的 N === 页脚分母（同一真源，不许两处各写一遍）',
+    !!sub && !!_mDen && sub.textContent.indexOf('今日 '+_mDen[1]+' 格')>=0,
+    'chip='+(sub?sub.textContent:'missing')+' 页脚='+(_mDen?_mDen[1]:'无'));
+  t('v3.28.0 副标题背诵 chip === 账本里背诵格的真实时刻（交叉对账）',
+    !!sub && labs('.sbox.g-rec .slabel')!=='' && sub.textContent.indexOf(labs('.sbox.g-rec .slabel'))>=0,
+    'chip='+(sub?sub.textContent:'missing')+' 账本='+labs('.sbox.g-rec .slabel'));
+  t('v3.28.0 副标题眼操 chip === 账本里眼操格的真实时刻（改 EYE_HOURS 忘了派生就会红）',
+    !!sub && labs('.sbox.g-eye .slabel')!=='' && sub.textContent.indexOf('眼操 '+labs('.sbox.g-eye .slabel'))>=0,
+    'chip='+(sub?sub.textContent:'missing')+' 账本='+labs('.sbox.g-eye .slabel'));
+  t('v3.28.0 副标题休息 chip 由 restStep 派生且带「下一档」读数（不再写死 20min）',
+    !!sub && /休息 每 \d+ 分 · 下一档 (\d\d:\d\d|即将|已暂停|已关闭)/.test(sub.textContent)
+    && sub.textContent.indexOf('每 20min')<0, sub ? sub.textContent : 'missing');
+  t('v3.15.0 副标题含「英语卷 09:00 起 · 语文卷 16:00 起 每整点」',
+    !!sub && sub.textContent.indexOf('英语卷 09:00 起 · 语文卷 16:00 起 每整点')>=0,
     sub ? sub.textContent : 'missing');
   t('副标题不再含错题 chip', !!sub && sub.textContent.indexOf('错题')<0,
     sub ? sub.textContent : 'missing');
-  /* 🔴 v3.23.0：副标题的「眼操 14/20 提示」改成「眼操 10:30 / 15:30 · 各一组」。
-     这条断言的**价值**正在于它同时钉住「副标题与实际排程一致」——
-     改了时刻忘了改副标题（stale 文案），它就会红（CLAUDE.md㊼的老坑）。*/
-  t('v3.24.0 副标题含「眼操 10:30 / 15:30 · 各一组」「休息 每 20min」',
-    !!sub && sub.textContent.indexOf('眼操 10:30 / 15:30 · 各一组')>=0
-    /* ⚠️ v3.24.0：默写 chip 已删，这里同时断言它**不再出现**——
-       「删了但文案还在」是界面撒谎的另一种形态（chip 少了、介绍文字还写着）。*/
-    && sub.textContent.indexOf('默写')<0
-    && sub.textContent.indexOf('休息 每 20min')>=0, sub ? sub.textContent : 'missing');
+  t('v3.28.0 副标题不再谎称「空档」（v3.21.0 起 09:00 是英语卷首格，chip 却还写着 09:00 空档）',
+    !!sub && sub.textContent.indexOf('空档')<0, sub ? sub.textContent : 'missing');
+  /* ⚠️ v3.24.0：默写层已删 —— 「删了层但文案还在」是界面撒谎的另一种形态。*/
+  t('v3.24.0 副标题不再含默写', !!sub && sub.textContent.indexOf('默写')<0,
+    sub ? sub.textContent : 'missing');
   t('v3.5.0 副标题不再提写作（chip 不许留着已下线的层）', !!sub && sub.textContent.indexOf('写作')<0,
     sub ? sub.textContent : 'missing');
   /* v3.0.1：休息日文案不许再硬编码 */
@@ -1036,6 +1053,21 @@ ASSERT = r"""
     var m2=/body\.is-quiet \.permbar\{opacity:([.\d]+)\}/.exec(css);
     t('v3.20.0 静音态 .permbar opacity ≥ .90（连乘后正文需 4.5:1）',
       !!m2 && parseFloat(m2[1])>=0.90, m2?('opacity='+m2[1]):'未找到该规则');
+    /* 🔴 v3.28.0：上面那条只证明「源码里的值够亮」，**证明不了这条 CSS 会生效**。
+       实踩：全仓从来没有给 body 挂过 `is-quiet`（is-paused / is-off / is-rest 三个都有
+       toggle，唯独它漏了）⇒ 那条规则零匹配、静音态的压暗反馈整条失效，
+       而套件**一直是绿的** —— 因为它读的是 CSS 字面值，不是「类挂没挂」。
+       ⇒ 通用判据：**CSS 规则存在 ≠ 它生效**；审视觉纪律时要同时问「谁挂这个类」。
+       补行为断言：点静音按钮，body 上的类必须跟着翻；点两次把状态还原（别污染后面的段）。 */
+    (function(){
+      var bs=document.getElementById('btnSound');
+      var had=document.body.classList.contains('is-quiet'), a=null, b=null;
+      if(!bs){ t('v3.28.0 静音态 body.is-quiet 有挂载点', false, 'no #btnSound'); return; }
+      bs.click(); a=document.body.classList.contains('is-quiet');
+      bs.click(); b=document.body.classList.contains('is-quiet');
+      t('v3.28.0 静音态 body.is-quiet 有挂载点（类跟着按钮翻，点回去能还原）',
+        a===!had && b===had, '初始='+had+' 点后='+a+' 再点='+b);
+    })();
     /* 挂在 .ctrl 与 footer 之间 —— 不进 .tl（21 行硬断言）、不进 .ctrl（等高断言） */
     var pb=document.getElementById('permbar');
     t('v3.20.0 提示条挂在 .stage 直属下（不进 .tl / .ctrl）',
