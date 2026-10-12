@@ -901,7 +901,7 @@ select.sel:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 
 /* ══════════ v3.4.0 · 当日结算单（历史面板头部）══════════
    刻意不做「四张 KPI 卡」：那是任何数据面板的通用答案，而这里的分母是有形状的东西 ——
-   17 个格子。所以读数下面那条打卡条才是主体：把表盘外圈那 12 段活动环
+   15 个格子。所以读数下面那条打卡条才是主体：把表盘外圈那 12 段活动环
    沿圆周剪开、放平成一条，一格 = 一个槽，填没填、什么活动、漏没漏，一眼对得上。 */
 .settle{border:1px solid rgba(244,236,217,.10);border-radius:12px;
   /* 刻意不给卡片底色：多一层羊皮纸叠色就把 --muted-2 从 4.66:1 拉到 4.19:1（9.5px 文字不达 AA）。
@@ -1041,6 +1041,11 @@ details.logv[open]{background:rgba(201,162,39,.045)}
      伪元素选择器 `.yifu-dot::before` 的末位类名是 .yifu-dot ⇒ 会被误判成「已覆盖」。
      人工复核才发现真漏了—— 与 §3e-1 结尾「判据仍是逐个人工复核」一致。 */
   .yifu-dot::before{transition:none}
+  /* v3.29.0 补：.yifu-dot **自身**的 transition:transform .18s —— v3.26.0 只补了
+     伪元素 ::before，元素自身 :active 的 scale(.92) 在低动效下仍会缩放 .18s。
+     （§3e-1 对账脚本只认末位类名，`.yifu-dot::before` 会被误判成「已覆盖」——
+      与 v3.26.0 注释里记的同族教训一模一样，这次漏的是元素自身。） */
+  .yifu-dot{transition:none}
   .yifu-undo{transition:none}
   /* v3.26.0 新增：休息浮动倒计时的滑入位移 */
   .restpill{transition:none}
@@ -1170,6 +1175,21 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <div class="sub" id="sub" role="group" aria-label="节奏速记"></div>
     </header>
 
+    <!-- v3.29.0：授权提示条移到**卡片最顶部**（表盘之上）。
+         🔴 三次返工全记录：v3.20.1 从 footer 之后移到 .ledger 之前（实测 top≈675px），
+            在 1280×800 的真实笔记本上仍出首屏 —— 用户 2026-10-13 再次报告
+            「没有看到授权桌面卡片的东西」，而套件按 1400px 视口量的 900px 阈值全绿。
+         ⇒ 判据换成「按钮 top < 240px 且 < 半屏」，只有卡片顶部能满足任何视口。
+         ⚠️ 已授权时整条 hidden（不占位、不推表盘）；未授权时才出现 —— 优先级高于表盘，
+            因为「看不到授权入口」= 这个应用对用户有一半功能不存在。
+         ⚠️ 仍不进 .tl（`.tl > *` = 17 行硬断言）、不进 .ctrl（.btn.sec 等高断言）——
+            判据只有 syncPermBar 一处。 -->
+    <div class="permbar" id="permbar" role="status">
+      <span class="pi" aria-hidden="true">🔔</span>
+      <span class="pt" id="permbarTxt">—</span>
+      <button class="pgo" type="button" id="permbarGo">开启桌面卡片</button>
+    </div>
+
     <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
       <div class="dial3d" id="dial3d">
         <div class="d3-side" id="d3side"></div>
@@ -1262,18 +1282,11 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="lg"><i style="background:#8a7d66"></i>空档 · 刚到</span>
     </div>
 
-    <!-- v3.22.0 通知授权提示条：**常驻元素**，未授权时才显示。
-         🔴 **位置改正（v3.20.1 实测发现）**：原来挂在 `.ctrl` 与 footer 之间，
-         而 `.ctrl` 在**账本 + 政治大题区之后** ⇒ 实测按钮 top≈1370px、
-         文档高 1400px ⇒ **首屏完全看不到**（用户报「没有看到开启桌面卡片」）。
-         ⇒ 移到 `.ledger` **之前**：它在表盘/图例之下、账本之上，落在首屏范围内。
-         ⚠️ 仍不进 .tl（`.tl > *` = 17 行硬断言）、不进 .ctrl（.btn.sec 等高断言）——
-            判据只有 syncPermBar 一处。 -->
-    <div class="permbar" id="permbar" role="status">
-      <span class="pi" aria-hidden="true">🔔</span>
-      <span class="pt" id="permbarTxt">—</span>
-      <button class="pgo" type="button" id="permbarGo">开启桌面卡片</button>
-    </div>
+    <!-- v3.22.0 通知授权提示条（v3.29.0 已移到 header 之后、表盘之前）：
+         常驻元素，未授权时才显示。历史位置轨迹 —— v3.20.1 实测 top≈1370px 出首屏
+         （用户报「没有看到开启桌面卡片」）→ 移到 .ledger 之前（top≈675px，
+          1280×800 笔记本上仍出首屏，用户 2026-10-13 再次报告）→ v3.29.0 移到卡片顶部。
+         ⚠️ 别再把它往下挪：判据是 syncPermBar 一处 + 套件「top<240 且<半屏」。 -->
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
     <!-- v3.20.0 政治大题区（v3.19.0 建层时叫「遗复」）：与 .tasks 平级（**不是 .tl 的子节点**）——
@@ -1629,6 +1642,13 @@ var REST_STEP_MIN = 20, REST_SEC = 20;
    原区间 [540,1260) 恰好漏掉了 21:00 之后的使用。 */
 var REST_FROM_MIN = 0, REST_TO_MIN = 1440;
 var REST_LAST_KEY = 'rr_last_rest';    /* 上次休息的时刻（时间戳 ms） */
+/* v3.29.0：写失败时的进程内防重刷锚点（真实时刻，不是虚拟/页面时刻）。
+   为什么需要：rr_last_rest 是「这一档已经用掉了」的唯一凭据，写在触发那一刻。
+   万一这次写失败（隐私模式配额 / 存储被禁），restDue 下一秒仍为真 ⇒ 每秒用
+   **同一个 tag** 重建通知 —— Chrome 的同 tag 是替换语义 ⇒ 用户看到的是一张
+   永远不会变的卡片，正是「一开始有一张、然后一直那张」的体感来源。
+   护栏只在这条路上生效：写成功了就永远走不到 else 支。 */
+var restLastFireReal = 0;
 /* v3.15.0：档位判定**从「墙钟取模」改为「距上次休息 >= REST_STEP_MIN」**。
    原来 floor(dayMin/20)*20 按 dayMin 取模 ⇒ 触发点是 :00/:20/:40 三档固定墙钟，
    与「你上次什么时候歇的」无关：页面在 :05 打开要干等 15 分钟，
@@ -1851,8 +1871,8 @@ function dayKey(now){ return now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad
    **只换任务内容，计数机制一字不改**（格子数 / 点格划掉 / 撤销一个 /
    独立持久化 / 不进 ALL / 不计分 / 不弹窗全部原样）。
 
-   ⭐ 它与现有 17 格是**两种不同的东西**，不要往那张表里塞：
-     · 17 格：每格绑定固定 dayMin、到点弹窗、不做记 miss、进分母/打卡条/结算/.ics
+   ⭐ 它与现有 15 格是**两种不同的东西**，不要往那张表里塞：
+     · 15 格：每格绑定固定 dayMin、到点弹窗、不做记 miss、进分母/打卡条/结算/.ics
      · 政治大题：不定时、不弹窗、不计分、做完一道划一道（可做任意多个）
    ⇒ 独立区块 + 独立持久化，**不进 ROWS / ALL / DAY_TOTAL / FIRE_ALL / tlSeq / pruneKeys**。
      对既有统计是**零影响**，这也是「不进那些表」的直接收益。
@@ -1990,7 +2010,7 @@ function toggleDone(slot){
 }
 function todayStats(){
   var ds=dayStartTs(), d=0, p=0, i;
-  /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 17（v3.12.1 曾写 16 是 v3.10.x 遗留；v3.13.0 背诵类拆两类后 14 → 17），
+  /* ⚠️ 分子必须和分母同源（v2.9.1 修复、v3.5.0 收口）：分母 = DAY_TOTAL = ALL.length = 15（v3.12.1 曾写 16 是 v3.10.x 遗留；v3.13.0 背诵类拆两类后 14 → 17；v3.24.0 默写组退场后 17 → 15），
      分子直接遍历同一张 ALL 表，不再四张表各 concat 一遍。
    日期口径用**当日午夜**（ds）而不是 09:00 锚点 —— 眼操 10:30 这类半点任务同样按自己的时刻参与过滤。 */
   var all=ALL;
@@ -2318,6 +2338,16 @@ tlSeq.forEach(function(seq){
      在 12.5px 下占掉 ~99px 行宽）。只改这一处的显示，disp.a1 本身不动 ——
      弹窗 / 通知 / .ics / 历史事件流都还要完整名。 */
   var bareA1=disp.a1.replace(/\s*·\s*(晨间|上午|晚间|夜间|午间|下午|\d{1,2}:\d{2})$/,'');
+  var tm=hhmm(new Date(slotStartTs(slot)));
+  /* v3.29.0：读屏标签的后缀**只在携带额外信息时才拼**。
+     a1 与 bareA1 的差只有两种：①「· 09:00」这类时刻 —— 标签里已有 tm，
+        再拼「（英语卷*1类型 · 09:00）」等于把时刻念两遍（实测 12/16 个格子中招）；
+     ②「· 晨间」这类时段词 —— 裸名里没有，拼上才有信息量。
+     ⇒ 判据 = 差的那截以时刻结尾就不拼。初始标签与 ariaBase 共用这一个变量，
+        杜绝两处各算一份又漂移（v3.29.0 第一版就是两处不同源打起来的）。 */
+  var sfx=(disp.a1!==bareA1 && !/\d{1,2}:\d{2}$/.test(disp.a1.slice(bareA1.length)))
+            ? '（'+disp.a1+'）' : '';
+  var ariaLab=bareA1+' '+tm+sfx;
   el.className='sbox g-'+row.id+' pend';
     /* v3.12.1：g-<id> 这四个类**在 CSS 里确实一条规则都没有**（v3.8.0 竖排改造的残留），
        但它是两份验证套件取格子的唯一句柄 —— verify_hourly 有 8 处
@@ -2325,12 +2355,11 @@ tlSeq.forEach(function(seq){
        删它 = 套件 8 条断言静默取不到元素（症状是「合计 0 条」，不是红）。
        所以留着，并在 CLAUDE.md 记一笔：它不是样式类，是测试锚点。 */
   el.setAttribute('style','--box-c:'+disp.color);
-  var tm=hhmm(new Date(slotStartTs(slot)));
   el.innerHTML=
     '<span class="slabel">'+tm+'</span>'+
     '<span class="taxis" aria-hidden="true"><i class="tnode"></i></span>'+
     '<span class="stitle"><i class="sico">'+row.ico+'</i><span class="stx">'+bareA1+'</span></span>'+
-    '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+bareA1+' '+tm+(disp.a1===bareA1?'':'（'+disp.a1+'）')+'">'+
+    '<button class="sbtn" type="button" role="checkbox" aria-checked="false" aria-label="'+ariaLab+'">'+
       '<span class="sic">'+disp.ico+'</span>'+
       '<span class="smk">✓</span>'+
     '</button>';
@@ -2341,7 +2370,10 @@ tlSeq.forEach(function(seq){
     updateStat();
   });
   tlEl.appendChild(el);
-  row.slotEls.push({el:el, slot:slot, btn:btn, ariaBase:disp.a1+' '+tm, lastSt:null});
+  /* v3.29.0：ariaBase 与初始 aria-label **同源**（都用 ariaLab）。
+     原来这里用未剥后缀的 disp.a1 ⇒ updateLedger 同步循环第一次跑就覆写上去，
+     时刻出现两遍（实测「英语卷*1类型 · 09:00 09:00」），读屏用户听到重复的时刻。 */
+  row.slotEls.push({el:el, slot:slot, btn:btn, ariaBase:ariaLab, lastSt:null});
 });
 tasksEl.appendChild(tlEl);
 tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 的行计数 */
@@ -2537,10 +2569,15 @@ function placeNowLine(){
     if(firstVisible<0) firstVisible=i;
     if(parseInt(rows[i].getAttribute('data-min'),10)<=nm) lastVisible=i;
   }
-  var on = (lastVisible>=0 || (nm>=parseInt(rows[0].getAttribute('data-min'),10)));
+  /* v3.29.0：亮起条件从「当前时刻 ≥ 轴首行」改成「有可见行就亮」。
+     🔴 原判据让 00:00–09:00 整条线消失 —— 而那个时段「窗口外」守卫早已把整轴展开
+        （TL_FOLD_MIN/MAX = 0/9999，17 行全可见），用户看着一整幅轴却找不到「现在」。
+        它与紧邻注释「当前时刻早于第一行 / 晚于最后一行时贴到轴的两端」直接矛盾：
+        晚于末行一直贴底边（lastVisible≥0 ⇒ on=true），早于首行却被藏起来。
+        ⇒ 统一成「贴到两端」：早于首行贴首行上缘（下面的 lastVisible<0 分支本来就在），
+           套件那条无条件断言可见性的用例从此全天可过（此前每天凌晨必红）。 */
   if(firstVisible<0){ tlNow.setAttribute('data-now-on','0'); return; }
-  tlNow.setAttribute('data-now-on', on?'1':'0');
-  if(!on){ return; }
+  tlNow.setAttribute('data-now-on','1');
   var base;
   if(lastVisible<0){ base = rows[firstVisible]; }
   else if(lastVisible>=rows.length-1 || rows[lastVisible+1].classList.contains('folded')){
@@ -2734,10 +2771,24 @@ function restNotifyCard(){
      他们会静默丢失全部休息记录。这与「留存可追溯」的产品承诺直接冲突。
      判据与走哪条路无关，只与「这一档休息确实发生了」有关。 */
   var txt='休息卡片 · 走动 + 休息眼睛 + 喝水';
+  /* v3.29.0：**构造成功 ≠ 用户看得见**。实测（CDP + 真 Notification）：
+     系统拒绝显示时只触发 error 事件、show=false，应用原来毫无反应 ⇒ 这一档
+     休息对用户等于没发生。兜底与未授权降级同构：盖屏 + toast，绝不静默丢失。 */
+  function fallback(){
+    logEvent('rest', null, txt+'（系统卡片没能显示，用页面内提醒）');
+    openRestOverlay();
+    flash('系统卡片没能显示 · 已改用页面内提醒', 6000);
+  }
   try{
     if('Notification' in window && Notification.permission==='granted'){
-      var nn=new Notification(restCardTitle(), {body:REST_CARD_BODY, tag:'rest-break'});
+      /* v3.29.0：requireInteraction:true —— 与任务卡片（notify）同一模式。
+         ⛔ 不加这条时卡片在 Windows 上几秒后自动消失，而本应用**全程无声** ⇒
+         用户体感正是「一开始有一张、然后一直没有」：卡片在响，只是没人看见它消失。
+         同 tag（rest-break）保留：下一档替换上一档，不在通知中心里堆积。 */
+      var nn=new Notification(restCardTitle(), {body:REST_CARD_BODY, tag:'rest-break', requireInteraction:true});
       nn.onclick=function(){ try{ window.focus(); nn.close(); }catch(e){} };
+      if(nn.addEventListener) nn.addEventListener('error', fallback);
+      else nn.onerror=fallback;   /* 老构造器 / 测试桩没有 addEventListener 时的退路 */
       logEvent('rest', null, txt);
       /* 🔴🔴 v3.26.0（本轮唯一 P0，用户直接点名）：**通知已授权时，页面上没有任何
          20 秒的可见物**。
@@ -3151,16 +3202,16 @@ function reportLine(ns, due, done, total, nextAt){
 }
 function renderReport(now){
   /* v3.12.1：休息日 dayDueToday() 不看 isOffDay，dayTotal() 早有 `isOffDay?0:` 的口径，这里必须对齐 ——
-     否则同一屏里「17 格全是『不要求』+ 结语『不计分』」紧挨着「到点 17 · 漏做 17」。 */
+     否则同一屏里「15 格全是『不要求』+ 结语『不计分』」紧挨着「到点 15 · 漏做 15」。 */
   var ns=todayNotches(now), st=todayStats(), due=dayDueToday(now),
       restDay=isOffDay(now), total, miss;
   if(restDay){ due=0; miss=0; total=0; }        /* 休息日整日不计分（与 dayTotal() 同口径） */
   else { total=DAY_TOTAL; miss=Math.max(0, due-st.done-st.prog); }
   repDateEl.textContent=(now.getMonth()+1)+' 月 '+now.getDate()+' 日';
-  /* 17 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
+  /* 15 格复用的就是抽屉里那份实物（同一次 todayNotches() 调用），
      只是被 .repgrid 从 16px 小方块放大成 34px 竖条 —— 状态语义不可能与历史面板分叉。 */
   repGridEl.innerHTML=ns.html;
-  /* 尺子两端标的是真实的首末时刻，不是等距时间轴：17 格是「件数」不是「时长」，
+  /* 尺子两端标的是真实的首末时刻，不是等距时间轴：15 格是「件数」不是「时长」，
      13:30 的 3 格落在 13:00→14:00 之间，而 10:00→11:00 只有 1 格，按时间比例画才是撒谎。 */
   var sorted=ALL.slice().sort(function(a,b){ return slotStartTs(a)-slotStartTs(b); });
   repCapEl.innerHTML='<span>'+hhmm(new Date(slotStartTs(sorted[0])))+'</span>'+
@@ -3421,7 +3472,7 @@ function checkFire(now){
      与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired。
      v3.18.0（用户 2026-10-06）：**休息日不自动弹**（默认周三/六）。
      ⚠️ 只挡「自动」这一条路径，手动从页脚翻开的入口一个字节都没动 ——
-        休息日仍然可以主动翻开看当天（那时是 17 格全「不要求」+ 结语「不计分」，不撒谎）。
+        休息日仍然可以主动翻开看当天（那时是 15 格全「不要求」+ 结语「不计分」，不撒谎）。
         ⚠️ 别用 `isOffDay` 把整条分支包起来：那会把手动路径也一起关掉。
      ⚠️ 判据要在 checkFire 里现算，不要在别处缓存「今天是不是休息日」——
         与 §3d「读持久化的时间型断言要先清状态」同族。 */
@@ -3475,7 +3526,17 @@ function checkFire(now){
     var rmn=Math.floor((now.getTime()-dayStartTs())/60000);
     if(rmn>=REST_FROM_MIN && rmn<REST_TO_MIN){
       if(restDue(now)){
-        LS.set(REST_LAST_KEY, String(now.getTime()));
+        /* v3.29.0：写后读回 —— 写成了才算用掉这一档；写失败时按**同一间隔**
+           在进程内放行（restLastFireReal），不再每秒重刷同一张同 tag 卡片。 */
+        var _w=String(now.getTime());
+        LS.set(REST_LAST_KEY, _w);
+        if(LS.get(REST_LAST_KEY,'')===_w){
+          restNotifyCard();
+        } else if(Date.now()-restLastFireReal>=state.restStep*60000){
+          restLastFireReal=Date.now();
+          restNotifyCard();
+          flash('本地存储写入失败 · 本页内仍按间隔提醒，重开页面后节奏可能不准', 6000);
+        }
         /* 🔴 v3.26.0：删掉原来的 `fired['rest@'+t]=true; saveFired();` ——
            这个键**只写不读**（去重靠 rr_last_rest），且键名每次触发都换一个新 ms
            时间戳 ⇒ 只增不减地往 rr_fired 里灌垃圾（3 天 = 216 条），
@@ -3662,7 +3723,7 @@ function updateStat(){
   var s=todayStats();
   var key=s.done+'/'+s.total+'|'+s.prog;
   if(key===lastStatKey){
-    /* v3.19.0：政治大题不进 17 格统计，但它的数字要在页脚区块里同步 ——
+    /* v3.19.0：政治大题不进 15 格统计，但它的数字要在页脚区块里同步 ——
        勾一下之后若因为 lastStatKey 命中而整段 return，遗复的计数就停在旧值。
        渲染函数自带 key 去重，所以这里无条件调它成本可忽略。 */
     renderYifu(new Date());
@@ -3732,7 +3793,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.28.0', build:'2026-10-12' };
+var APP={ name:'复习提醒', ver:'3.29.0', build:'2026-10-13' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3740,6 +3801,14 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.29.0',d:'2026-10-13',b:[
+  {k:'fix',t:'🔴 **桌面卡片「一开始有一张、然后一直那张」**（用户 2026-10-13 点名）—— 三层原因各修一层：① **授权入口在真实视口出首屏**：提示条 top≈675px，1280×800 的真实笔记本上正好在首屏外，而套件按 1400px 视口量的 900px 阈值全绿（「测试绿」≠「用户看得见」）。移到卡片最顶部（表盘之上），断言改成「top<240 且<半屏」；② **卡片无声且几秒后自动消失**：restNotifyCard 没带 requireInteraction，Windows 上到点自动消失，用户体感就是「从来没有」—— 与任务卡片（notify）同一模式补上；③ **通知显示失败时应用毫无感知**：实测（CDP + 真 Notification）创建失败只触发 error 事件、show=false ⇒ 补 onerror 兜底，失败即退页面内盖屏 + toast，这一档休息绝不静默丢失'},
+  {k:'fix',t:'🔴 **rr_last_rest 写失败时每秒用同 tag 重建通知** —— Chrome 的同 tag 语义是「替换」⇒ 用户看到的是一张永远不会变的卡片（与上一条体感同源）。改为写后读回校验：写成了才算用掉这一档；写失败则按同一间隔在进程内放行，不再每秒重刷，并 toast 明说'},
+  {k:'fix',t:'**「现在」线在 00:00–09:00 整条消失** —— 亮起条件写成「当前时刻 ≥ 轴首行」，与紧邻注释「早于第一行 / 晚于最后一行时贴到轴的两端」直接矛盾；且此时「窗口外」守卫已把整轴展开（17 行全可见），却没有任何「现在」的锚。改为有可见行就亮（早于首行贴首行上缘），套件那条无条件断言从此全天可过'},
+  {k:'fix',t:'**打勾按钮的读屏标签时刻重复**（实测 aria-label =「英语卷*1类型 · 09:00 09:00」）—— 初始标签用剥掉时段后缀的 bareA1，但 ariaBase 用未剥后缀的 disp.a1，updateLedger 同步循环第一次跑就覆写上去。两处改为同源'},
+  {k:'fix',t:'**`.yifu-dot` 自身的 transform 过渡漏出 reduced-motion** —— v3.26.0 只补了伪元素 ::before，元素自身 :active 的 scale(.92) 仍会动 .18s（对账脚本只认末位类名，`.yifu-dot::before` 被误判成已覆盖 —— 同族教训第二次）'},
+  {k:'doc',t:'十一处现在时注释把分母写成 17 格（真值 15，v3.24.0 默写组退场后）：结算单头部 / 政治大题对比两处 / todayStats / renderReport / 结算刻度两处 / updateStat / 漏做计算 / todayNotches'},
+ ]},
  {v:'3.28.0',d:'2026-10-12',b:[
   {k:'fix',t:'🔴 **副标题六枚 chip 里三枚在撒谎**（09:00 空档 / 眼操 10:30·15:30 各一组 / 休息 每 20min）—— 三句都是硬编码，而对应的排程 v3.21.0、v3.27.0、v3.26.0 各改过一次，文案一处没跟。更糟的是 **verify_hourly 当时断言的正是这三句假话** ⇒ 141 条全绿、界面照旧骗人。现在六枚全部由真源派生（DAY_TOTAL / REC_TIMES / CYCLE_START / EYE_HOURS / state.restStep），今后改节奏忘派生会当场红。'},
   {k:'fix',t:'**「跳过」改为顺延一整档**：原来触发那一刻就写 rr_last_rest，点跳过（其实没休息）的人反而比老实休息满 20 秒的人更早被下一次打扰 —— 等于惩罚跳过。现在跳过从此刻重计一整档，toast 直接说出下一档时刻；倒计时自然走完仍按原节奏（两种语义分开，各有断言）。'},
@@ -4502,7 +4571,7 @@ var HIST_FILTERS=[['all','全部'],['done','完成'],['fire','提醒'],['prog','
 var histF='all';
 function cntByAct(a){ var n=0; for(var i=0;i<LOG.length;i++){ if(LOG[i].act===a) n++; } return n; }
 /* ══════════ v3.4.0 · 完成率与漏做 —— 纯计算，不新增事件类型 ══════════
-   「漏做」不需要记事件：应做集合每天是确定的 DAY_TOTAL(=ALL.length=17) 项，
+   「漏做」不需要记事件：应做集合每天是确定的 DAY_TOTAL(=ALL.length=15) 项，
    实做从事件日志回算，差的就是一个减法。反过来「21:00 结算记 miss」在页面没开的夜里
    根本不会执行，等于用一个会漏的机制去统计漏 —— 所以不做。
    ⚠️ 分母三处同源：todayStats().total、DAY_TOTAL、以及 .ics 全量导出的事件数，
@@ -4522,7 +4591,7 @@ function dayDueToday(now){
   return n;
 }
 function pctStr(a,b){ return b>0 ? Math.round(a/b*100)+'%' : '—'; }
-/* 今日 17 格：把 ALL 按当日时刻排好，逐格给状态 —— 这条是「分母」的实物 */
+/* 今日 15 格：把 ALL 按当日时刻排好，逐格给状态 —— 这条是「分母」的实物 */
 function todayNotches(now){
   var all=ALL.slice(), t=now.getTime(), out=[], c={dn:0,pg:0,ms:0,ut:0,rs:0}, i;
   var restDay=isOffDay(now);          /* 休息日整日没有分母 */
