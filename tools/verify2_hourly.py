@@ -46,7 +46,7 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 #   （症状是「合计 0 条，FAIL 0 条」+ 退出码 0 —— 最容易被当成通过，§3f①）。
 #   纪律同§3g：删任何内部符号后，grep <符号名> tools/verify2_hourly.py 必须零命中。
 HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:function(){return reportOpen;},isOffDay:isOffDay,getRestOn:function(){return state.restOn;},getRestLast:function(){return LS.get(REST_LAST_KEY,'')||'';},checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:RECS,ALL:ALL,FIRE_ALL:FIRE_ALL,"
-        "restDue:restDue,restNotifyCard:restNotifyCard,REST_LAST_KEY:REST_LAST_KEY,REST_STEP_MIN:REST_STEP_MIN,"
+        "restDue:restDue,restNotifyCard:restNotifyCard,REST_LAST_KEY:REST_LAST_KEY,REST_STEP_MIN:REST_STEP_MIN,nextRestLabel:nextRestLabel,minLabel:minLabel,DAY_TOTAL:DAY_TOTAL,dayStartTs:dayStartTs,tickSource:function(){return String(tick);},"
         "REST_FROM_MIN:REST_FROM_MIN,REST_TO_MIN:REST_TO_MIN,LIB_QUIET_DEFAULT:LIB_QUIET_DEFAULT,"
         "getState:function(){return {quiet:state.quiet,sound:state.sound,vol:state.vol,restOn:state.restOn};},"
         "syncSound:syncSound,syncGate:syncGate,syncSoundSw:syncSoundSw,ensureAudio:ensureAudio,audioRunning:audioRunning,"
@@ -1093,6 +1093,28 @@ TEST = r"""
     t('v3.26.0 点「跳过」→ 浮动条立即关闭', T.getRestPillOpen()===false,
       'open='+T.getRestPillOpen());
 
+    /* ④b v3.28.0：「跳过」= **顺延一整档**（从此刻重计），不是照旧按触发时刻等。
+          原语义在惩罚跳过的人：触发那一刻 rr_last_rest 就写了，点跳过的人反而比
+          老实休息满的人更早被下一次打扰。
+          ⚠️ §3b-2：这两条读 rr_last_rest（持久化状态），前面的段落写过它 ⇒ 本段自己重置。
+          ⚠️ 反向也要钉：倒计时**自然走完**不重计 —— 「真休息完了」与「跳过了」是两种语义，
+             压成一条判据的话，改哪一个都会静默改掉另一个。 */
+    T.setRestLast(Date.now()-25*60000);
+    var _sk0=Date.now();
+    T.openRestPill(); skip.click();
+    var _sk1=Number(T.getRestLast());
+    t('v3.28.0 点「跳过」→ rr_last_rest 重置为此刻（顺延一整档）',
+      _sk1>=_sk0-1500 && _sk1<=Date.now()+1500,
+      'last='+_sk1+' 期望区间=['+_sk0+', '+Date.now()+']');
+    t('v3.28.0 跳过后的 toast 说出「顺延一整档」与下一档时刻（不是含糊的「休息结束」）',
+      /顺延一整档 · 下一档 (\d\d:\d\d)/.test((document.getElementById('toast')||{}).textContent||''),
+      'toast='+(document.getElementById('toast')||{}).textContent);
+    T.setRestLast(Date.now()-25*60000);
+    var _nat=Number(T.getRestLast());
+    T.openRestPill(); T.setRestPillEndTs(Date.now()-5); T.restPillTick();
+    t('v3.28.0 倒计时自然走完 → **不**重计 last（与「跳过顺延」两种语义分开）',
+      Number(T.getRestLast())===_nat, 'before='+_nat+' after='+T.getRestLast());
+
     /* ⑤ **互斥**（本轮最关键的一条）：通知已授权 ⇒ 浮动条；
           未授权 ⇒ 全屏盖屏。两条路径不同时出现。
           ⚠️ headless 默认无通知权限，所以这里验的是降级分支；
@@ -1141,6 +1163,32 @@ TEST = r"""
     t('v3.26.0 休息间隔 20 分钟 → 距上次 25 分钟触发（状态侧）',
       T.restDue(new Date())===true, String(T.restDue(new Date())));
     T.state.restSec=oldSec; T.state.restStep=oldStep;
+
+    /* ⑥b v3.28.0：副标题休息 chip 的「每 N 分 · 下一档 HH:MM」跟着 restStep 走（**界面侧**）。
+          §3h3：状态翻了 ≠ 界面变了 —— due 判据那两条管状态，这两条管界面。
+          ⚠️ §3b-2：读 rr_last_rest ⇒ 本段自己重置，不指望前面的段落留过什么值。
+          ⚠️ 期望时刻用**同一套算法现算**（last+step 对当日午夜的分钟数），不写死字符串；
+             写死的话就又回到「断言钉住假文案」的老坑（本轮修的就是它）。 */
+    (function(){
+      var _sub=document.querySelector('.sub');
+      T.setRestLast(Date.now()-5*60000);
+      var _last=Number(T.getRestLast());
+      T.state.restStep=30; T.renderSub();
+      var _exp=T.minLabel(Math.floor((_last+30*60000-T.dayStartTs())/60000)%1440);
+      t('v3.28.0 间隔 30 分 → chip 显示「每 30 分 · 下一档 = last+30min」',
+        !!_sub && _sub.textContent.indexOf('休息 每 30 分 · 下一档 '+_exp)>=0,
+        'chip='+(_sub?_sub.textContent:'missing')+' 期望='+_exp);
+      T.state.restStep=20; T.renderSub();
+      t('v3.28.0 间隔改回 20 分 → chip 跟着回落到「每 20 分 · 下一档 」',
+        !!_sub && _sub.textContent.indexOf('休息 每 20 分 · 下一档 ')>=0,
+        'chip='+(_sub?_sub.textContent:'missing'));
+    })();
+    /* 🔴 「下一档」的读数必须有**刷新时机**：renderSub 挂在 tick 的每分钟分支里，
+       否则 chip 会冻在页面加载那一刻。这里用 Function.toString 直接钉这条接线
+       （比加一个只有测试用的计数器锚点轻，且不引入额外状态）。 */
+    t('v3.28.0 tick 的每分钟分支里挂着 renderSub()（读数跟得上时钟，不是加载即定稿）',
+      /lastNowMin!==now\.getMinutes\(\)[\s\S]{0,200}renderSub\(\)/.test(T.tickSource()),
+      'tick 里没找到 renderSub()');
 
     /* ⑦ 休息日**照样**休息（R2 修复的验收点，v3.26.0 P0）。
           🔴 这是本轮修的行为：原来休息块挂在 isOffDay 闸门之后，
