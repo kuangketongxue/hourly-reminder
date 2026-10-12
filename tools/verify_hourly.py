@@ -1077,14 +1077,17 @@ ASSERT = r"""
        实测定责：提示条原挂在 `.ctrl` 与 footer 之间，而 `.ctrl` 在账本 + 政治大题区之后
        ⇒ 按钮 top≈1370px / 文档高 1400px ⇒ **首屏完全看不到**，
           元素本身却是 `hidden=false / display:flex / visible`（所以「它在」与「你看得到」是两件事）。
-       ⚠️ 判据必须钉**几何位置**而不是「元素存在」—— 只查存在性会放过这个 bug。
-       ⚠️ 阈值 900px 是按 1400px 视口量的；换视口后这条会先红，那是对的（要重新量）。*/
-    t('v3.22.1 授权提示条在首屏内（按钮 top < 900px，不需要滚动就能看到）',
+       🔴 v3.29.0：阈值从「900px（按 1400px 测试视口量）」改成**与真实最小视口挂钩**——
+          v3.22.1 修完按钮仍在 top≈675px：1280×800 的真实笔记本上正好落在首屏外，
+          用户 2026-10-13 再次报告「没有看到授权桌面卡片的东西」，而旧阈值全绿。
+          ⇒ 判据 = 顶边 < 240px（钉住「贴在卡片顶部」）且 < 当前视口一半
+             （换任何视口重跑都先红、要重新量，不搞放之四海皆准的数字）。*/
+    t('v3.29.0 授权入口在首屏内（按钮 top < 240px 且 < 半屏，不需要滚动就能看到）',
       (function(){
         var go=document.getElementById('permbarGo');
         if(!go) return false;
         var r=go.getBoundingClientRect();
-        return r.top>0 && r.top<900 && r.height>0;
+        return r.top>0 && r.top<240 && r.top<window.innerHeight*0.5 && r.height>0;
       })(),
       (function(){
         var go=document.getElementById('permbarGo');
