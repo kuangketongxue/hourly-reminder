@@ -302,7 +302,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   left:50%;top:14px;bottom:14px;width:1px;margin-left:-.5px;
   background:repeating-linear-gradient(180deg,
     rgba(244,236,217,.20) 0 3px,transparent 3px 8px);pointer-events:none}
-/* v3.13.2 折叠：DOM 里 21 行一个不少，只用 display 收起来。
+/* v3.13.2 折叠：DOM 里行数一个不少（现役 17 行），只用 display 收起来。
    ⚠️ **两条坑叠在一起**（都踩过）：
    ① 不能用 hidden 属性 —— .sbox / .tlrow 有 display:grid，会把 hidden 的 display:none 盖掉；
    ② **也不能只写 `.tlrow.folded`** —— 真正的任务格是 `.sbox`，**不带 .tlrow 类**，
@@ -483,7 +483,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
        而「静音」与「要不要桌面卡片」在产品上是**两件独立的事** ——
        图书馆里不该出声，但仍然需要知道到点会有卡片。
    ⚠️ 判据只有一处：通知权限不是 granted 就显示。没有第二份真源。
-   ⚠️ 不进 .tl（`.tl > *` 有 21 行硬断言），不进 .ctrl（`.ctrl .btn.sec` 有等高断言）——
+   ⚠️ 不进 .tl（`.tl > *` = 17 行是硬断言），不进 .ctrl（`.ctrl .btn.sec` 有等高断言）——
       挂在两者之间的 body 直属位置，与 .yifu 同级。 */
 /* v3.22.0：位置移到 .ledger 之前（首屏可见）+ 视觉强化。
    ⚠️ 原来挂在页尾 ⇒ 按钮 top≈1370px / 文档高 1400px ⇒ 首屏根本看不到，
@@ -499,7 +499,6 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .permbar .pt{flex:1 1 190px;min-width:0;font-size:11.5px;line-height:1.6;
   color:var(--muted)}
 /*🔴 后果那半句加重：用户要能一眼看到「看不到系统卡片」这9 个字 */
-.permbar .pt b{color:#f0d9a8;font-weight:700}
 .permbar .pt b{color:var(--brass-lt);font-weight:600}
 .permbar .pgo{flex:0 0 auto;min-height:30px;padding:6px 13px;font-size:11.5px;font-weight:600;
   color:var(--brass-lt);background:rgba(201,162,39,.10);
@@ -614,7 +613,7 @@ body.is-quiet .permbar{opacity:.94}
 /* 页脚入口：战报不该只在 21:00 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
 /* ══ 政治大题区（v3.19.0 建层，v3.20.0 由「遗复」改名）══
    全天自由任务：不定时、不计分、做完一个划掉一个。
-   ⚠️ 独立区块，**不进 .tl**（`.tl > *` 有 17/21 行硬断言，见 CLAUDE.md §3h3）。
+   ⚠️ 独立区块，**不进 .tl**（`.tl > *` = 17 行是硬断言，见 CLAUDE.md §3h3）。
    视觉沿用既有 .sbox 语汇（同样的复选框形状与 --box-c 取色），但整体降一级：
    它不是「到点该做的事」，不该跟英语卷/背诵/眼操抢同一层的注意力。 */
 .yifu{margin:14px 0 0;padding:12px 13px 13px;border-radius:14px;
@@ -733,8 +732,9 @@ body.is-quiet .permbar{opacity:.94}
 .statbtn:hover{background:rgba(244,236,217,.06);color:var(--parch)}
 .statbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
-/* ============ 休息倒计时覆盖层（v3.1.0） ============ */
-/* 每 20 分钟一档（09:00–21:00）：整屏盖住 20 秒，倒计时走完自动消失，直到下一档。
+/* ============ 休息盖屏（**未授权通知时的降级路径**，v3.1.0） ============ */
+/* 已授权时走桌面卡片 + .restpill 浮动条，本层不出现（两者互斥，判据见 restNotifyCard）。
+   一档响 state.restSec 秒（默认 20，可配 10–60），倒计时走完自动消失，直到下一档。
    设计取法番茄钟类高星项目（Pomotroid / Focused 一系）的环形倒计时 + 全屏沉浸。 */
 .restcov{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;
   background:rgba(8,6,4,.90);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
@@ -790,7 +790,7 @@ body.is-quiet .permbar{opacity:.94}
 .ibtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
 .sub{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:6px 0 2px}
-.chip{font-size:9.5px;letter-spacing:.6px;padding:3px 8px;border-radius:999px;
+.chip{font-size:9.5px;letter-spacing:.6px;padding:3px 8px;border-radius:999px;white-space:nowrap;
   background:rgba(244,236,217,.06);border:1px solid rgba(244,236,217,.10);color:#bfb49c}
 .chip.rest{color:var(--c-rest);border-color:rgba(196,138,62,.32);background:rgba(196,138,62,.10)}
 
@@ -1041,6 +1041,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
      伪元素选择器 `.yifu-dot::before` 的末位类名是 .yifu-dot ⇒ 会被误判成「已覆盖」。
      人工复核才发现真漏了—— 与 §3e-1 结尾「判据仍是逐个人工复核」一致。 */
   .yifu-dot::before{transition:none}
+  .yifu-undo{transition:none}
   /* v3.26.0 新增：休息浮动倒计时的滑入位移 */
   .restpill{transition:none}
   .card>*{animation:none;opacity:1}
@@ -1266,7 +1267,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
          而 `.ctrl` 在**账本 + 政治大题区之后** ⇒ 实测按钮 top≈1370px、
          文档高 1400px ⇒ **首屏完全看不到**（用户报「没有看到开启桌面卡片」）。
          ⇒ 移到 `.ledger` **之前**：它在表盘/图例之下、账本之上，落在首屏范围内。
-         ⚠️ 仍不进 .tl（21 行硬断言）、不进 .ctrl（.btn.sec 等高断言）——
+         ⚠️ 仍不进 .tl（`.tl > *` = 17 行硬断言）、不进 .ctrl（.btn.sec 等高断言）——
             判据只有 syncPermBar 一处。 -->
     <div class="permbar" id="permbar" role="status">
       <span class="pi" aria-hidden="true">🔔</span>
@@ -1276,7 +1277,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
     <!-- v3.20.0 政治大题区（v3.19.0 建层时叫「遗复」）：与 .tasks 平级（**不是 .tl 的子节点**）——
-         `.tl > *` 在套件里有 17 / 21 行硬断言，挂进去会让断言崩（CLAUDE.md §3h3）。 -->
+         `.tl > *` = 17 行在套件里是硬断言，挂进去会让断言崩（CLAUDE.md §3h3）。 -->
     <section class="yifu" id="yifu" aria-label="政治大题（全天自由任务）"></section>
 
     <nav class="ctrl">
@@ -1411,7 +1412,7 @@ var LIB_QUIET_DEFAULT = true;         /* 首次访问（无 rr_quiet 键）默�
 function pad(n){ return n<10?'0'+n:''+n; }
 
 /* 活动色：表盘活动环 / 账本行 / 弹窗项 / 现在条 / 打卡条共用同一取值。
-   CSS 里同值镜像为 --c-lsn / --c-eye / --c-rec（空档灰只在 ACT.idle）。
+   CSS 里同值镜像为 --c-eye / --c-rec（空档灰只在 ACT.idle）。
    ⚠️ v3.5.0 删掉「红 · 科目写作」这一类：朱砂红（--cinnabar #b03a2b）只留给签名位与秒针，
        不再作为活动色出现（不变量③「朱砂红铺面 · 仅签名位」）。 */
 var ACT = {
@@ -1441,7 +1442,7 @@ var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（
    原来的双基点（hourOff 距 09:00 锚点的小时数 / dayMin 距午夜）已废除 ——
    背诵一旦从 11:00 退到 11:30 就不再是整点数，两套基点并存会让 slotStartTs
    长期背着 if/else，且 .ics / 统计 / 补响各写一遍换算（三处真值的温床）。
-   表盘整点桶序号改由 dayMin 派生：slotHourOff(s)。12 桶 = 09:00–21:00，桶 0 空档。
+   表盘整点桶序号改由 dayMin 派生：slotHourOff(s)。12 桶 = 09:00–21:00，桶 0 是英语卷首格（v3.21.0 起）。
    ⚠️ 21:00 不再是「收工眼操」时刻：桶 12 / slotBoundary / 「off<12」三元分支一并移除。 */
 
 /* 眼保健操：**20:00 一次**（v3.27.0，用户 2026-10-12：「眼保健操只要20点做一次即可，
@@ -1472,15 +1473,14 @@ var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（
       不主动清理（清理要遍历 done/prog 两张 map，风险大于收益），
       但 slotKey 已改 ⇒ 自然失效，不会误命中。 */
 var EYE_HOURS = [20];   /* v3.27.0：10.5 / 15.5 两组 → **20:00 一次** */
-/*⚠️ EYE_HOURS 现在是**小数小时**（10.5 = 10:30）。凡是用它做整点运算的地方都要改：
-   - `pad(h)+':00'` 之类直接格式化会写出「10:00」这种错值；
-   - `slotHourOff(s)` 取模定位对非整点无意义。
-   ⇒ 统一走 `eyeMinOf(h)` 取分钟数、`eyeLabel(h)` 取「HH:MM」文本。 */
+/*⚠️ EYE_HOURS 允许写成小数小时（10.5 = 10:30），当前真源是整数 [20]。
+   凡是用它做整点运算的地方都要走下面两个函数，不要直接格式化：
+   - `pad(h)+':00'` 之类在小数时写出「10:00」这种错值；
+   - `slotHourOff(s)` 取模定位对非整点无意义。 */
 function eyeMinOf(h){ return Math.round(h*60); }
-function eyeLabel(h){
-  var m=eyeMinOf(h);
-  return pad(Math.floor(m/60))+':'+pad(m%60);
-}
+function eyeLabel(h){ return minLabel(eyeMinOf(h)); }
+/* 分钟数 → 「HH:MM」。背诵 / 眼操 / 下一档休息共用这一个格式化真源，别处不再各写一遍。 */
+function minLabel(m){ return pad(Math.floor(m/60))+':'+pad(m%60); }
 var EYE_TIPS = [];
 
 /* ══ 周三大题层（v3.21.0）：周三 13:30–21:00 · 数学/物理/化学交替 ══
@@ -1499,9 +1499,9 @@ var EYE_TIPS = [];
       这条 13:30 的自动请求是给已在用本应用的人（localStorage 里 rr_offdays 已是 '3,6'），
       默认值改成 '6' 对老用户无效 —— 所以要在 loadOffDays 里做一次迁移。
 
-   ⚠️ 时刻表：13:30 起每 30 分钟一档，到 21:00 ⇒ 16 档（13:30/14:00…/20:30）。
+   ⚠️ 时刻表：13:30 起每 30 分钟一档，到 20:30 收 ⇒ **15 档**（BIG_TO_MIN=21:00 是**开区间**上界）。
       13:30 那一档与整点任务不同刻、但同处一个多小时区间，弹窗按各自绝对分钟响。
-      ⚠️ v3.24.0：默写层删除后，「同一分钟多格」在全表只剩这一种情形（大题 16 档互不撞）。 */
+      ⚠️ v3.24.0：默写层删除后，「同一分钟多格」在全表只剩这一种情形（大题 15 档互不撞）。 */
 var BIG_DAY = 3;                /* 周三（getDay(): 0=周日） */
 var BIG_FROM_MIN = 13*60+30;    /* 13:30 起 */
 var BIG_TO_MIN   = 21*60;       /* 到 21:00 */
@@ -1538,6 +1538,8 @@ EYE_HOURS.forEach(function(h, i){
 });
 
 /* ══ 整点轮换 + 背诵类拆分（v3.13.0 起重排）══
+   ⚠️【版本史】下面这一段描述的是 v3.13.0–v3.15.0 的形态（10:00 起跑、11 格、分母 17）。
+      现役形态看 `CYCLE_START` 那几行：**09:00–20:00 共 12 格 = 英语卷 7 + 语文卷 5，DAY_TOTAL 15**。
    10:00 – 20:00 每整点一件事，共 11 格。自 v3.13.0 用户定版：
    · 英语卷*1类型（type 'ejun'，紫）占 10 / 13 / 16 三个整点桶 —— 就是原「背诵卡片笔记」的整点位置；
    · 背诵卡片笔记（type 'rec'，紫）移出整点轮换，改固定 3 次半点 6:30 / 8:30 / 21:30（见下 REC_TIMES）；
@@ -1615,8 +1617,12 @@ var DAY_TOTAL = ALL.length;   /* v3.24.0：7 英语 + 5 语文 + 3 背诵 = 15�
    写新代码时先问一句「我要的是「要做的事」还是「要计数的事」」，别随手抓一个就用。 */
 var FIRE_ALL = ALL.concat(EYE_TIPS, BIG_TIPS);
 
-/* ══════════ 休息倒计时 —— 每 20 分钟一档（09:00–21:00，[540,1260) 分钟）══════════
-   不打弹窗体系：整屏盖 20 秒倒计时，走完自动消失。独立开关 rr_rest_on（state.restOn）。 */
+/* ══════════ 休息提醒 —— 每 state.restStep 分钟一档（默认 20），全天 [0,1440) ══════════
+   载体两条互斥路径（判据只有一处：通知是否已授权，见 restNotifyCard）：
+     · 已授权 → 桌面卡片 + 页面右下角浮动倒计时条 .restpill（v3.26.0 补的可见性缺口）
+     · 未授权 → 整屏盖屏 .restcov 兜底，否则提醒静默丢失
+   每次响 state.restSec 秒（默认 20，可配 10–60），倒计时走完自动消失。独立开关 rr_rest_on。
+   ⚠️ 下面两个常量只是**默认值**，运行期一律读 state.restStep / state.restSec。 */
 var REST_STEP_MIN = 20, REST_SEC = 20;
 /* v3.15.0：**全天 [0,1440) —— 不再跟随作息窗口**。
    休息是生理需求不是学习任务，它的时钟应该是「你在用电脑」而不是「你的作息表」。
@@ -1650,18 +1656,40 @@ function restDue(now){
   return (now.getTime()-last)>=state.restStep*60000;  /* v3.26.0：读可配置值，不再读常量 */
 }
 
+/* 下一档休息的时刻文本（副标题 chip 用）。
+   🔴 判据必须与 restDue **同一条**（rr_last_rest + state.restStep），不另起一套时间逻辑 ——
+      另起一套的话，显示与实际响必然漂移。
+   ⚠️ 四种态分开说，压成一个数字就会撒谎：
+     ① 开关关 ⇒「已关闭」；② 暂停 ⇒「已暂停」（checkFire 首行 return，休息块同样跑不到）；
+     ③ 键不存在 ⇒ 全新用户，从现在起等满一整档；
+     ④ 键坏 / 已到点但被任务弹窗让位压住 ⇒「即将」（下一轮 tick 就响，写具体时间等于骗人）。 */
+function nextRestLabel(){
+  if(!state.restOn) return '已关闭';
+  if(state.paused) return '已暂停';
+  var raw=LS.get(REST_LAST_KEY,'');
+  if(raw===''){
+    return minLabel(Math.floor((Date.now()+state.restStep*60000-dayStartTs())/60000)%1440);
+  }
+  var last=Number(raw);
+  if(!isFinite(last) || last<=0) return '即将';
+  var nx=last+state.restStep*60000;
+  if(nx<=Date.now()) return '即将';
+  /* %1440：跨午夜时显示「明日 HH:MM」会挤爆 chip，而休息档本来就全天连续 —— 取当日钟点即可 */
+  return minLabel(Math.floor((nx-dayStartTs())/60000)%1440);
+}
+
 function dayStartTs(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
 /* 槽起点：所有层都是 dayMin（距当日午夜），v3.5.0 起只剩这一种口径。
    眼操 10:30 / 背诵 06:30 落在整点之外 —— 按自己的绝对分钟响，不需要任何豁免。 */
 function slotStartTs(slot){ return dayStartTs()+slot.dayMin*60000; }
-/* 表盘整点桶序号：dayMin → 距 09:00 的第几个整点桶（0 = 09:00–10:00 空档） */
+/* 表盘整点桶序号：dayMin → 距 09:00 的第几个整点桶（0 = 09:00–10:00，v3.21.0 起是英语卷首格，不再是空档） */
 function slotHourOff(slot){ return Math.floor(slot.dayMin/60) - WIN_START; }
 
 /* 桶号 → 该整点 :00 到点的那件事，供表盘活动环 / 进度弧 / 现在条取色。
    v3.15.0：听说与突围退场后，12 桶 = 0 空档 + 11 桶全英语卷 ⇒ 桶色序列 = `i e e e e e e e e e e e`。
    ⚠️ 环上不再有黄/青 —— **不要把黄/青加回图例**（图例只讲环上有什么，v3.11.0 已为此删过一次）。
    ⚠️ 眼操自 v3.11.0 起**不再是任务**（只是提示），所以**环上不再有绿段** ——
-      眼操让出整点桶（10:30 / 15:30 是半点，不占桶），绿只活在 `#eyes` 那两枚菱形里。
+      眼操自 v3.27.0 起只在 20:00 一处（与语文卷末格同占桶 11），绿只活在 `#eyes` 那一枚菱形里。
       别把绿加回活动环。 */
 var SLOTS_BY_HOUR = {};
 /* 桶 0 是空档：不是任务、没有复选框、不在 ALL 里，只在表盘/现在条上显示「刚到 · 安顿」 */
@@ -1673,7 +1701,7 @@ var IDLE_SLOT = { id:'idle0', type:'idle', dayMin:WIN_START*60, name:'空档', i
 EJUANS.concat(CJUANS, RECS).forEach(function(s){ SLOTS_BY_HOUR[slotHourOff(s)] = s; });
 /* 安全网：万一某整点桶没被任务占（如以后再调作息），补成空档槽，
    避免 renderNow 直接读 s.color / s.a1 时因 undefined 抛错（现在条每整点都查 SLOTS_BY_HOUR[off]）。
-   v3.15.0：当前 10:00–20:00 十一桶全部是英语卷，09:00 由 IDLE_SLOT 占 —— makeIdle 仅兜底。 */
+   v3.21.0 起：12 桶全部排满（英语卷 7 + 语文卷 5），没有空桶 —— IDLE_SLOT / makeIdle 只是兜底。 */
 function makeIdle(h){
   return { id:'idle'+h, type:'idle', dayMin:h*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
     a1:'空档 · '+pad(h)+':00 本整点不排任务', a2:pad(h)+':00 – '+pad(h+1)+':00 · 留白待命' };
@@ -1699,7 +1727,7 @@ var ROWS = [
   { id:'cjun', sname:'语文卷', name:'语文卷*1类型', d:'16:00 – 20:00 每整点 · 5 格', ico:'📖', cls:'rec', slots:CJUANS },
   { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'6:30 / 8:30 / 21:30', ico:'🃏', cls:'rec', slots:RECS },
   /* ⚠️ v3.24.0：默写组（id:'dict'）整行删除 —— 用户 2026-10-09 口径「已经不需要做了」。
-     连带：账本 21 行 → **18 行**（20 个sbox − 3 格外+ 1 空档刻度）、chip 5枚 → **4 枚**、
+     连带：账本 21 行 → 18 行（**v3.27.0 再降到 17 行**：眼操 2 格 → 1 格）、chip 5枚 → **4 枚**、
      分母 18 → **15**、.ics 标准/全部档各少 3 条。
      🔴 改这一行之前必须先确认三处下游：flatSlots 是否还手工展开 DICTS、
         套件里 `.sbox.g-dict` 取格断言是否已改用别的组、.TYPE_COLOR/ACT.dict 是否仍需保留。 */  /* v3.23.0：眼操独立成组（用户 2026-10-09 口径，已确认「新增一组」）。
@@ -1711,7 +1739,9 @@ var ROWS = [
      ⚠️ 不进 ALL ⇒ 分母天然不变（todayStats / DAY_TOTAL / .ics 全量 三处同源于 ALL）。 */
   /* v3.27.0：副标题由「10:30 / 15:30 · 各一组」改为「20:00 · 一组」——
      ⚠️ 这是**界面上读得到的字**，与 EYE_HOURS 不同源 ⇒ 必须同步改，否则会撒谎。
-        正确做法是让它也由 EYE_HOURS 派生，今后再改时刻就只需改一处。 */
+     ✅ v3.28.0 已按这句「正确做法」落实：副标题那枚眼操 chip 现在由 EYE_HOURS 派生
+        （见 renderSub），改 EYE_HOURS 不再需要动文案。当时只改了本行的 d 字段、
+        漏了 renderSub 的硬编码，而套件断言的恰是那句旧文案 ⇒ 一起绿。 */
   { id:'eye',   sname:'眼保健操', name:'眼保健操', d:EYE_TIPS.map(function(t){ return t.a2.split(' – ')[0]; }).join(' / ')+' · 一组', ico:'👀', cls:'rec', slots:EYE_TIPS }
 ];
 
@@ -1740,7 +1770,7 @@ var state = {
   quiet:  LS.get('rr_quiet', LIB_QUIET_DEFAULT?'1':'0')==='1',
   sound:  LS.get('rr_sound','0')==='1',
   audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
-  restOn: LS.get('rr_rest_on','1')==='1', /* 休息倒计时独立开关（每 20min 盖屏 20s，v3.1.0） */
+  restOn: LS.get('rr_rest_on','1')==='1', /* 休息提醒独立开关（每 state.restStep 分推一次，v3.1.0） */
   /* v3.26.0：休息节奏改为**可配置**（用户点名「优化每20分钟休息20秒的」）。
      原来 REST_STEP_MIN / REST_SEC 是两个写死常量，改一次要动代码；
      而注释与双语文档多处引用它们，改了容易留下漂移。
@@ -2007,7 +2037,7 @@ var gBand=document.getElementById('band'),
     hSec=document.getElementById('hSec');
 
 /* 活动环：12 段等宽圆弧（每段 = 一个整点桶 09–10 … 20–21），按该桶 :00 那件事着色
-   （紫英语卷 / 灰空档；眼操已退出环，绿只剩环外那两枚菱形）。
+   （紫 = 英语卷与背诵 / 青 = 语文卷；眼操已退出环，绿只剩环外那一枚菱形 @20:00）。
    当前段由 renderBand() 加粗高亮。
    段两端各留 BAND_GAP（小时单位）间隙，视觉上分得开。 */
 var BAND_R=156, BAND_W=20, BAND_GAP=0.02;
@@ -2022,7 +2052,7 @@ for(i=0;i<12;i++){
   });
   bandEls.push(bp); gBand.appendChild(bp);
 }
-/* 眼保健操菱形标记：14:00 / 20:00 → 表盘位 2 / 8
+/* 眼保健操菱形标记：20:00 → 表盘位 8（v3.27.0 起一枚；14/20、10:30/15:30 都是历史形态）
    （与活动环错开半径，点在环外沿。EYE_HOURS 是绝对钟点，取模即表盘位）。 */
 var EYE_MARK_R=176;
 var eyeEls=[];
@@ -2137,7 +2167,7 @@ dialWrap.addEventListener('dblclick', function(){ spin.x=0; spin.y=0; applySpin(
    一行 = 一个时刻：左边时间列、中间轴线、右边「任务名 + 复选框」。
    各组任务按 dayMin 混排到同一条轴上 —— 轴上的次序就是一天的次序，
    「10:00 听说 → 11:00 背诵 → 12:00 听说」这种交错不再需要靠脑补。
-   没有任务的整点（轴范围内只剩 09 与 21）留成空档刻度：只画空心点，不给复选框、不进分母。
+   没有任务的整点（现役只剩 21:00）留成空档刻度：只画空心点，不给复选框、不进分母。
    ⚠️ 时刻口径仍是唯一的 dayMin（不变量㉖）；这里只做排序与归并，不做任何换算。 */
 var tasksEl=document.getElementById('tasks');
 var TL_FROM=9, TL_TO=21;                     /* 轴的可见范围：09:00 – 21:00 整点（06–08 无内容） */
@@ -2188,7 +2218,7 @@ ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:
    `EYE_TIPS.forEach(function(t){ flatSlots.push({slot:t, row:null, tip:true}); });`
    已**删除**。
    🔴 千万**别再加回来** —— ROWS.forEach 已把 EYE_TIPS 展开了两次份（每格重复），
-     症状是「10:30 / 15:30 各出现两个格子」，而所有计数类断言只会显示「多了 2 个」
+     症状是「20:00 出现两枚眼操格子」，而所有计数类断言只会显示「多了 1 个」
      ⇒ 很容易被当成「分母变了」去误修。
    ⚠️ bigTips 那段（大题层）**保持不变** —— 它仍走 tip:true
      （不进分母、账本上是一行提示、只在周三上轴）。 */
@@ -2217,7 +2247,7 @@ for(_h=TL_FROM;_h<=TL_TO;_h++){
 while(_fi<flatSlots.length){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
 
 /* v3.13.2：账本默认只显示「当前小时 ±2 小时」内的行，首屏才装得下。
-   实测全展开 21 行 = 732px，账本区合计 828px、占卡片高度 51%，
+   实测全展开 21 行（v3.13.2 当时，现役 17 行）= 732px，账本区合计 828px、占卡片高度 51%，
    而表盘（唯一回答「现在该干什么」的载体）只有 336px —— 权重倒挂。
    ⚠️ **折叠只改display，DOM 里 21 行一个不少**：`g-<id>` 类、`.sbox`、`.sbtn`、
    `aria-label` 全部照旧，verify_hourly 那 8 处 `.sbox.g-*` 断言照常取得到格子
@@ -2237,7 +2267,7 @@ ROWS.forEach(function(row){ row.slotEls=[]; });
 /* v3.16.0：「现在」标记节点。表盘说「几点几分」、账本说「一天怎么排」，
    中间缺一个「我在哪」—— 这条线就是那个锚。
    ⚠️ **必须挂在 tasksEl（.tl 的父容器）里，不能挂在 .tl 里**（v3.16.0 首版踩过）：
-   挂进 .tl 就成了它的直接子元素，`q('.tl > *')` 从 21 行变 22 行，
+   挂进 .tl 就成了它的直接子元素，`q('.tl > *')` 从 17 行变 18 行，
    而它没有 .slabel ⇒ 套件里 `.querySelector('.slabel').textContent` 抛 TypeError，
    **整个断言 IIFE 崩掉、116 条只剩 13 条**（退出码 2，症状是「条数偏少」不是红）。
    ⇒ 纪律同 skill §3h3：插入新节点前先问「有没有既存选择器会命中它」。
@@ -2354,7 +2384,7 @@ function buildYifu(){
   yifuEl.innerHTML=
     '<div class="yifu-hd">'+
       '<span class="yifu-nm">📝 每日大题· 交替做</span>'+
-      '<span class="yifu-hint">全天随时 · 政治与作文交替 · 不计入今日 18 格</span>'+
+      '<span class="yifu-hint">全天随时 · 政治与作文交替 · 不计入今日 '+DAY_TOTAL+' 格</span>'+
     '</div>'+
     '<div class="yifu-body yifu-2col">'+ groups +'</div>'+
     '<div class="yifu-foot">'+
@@ -2417,7 +2447,7 @@ requestAnimationFrame(placeNowLine);
 window.addEventListener('resize', placeNowLine);
 
 /* v3.13.2 折叠执行：切换条 + 每tick 重算窗口。
-   折叠只切 .folded 这一个类 —— DOM 里 21 行始终齐全，`.sbox.g-*` / `.sbtn` /
+   折叠只切 .folded 这一个类 —— DOM 里 17 行始终齐全，`.sbox.g-*` / `.sbtn` /
    aria-label 全部照旧，所以两份套件的取格断言不受影响。 */
 var tlFoldBar=document.createElement('div');
 tlFoldBar.className='tlfoldbar';
@@ -2464,7 +2494,7 @@ function applyFold(){
   var foldable = (TL_FOLD_MAX < 9999);
   tlFoldBar.hidden = !foldable;
   if(foldable){
-    /* v3.13.3：计数口径改「行」—— 21 行里17 个任务 + 2 空档刻度 + 2 眼操提示，
+    /* 【版本史】v3.13.3：计数口径改「行」—— 当时 21 行 = 17 任务 + 2 空档 + 2 眼操提示（现役 17 行 = 16 任务 + 1 空档），
        后4 个不是「要打勾的事」，写「项」会与页脚「今日 0/17 件」同屏打架
        （§v2.9.1 分母不同源的同族问题）。 */
     /* v3.16.0：文案加一句「折叠了多长的空白」。原来只说「21 行 → 显示 5 行」，
@@ -3011,9 +3041,16 @@ function closeRestPill(){
   /* hidden 必须等过渡走完再设 —— 立刻设会把 transform 动画一起切断（见 §3f④ 同族）。*/
   setTimeout(function(){ if(!restPillOpen) restPillEl.hidden=true; },420);
 }
+function skipRest(){
+  /* 「跳过」= 这一档没休息成 ⇒ 从**此刻**起重计一整档（v3.28.0）。
+     原来不动 rr_last_rest：触发那一刻就已经起算，于是跳过的人比老实休息满 20 秒的人
+     更早被下一次打扰 —— 等于惩罚跳过。
+     ⚠️ 倒计时自然走完（remain<=0）不调这里，仍按触发时刻计下一档，两种语义分开。 */
+  LS.set(REST_LAST_KEY, String(Date.now()));
+  flash('已跳过 · 顺延一整档 · 下一档 '+nextRestLabel());
+}
 if(restPillSkipEl) restPillSkipEl.addEventListener('click', function(){
-  closeRestPill();
-  flash('休息结束 · 下一档 '+state.restStep+' 分钟后');
+  closeRestPill(); skipRest();
 });
 
 function openRestOverlay(){
@@ -3042,8 +3079,7 @@ function closeRestOverlay(){
   restLastFocus=null;
 }
 restSkipEl.addEventListener('click', function(){
-  closeRestOverlay();
-  flash('休息结束 · 下一档 '+state.restStep+' 分钟后');  /* v3.26.0：读可配置值 */
+  closeRestOverlay(); skipRest();
 });
 
 /* ══════════ 今日结算（v3.9.0） ══════════
@@ -3287,6 +3323,14 @@ function syncSound(){
   btnSound.textContent=state.quiet?'🔕 静音中':'🔔 有声';
   btnSound.classList.toggle('mute', state.quiet);
   btnSound.setAttribute('aria-pressed', state.quiet?'true':'false');
+  /* 🔴 v3.28.0 补挂载点：v3.20.0 写了 `body.is-quiet .permbar{opacity:.94}`（静音时把授权
+     提示条压暗，让「不发声」这个状态在页面上读得到），但**全仓从来没有一处给 body 挂过
+     is-quiet** —— 对比 is-paused / is-off / is-rest 三个都有 toggle，唯独它漏了。
+     ⇒ 那条 CSS 一直零匹配，视觉反馈整条失效，而套件**照样绿**：
+       它断言的是「CSS 源码里那个 opacity 字面值 ≥ .90」，从不检查类有没有挂上。
+     ⇒ 通用判据：**CSS 规则存在 ≠ 它生效**。审一条视觉纪律时要同时问「谁挂这个类」。
+     挂载点选 syncSound()：它是静音态唯一的渲染出口（启动 5193 + 每次翻转都走这里）。 */
+  document.body.classList.toggle('is-quiet', !!state.quiet);
 }
 btnPause.addEventListener('click', function(){
   unlockAudio();
@@ -3365,12 +3409,13 @@ function checkFire(now){
     fireAlert(items);
   }
   }  /* ← 闸门 isOffDay 到此结束：只挡任务，不挡休息 */
-  /* 休息倒计时（v3.1.0）：每 20 分钟一档 [09:00,21:00)，整屏盖 20 秒后自动消失。
-     不进弹窗 items —— 它没有复选框、也不是任务，走自己的覆盖层；正在显示时不重复触发。 */
-  /* v3.3.1：每一个整点都同时是 20 分钟休息档，而盖屏(z200)压在弹窗(z99)上面
-     → 整点提醒每次都被盖住 20 秒。弹窗开着时这一档**顺延**（不记 fired），
+  /* 休息提醒（v3.1.0）：每 state.restStep 分钟一档、全天 [0,1440)，一档响 state.restSec 秒。
+     不进弹窗 items —— 它没有复选框、也不是任务，走自己的载体（卡片+浮条 / 未授权时盖屏）。 */
+  /* v3.3.1：任务弹窗开着时这一档**让位** —— 不写 rr_last_rest，下一轮 tick 重试，
      点了「知道了」立刻补上，两个都不丢。（v3.5.0–v3.10.x 靠「任务退到 :30」避让，
-     v3.11.0 起眼操不再占整点，这条退让规则整体消失 —— 只留覆盖层的顺延。） */
+     v3.11.0 起眼操不再占整点，那条退让规则整体消失 —— 只留让位。）
+     ⚠️ 「让位」≠ v3.28.0 的「跳过 = 顺延一整档」：让位是这一档**还没开始**、几秒后补；
+        顺延是用户明确不要这一档 ⇒ 从点跳过的此刻重计一整档。两个词别混用。 */
 
   /* 今日结算（v3.9.0）：**21:00** 自动汇报当天完成情况。
      与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired。
@@ -3572,7 +3617,7 @@ function renderNow(now){
   } else {
     var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
-    /* v2.9.0：空档整点（09:00）什么都不排 —— 三方轮换也从 10:00 起跑，
+    /* 【版本史】v2.9.0–v3.20.x：09:00 是空档、轮换从 10:00 起跑（v3.21.0 起 09:00 已是英语卷首格，
        所以现在条直接显示空档语义。其他整点以该整点 :00 那件事为准
        （颜色 = 活动环段色不变；眼操自 v3.11.0 起不占桶，只在轴上留一行提示）。 */
     {
@@ -3656,6 +3701,7 @@ function tick(){
      且放在 updateLedger 之后 —— 折叠窗口一变，行位置就变，落点必须重算。 */
   if(now.getSeconds()===0 || lastNowMin!==now.getMinutes()){
     lastNowMin=now.getMinutes(); placeNowLine();
+    renderSub();   /* 副标题的「下一档 HH:MM」跟着真实时钟走（每分钟一次，字符串守卫防抖） */
   }
   /* v3.10.1：降级模式下 rAF 已经停了，时钟改由这每秒一次的 tick 驱动 ——
      不补这一句，指针和读数会当场冻住。 */
@@ -3686,7 +3732,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.27.0', build:'2026-10-12' };
+var APP={ name:'复习提醒', ver:'3.28.0', build:'2026-10-12' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3694,6 +3740,14 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.28.0',d:'2026-10-12',b:[
+  {k:'fix',t:'🔴 **副标题六枚 chip 里三枚在撒谎**（09:00 空档 / 眼操 10:30·15:30 各一组 / 休息 每 20min）—— 三句都是硬编码，而对应的排程 v3.21.0、v3.27.0、v3.26.0 各改过一次，文案一处没跟。更糟的是 **verify_hourly 当时断言的正是这三句假话** ⇒ 141 条全绿、界面照旧骗人。现在六枚全部由真源派生（DAY_TOTAL / REC_TIMES / CYCLE_START / EYE_HOURS / state.restStep），今后改节奏忘派生会当场红。'},
+  {k:'fix',t:'**「跳过」改为顺延一整档**：原来触发那一刻就写 rr_last_rest，点跳过（其实没休息）的人反而比老实休息满 20 秒的人更早被下一次打扰 —— 等于惩罚跳过。现在跳过从此刻重计一整档，toast 直接说出下一档时刻；倒计时自然走完仍按原节奏（两种语义分开，各有断言）。'},
+  {k:'add',t:'**休息 chip 新增「下一档 HH:MM」读数**，与 restDue 共用同一条判据（rr_last_rest + restStep），不另起第二套时间逻辑。四种态分开显示：已关闭 / 已暂停 / 即将（被任务弹窗让位压住）/ 具体时刻。renderSub 同时挂进 tick 的每分钟分支 —— 否则读数会冻在页面加载那一刻。'},
+  {k:'imp',t:'**套件改成交叉对账而不是抄文案**：期望值现场从 DOM 取（背诵 chip 对账本里 g-rec 三格的真实时刻、眼操 chip 对 g-eye、今日格数对页脚分母），一个字都不写死。加一条 Function.toString 接线断言钉住「tick 里挂着 renderSub()」。'},
+  {k:'doc',t:'清掉四处把休息提醒说成「每 20 分钟一档（09:00–21:00）· 整屏盖 20 秒」的注释（现在是可配间隔、全天、桌面卡片 + 浮动条，未授权才降级盖屏）；大题层的「16 档」订正为 **15 档**（BIG_TO_MIN=21:00 是开区间上界）；遗方 hint「不计入今日 18 格」改为随 DAY_TOTAL 派生（真值 15）。'},
+  {k:'doc',t:'「让位」与「顺延」两个词在注释里分开：让位 = 这一档还没开始、弹窗关了就补；顺延 = 用户明确不要这一档、从跳过此刻重计。混用会让下一个改这里的人把两条判据合成一条。'}
+ ]},
  {v:'3.27.0',d:'2026-10-12',b:[
     {k:'chg',t:'**休息提醒在休息日（周三/六）也照常响** —— 用户 2026-10-12 确认。原来休息块挂在休息日闸门之后，休息日全天不推休息提醒；判据是「休息 = 生理需求，任务 = 学习任务」，两类不同，闸门不该共用。'},
     {k:'fix',t:'🔴 **checkFire 的休息日闸门从 return 改成 if**：原来 return 掉整个函数 ⇒ 闸门之后的任何代码在休息日都跑不到。收成 if 后功能等价，但休息块能挂在闸门**之外**且排在 fireAlert **之后** —— 既修 R2，又不让休息盖屏压住任务弹窗（v3.26.0 把休息块排到任务扫描之前引入的回归）。'},
@@ -4066,13 +4120,22 @@ function offDaysChip(){
 function offDaysSentence(){ var a=offDaysList(); return a.length?(a.join(' / ')+' 不工作'):'每天都不休'; }
 
 var elSub=document.getElementById('sub');
+/* 🔴 六枚 chip **全部由真源派生**，一个数字都不许写死（v3.28.0）。
+   起因：写死的三处在三次改节奏之后全成了假话 ——
+     「09:00 空档」（v3.21.0 起 09:00 是英语卷首格）、
+     「眼操 10:30 / 15:30 · 各一组」（v3.27.0 起 20:00 一次）、
+     「休息 每 20min」（v3.26.0 起间隔可配 10/15/20/30）。
+   而 verify_hourly 当时**断言的正是这三句假话** ⇒ 141 条全绿拦不住界面撒谎。
+   ⇒ 派生源：格数 = DAY_TOTAL，背诵 = REC_TIMES，整点 = CYCLE_START / CYCLE_EN_END，
+     眼操 = EYE_HOURS（经 eyeLabel），休息 = state.restStep + nextRestLabel()。
+   ⚠️ 本函数由 tick 的每分钟分支驱动（见 tick 里的 renderSub()），否则「下一档」会冻在加载时刻。 */
 function renderSub(){
   if(!elSub) return;
-  var h='<span class="chip">09:00 空档</span>'+
-    '<span class="chip">背诵 6:30 / 8:30 / 21:30</span>'+
-    '<span class="chip">英语卷 09:00 起 · 语文卷 16:00 起 每整点</span>'+
-    '<span class="chip">眼操 10:30 / 15:30 · 各一组</span>'+
-    '<span class="chip">休息 每 20min</span>'+
+  var h='<span class="chip">今日 '+DAY_TOTAL+' 格</span>'+
+    '<span class="chip">背诵 '+REC_TIMES.map(function(rt){return minLabel(rt.min);}).join(' / ')+'</span>'+
+    '<span class="chip">英语卷 '+pad(CYCLE_START)+':00 起 · 语文卷 '+pad(CYCLE_EN_END)+':00 起 每整点</span>'+
+    '<span class="chip">眼操 '+EYE_HOURS.map(function(x){return eyeLabel(x);}).join(' / ')+'</span>'+
+    '<span class="chip">休息 每 '+state.restStep+' 分 · 下一档 '+nextRestLabel()+'</span>'+
     '<span class="chip rest">'+offDaysChip()+'</span>';
   if(elSub.innerHTML!==h) elSub.innerHTML=h;
 }
