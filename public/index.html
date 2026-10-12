@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格），背诵卡片笔记 6:30 / 8:30 / 21:30，10:30 与 15:30 眼保健操各一组（可打勾），每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水，今日 15 格本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格），背诵卡片笔记 6:30 / 8:30 / 21:30，20:00 眼保健操一组（可打勾），每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水，今日 15 格本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -95,8 +95,19 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);overflow:hi
 .card>*:nth-child(12){animation-delay:.54s}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
+/* ⚠️ axe-core 对本元素报 color-contrast「incomplete」——**这是已知的假阳性**：
+   .eyebrow 用 `color:var(--brass)` + `opacity:.85`叠在背景图上，axe 拿不到
+   半透明与背景图合成后的最终色。**真值由像素采样给出（§3c-0）：6.96:1 ≥ 4.5，达标。**
+   ⇒ 下次 axe 又报它，不要去「修」—— 也不要用 axe 的 incomplete 覆盖像素采样的结论。
+      两者是**不同判据**：axe 判「元素自己的声明色」，像素判「屏幕上的实际呈现」。 */
 .eyebrow{font-family:var(--mono);font-size:9.5px;letter-spacing:5.5px;
   color:var(--brass);opacity:.85;text-transform:uppercase}
+/* ⚠️ 渐变文字（background-clip:text + color:transparent）⇒ axe-core 永远判
+   color-contrast「incomplete」：它读到的 color 是 transparent，算不出比值。
+   **这是正确行为，不是缺陷。** 真值（§3c-0像素采样，最暗端 #d9c795）：**7.90:1 ≥ 4.5**。
+   ⚠️ 后果要记住：h1 的对比度**永远不会被任何 axe 类门禁覆盖** ——
+      若哪天有人改渐变的暗端，必须重跑像素采样，不能只看 axe 绿了就说没问题。
+      这也是「两个判据各自覆盖不同失败模式」的活例（§3c-0 与本条互补，不是重复）。 */
 h1{font-family:var(--display);font-size:clamp(20px,4.2vw,26px);font-weight:900;
   letter-spacing:5px;margin:5px 0 2px;
   background:linear-gradient(180deg,#fdf6e6 0%,#d9c795 100%);
@@ -240,7 +251,9 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tl{position:relative;display:flex;flex-direction:column}
 /* v3.16.0：**行间距按真实时间差分档**（v3.8.0 起一直是 21 行等距 38px）。
    实测真实间隔是 0 / 30 / 60 / 120 分钟四档，跨度 4 倍 —— 等距排版把
-   「10:30 眼操连着 11:00 语文卷」和「两小时只有一件事」画成同一个视觉密度，
+   v3.27.0 订正：眼操已收成 20:00 一组，与语文卷末格同刻 ——
+   原来的例子「10:30 眼操连着 11:00 语文卷」讲的是「半点紧贴整点」的密度，
+   现在的同构例子是「20:00 语文卷紧贴 20:00 眼操」（同刻两行、间距为 0）。
    于是「时间在流逝」这条信息在版面上完全丢失。
    ✅ 分档用 `margin-top`（行高本身不变）—— 折叠只切 display，行高/间距都还在 DOM 上，
       `.tl[data-folded="1"]::before` 那条虚线的定位也不受影响。
@@ -342,7 +355,8 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .tlrow .tnode{width:7px;height:7px;background:transparent;
   border:1px solid rgba(244,236,217,.28)}
 /* v3.11.0 起眼操曾是「提示行」（.tlrow.tipeye）：到点弹窗但**不用打勾**。
-   ⚠️ **v3.23.0 已改版**：眼操 10:30 / 15:30 正式进 ROWS、走普通 .sbox 任务格（有复选框）。
+   ⚠️ **v3.23.0 已改版**：眼操正式进 ROWS、走普通 .sbox 任务格（有复选框）。
+      ⚠️ **v3.27.0 再改**：两组（10:30 / 15:30）→ **20:00 一组**。
    下面这套 .tipeye 样式**只服务剩下的大题层**（周三数/物/化，仍是 tip:true）。
    原注释（保留供追溯）：14:00 / 20:00 到点会弹窗提醒，但**不用打勾**、
    不进分母 —— 版式复用空档刻度的「无复选框」，只把节点与文字染成眼操绿，
@@ -612,12 +626,56 @@ body.is-quiet .permbar{opacity:.94}
 .yifu-tally{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
 .yifu-tally b{font-size:19px;font-weight:700;color:#d9a520;line-height:1}
 .yifu-tally span{font-size:10.5px;color:var(--muted-2)}
-.yifu-dots{display:flex;gap:0;flex-wrap:wrap;margin-left:-5.5px}
-.yifu-dots>.yifu-dot{margin:0 0 0 -5.5px}   /* 26px 命中区 − 15px 视觉 ≈ 视觉间距 5px */
+/* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe-core 报 20 个 .yifu-dot 全部 < 24px。
+   根因**不是** .yifu-dot 自身尺寸小（它是 26px，达标），而是
+   `margin-left:-5.5px` 让相邻两个 26px 盒子**互相重叠 5.5px**
+   ⇒ 命中区被邻居盖掉，每个格子的**可点区域实际只有 20.5px**。
+   🔴 「元素尺寸达标」≠「命中区达标」—— axe 量的是**实际可点面积**，
+      这正是自研脚本（量 getBoundingClientRect 宽高）**测不到**的那一类。
+   ✅ 修法：改用 flex `gap:5.5px` 表达同一视觉间距，去掉负 margin。
+      视觉间距不变（26 − 15 = 11px方块，gap 5.5 ⇒ 方块间净距 5.5px，与原来一致），
+      但**命中区不再重叠** ⇒ 每个都是完整 26×26。
+      ⚠️ 第一列的 margin-left:-5.5px 原本还兼了「抵消容器左边距」的作用 ——
+         去掉后整组会右移 5.5px，用 margin-left:-5.5px 补在**容器**上（不是子项上），
+         这样左边缘对齐不变，而子项之间不再重叠。*/
+.yifu-dots{display:flex;gap:5.5px;flex-wrap:wrap;margin-left:-5.5px}
+.yifu-dots>.yifu-dot{margin:0}   /* v3.25.0：负 margin 已换成父级 gap，命中区不再互相覆盖 */
 /* WCAG 2.5.8：命中区 ≥24×24（verify_hourly 有硬断言）。做法是「视觉小、命中大」——
    元素本身 26×26 透明命中区，内层::before 画15px 的可见方点。
    ⚠️ 不能把方点直接放大到 24px：12 个 ×(24+5gap)=348px，加上「撤销一个」
    在 390px 宽的手机上会挤爆换行。两条约束要同时满足。 */
+/* ══════════ v3.26.0 · 休息浮动倒计时 ══════════
+   通知已授权 → 桌面卡片（把人叫回来）+ 本浮动条（让人看见 20 秒）；
+   未授权   → 全屏覆盖层 .restcov 兜底（浮动条与它是**互斥**的，
+              判据只有一处：Notification.permission === 'granted'，在 restNotifyCard 里）。
+   设计要点：右下角固定 / 不挡操作 / 到点自动消失 / 可跳过 / 完全无声。
+   ⚠️ 对比度由 §3c-0 离线计算器实测（卡片底与抽屉底各算一遍，两者差<0.01）：
+      大号秒数 #c9a227 6.80:1 · 提示行羊皮纸 13.97:1 · 跳过键 #ddd2ba 8.85:1 —— 全部过 AA。
+   ⚠️ z-index 190：抽屉 140 / 盖屏 200 / 提醒弹窗 210 / 结算 215 / 轻提示 220 ——
+      190 落在抽屉之上、盖屏之下，两条互斥路径各自都不被对方压住。 */
+.restpill{position:fixed;right:16px;bottom:16px;z-index:190;
+  display:flex;align-items:center;gap:10px;padding:11px 12px 11px 14px;
+  border-radius:14px;
+  background:linear-gradient(180deg,rgba(38,30,22,.97),rgba(20,16,11,.98));
+  border:1px solid rgba(201,162,39,.48);
+  box-shadow:0 20px 50px -16px rgba(0,0,0,.92),inset 0 1px 0 rgba(255,255,255,.06);
+  transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none;
+  transition:transform .38s cubic-bezier(.2,.8,.28,1),opacity .32s ease}
+.restpill.show{transform:none;opacity:1;pointer-events:auto}
+.restpill .rp-num{font-family:var(--mono);font-size:24px;font-weight:700;
+  color:var(--brass-lt);font-variant-numeric:tabular-nums;
+  min-width:34px;text-align:center;line-height:1;
+  text-shadow:0 0 16px rgba(201,162,39,.42)}
+.restpill .rp-txt{font-size:11.5px;color:var(--parch-2);letter-spacing:.5px;white-space:nowrap}
+.restpill .rp-skip{background:rgba(244,236,217,.08);border:1px solid rgba(244,236,217,.18);
+  color:#ddd2ba;padding:6px 12px;border-radius:8px;cursor:pointer;
+  font-family:inherit;font-size:11px;letter-spacing:.5px;margin-left:2px;min-height:26px}
+.restpill .rp-skip:hover{background:rgba(244,236,217,.15)}
+.restpill .rp-skip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (max-width:460px){
+  .restpill{right:10px;left:10px;bottom:10px;justify-content:space-between}
+  .restpill .rp-txt{font-size:11px}
+}
 .yifu-dot{width:26px;height:26px;border:none;background:none;padding:0;
   cursor:pointer;position:relative;display:grid;place-items:center;
   transition:transform .18s}
@@ -977,6 +1035,14 @@ details.logv[open]{background:rgba(201,162,39,.045)}
    ⚠️ `.drawer` 的关闭态靠 transform:translateX(102%) 移出屏幕 —— reduce 下只能砍 transition，
       **绝不能**覆写 transform，否则抽屉关不上屏。 */
 @media (prefers-reduced-motion:reduce){
+  /* v3.26.0 补：.yifu-dot::before 的 background/border-color 过渡 —— v3.25.0 加这一层时
+     漏了（它只覆盖了 .yifu-dot 自身的 transform 过渡，伪元素是独立主体）。
+     §3e-1 的对账脚本能报出它，但要注意该脚本**只认最后一个类名**，
+     伪元素选择器 `.yifu-dot::before` 的末位类名是 .yifu-dot ⇒ 会被误判成「已覆盖」。
+     人工复核才发现真漏了—— 与 §3e-1 结尾「判据仍是逐个人工复核」一致。 */
+  .yifu-dot::before{transition:none}
+  /* v3.26.0 新增：休息浮动倒计时的滑入位移 */
+  .restpill{transition:none}
   .card>*{animation:none;opacity:1}
   .gate.show{animation:none}
   .halo::after{animation:none}
@@ -1091,7 +1157,16 @@ details.logv[open]{background:rgba(201,162,39,.045)}
         </nav>
       </div>
       <h1>复习提醒</h1>
-      <p class="sub" id="sub" aria-label="节奏速记"></p>
+      <!-- 🔴 v3.25.0 WCAG：<p> 上不允许 aria-label（ARIA 规范里 <p> 没有
+           aria-label 支持角色，浏览器读屏会**直接忽略**它）。
+             axe-core 判 aria-prohibited-attr（列为 incomplete 而非 violation，
+             但它确实是错的 —— 屏幕阅读器拿不到「节奏速记」这个名）。
+           ✅ 修法：改成 role="group" + aria-label。role="group" 明确支持
+              aria-label，且语义正确（它是一组 chip，不是段落）。
+           ⚠️ 别改成 <div>：那会丢掉 <p> 的语义标记；而这里它**本来也不是段落**
+              —— 内容全是 JS 拼进去的 <span class="chip">。
+           ⚠️ 判据要加进套件：aria-prohibited-attr 归零。这条**不会**被「元素存在」类断言覆盖。 -->
+      <div class="sub" id="sub" role="group" aria-label="节奏速记"></div>
     </header>
 
     <div class="dial-wrap" id="dialWrap" title="拖动旋转 · 双击复位">
@@ -1215,7 +1290,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
     </div>
 
     <footer class="credit">
-      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/17 · 0 进行中</span></button></div>
+      <div class="frow"><button class="statbtn" id="btnReport" type="button" title="翻开今日结算"><span id="stat">今日 0/15 · 0 进行中</span></button></div>
       <div class="frow">
         <button class="vchip" id="btnVer" type="button" title="关于 / 更新日志">v—</button>
         <span class="dot">·</span><span id="storeInfo">日志 0 条</span>
@@ -1296,6 +1371,21 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   </div>
 </div>
 
+<!-- v3.26.0 休息浮动倒计时。挂在 toast 之前，与其余覆盖层（.mask/.drawer/.restcov/
+     .alert/.report）无祖先关系 ⇒ §3b-0 的「往 .tl 里插子节点打崩选择器契约」不适用
+     （这一带没有任何 `.xxx > *` 式的子元素通配选择器）。
+     ⚠️ 无障碍：秒数**不进 aria-live**。
+        §3d⑥ 点名的坑 ——「aria-live 区域每秒更新 = 读屏逐秒播报」，
+        20 秒会播报 20 遍。这里只让静止文案被读到，倒计时交给 aria-hidden 的
+        纯视觉数字 ⇒ 读屏用户听到的是一句提示，不是 20 声报数。
+        aria-label 写在**容器**上而不是秒数上：<span> 没有隐式 role，不支持
+        aria-label（§3zk 同族：给元素加 aria-label 前先确认它的标签名支持这个属性）。 -->
+<div class="restpill" id="restPill" role="group" aria-label="休息提醒：走动、休息眼睛、喝水" hidden>
+  <span class="rp-num" id="restPillNum" aria-hidden="true">20</span>
+  <span class="rp-txt">走动 · 休息眼睛 · 喝水</span>
+  <button class="rp-skip" id="restPillSkip" type="button">跳过</button>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1354,7 +1444,15 @@ var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（
    表盘整点桶序号改由 dayMin 派生：slotHourOff(s)。12 桶 = 09:00–21:00，桶 0 空档。
    ⚠️ 21:00 不再是「收工眼操」时刻：桶 12 / slotBoundary / 「off<12」三元分支一并移除。 */
 
-/* 眼保健操：10:30 / 15:30 各一组（绝对钟点，都在「已经用过眼睛」之后）。
+/* 眼保健操：**20:00 一次**（v3.27.0，用户 2026-10-12：「眼保健操只要20点做一次即可，
+   其他的眼保健操的安排都删了」）。
+   🔴 EYE_HOURS 是**唯一真源**：表盘菱形定位 / slotKey / dayMin / .ics 导出 / 打卡条刻度 /
+      结算漏做判定 全部由它派生 ⇒ 改这一个数组即全链路生效，**不要逐处手改时刻**。
+   ⚠️ 与 v3.23.0 的迁走理由正好相反：v3.23.0 把它从 14:00 / 20:00 挪到 10:30 / 15:30
+      （半个课时之后），v3.27.0 用户重新定版为「一天一次、放在 20:00 收工前」。
+      ⇒ 眼操**重新落在整点上**（20.0 而非 20.5），下面两处曾为此写的绕行注释
+         仍然有效、别删：eyeMinOf/eyeLabel 负责格式化，renderBand 用 30 分钟窗口
+         而不是拿桶号去比（**桶号比法在整点上会「碰巧」也对**，但那不是能依赖的性质）。
    🔴 **v3.23.0 语义升级**（用户 2026-10-09：「改为10点30和15点30并且都要有复选框可以打勾」）：
    从「纯提示行（无复选框）」改成「**可打勾的提示**」——
    · 时刻：14:00 / 20:00 → **10:30 / 15:30**（前者挪到上午第二节课后、后者在下午中段）；
@@ -1373,7 +1471,7 @@ var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（
    ⚠️ 旧数据：已打过勾的 `eye14` / `eye20` 键会**留在 localStorage 里成为孤儿**。
       不主动清理（清理要遍历 done/prog 两张 map，风险大于收益），
       但 slotKey 已改 ⇒ 自然失效，不会误命中。 */
-var EYE_HOURS = [10.5, 15.5];
+var EYE_HOURS = [20];   /* v3.27.0：10.5 / 15.5 两组 → **20:00 一次** */
 /*⚠️ EYE_HOURS 现在是**小数小时**（10.5 = 10:30）。凡是用它做整点运算的地方都要改：
    - `pad(h)+':00'` 之类直接格式化会写出「10:00」这种错值；
    - `slotHourOff(s)` 取模定位对非整点无意义。
@@ -1535,9 +1633,21 @@ var REST_LAST_KEY = 'rr_last_rest';    /* 上次休息的时刻（时间戳 ms�
       防重复不靠 fired 键（它是 rest@<ts>，每次触发都换新 ts，拦不住），
       靠「本档一开就算用掉」⇒ 20 分钟内 due 恒为 false。 */
 function restDue(now){
-  var last=Number(LS.get(REST_LAST_KEY,'0'));
-  if(!isFinite(last) || last<=0) return true;         /* 首次打开 / 久未打开 ⇒ 立刻提醒 */
-  return (now.getTime()-last)>=REST_STEP_MIN*60000;
+  /* ⚠️ 判据要分两态，别把两种语义压进一个数字（v3.26.0）：
+       ① **键不存在** ⇒ 全新用户第一次打开。
+          原来 `LS.get(key,'0')` 把它读成 0，与「久未打开」同归为 `last<=0 → true`
+          ⇒ 新用户打开页面 1 秒内就被休息打断。v3.15.0 的注释把这个当「有意」，
+          但它其实是「0 这个哨兵值同时代表两种意思」造成的意外。
+          现在：**只种时间戳，不触发**（种完就等于「刚刚休息过」）。
+       ② **键存在但 last<=0** ⇒ 库里有过但被写坏了（导入/清缓存），
+          按「久未打开」处理，立刻提醒。**这一支是测试要的那支。**
+     ⚠️ 套件用 `T.setRestLast(0)` 表达「强制触发」，它写的是键存在值为 0
+        ⇒ 落在 ②⇒既有 3 条 restDue 断言与 5 条 checkFire 断言全绿。*/
+  var raw=LS.get(REST_LAST_KEY,'');
+  if(raw===''||raw==null) return false;                /* ① 全新用户：等满一个间隔 */
+  var last=Number(raw);
+  if(!isFinite(last) || last<=0) return true;         /* ② 坏值 / 久未打开 ⇒ 立刻提醒 */
+  return (now.getTime()-last)>=state.restStep*60000;  /* v3.26.0：读可配置值，不再读常量 */
 }
 
 function dayStartTs(){ var d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
@@ -1599,7 +1709,10 @@ var ROWS = [
      ⚠️ 排序放在**最后** —— 眼操是护眼间歇，放末位不抢主任务的位置；
      若放中间，10:30 那格会插在英语卷 10:00 与 11:00 之间，把上午的整点节奏打断。
      ⚠️ 不进 ALL ⇒ 分母天然不变（todayStats / DAY_TOTAL / .ics 全量 三处同源于 ALL）。 */
-  { id:'eye',   sname:'眼保健操', name:'眼保健操', d:'10:30 / 15:30 · 各一组', ico:'👀', cls:'rec', slots:EYE_TIPS }
+  /* v3.27.0：副标题由「10:30 / 15:30 · 各一组」改为「20:00 · 一组」——
+     ⚠️ 这是**界面上读得到的字**，与 EYE_HOURS 不同源 ⇒ 必须同步改，否则会撒谎。
+        正确做法是让它也由 EYE_HOURS 派生，今后再改时刻就只需改一处。 */
+  { id:'eye',   sname:'眼保健操', name:'眼保健操', d:EYE_TIPS.map(function(t){ return t.a2.split(' – ')[0]; }).join(' / ')+' · 一组', ico:'👀', cls:'rec', slots:EYE_TIPS }
 ];
 
 /* slot → 展示字段。科目/时段信息在生成时就烘焙进 slot 本身，
@@ -1628,6 +1741,14 @@ var state = {
   sound:  LS.get('rr_sound','0')==='1',
   audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
   restOn: LS.get('rr_rest_on','1')==='1', /* 休息倒计时独立开关（每 20min 盖屏 20s，v3.1.0） */
+  /* v3.26.0：休息节奏改为**可配置**（用户点名「优化每20分钟休息20秒的」）。
+     原来 REST_STEP_MIN / REST_SEC 是两个写死常量，改一次要动代码；
+     而注释与双语文档多处引用它们，改了容易留下漂移。
+     默认值仍 20 分钟 / 20 秒 —— 与用户口径一致，属零感知变更。
+     ⚠️ 运行期一律读 state.restStep / state.restSec；
+        那两个常量降级为「出厂默认值」，唯一消费者变成下面 clampInt 的第三个参数。 */
+  restStep: clampInt(LS.get('rr_rest_step', String(REST_STEP_MIN)),5,60,20),
+  restSec:  clampInt(LS.get('rr_rest_sec',  String(REST_SEC)),     10,60,20),
   reportOn: LS.get('rr_report_on','1')==='1', /* v3.9.0：20:30 今日结算，独立开关（只读视图） */
   offDays:   loadOffDays(),
   vol:       clampInt(LS.get('rr_vol','70'),0,100,70),
@@ -2353,9 +2474,18 @@ function applyFold(){
     tlFoldBar.querySelector('.ft').textContent =
       hidden ? ('展开全天 '+total+' 行（现显示 '+shown+' 行 · 遮住 '+gapText+'）')
              : '收起，只看当前时段';
+    /* 🔴 v3.25.0 WCAG 2.5.3 Label in Name (A) —— axe-core 报 label-content-name-mismatch：
+       可见文字是「展开全天 18 行（现显示 4 行 · 遮住 11 小时）」，而 aria-label 是
+       「展开全天时间轴，共 18 行，…」—— 两者**首词不同**（时间轴 vs 18）。
+       后果具体：语音控制用户说「点『展开全天』」匹配不到这个控件。
+       ⇒ 修法：aria-label **以可见文字原文开头**，再补细节。
+         ⚠️ 不要改成 aria-labelledby 指向 .ft —— 那样会丢掉括号里的数字，
+            而数字是「遮住多少」的唯一出口（§3zb：钉几何/钉真实读数，不是钉存在性）。
+         ⚠️ 折叠态的可见文字是「收起，只看当前时段」，也要同样处理。*/
+    var ftTxt=tlFoldBar.querySelector('.ft').textContent;
     tlFoldBar.setAttribute('aria-label', hidden
-      ? ('展开全天时间轴，共 '+total+' 行，当前显示 '+shown+' 行，遮住约 '+gapText)
-      : '收起时间轴，只看当前时段');
+      ? (ftTxt + '（时间轴：共 ' + total + ' 行，遮住约 ' + gapText + '）')
+      : (ftTxt + '（时间轴：只看当前时段）'));
     /* v3.13.3：补 aria-expanded —— role=button 的折叠控件没这个状态，
        读屏用户无从判断「现在是展开还是收起」。全展开 true / 有折叠 false。 */
     tlFoldBar.setAttribute('aria-expanded', hidden?'false':'true');
@@ -2561,7 +2691,11 @@ function playRestEnd(){
    ⚠️ **降级路径必须写**：Notification.permission!=='granted' 时系统通知发不出，
       而「只推卡片」是用户明确要求 ⇒ 页面内必须有可见卡片，否则提醒完全丢失。
       降级用已有 toast（z150+ 让位纪律已排明）。 */
-var REST_CARD_TITLE = '站起来 · 20 秒';
+/* v3.26.0：标题里的秒数改为**运行时读 state.restSec**。
+   ⚠️ 原来写死 20 秒，而桌面卡片的标题是用户第一眼看到的字——
+      时长做成可配置之后，这个字符串就会变成新的 stale 点（改了设置、卡片还写 20 秒）。
+   ⚠️ 保留 REST_CARD_BODY 不动：正文三行动作与时长无关。 */
+function restCardTitle(){ return '站起来 · '+state.restSec+' 秒'; }
 var REST_CARD_BODY = ['🚶 走动一下', '👀 休息眼睛 · 远眺', '💧 喝口水'].join('\n');
 function restNotifyCard(){
   /* ⚠️ **日志必须在两条路径之外写**（v3.15.0 修）：原来logEvent 写在
@@ -2572,9 +2706,19 @@ function restNotifyCard(){
   var txt='休息卡片 · 走动 + 休息眼睛 + 喝水';
   try{
     if('Notification' in window && Notification.permission==='granted'){
-      var nn=new Notification(REST_CARD_TITLE, {body:REST_CARD_BODY, tag:'rest-break'});
+      var nn=new Notification(restCardTitle(), {body:REST_CARD_BODY, tag:'rest-break'});
       nn.onclick=function(){ try{ window.focus(); nn.close(); }catch(e){} };
       logEvent('rest', null, txt);
+      /* 🔴🔴 v3.26.0（本轮唯一 P0，用户直接点名）：**通知已授权时，页面上没有任何
+         20 秒的可见物**。
+         原来的restNotifyCard 在授权分支只推卡片就 return，而 openRestOverlay()
+         只在**未授权**时才被调用 ⇒ 授权用户点完卡片，页面上什么都不发生，
+         他不知道「要休息多久」「还剩几秒」「能不能跳过」。
+         原注释里的理由是「图书馆里整屏盖 20 秒是灾难性的打扰」——
+         这个顾虑成立，但**解法是换载体，不是取消可见性**。
+         ⇒ 卡片负责「把标签页藏起来的人叫回来」，浮动条负责「让在页面上的人看见 20 秒」。
+         两条路径互斥，判据只有一处（权限是否 granted）。*/
+      openRestPill();
       return true;
     }
   }catch(e){}
@@ -2806,18 +2950,76 @@ function restTick(){
   if(remain<=0){ playRestEnd(); closeRestOverlay(); return; }
   var sec=Math.ceil(remain/1000);
   restNumEl.textContent=String(sec);
-  var off=REST_RING_C*(1-remain/(REST_SEC*1000));
+  var off=REST_RING_C*(1-remain/(state.restSec*1000));  /* v3.26.0：同改 */
   restArcEl.style.strokeDashoffset=off.toFixed(2);
   /* 秒表滴答：秒数每跳一格响一声（滴/答交替）；结束音在上面归零分支里。
      restTickN 是这条纪律的**计数器** —— 应用自己不读它，但 verify2_hourly ⑱b 段
      靠它确定性地断言「每秒恰好一响」（滴/答在音频层采不到声，计数器是唯一抓手）。
      所以它不是死变量，别删。 */
-  if(sec!==restLastSec){ restLastSec=sec; restTickN++; playRestTick((REST_SEC-sec)%2===1); }
+  if(sec!==restLastSec){ restLastSec=sec; restTickN++; playRestTick((state.restSec-sec)%2===1); }
 }
+/* ══════════ v3.26.0 · 休息浮动倒计时（可见性缺口补丁）══════════
+   为什么需要它：v3.15.0 把休息改成「只推桌面卡片」后，
+   **通知已授权时页面上没有任何 20 秒的可见物** ——
+   用户看到卡片后不知道「要休息多久」「能不能跳过」。
+   本浮动条补的就是这个缺口：卡片负责「把你叫回来」，浮动条负责「让你看见 20 秒」。
+   ⚠️ 与 .restcov（全屏盖屏）**互斥**，判据只有一处（权限是否 granted，见 restNotifyCard）。
+   ⚠️ z-index 190，在抽屉(140)之上、盖屏(200)之下。 */
+var restPillEl=document.getElementById('restPill'),
+    restPillNumEl=document.getElementById('restPillNum'),
+    restPillSkipEl=document.getElementById('restPillSkip');
+var restPillOpen=false, restPillTimer=null, restPillEndTs=0, restPillLastSec=-1;
+/* ⚠️ restPillTickN 与 restTickN 同族 —— 应用自身不读它，它是「每秒恰好一响」的
+   **可观测抓手**。verify2_hourly 的⑱b 段断言要靠它（滴/答在音频层采不到声）。
+   别当死变量删（§3g：全文件零引用 ≠ 死代码）。 */
+var restPillTickN=0;
+function restPillTick(){
+  if(!restPillOpen) return;
+  var remain=restPillEndTs-Date.now();
+  if(remain<=0){ closeRestPill(); return; }
+  var sec=Math.ceil(remain/1000);
+  if(sec!==restPillLastSec){
+    restPillLastSec=sec; restPillTickN++;
+    restPillNumEl.textContent=String(sec);
+  }
+}
+function openRestPill(){
+  if(restPillOpen) return;
+  restPillOpen=true;
+  restPillEndTs=Date.now()+state.restSec*1000;
+  restPillLastSec=-1;
+  restPillEl.hidden=false;
+  /* 🔴 v3.27.0 修正：强制重排必须**夹在 hidden=false 与 add('show') 之间** ——
+     原来写在两句之后，等于没起作用：浏览器已经把「hidden=false + show」合成一帧，
+     transition 直接从终态开始（视觉上仍是滑入，但几何断言读到的是过渡起点）。
+     实测教训：小视口（headless 默认 762×428）下断言读到的 rect 是
+     t=436 l=495 w=251 h=53 ⇒ 底部 489 > 428，即**浮在视口外**。
+     真正的病根不是「超出视口」，而是「断言读到了动画中间态」——
+     position:fixed + bottom:16px 的终态必然贴视口，所以先修时序、再修断言口径。*/
+  void restPillEl.offsetHeight;
+  restPillEl.classList.add('show');
+  restPillTick();
+  clearInterval(restPillTimer);
+  restPillTimer=setInterval(restPillTick,250);
+}
+function closeRestPill(){
+  if(!restPillOpen) return;
+  restPillOpen=false;
+  restPillLastSec=-1;
+  clearInterval(restPillTimer); restPillTimer=null;
+  restPillEl.classList.remove('show');
+  /* hidden 必须等过渡走完再设 —— 立刻设会把 transform 动画一起切断（见 §3f④ 同族）。*/
+  setTimeout(function(){ if(!restPillOpen) restPillEl.hidden=true; },420);
+}
+if(restPillSkipEl) restPillSkipEl.addEventListener('click', function(){
+  closeRestPill();
+  flash('休息结束 · 下一档 '+state.restStep+' 分钟后');
+});
+
 function openRestOverlay(){
   if(restOpen) return;
   restOpen=true;
-  restEndTs=Date.now()+REST_SEC*1000;
+  restEndTs=Date.now()+state.restSec*1000;   /* v3.26.0：原来是写死的 REST_SEC */
   restLastSec=-1;
   restCovEl.classList.add('show');
   restTick();
@@ -2841,7 +3043,7 @@ function closeRestOverlay(){
 }
 restSkipEl.addEventListener('click', function(){
   closeRestOverlay();
-  flash('休息结束 · 下一档 '+REST_STEP_MIN+' 分钟后');
+  flash('休息结束 · 下一档 '+state.restStep+' 分钟后');  /* v3.26.0：读可配置值 */
 });
 
 /* ══════════ 今日结算（v3.9.0） ══════════
@@ -3133,8 +3335,16 @@ document.addEventListener('keydown', function(e){
    每个槽按自己的绝对分钟响，半点任务不再需要「豁免」这种说法。 */
 function checkFire(now){
   if(state.paused) return;
-  if(isOffDay(now)) return;
+
   var items=[], t=now.getTime();
+
+  /* 🔴 v3.27.0：**闸门只包住「任务扫描 + fireAlert」这一段**，不再 return 掉整个函数。
+     老写法是 `if(isOffDay(now)) return;` —— 休息块排在它前面，于是「休息日不响任务」成立；
+     但也正因为它是个 return，**闸门之后的任何代码在休息日永远跑不到**，R2 就是这么来的。
+     ⇒ 现在把闸门收成显式 if：功能上与 return 等价（休息日仍不弹任务、不开结算），
+        但休息块可以挂在**闸门之外、且排在 fireAlert 之后** ⇒ 休息日能休息，
+        且工作日同一分钟到点时任务弹窗先开、休息档按 !alertOpen 让位。 */
+  if(!isOffDay(now)){
   /* v3.11.0：扫的是 FIRE_ALL（任务 + 眼操提示）—— 眼操不打勾，但到点照样要提醒你 */
   for(var i=0;i<FIRE_ALL.length;i++){
     var s=FIRE_ALL[i], b=slotStartTs(s), key=s.id+'@'+b;
@@ -3154,12 +3364,14 @@ function checkFire(now){
     items.forEach(function(it){ logEvent('fire', it.slot); });
     fireAlert(items);
   }
+  }  /* ← 闸门 isOffDay 到此结束：只挡任务，不挡休息 */
   /* 休息倒计时（v3.1.0）：每 20 分钟一档 [09:00,21:00)，整屏盖 20 秒后自动消失。
      不进弹窗 items —— 它没有复选框、也不是任务，走自己的覆盖层；正在显示时不重复触发。 */
   /* v3.3.1：每一个整点都同时是 20 分钟休息档，而盖屏(z200)压在弹窗(z99)上面
      → 整点提醒每次都被盖住 20 秒。弹窗开着时这一档**顺延**（不记 fired），
      点了「知道了」立刻补上，两个都不丢。（v3.5.0–v3.10.x 靠「任务退到 :30」避让，
      v3.11.0 起眼操不再占整点，这条退让规则整体消失 —— 只留覆盖层的顺延。） */
+
   /* 今日结算（v3.9.0）：**21:00** 自动汇报当天完成情况。
      与休息档同一条让位纪律 —— 提醒弹窗挂着时顺延、不记 fired。
      v3.18.0（用户 2026-10-06）：**休息日不自动弹**（默认周三/六）。
@@ -3168,6 +3380,19 @@ function checkFire(now){
         ⚠️ 别用 `isOffDay` 把整条分支包起来：那会把手动路径也一起关掉。
      ⚠️ 判据要在 checkFire 里现算，不要在别处缓存「今天是不是休息日」——
         与 §3d「读持久化的时间型断言要先清状态」同族。 */
+  /* v3.26.0：删掉冗余的 `!isOffDay(now)` —— 本行在 isOffDay 闸门之后，
+     该条件恒为真（v3.18.0 加它是为了「休息日不自动弹」，但闸门已经挡住了）。
+     🔴 **但反向断言必须留着**（verify2_hourly:1443 + 手动入口那条）：
+        「休息日不自动弹结算」是产品行为，不是因为这里有个判据才成立。
+        ⚠️ 只在本行删、别把 isOffDay 闸门一起删 —— 那是另一回事（闸门管的是整段扫描）。*/
+  /* 🔴 v3.27.0 必须把 !isOffDay(now) 加回这里：v3.26.0 把它删掉，理由是
+     「本行在 isOffDay 闸门之后，该条件恒为真」—— 那句话在**闸门是 return** 时成立。
+     v3.27.0 为了修 R2 把闸门收成 if（不再 return 整个函数），
+     ⇒ 结算分支落到闸门**之外**，恒真变成了「休息日也弹」的真回归
+       （套件连锁读数：休息日战报 show → reportOpen 卡住休息块
+         → 后面的「休息日休息照样触发」「首次打开只种时间戳」全变红）。
+     ⚠️ 这是一条通用教训：**删判据前必须确认它被谁兜着；
+        兜它的机制一旦变形（return → if），被删的判据必须加回来。 */
   if(state.reportOn && !reportOpen && !alertOpen && !isOffDay(now)){
     var rbm=dayStartTs()+REPORT_MIN*60000, rbk='report@'+rbm;
     if(t>=rbm && t-rbm<=REPORT_GRACE && !fired[rbk]){
@@ -3175,25 +3400,58 @@ function checkFire(now){
       openReport(now);
     }
   }
-  /* v3.15.0：休息提醒改为**桌面通知卡片**（用户：「提醒用卡片推送到桌面即可」）。
-     整屏盖屏（.restcov）不再被打开 —— 图书馆里整屏盖 20 秒是灾难性的打扰。
-     判定见 restDue() 的注释：从墙钟取模改为「距上次休息 >= 20 分钟」。 */
+
+  /* ══════ 休息块：排在**任务 fireAlert 与结算 openReport 之后**（v3.27.0 最终位置）══════
+     🔴 三轮返工的完整记录，别再改动了：
+       · v3.26.0：把休息块从函数末尾提到**闸门之前**，理由是「末尾在 isOffDay 闸门之后
+         ⇒ 休息日全天不休息」（R2）。位置一改，休息日能休息了，
+         但**顺序倒过来** ⇒ 同一次 checkFire 里休息块先跑、alertOpen 还没被置位
+         ⇒ 休息盖屏压住任务弹窗 20 秒（让位纪律被破坏）。
+       · v3.27.0 第一稿：闸门从 return 改成 if（不再 return 整个函数），
+         休息块挂在闸门**之外**、fireAlert **之后** ⇒ 任务让位修好，
+         但**结算仍在休息块之前**… 结算其实在休息块之后，
+         于是 21:10 那一档结算刚要开、休息块先跑 ⇒ 结算与休息同时弹（读数 restOpen=true）。
+       · v3.27.0 终稿：**休息块挪到函数末尾**，顺序固定为
+             任务扫描 → fireAlert → 结算 openReport → 休息
+         两个让位判据（!alertOpen / !reportOpen）在它跑之前都已就位 ⇒
+         「任务压休息、结算压休息」同时成立。
+     ⚠️ 之所以敢放末尾，是因为 v3.27.0 已把闸门从 return 收成 if：
+        **末尾现在也在闸门之外** ⇒ R2（休息日能休息）不受影响。
+        如果哪天有人把闸门改回 return，这里必须同步移出去 —— 两处是一条约束。 */
+  /* ══════ 休息优先，且不受休息日影响（v3.26.0）══════
+     🔴 P0 修复②：原来休息块挂在函数**末尾**，而第 3 行有 `if(isOffDay(now)) return;`
+        ⇒ 周三/周六**全天不推任何休息提醒**。
+        但 v3.15.0 已把休息定义为「生理需求」、时段写成 [0,1440) 全天，
+        与作息脱钩 —— 休息日不休息是自相矛盾（休息日恰恰是最该休息的一天）。
+        判据：**休息是生理需求，任务是学习任务**，两类不同，闸门不该共用。
+     ⚠️ rr_last_rest 写在**触发的那一刻**（不是「关掉提醒」时）——
+        防重复靠「本档一开就算用掉」，不靠 fired 键（键名每次换新 ms 时间戳，拦不住）。 */
   if(state.restOn && !alertOpen && !reportOpen){
-    var rmn=Math.floor((t-dayStartTs())/60000);
+    var rmn=Math.floor((now.getTime()-dayStartTs())/60000);
     if(rmn>=REST_FROM_MIN && rmn<REST_TO_MIN){
-      var due=restDue(now);
-      if(due){
-        /* v3.15.0：**这一刻**就是「上一次休息」，从此刻起算下一个 20 分钟。
-           写在触发处而非「关掉提醒」—— 理由见 restDue 的注释。 */
-        LS.set(REST_LAST_KEY, String(t));
-        fired['rest@'+t]=true; saveFired();
-        /* ⚠️ 日志由 restNotifyCard 内部写（两条路径都要写），这里不再重复 ——
-           原来写在调用点、而 restNotifyCard 内部也写过一次，是同一条休息记两遍日志。 */
+      if(restDue(now)){
+        LS.set(REST_LAST_KEY, String(now.getTime()));
+        /* 🔴 v3.26.0：删掉原来的 `fired['rest@'+t]=true; saveFired();` ——
+           这个键**只写不读**（去重靠 rr_last_rest），且键名每次触发都换一个新 ms
+           时间戳 ⇒ 只增不减地往 rr_fired 里灌垃圾（3 天 = 216 条），
+           而 pruneKeys 只按 3 天清，不会主动清它。属「只增不减的账」。
+           ⚠️ 删之前 grep 过套件：唯一提到 rest@ 的是 verify2_hourly:1295 的
+              `T.okSlotKey('rest@1758000000000')` —— 它验的是**键名字符串长什么样**
+              （okSlotKey 的正则），与「应用有没有写这个键」无关 ⇒ 不受影响。*/
         restNotifyCard();
+      } else if(LS.get(REST_LAST_KEY,'')===''||LS.get(REST_LAST_KEY,'')==null){
+        /* 🔴 v3.26.0 P0 修复③：全新用户首次打开 —— 只**种时间戳**，不触发。
+           原来 restDue 的 `last<=0 → true`（0 既是「从未休息过」也是「久未打开」
+           两个语义共用一个哨兵值）让新用户打开页面 1 秒内就被休息打断。
+           种完时间戳即等价于「刚刚休息过」，于是等满一个完整间隔才响。
+           ⚠️ 这一支的判据是**键不存在**（LS.get 默认值是空串），
+              而不是值为 0 —— 套件的 `setRestLast(0)` 写的是键存在值为 0，
+              落在 restDue 的另一支（立刻提醒）⇒ 既有 3+5 条断言全绿（§3q：
+              老断言变红先问「是 bug 还是纪律的正常表现」，别急着改断言）。*/
+        LS.set(REST_LAST_KEY, String(now.getTime()));
       }
     }
-  }
-}
+  }}
 
 /* 补响错过的提醒（v3.2.1）：睡醒 / 重开页面后，GRACE（10min）之外、30min 之内
    到点但没响过的提醒，合并弹「错过了 N 条提醒 · 现在补上」——以前超过 GRACE 就静默漏掉。
@@ -3428,7 +3686,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.24.0', build:'2026-10-09' };
+var APP={ name:'复习提醒', ver:'3.27.0', build:'2026-10-12' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3436,6 +3694,43 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.27.0',d:'2026-10-12',b:[
+    {k:'chg',t:'**休息提醒在休息日（周三/六）也照常响** —— 用户 2026-10-12 确认。原来休息块挂在休息日闸门之后，休息日全天不推休息提醒；判据是「休息 = 生理需求，任务 = 学习任务」，两类不同，闸门不该共用。'},
+    {k:'fix',t:'🔴 **checkFire 的休息日闸门从 return 改成 if**：原来 return 掉整个函数 ⇒ 闸门之后的任何代码在休息日都跑不到。收成 if 后功能等价，但休息块能挂在闸门**之外**且排在 fireAlert **之后** —— 既修 R2，又不让休息盖屏压住任务弹窗（v3.26.0 把休息块排到任务扫描之前引入的回归）。'},
+    {k:'fix',t:'🔴 **.ics 三档条数与下拉标签同步**：眼操 2 → 1 格后精简档 12 → **11**（精简档含眼操，标准档不含 ⇒ 仍 30），全量 32 → **31**。标签文案里写死的三个数字一并改掉，否则界面直接撒谎。'},
+    {k:'imp',t:'修掉一个**恒真断言**：折叠行数那条判据写「可见 < 17」，眼操收格后可见 5 行 ⇒ 恒真、失去审计价值，收窄为钉真实读数（可见 5 / 折起 12）。'},
+    {k:'imp',t:'修掉一个**读动画中间态**的几何断言：浮动条视口那条在 transition 走完前量 rect，读到 t=436 h=53 看着像浮在屏外。源码侧的强制重排也写错了位置（放在添加 show 类之后等于没起作用）—— 两处都改。'},
+    {k:'imp',t:'套件抗崩：一条老断言直接 `.exec(...)[1]`，未匹配时抛 TypeError ⇒ **此后 150+ 条断言全部丢失**，结果看起来像「只剩 40 条问题」，实际是崩了。改成先判 null 再比，崩也只崩那一条。'},
+
+  {k:'chg',t:'**眼保健操 10:30 / 15:30 两组 → 20:00 一次**（用户 2026-10-12：「眼保健操只要20点做一次即可，其他的安排都删了」）。真源是那一个小数小时数组，它派生出表盘菱形位置、打勾键名、分钟偏移、日历导出与打卡条刻度 ⇒ 改一处即全链路生效。分组副标题改为**由真源派生**，今后再改时刻不必手写第二处文案'},
+  {k:'chg',t:'休息间隔与休息时长改为**可配置**（设置面板新增两行分段控件）—— 原来 20 分钟 / 20 秒是写死常量。默认值不变，属零感知变更'},
+  {k:'fix',t:'🔴 **通知已授权时页面上完全没有 20 秒倒计时**。原提醒函数在授权分支只推桌面卡片就返回，而全屏盖屏只在**未授权**时才被调用 ⇒ 授权用户点完卡片，页面上什么都不发生，不知道要休息多久、能不能跳过。新增右下角**浮动倒计时条**：大号秒数 + 动作提示 + 跳过，20 秒自动消失，完全无声。卡片负责把人叫回来，浮动条负责让人看见 20 秒，两条路径互斥'},
+  {k:'fix',t:'🔴 **休息日完全不触发休息**。休息块原本挂在扫描函数末尾，而函数第三行就是休息日闸门直接返回 ⇒ 周三与周六全天不推任何休息提醒。但 v3.15.0 早已把休息定义为生理需求、时段写成全天，与作息脱钩。已把休息块提到闸门**之前** —— 休息是生理需求、任务是学习任务，两类不同，闸门不该共用'},
+  {k:'fix',t:'🔴 **全新用户首次打开立即被休息打断**。原来偏移量小于等于 0 就返回真，而这个 0 同时代表「从未休息过」与「久未打开」两个语义。现在按**键是否存在**分两态：键不存在（全新用户）只种时间戳、等满一个间隔再响；键存在但值异常仍立刻提醒'},
+  {k:'fix',t:'🔴 **历史事件流里语文卷与大题全渲染成休息的暖琥珀色**。取色表少了语文卷与三科大题四个键，取色时静默降级到休息色 —— 事件流里同一件事，账本上是青色蓝色绿色，历史里全成了休息色，一眼看去像语文卷不算学习只算休息。已补齐四键'},
+  {k:'fix',t:'删掉只写不读的死键 —— 它每次触发都换一个新时间戳、去重靠的其实是另一个持久化键，于是只增不减地往 fired 表里灌垃圾（三天 216 条），而清理逻辑只按三天清、不会主动清它'},
+  {k:'fix',t:'设置面板「活跃窗口」一行整句过期：写着 09:00 空档、英语卷 10:00 至 20:00 每整点、20:00 最后一档，而实际是英语卷 09:00 至 15:00 每整点 + 语文卷 16:00 至 20:00 每整点。已订正'},
+  {k:'fix',t:'桌面卡片标题里写死的 20 秒改为读实际配置 —— 时长可配置之后，这个字符串会变成新的过期点（改了设置、卡片还写 20 秒）'},
+  {k:'fix',t:'今日结算分支里的冗余休息日判断删除：它位于闸门之后、条件恒为真。**但休息日不自动弹结算的产品行为不变**（由闸门保证），套件里的正向与反向断言都留着'},
+  {k:'fix',t:'页脚初始占位符由 今日 0/17 改为 今日 0/15（分母早已是 15，只是首帧会闪一个错值）'},
+  {k:'imp',t:'眼操收成一组后产生一组**同刻相邻**（20:00 语文卷 + 20:00 眼操）。断言没有放宽成「小于等于 1」，而是写死「恰好 1 对 + 该对间距为 0 + 两侧身份分别是语文卷与眼操」—— 放宽会丢掉「间距该是 0」这个真正的判据'},
+  {k:'imp',t:'低动效偏好补两处遗漏：休息浮动倒计时的滑入位移，以及遗复方格伪元素的底色与边框过渡 —— 后者是 v3.25.0 加这一层时漏掉的，因为配平脚本只认最后一个类名，把伪元素误判成已覆盖'},
+  {k:'imp',t:'可访问性门禁新增第 7 个扫描状态（休息浮动条）。它只在通知已授权时出现，前六个状态都不会打开它 ⇒ 不补这个状态等于完全没被验过'},
+  {k:'imp',t:'新增断言 22 条钉住浮动条与可配置节奏，其中三条是**几何断言**（元素存在不等于用户看得到，必须量它真在视口内）、两条是**互斥断言**（两条路径不同时出现）、两条是**反向断言**（休息日任务提醒仍静默、首次打开仍不触发）'},
+  {k:'imp',t:'一处**字面文本断言**改写：它查的是设置面板里某句文案，而那句话有两个过期来源（一个层已退场 + 一句 stale 已订正）⇒ 改为按真源派生。字面文本断言是最脆的一种，文案一改就红，且红的原因与被测行为无关'},
+  {k:'imp',t:'审计口径两处订正：CHANGELOG 结构自检改为**整体花括号深度**并跳过字符串态与注释态 —— 逐行配平在这个数据结构上永远假红（一个条目的闭合写在下一行）；死代码清零类判据改为在**剥离注释后**的文本上跑，否则注释里的历史引述会被当成残留代码'},
+ ]},
+ {v:'3.25.0',d:'2026-10-09',b:[
+  {k:'chg',t:'**axe-core 4.14.0 全量扫描落地**（6 状态：主页面 / 设置抽屉 / 到点弹窗 / 今日结算 / 休息盖屏 / 展开全天）。首次用真正的 WCAG 引擎审计，**抓到 2 类既有套件完全看不到的真违规**'},
+  {k:'fix',t:'🔴 **WCAG 2.5.3 Label in Name (A)**：折叠条可见文字是「展开全天 18 行（现显示 4 行 · 遮住 11 小时）」，而 aria-label 以「展开全天时间轴」开头 ⇒ 语音控制用户说「点展开全天」匹配不到。改成**以可见文字原文开头**，括号里再补行数与遮住时长（数字是「遮住多少」的唯一出口，不能丢）'},
+  {k:'fix',t:'🔴 **WCAG 2.2 · 2.5.8 Target Size (AA)**：20 个遗复方格全部被判<24px。根因**不是格子小**（26px 达标），而是负 margin 让相邻 26px 命中区**互相重叠 5.5px** ⇒ 实际可点区只剩 20.5px。改用 flex gap 表达同一视觉间距，命中区恢复完整 26px'},
+  {k:'fix',t:'**#sub 曾是 <p aria-label>** —— ARIA 规范里 <p> 没有 aria-label 支持角色，浏览器读屏**直接忽略**它。改成 role=group（语义也更准：它是一组 chip 不是段落）'},
+  {k:'doc',t:'⚠️ **两条 incomplete 是已定性的假阳性，不要去「修」**：h1 是 background-clip:text 渐变字（axe 读到的 color 是 transparent，算不出比值；真值 7.90:1）、eyebrow/chip 是半透明叠加（真值 6.96 / 7.45:1）。已把理由写进 CSS 注释，防止下次误判'},
+  {k:'add',t:'**tools/axe_audit.js 入仓**（可访问性门禁，--gate 模式退出码 1）。⚠️ 关键设计：状态没真打开就标 SKIP 而**不是**报 0 违规（第一版踩过：三个状态报同一批元素，差点被读成「抽屉通过了」）；incomplete 单独列出并附「已知假阳性清单」，**不许静默忽略**'},
+  {k:'doc',t:'套件同步：verify_hourly 131 → **141** 条、verify2 241 → **244** 条（新增 13 条，全部围绕 a11y 修复：aria-label 首词、命中区中心距、#sub 的 role）。⚠️ 命中区判据量的是**相邻两格中心距**而不是单格宽高 —— 单格 26px 永远达标，重叠只有量间距才看得见'},
+  {k:'doc',t:'🔴 **本轮的核心教训**：两套套件（合计 372 条）全绿，而 axe 抓到 2 类真违规。⇒「套件全绿」不等于「没问题」，只等于「现有断言覆盖的维度没问题」。**新覆盖维度必须同时进 axe 门禁与套件**，两层各覆盖不同失败模式（axe 判声明色、像素判呈现色；axe 判 incomplete、套件给确定判据）'},
+  {k:'doc',t:'**已双向验证**：把负 margin 注入回去后，axe 门禁立刻报 target-size ×20 且退出码 1'},
+ ]},
  {v:'3.24.0',d:'2026-10-09',b:[
   {k:'chg',t:'**三科默写整层删除** —— 用户 2026-10-09 口径「已经不需要做了」。连带清掉 `DICTS` / `DICT_MIN` / `SUBJECTS` / `SUBJ_BY_ID` 四个符号、`ROWS` 的 dict 组、副标题那枚默写 chip、设置页日程 hint 的默写一段、图例 aria-label 的默写二字、meta description 的一句'},
   {k:'imp',t:'**分母 18 → 15**（7 英语 + 5 语文 + 3 背诵）；账本 **21 行 → 18 行**（17 个 sbox + 1 空档刻度）；轴顶 chip **5 枚 → 4 枚**；战报小计 5 组 → **4 组**；打卡条与战报刻度 18 → **15**；.ics 三档 12/33/35 → **12/30/32**'},
@@ -3797,8 +4092,20 @@ var ACT_LABEL={ fire:'提醒', prog:'知道了', done:'完成', undo:'撤销', r
 /* v3.15.0：删 lsn / wd 两个键 —— 来源 ACT.lsn / ACT.wd 已随两层退场。
    ⚠️ 留空键会「看起来正常」而实际取色 fallback 到 REST_COLOR（暖琥珀），
       事件流里同一类记录会显示成休息的颜色 —— 与 v3.12.1 修的 ACT 缺键同族。 */
+/* v3.26.0：补 cjun / math / phys / chem 四个键。
+   🔴 原来只有 eye / rec / ejun / dict / idle / sys —— 而 renderHistory 里
+      `TYPE_COLOR[e.ty]||REST_COLOR` 于是把**语文卷事件与周三大题事件**
+      全渲染成休息的暖琥珀色：事件流里同一件事，账本上是青色/蓝色/绿色，
+      历史里全成了休息色 —— 一眼看去像「语文卷不算学习，只算休息」。
+   ⚠️ 与 §3zp「删层要留键」是同一条纪律的两面：判据是「还有没有消费者读它」。
+      默写层 v3.24.0 已删、dict 键留着（旧日志里仍有 ty:dict 的记录）；
+      这里是反方向 —— 键**从来没建过**，于是新增的层忘了配。
+      ⚠️ 别按「这个层是不是主要的」删键：ACT 里 7 个活动色，TYPE_COLOR 少一个
+         就静默降级到 REST_COLOR，而 REST_COLOR 是休息色 —— 失败态与业务态撞色。 */
 var TYPE_COLOR={ eye:ACT.eye.color, rec:ACT.rec.color,
-                 ejun:ACT.ejun.color, dict:ACT.rec.color, idle:ACT.idle.color, sys:REST_COLOR };
+                 ejun:ACT.ejun.color, cjun:ACT.cjun.color,
+                 dict:ACT.rec.color, idle:ACT.idle.color, sys:REST_COLOR,
+                 math:ACT.math.color, phys:ACT.phys.color, chem:ACT.chem.color };
 function logEvent(act, slot, nameOverride){
   var now=new Date();
   LOG.push({ t:now.getTime(), d:dayKey(now), id:(slot&&slot.id)||'', ty:(slot&&slot.type)||'sys',
@@ -3907,11 +4214,15 @@ var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
    ⚠️ 数字巧合提醒：ALL.length（15）与「标准档条数」是两个不同的量，撞号纯属巧合，
       别拿其中一个当另一个的判据。 */
 var ICS_SCOPES=[
-  /* v3.24.0：12 / 30 / 32（= 旧 12 / 33 / 35 各减默写 3）。
-     精简档含 eye，所以眼操那 2 格仍计入 —— 「可打勾但不计入每日格数」是分母口径，不是导出口径。*/
-  [1,'精简 12 条（眼操 2 + 背诵 3 + 英语卷 7）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
+  /* 🔴 v3.27.0：眼操 2 → **1** 格 ⇒ 三档 12 / 30 / 32 → **11 / 30 / 31**。
+     ⚠️ 精简档含 eye ⇒ 它跟着眼操格数变（11 而不是 12）；
+        标准档 filter 是 `type!=='eye'` ⇒ **不受影响**（仍 30）；
+        全量档 = 11 + 30 = 31。
+     ⚠️ 这三个数字同时出现在**下拉标签的可见文案**里（用户直接读得到）——
+        所以标签文案必须一起改，否则界面撒谎（与 §3z 的 stale 纪律同族）。*/
+  [1,'精简 11 条（眼操 1 + 背诵 3 + 英语卷 7）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
   [2,'标准 30 条（再加语文卷 5 · 不含眼操）', function(s){ return s.type!=='eye'; }],
-  [3,'全部 32 条（再加眼操 2）', function(){ return true; }]
+  [3,'全部 31 条（再加眼操 1）', function(){ return true; }]
 ];
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
@@ -4420,8 +4731,10 @@ function buildSettingsPane(){
      srow('音量','<span id="volDesc">'+volText()+'</span>',
           '<input type="range" id="setVol" min="0" max="100" step="5" value="'+state.vol+'" aria-label="音量">')+
      srow('稍后提醒','点「稍后提醒」后隔几分钟重弹', sseg('setSnooze',[5,10,15,30],state.snoozeMin))+
-     srow('休息提醒','每 20 分钟推一张桌面卡片：走动 + 休息眼睛 + 喝水（无声、全天）',
-          ssw('setRestOn', state.restOn))+
+     srow('休息提醒','每 '+state.restStep+' 分钟提醒一次，休息 '+state.restSec+
+          ' 秒：走动 + 休息眼睛 + 喝水（无声、全天）', ssw('setRestOn', state.restOn))+
+     srow('休息间隔','多久提醒一次（分钟）', sseg('setRestStep',[10,15,20,30],state.restStep))+
+     srow('休息时长','每次休息多少秒', sseg('setRestSec',[15,20,30,45],state.restSec))+
      srow('今日结算','每天 21:00 汇报当天完成情况（休息日不自动弹，仍可手动翻开；只读，不改任何记录）', ssw('setReportOn', state.reportOn))+
      '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
@@ -4431,14 +4744,14 @@ function buildSettingsPane(){
      '<div class="rd">选中的日子不响铃，但仍可手动打勾</div>'+
      '<div class="weeks" id="setWeeks"></div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
-     '<div class="rd">09:00 – 21:00 · 09:00 空档 · 英语卷 10:00 – 20:00 每整点 · 20:00 最后一档</div></div>'+
+     '<div class="rd">09:00 – 21:00 · 英语卷 09:00 – 15:00 每整点 · 语文卷 16:00 – 20:00 每整点</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
      /* v3.17.0 订正：原文写「英语卷 10:00/13:00/16:00 · 听说 11:00/14:00/17:00/19:00 ·
         突围 P1–P4 12:00/15:00/18:00/20:00」—— 那是 v3.13.x 的三方轮换表，v3.15.0 听说/突围
         整层退场后**这三行全成了假话**（英语卷实际是 10:00–20:00 每整点 11 格）。
         「休息 每 20min 盖 20s」同样过期：v3.15.0 已改成桌面通知卡片（未授权才降级为页面内面板）。
         ⚠️ 这条是本轮唯一漏网的可见文案 stale —— 前几轮只 grep JS 段与 README，没扫 HTML body。 */
-     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 眼保健操 10:30 / 15:30 各一组（可打勾 · 不计入每日格数）· 休息 每 20 分钟推一张桌面卡片</div></div>';
+     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 眼保健操 20:00 一组（可打勾 · 不计入每日格数）· 休息 每 '+state.restStep+' 分钟提醒一次、每次 '+state.restSec+' 秒（通知授权时右下角浮出倒计时条）</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays,'保留时长'))+
@@ -4520,7 +4833,7 @@ function buildSettingsPane(){
   });
   bindSw('setRestOn', function(){ return state.restOn; }, function(v){
     state.restOn=v; LS.set('rr_rest_on', v?'1':'0');
-    flash(v?'休息提醒已开启 · 每 20 分钟推一张桌面卡片（走动 / 休息眼睛 / 喝水）'
+    flash(v?('休息提醒已开启 · 每 '+state.restStep+' 分钟提醒一次、每次 '+state.restSec+' 秒（走动 / 休息眼睛 / 喝水）')
            :'休息提醒已关闭 · 任务复选框不受影响');
   });
   bindSw('setReportOn', function(){ return state.reportOn; }, function(v){
@@ -4544,6 +4857,26 @@ function buildSettingsPane(){
   if(bc) bc.onclick=function(){
     flashUndo('清空全部打勾记录与事件日志？设置会保留', '确认清空', clearRecords);
   };
+  /* v3.26.0：休息间隔 / 休息时长 —— 与 setSnooze 同一套点击代理写法 */
+  var srs=document.getElementById('setRestStep');
+  if(srs) srs.addEventListener('click', function(e){
+    var b=e.target&&e.target.closest?e.target.closest('button[data-v]'):null; if(!b) return;
+    state.restStep=clampInt(b.getAttribute('data-v'),5,60,20);
+    LS.set('rr_rest_step', String(state.restStep));
+    Array.prototype.forEach.call(srs.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===b); });
+    /* 描述行里的「每 N 分钟」要跟着改 —— 重建整个设置面板即可 */
+    buildSettingsPane(); draw();
+    flash('休息间隔改为 '+state.restStep+' 分钟');
+  });
+  var srsc=document.getElementById('setRestSec');
+  if(srsc) srsc.addEventListener('click', function(e){
+    var b=e.target&&e.target.closest?e.target.closest('button[data-v]'):null; if(!b) return;
+    state.restSec=clampInt(b.getAttribute('data-v'),10,60,20);
+    LS.set('rr_rest_sec', String(state.restSec));
+    Array.prototype.forEach.call(srsc.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===b); });
+    buildSettingsPane(); draw();
+    flash('休息时长改为 '+state.restSec+' 秒');
+  });
   /* 稍后提醒时长 */
   var sg=document.getElementById('setSnooze');
   if(sg) sg.addEventListener('click', function(e){

@@ -654,7 +654,19 @@ miss 的**文字**用朱砂必须混羊皮纸（同规则⑲：纯朱砂对卡�
 
 ### 验证（确定性，不靠看图）
 
-**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（**127** 条 DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的**触发集成 231 条**）。临时产物只进系统临时目录，不落仓库。
+**现役套件在仓库内**（Python 脚本，用 `python` 跑，不是 node）：`python tools/verify_hourly.py`（**141** 条 DOM 断言 + `node --check` + 运行时错误扫描）、`python tools/verify2_hourly.py`（注入 `window.__T` 钩子的**触发集成 267 条**）。临时产物只进系统临时目录，不落仓库。
+
+**可访问性门禁（v3.25.0 新增，node）**：`node tools/axe_audit.js public/index.html`（人看）/ 加 `--gate`（违规 > 0 时退出码 1，可进 CI）。
+⚠️ 依赖 axe-core，装在**隔离工作区**里（不污染本仓、不进 package.json）：
+```bash
+cd "C:/Users/kuang/.workbuddy/binaries/node/workspace" \
+  && "<node>" "<npm-cli.js>" install axe-core
+# 跑：
+NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
+  "<node>" tools/axe_audit.js public/index.html --gate
+```
+⚠️ 它**替代不了**两套套件，只补「ARIA / 语义 / WCAG 引擎规则」这一维。四层门禁一起跑：
+`node tools/smoke.js`（<1s）→ `tools/axe_audit.js --gate`（约 40s）→ `verify_hourly.py` → `verify2_hourly.py`。
 > ⚠️ **加完断言必须跑一遍把这两个数字改准**（v3.11.0 从 103 / 141 加到 116 / 152；v3.12.2 修两条写错的断言后 152 → **153**；v3.13.0 改排程后 116 → **117** / 153 → **155**；v3.16.2 加 Worker 心跳 7 条后 117 → **125** / 155 → **198**；v3.20.0 加通知授权提示条 4 条后 198 → **231**；v3.20.1 加 WCAG 数值 3 条后 125 → **128**；v3.21.0 加语文卷时刻 + 分母结构 + 大题层 3 条后 231 → **236**）。文档里的条数撒谎过一次（写着 94 条、实际早已不止），读的人会拿它当「套件覆盖到哪儿」的判断依据。
 >
 > **v3.16.2 已实跑确认**：125 / 198 全绿、FAIL 0。
@@ -691,15 +703,37 @@ smoke.js 在 Node 里用最小 DOM 桩把 `<script>` 段的 IIFE 完整跑一遍
 > 见本地 skill `hourly-reminder-ops` 的 §3 / §3b / §3f —— 那边写得更细也更准，
 > 本节只留「有哪些门禁、各自管什么」。
 
-### UI / 可访问性的量化审计（v3.0.1 新增，别再靠盯截图）
+### UI / 可访问性的量化审计（v3.0.1 新增，v3.25.0 补 axe 层，别再靠盯截图）
 
-**先跑离线 WCAG 计算器，别等 headless**（v3.12.1 新增，最省时的一步）：纯 Python 三十行，
+**先跑 axe-core（`node tools/axe_audit.js public/index.html`），再跑离线 WCAG 计算器，别等 headless**
+
+🔴 **v3.25.0：自研脚本只能覆盖「声明色」，覆盖不到 ARIA / 语义 / 焦点 / landmark。**
+v3.24.0 那轮自研像素扫描报「对比度全绿、0 触控问题」，axe 却抓到 2 类真违规
+（`label-content-name-mismatch` / `target-size`）—— **两套套件 372 条同时全绿**。
+⇒ 判据：**「套件全绿」只等于「现有断言覆盖的维度没问题」。** 可访问性至少三层，各管一段：
+
+| 层 | 工具 | 覆盖 | 不覆盖 |
+|---|---|---|---|
+| WCAG 引擎 | `tools/axe_audit.js`（axe-core 4.14.0，6 状态） | ARIA、语义、label/name、target-size、landmark | 渐变/半透明叠加的对比度（判 incomplete） |
+| 像素采样 | 自研 CDP 截 rect（skill §3c-0） | **屏幕实际呈现色**（含 background-clip、opacity 连乘） | ARIA 类 |
+| 套件断言 | verify_hourly / verify2 | 确定判据（如「aria-label 以可见文字开头」） | axe 判 incomplete 的那部分 |
+
+⚠️ **两层不是重复，是互补**：axe 读元素自己的声明色，像素读呈现色；axe 对
+`background-clip:text` 永远判 incomplete（读到的 color 是 transparent）。
+⇒ **改渐变或半透明层的颜色时，axe 绿了不算数，必须重跑像素采样。**
+
+⚠️ axe 门禁的两个设计要点（照抄 `tools/axe_audit.js`，别简化掉）：
+① **状态没真打开 ⇒ 标 SKIP，不报「0 违规」**（第一版踩过：三个状态报同一批元素，
+   差点被读成「抽屉通过了」—— 真相是抽屉根本没被扫，因为 axe 跳过 `aria-hidden` 子树）；
+② **incomplete 必须人工定性并写进 `KNOWN_FALSE_POSITIVE`**，不许静默忽略（axe 官方要求）。
+
+**离线 WCAG 计算器**（v3.12.1 新增，最省时的一步）：纯 Python 三十行，
 把底色按实测值与 `color-mix` / `opacity` 的叠加手工算出来，**改 CSS 前就能筛掉不达标的项**，
 比等 headless 快两个数量级。CDP 操作步骤、三个测量假象的完整处置见本地 skill
 `hourly-reminder-ops` 的 §3c / §3c-0 —— 本节只留「要断言什么」。四档宽度扫一遍（实测要扫：
 320 / 341 / 360 / 380 / 390 / 412 / 430 / 461 / 768 / 1024 / 1280），断点缝里的机型最容易漏。
 
-### UI / 可访问性的量化审计（v3.0.1 新增，别再靠盯截图）
+### UI / 可访问性的量化审计 · 断言什么（v3.0.1 新增）
 1. **横向溢出**：遍历 `.stage/.card/.ledger/.tlhead/.sgi/.tl/.sbox/.tlrow/.stitle/.ctrl/.credit/.tabs/.dbody`，
 2. **对比度**：卡片是半透明渐变 + `backdrop-filter` 叠在照片上，**按设计稿推算是不准的**。
 3. **触控目标**：所有 `button` 的 `getBoundingClientRect()` 宽高都 ≥ 24px（WCAG 2.5.8）。

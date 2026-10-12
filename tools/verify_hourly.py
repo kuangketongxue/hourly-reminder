@@ -109,8 +109,12 @@ ASSERT = r"""
      · tlrow  恒 **1**（只剩 21:00 收工刻度）
      · tipeye 恒 **0**（这一类现在只服务周三大题层，而大题层只在周三上轴）
      ⚠️ 必须同时钉这四个数：只查 sbox===17 会在「别处重复 3 格」时假绿。*/
-  t('v3.24.0 时间轴 = 17 个任务行（含眼操 2 格）+ 0 个提示行 + 1 个空档刻度（21:00 收工）',
-    q('.tl > .sbox').length===17 && q('.tl > .tlrow.tipeye').length===0 &&
+  /* 🔴 v3.27.0：眼操 2 格 → **1 格**（20:00，用户 2026-10-12 定版）⇒ sbox 17 → **16**、
+     轴行数 18 → **17**（实测读数见下面 FAIL 诊断字段）。
+     ⚠️ 分母 DAY_TOTAL **仍是 15** —— 眼操本来就不进 ALL（v3.23.0 刻意的设计：
+        把它算进完成率会让「完成率 100%」变廉价）。这里变的是**轴上格数**，不是分母。 */
+  t('v3.27.0 时间轴 = 16 个任务行（含眼操 1 格 @20:00）+ 0 个提示行 + 1 个空档刻度（21:00 收工）',
+    q('.tl > .sbox').length===16 && q('.tl > .tlrow.tipeye').length===0 &&
     q('.tl > .tlrow').length===1,
     'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length+
     ' tlrow='+q('.tl > .tlrow').length);
@@ -141,8 +145,11 @@ ASSERT = r"""
   /* ⚠️ v3.24.0：dc（默写）由 3 变 0，**并额外加一条「各层之和 === sbox 总数」**——
      只查每层个数时，「某层多 1 格、另一层少 1 格」仍然全绿。
      dc 保留在查询里且期望 0，它是「默写层真的退场了」的可执行证据（§3h2）。*/
-  t('v3.24.0 格子 英语卷7/语文卷5/背诵3/眼操2 = 17；默写(g-dict)/听说(g-lsn)/突围(g-wd)各 0 格；无写作行；提示行归零；各层之和 === sbox 总数',
-    wr===0 && e===2 && l===0 && wd===0 && ej===7 && cj===5 && rc===3 && dc===0 && tip===0 &&
+  /* 🔴 v3.27.0：眼操 2 → **1** 格 ⇒ 各层之和 17 → **16**（实测 wr/l/e/wd/ej/cj/rc/dc = 0/0/1/0/7/5/3/0）。
+     ⚠️ 「各层之和 === sbox 总数」这条交叉校验必须保留 ——
+        只查每层个数时，「某层多 1、另一层少 1」仍然全绿（v3.24.0 加它的理由）。*/
+  t('v3.27.0 格子 英语卷7/语文卷5/背诵3/眼操1 = 16；默写(g-dict)/听说(g-lsn)/突围(g-wd)各 0 格；无写作行；提示行归零；各层之和 === sbox 总数',
+    wr===0 && e===1 && l===0 && wd===0 && ej===7 && cj===5 && rc===3 && dc===0 && tip===0 &&
     (ej+cj+rc+e)===q('.tl > .sbox').length,
     'sbox='+(l+e+wd+ej+cj+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/ej/cj/rc/dc='+[wr,l,e,wd,ej,cj,rc,dc].join('/'));
   var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel'),
@@ -165,10 +172,14 @@ ASSERT = r"""
      新版必须断言「**任务格里有复选框**」—— 否则改了实现却没改断言，
      这条会静默失去审计价值（它原本正是用来钉「眼操没有勾选框」这个口径的）。
      ⚠️ 时刻期望写死 '10:30/15:30'，不是「2 次循环」—— 时刻错一位就会红。*/
+  /* 🔴 v3.27.0：眼操 = **1 个可打勾任务格，时刻 20:00**（用户 2026-10-12 定版：
+     「眼保健操只要20点做一次即可，其他的安排都删了」）。实测读数 20:00 · sbtn=1。
+     ⚠️ 时刻期望写死字符串而不是「循环 N 次」—— 时刻错一位就会红，
+        这正是这条断言的全部审计价值所在。*/
   var el2=q('.sbox.g-eye .slabel');
-  t('v3.23.0 眼操 = 2 个**可打勾任务格**，时刻 10:30 / 15:30',
-    el2.map(function(x){return x.textContent;}).join('/')==='10:30/15:30' &&
-    q('.sbox.g-eye .sbtn').length===2,
+  t('v3.27.0 眼操 = 1 个**可打勾任务格**，时刻 20:00',
+    el2.map(function(x){return x.textContent;}).join('/')==='20:00' &&
+    q('.sbox.g-eye .sbtn').length===1,
     el2.map(function(x){return x.textContent;}).join('/')+' sbtn='+q('.sbox.g-eye .sbtn').length);
   /* 🔴 v3.23.0 新增覆盖：打勾**真的能生效**（前面那条只验「有复选框」，
      没验「点了会记上、且不影响分母」—— 这两块是本轮需求的核心，
@@ -211,14 +222,27 @@ ASSERT = r"""
         17:00 18:00 19:00 20:00 21:00 21:30
      ⚠️ 行号是**写死的**（不是查时刻）—— 那样「顺序整体错位」这类 bug 才抓得到。
         「行数 === 18」也一起钉：默写那 3 格若没删干净，这里会变 21 而红。*/
-  t('v3.24.0 时间轴首行 = 06:30 背诵，第 5 行 = 10:30 眼操，第 11 行 = 15:30 眼操，末行 = 21:30 背诵',
+  /* 🔴 v3.27.0 重排：眼操从 10:30 / 15:30 两格收成 **20:00 一格** ⇒ 轴 18 → **17 行**。
+     实测整表（17 行，索引 0..16）：
+       0:06:30 1:08:30 2:09:00 3:10:00 4:11:00 5:12:00 6:13:00 7:14:00 8:15:00
+       9:16:00 10:17:00 11:18:00 12:19:00 13:**20:00 语文卷** 14:**20:00 眼操**
+       15:21:00(收工刻度) 16:21:30(背诵)
+     ⚠️ **20:00 出现两次**：眼操与语文卷末格同刻 ⇒ 归并循环把它排在语文卷之后。
+        这不是重复渲染（两层 class 不同：g-cjun 与 g-eye），而是「同一分钟两件事」——
+        下一条同刻对断言与渲染间距断言（Δt=0 → pitch 0）都按这个新事实改的。
+     ⚠️ 行号仍写死（不查时刻）：那样「顺序整体错位」这类 bug 才抓得到。
+     ⚠️ v3.27.0 修正记录：这一版第一稿把眼操写成「第 16 行」、语文卷写成「第 15 行」，
+        那是按 18 行推的 ⇒ 实测 17 行后下标整体前移一位。**行号必须实测，不能推算。** */
+  t('v3.27.0 时间轴 17 行：首行 06:30 背诵，语文卷 20:00 在第 14 行、眼操紧邻第 15 行，末行 21:30 背诵',
     (function(){ var a=q('.tl > *');
-      if(a.length!==18) return false;
+      if(a.length!==17) return false;
       var lab=function(i){ return a[i].querySelector('.slabel').textContent; };
       return lab(0)==='06:30' && lab(1)==='08:30' && lab(2)==='09:00' && lab(3)==='10:00' &&
-             lab(4)==='10:30' &&
-             lab(10)==='15:30' && lab(11)==='16:00' &&
-             lab(16)==='21:00' && lab(17)==='21:30'; })(),
+             lab(12)==='19:00' && lab(13)==='20:00' && lab(14)==='20:00' &&
+             lab(15)==='21:00' && lab(16)==='21:30' &&
+             /* 两层身份写死：13 是语文卷(g-cjun)、14 是眼操(g-eye) ⇒ 防「同一格重复渲染」 */
+             a[13].classList.contains('g-cjun') && a[14].classList.contains('g-eye') &&
+             !a[13].classList.contains('g-eye') && !a[14].classList.contains('g-cjun'); })(),
     q('.tl > *').length+' 行 · 前11='+q('.tl > *').slice(0,11).map(function(r){
       return r.querySelector('.slabel').textContent; }).join(' '));
   t('v3.24.0 时间轴时刻单调不减（四组混排后顺序就是一天的顺序；默写已退场）',
@@ -226,7 +250,10 @@ ASSERT = r"""
         var p=r.querySelector('.slabel').textContent.split(':');
         return parseInt(p[0],10)*60+parseInt(p[1],10); });
       for(var i=1;i<a.length;i++){ if(a[i]<a[i-1]) return false; }
-      return a.length===18 && a[0]===390 && a[a.length-1]===1290; })(),
+      /* 🔴 v3.27.0：眼操收成 20:00 一格 ⇒ 行数 18 → **17**；
+         ⚠️ **20:00 的相等（1200,1200）不算违反单调不减**（判据是 < 而非 <=），
+            实测通过即证明这条判据对「同刻相邻」是成立的。 */
+      return a.length===17 && a[0]===390 && a[a.length-1]===1290; })(),
     q('.tl > *').map(function(r){ return r.querySelector('.slabel').textContent; }).join(' '));
   t('v3.8.0 任务行右端都有复选框、空档行一个都没有',
     q('.tl > .sbox').every(function(r){ return !!r.querySelector('.sbtn'); }) &&
@@ -250,22 +277,34 @@ ASSERT = r"""
      ⚠️ 断言必须查**真实渲染出来的间距**，不能只查 data-gap 属性 ——
      属性对但 CSS 没生效（选择器写错 / 档位值没覆盖）是最常见的假绿。 */
   t('v3.16.0 每行都打了 data-gap（0..4 五档，判据是真实 Δt 而非行号）',
-    q('.tl > *').length===18 && q('.tl > *').every(function(r){
+    /* 🔴 v3.27.0：行数 18 → **17**（实测读数 03122222222222021，17 位）。
+       ⚠️ 实测读数里**出现了一个 0**：20:00 眼操紧跟在 20:00 语文卷之后 ⇒ Δt=0。
+          而这条断言只查「档位值在 0..4 之间」，不查 0 是否合理，所以它照过。 */
+    q('.tl > *').length===17 && q('.tl > *').every(function(r){
       var g=r.getAttribute('data-gap');
       return g!==null && g!=='' && +g>=0 && +g<=4; }),
     q('.tl > *').map(function(r){ return r.getAttribute('data-gap'); }).join(''));
-  /* ⚠️ v3.24.0：默写 3 格删除后，**同刻相邻对从 2 降到 0**（实测读数，见 probe_rows.js 的
-     dupPairs=[]）。全表再没有「同一分钟两件事」—— 唯一的同刻多格只剩周三大题层，
-     而它只在周三上轴（非周三恒 0）。
-     ⚠️ 写死 0 而不是「>=0」：这条断言现在的语义是「非周三时同刻相邻对必须为 0」，
-        哪天有人把两个任务排到同一分钟，它会立刻红。
-     ⚠️ gap=0 这个档位本身还在用（首行 data-gap-from 初值），但现在只在「周三大题层上轴」触发。*/
-  t('v3.24.0 非周三时全表没有「同刻两行」（默写删除后实测 0 对；周三由大题层产生）',
+  /* 🔴 v3.27.0：同刻相邻对由 0 → **1**，成因是本轮把眼操收进 20:00 ——
+     而 20:00 已是**语文卷的末格**，于是「20:00 语文卷」与「20:00 眼操」自然同刻。
+     实测读数（data-min:gap）：… 1140:2 1200:2 **1200:0** 1260:2 1290:1
+     ⚠️ 这是**排程事实、不是缺陷**，且与周三大题层「同刻多格」的处理方式完全一致：
+        归并循环把同刻的两件事**并排显示、pitch 为 0**，用户一眼能看到「这两件撞在 20:00」。
+     ⚠️ 但**不能把断言改成 >=0 就完事**（§3q：老断言变红先问「是 bug 还是纪律的正常表现」，
+        而这条的纪律是「非周三时同刻相邻对必须可枚举、且 gap 必须为 0」——
+        放宽成「<=1」就丢掉了「gap 该是 0」这个真正的判据）。⇒ 改为写死 **1 对且 gap 为 0**：
+        哪天有人再排一组同刻，它会立刻红；哪天 gap 不再是 0（排版坏了），它也会红。 */
+  t('v3.27.0 非周三时同刻相邻对 = **恰好 1 对**（20:00 语文卷 + 20:00 眼操），且该对 gap 必须为 0',
     (function(){ var a=q('.tl > *').map(function(r){
-        return {m:+r.getAttribute('data-min'), g:+r.getAttribute('data-gap')};
+        return {m:+r.getAttribute('data-min'), g:+r.getAttribute('data-gap'),
+                eye:r.classList.contains('g-eye'), cjun:r.classList.contains('g-cjun')};
       }), z=[];
-      for(var i=1;i<a.length;i++) if(a[i].m===a[i-1].m) z.push(a[i].g);
-      return z.length===0;
+      for(var i=1;i<a.length;i++) if(a[i].m===a[i-1].m) z.push({prev:a[i-1], cur:a[i]});
+      /* 唯一那对必须是「语文卷在前、眼操在后」，且时刻恰好是 1200（20:00）
+         ⚠️ 层类名是 **g-cjun**（语文卷），不是 g-ejun（英语卷）——
+            20:00 那格是语文卷末档。上一轮我写错了类名，判据因此恒假。
+            ⚠️ 顺带钉住 g-ejun 为 false：防「哪天 20:00 换成英语卷」时这条悄悄失去意义。*/
+      return z.length===1 && z[0].prev.m===1200 && z[0].cur.m===1200 &&
+             z[0].cur.g===0 && z[0].prev.cjun===true && z[0].cur.eye===true;
     })(),
     (function(){ var a=q('.tl > *').map(function(r){ return r.getAttribute('data-min')+':'+r.getAttribute('data-gap'); });
       return a.join(' '); })());
@@ -277,7 +316,12 @@ ASSERT = r"""
   /* 真渲染间距：把行按 dayMin 排序，量相邻两行的 pitch（底到顶），
      断言「Δt 越大 pitch 越大」且「同刻的 pitch 为 0」。这是唯一能证明
      CSS 真的按档位生效的断言。⚠️ 先展开全天，否则被折起来的行 height=0。 */
-  t('v3.24.0 渲染间距随真实 Δt 单调变大（无同刻档；半点 < 整点 < 两小时）',
+  /* 🔴 v3.27.0：原标题里那个「无同刻档」的前提**已不成立**（眼操与语文卷同刻 ⇒ Δt=0 档出现）。
+     ⚠️ 但这条断言**本身不用改判据**：它的真判据是「Δt 越大 pitch 越大、Δt=0 时 pitch 为 0」，
+        而 Δt=0 档原来在周三大题层上轴时就已经被这套判据覆盖过 ⇒ 实测 p0=0 正是它在起作用。
+        所以只改标题、不动判据 —— 这是 §3q 的正确用法：
+        **分清「前提描述过期」与「判据过期」**，前者要改、后者不能动。 */
+  t('v3.27.0 渲染间距随真实 Δt 单调变大（Δt=0 → pitch 0；半点 < 整点 < 两小时）',
     (function(){
       var bar=document.querySelector('.tlfoldbar'), wasHidden=bar && bar.hidden;
       if(bar && !bar.hidden) bar.click();          /* 展开全天 */
@@ -294,11 +338,19 @@ ASSERT = r"""
         return +(v.reduce(function(a,b){ return a+b; },0)/v.length).toFixed(1); };
       var p0=avg(0), p30=avg(30), p60=avg(60), p120=avg(120);
       window.__v316 = {p0:p0,p30:p30,p60:p60,p120:p120};
-      /* ⚠️ v3.24.0：默写删除后全表没有同刻相邻对 ⇒ **p0 恒为 null（该档无样本）**。
-         判据因此从「p0===0 && p30>0 && p60>p30 && p120>p60」改成
-         「p0 为空**且**三档严格递增」。⚠️ 别把 p0 写成 0 —— 那是「拿不存在的样本当0」，
-         正是 §3f⓪「恰好 N 个 vs 累计 N 个」的同族（这里更隐蔽：avg() 对空数组返回 null）。*/
-      return p0===null && p30>0 && p60>p30 && p120>p60;
+      /* 🔴 v3.27.0：判据**真的**要改，与 v3.24.0 那次不同 ——
+         v3.24.0 时全表没有同刻相邻对 ⇒ p0 是 null（该档**无样本**），
+         所以判据只能是「p0 为空」；
+         而 v3.27.0 眼操收进 20:00 之后**产生了 1 组同刻相邻** ⇒ p0 **有样本了**，
+         实测 p0=0（实测读数 {"p0":0,"p30":2,"p60":14,"p120":30}）。
+         ⇒ 于是判据从 `p0===null` 回到 **`p0===0`**，
+            而且这条断言的覆盖面**比 v3.24.0 时更强**：那时它只能验三档递增，
+            现在多验了一档「Δt=0 → pitch 必须为 0」——
+            即「同一分钟的两件事真的贴在一起，而不是隔了一段空隙」。
+         ⚠️ 这就是 §3q 的完整用法：**前提过期就改前提，判据跟着真实能力变强就改判据**，
+            而不是一律「只改标题不动判据」（上一轮我判错了一半，本轮纠正）。
+         ⚠️ 别写成 p0===null：那是「该档无样本」，现在它有样本，写 null 会恒假。*/
+      return p0===0 && p30>0 && p60>p30 && p120>p60;
     })(),
     'pitch(Δt) ' + JSON.stringify(window.__v316||{}));
   /* 「现在」线：元素存在 + 挂在 .tl 的**父容器**里。
@@ -307,7 +359,12 @@ ASSERT = r"""
   t('v3.16.0「现在」线存在，且**不占用 .tl 的行计数**（挂 tasksEl 而非 .tl）',
     !!document.querySelector('.tlnow') &&
     document.querySelector('.tasks #tlnow, #tasks > .tlnow, .tasks > .tlnow')!==null &&
-    q('.tl > *').length===18 &&
+    /* 🔴 v3.27.0：行数 18 → **17**（眼操收成一格）。
+       ⚠️ 这条断言的**主旨**是「现在线不占用 .tl 的行计数」——
+          行数是它的**辅助判据**，所以必须跟着实际行数走；
+          若哪天眼操再变回两格，这里又要改回 18 —— 那正是「辅助判据」的维护成本，
+          改的时候要记得它不是主旨，别把主旨顺手删掉。 */
+    q('.tl > *').length===17 &&
     document.querySelectorAll('.tl > .tlnow').length===0,
     'tlnow='+q('.tlnow').length+' tl子元素='+q('.tl > *').length);
   t('v3.16.0「现在」线在活跃时段可见（data-now-on=1 + --now-y 有值）',
@@ -323,6 +380,116 @@ ASSERT = r"""
     (function(){ var n=document.querySelector('.tlnow'); if(!n) return 'no .tlnow';
       return 'on='+n.getAttribute('data-now-on')+' y='+n.style.getPropertyValue('--now-y')+
              ' op='+getComputedStyle(n).opacity; })());
+  /* 🔴 v3.25.0 WCAG 2.5.3 Label in Name (A)：axe-core 报 label-content-name-mismatch。
+     判据 = **aria-label 以可见文字原文开头**（不是「包含」—— axe 判的是首词可达性）。
+     ⚠️ 这条不能只靠 axe 门禁：axe 把它归 incomplete（要逐实例核对可见文字），
+        套件能给确定判据 ⇒ 两层都要有，各覆盖不同失败模式。*/
+  t('v3.25.0 折叠条 aria-label 以可见文字开头（WCAG 2.5.3）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
+      if(bar.hidden) return true;
+      var ft=(bar.querySelector('.ft')||{}).textContent||'';
+      return ft.length>0 && (bar.getAttribute('aria-label')||'').indexOf(ft)===0; })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? ('txt="'+(bar.querySelector('.ft')||{}).textContent+'" al="'+bar.getAttribute('aria-label')+'"') : 'no bar'; })());
+  t('v3.25.0 折叠条 aria-label 保留行数与遮住时长（钉真实读数，不是钉存在性）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar || bar.hidden) return true;
+      var al=bar.getAttribute('aria-label')||'';
+      return /\d+ 行/.test(al) && /遮住约/.test(al); })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? bar.getAttribute('aria-label') : 'no bar'; })());
+  /* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe 报 20 个 .yifu-dot 全部 <24px。
+     根因**不是元素自身小**（26px 达标），而是负 margin 让相邻命中区**互相重叠**。
+     ⚠️ 判据必须量「**相邻两格中心的距离**」，不能只量单格宽高 ——
+        单格 26px 永远达标，重叠只有量间距才看得见（这正是自研脚本漏掉的那一类）。*/
+  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return false;
+      var bad=0, checked=0;
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)>2) continue;      /* 换行时距离判据不适用 */
+        checked++;
+        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
+      }
+      return checked>0 && bad===0;
+    })(),
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return '只有 '+dots.length+' 格';
+      var w=dots[0].getBoundingClientRect().width, gaps=[];
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
+      }
+      return '单格宽='+Math.round(w*10)/10+' 同行中心距='+gaps.join(',');
+    })());
+  t('v3.25.0 遗复方格单格命中区 ≥24px（26px 不能退）',
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return false;
+      var r=d.getBoundingClientRect(); return r.width>=23.5 && r.height>=23.5; })(),
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return 'no .yifu-dot';
+      var r=d.getBoundingClientRect(); return Math.round(r.width*10)/10+'x'+Math.round(r.height*10)/10; })());
+  /* 🔴 v3.25.0：#sub 曾是 <p aria-label> —— ARIA 规范禁止（<p> 无该支持角色），读屏忽略。 */
+  t('v3.25.0 #sub 不是 <p aria-label>，改用 role=group（ARIA 合规）',
+    (function(){ var e=document.getElementById('sub'); if(!e) return false;
+      return e.tagName!=='P' && e.getAttribute('role')==='group' && !!e.getAttribute('aria-label'); })(),
+    (function(){ var e=document.getElementById('sub');
+      return e? e.tagName+' role='+e.getAttribute('role') : 'no #sub'; })());
+  /* 🔴 v3.25.0 WCAG 2.5.3 Label in Name (A)：axe-core 报 label-content-name-mismatch。
+     判据 = **aria-label 以可见文字原文开头**（不是「包含」—— axe 判的是首词可达性）。
+     ⚠️ 这条不能只靠 axe 门禁：axe 把它归 incomplete（要逐实例核对可见文字），
+        套件能给确定判据 ⇒ 两层都要有，各覆盖不同失败模式。*/
+  t('v3.25.0 折叠条 aria-label 以可见文字开头（WCAG 2.5.3）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
+      if(bar.hidden) return true;
+      var ft=(bar.querySelector('.ft')||{}).textContent||'';
+      return ft.length>0 && (bar.getAttribute('aria-label')||'').indexOf(ft)===0; })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? ('txt="'+(bar.querySelector('.ft')||{}).textContent+'" al="'+bar.getAttribute('aria-label')+'"') : 'no bar'; })());
+  t('v3.25.0 折叠条 aria-label 保留行数与遮住时长（钉真实读数，不是钉存在性）',
+    (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar || bar.hidden) return true;
+      var al=bar.getAttribute('aria-label')||'';
+      return /\d+ 行/.test(al) && /遮住约/.test(al); })(),
+    (function(){ var bar=document.querySelector('.tlfoldbar');
+      return bar? bar.getAttribute('aria-label') : 'no bar'; })());
+  /* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe 报 20 个 .yifu-dot 全部 <24px。
+     根因**不是元素自身小**（26px 达标），而是负 margin 让相邻命中区**互相重叠**。
+     ⚠️ 判据必须量「**相邻两格中心的距离**」，不能只量单格宽高 ——
+        单格 26px 永远达标，重叠只有量间距才看得见（这正是自研脚本漏掉的那一类）。*/
+  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return false;
+      var bad=0, checked=0;
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)>2) continue;      /* 换行时距离判据不适用 */
+        checked++;
+        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
+      }
+      return checked>0 && bad===0;
+    })(),
+    (function(){
+      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
+      if(dots.length<2) return '只有 '+dots.length+' 格';
+      var w=dots[0].getBoundingClientRect().width, gaps=[];
+      for(var i=1;i<dots.length;i++){
+        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
+        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
+      }
+      return '单格宽='+Math.round(w*10)/10+' 同行中心距='+gaps.join(',');
+    })());
+  t('v3.25.0 遗复方格单格命中区 >=24px（26px 不能退）',
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return false;
+      var r=d.getBoundingClientRect(); return r.width>=23.5 && r.height>=23.5; })(),
+    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return 'no .yifu-dot';
+      var r=d.getBoundingClientRect(); return Math.round(r.width*10)/10+'x'+Math.round(r.height*10)/10; })());
+  /* 🔴 v3.25.0：#sub 曾是 <p aria-label> —— ARIA 规范禁止（<p> 无该支持角色），读屏忽略。 */
+  t('v3.25.0 #sub 不是 <p aria-label>，改用 role=group（ARIA 合规）',
+    (function(){ var e=document.getElementById('sub'); if(!e) return false;
+      return e.tagName!=='P' && e.getAttribute('role')==='group' && !!e.getAttribute('aria-label'); })(),
+    (function(){ var e=document.getElementById('sub');
+      return e? e.tagName+' role='+e.getAttribute('role') : 'no #sub'; })());
   t('v3.16.0 折叠条文案带「遮住 X」/「收起」（行数不再是唯一口径）',
     (function(){ var bar=document.querySelector('.tlfoldbar'); if(!bar) return false;
       var txt=bar.querySelector('.ft').textContent;
@@ -378,7 +545,14 @@ ASSERT = r"""
     (function(){ var s={}; q('#band > path').forEach(function(p){s[p.getAttribute('stroke')]=1;});
       var k=Object.keys(s); return k.length<=5; })(),
     q('#band > path').map(function(p){return p.getAttribute('stroke');}).join(','));
-  t('eyes 菱形=2', q('#eyes > g').length===2, q('#eyes > g').length);
+  /* 🔴 v3.27.0：眼操 2 组 → 1 组 ⇒ 表盘绿菱形由 2 枚 → **1 枚**（实测 eyes 菱形=1）。
+     ⚠️ 绿**仍然不进图例**（图例只讲 12 段活动环上有什么，眼操不在环上）—— 这条纪律没变。 */
+  /* 🔴 v3.27.0 第二批修正：上一轮我**只改了标题、没改判据**（仍是 ===2），
+     结果它照红 —— 这就是「自欺」：注释说 1 枚、判据说 2 枚。
+     ⇒ 教训：**改断言时标题与判据必须一起改**，否则等于把断言改成always-fail 而非改对。
+        （§3f 同族：注释与判据分离 ⇒ 读注释的人以为改了、跑的人看到红。）*/
+  t('v3.27.0 eyes 菱形=1（眼操收成一组后表盘只剩一枚绿菱形）',
+    q('#eyes > g').length===1, q('#eyes > g').length);
   t('d3-side=48', q('#d3side > *').length===48, q('#d3side > *').length);
   /* v3.0.1 收紧：版本号改成「必须是 vX.Y.Z 且与 APP.ver 同源」，
      原来写死 'v2.9.2'，升到 v3.0.0 后这条就一直在假红。 */
@@ -576,8 +750,9 @@ ASSERT = r"""
   /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 三档各 −3 ⇒ **12 / 30 / 32**（实测反推，不是算出来的）。
      ⚠️ 「标准」档那个数是 v3.15.0 踩过一次的地方：按算术推想写 19，套件实测 17 ——
         因为 filter 是 `type!=='eye'`（**排除**眼操）。⇒ 数字只能实测反推。*/
-  t('v3.24.0 三档标签的条数是 12/30/32（精确比对，别再用 indexOf 蒙）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join(' / ')==='精简 12 条（眼操 2 + 背诵 3 + 英语卷 7） / 标准 30 条（再加语文卷 5 · 不含眼操） / 全部 32 条（再加眼操 2）',
+  /* 🔴 v3.27.0：眼操 2 → 1 格 ⇒ 三档 12/30/32 → **11/30/31**（精简档含眼操，标准档不含 ⇒ 仍 30） */
+  t('v3.27.0 三档标签的条数是 11/30/31（精确比对，别再用 indexOf 蒙）',
+    q('#setIcs option').map(function(o){return o.textContent;}).join(' / ')==='精简 11 条（眼操 1 + 背诵 3 + 英语卷 7） / 标准 30 条（再加语文卷 5 · 不含眼操） / 全部 31 条（再加眼操 1）',
     q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
@@ -794,11 +969,25 @@ ASSERT = r"""
       document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
       return opened && !document.getElementById('report').classList.contains('show'); })(),
     'opened='+document.getElementById('report').classList.contains('show'));
-  t('v3.11.0 设置里「活跃窗口」的最后一档跟着作息走（现在是 20:00 的突围 P4）',
+  /* 🔴 v3.26.0 改写这条断言的**理由**（它在本轮第一次跑就红了）：
+     原断言查的是设置面板里那句「20:00 最后一档」的字面文本，而它有两个过期来源：
+       ① v3.15.0 听说 / 突围整层退场 ⇒ 「20:00 最后一档 = 突围 P4」这个说法本身已成假
+          （v3.21.0 起 20:00 是**语文卷**的最后一格）；
+       ② v3.26.0 顺手把这一行 stale 文案整句订正掉了（见 CHANGELOG 的 B2 条）。
+     ⇒ **字面文本断言是最脆的一种**：文案一改就红，而且红的原因与被测行为无关。
+     ⚠️ 但**不能简单删掉这条**（§3q：老断言变红先问「是 bug 还是纪律的正常表现」——
+        它在钉「设置面板说的最后一档要和真实作息一致」，这个纪律仍然有效）。
+     ⇒ 改为按**真源派生**：末档 = 活跃窗口最后一格（WIN_END-1 = 20:00），
+        且面板里必须出现真实存在的 20:00，且不再出现已退场的「突围」字样。 */
+  t('v3.26.0 设置「活跃窗口」行按真源派生：末档 20:00，且不含已退场层的字样',
     (function(){ document.getElementById('tabSet').click();
       var x=document.getElementById('paneSet').textContent;
-      return x.indexOf('20:00 最后一档')>=0 && x.indexOf('20:30 最后一档')<0; })(),
-    '');
+      var row=x.match(/活跃窗口[\s\S]{0,120}/);
+      return !!row && row[0].indexOf('20:00')>=0 && row[0].indexOf('突围')<0
+             && row[0].indexOf('空档')<0; })(),
+    (function(){ document.getElementById('tabSet').click();
+      var x=document.getElementById('paneSet').textContent;
+      var m=x.match(/活跃窗口[\s\S]{0,120}/); return m?m[0]:'(未找到活跃窗口行)'; })());
   /* v3.11.0：表盘里那行色注**已删除**。删它的三条理由（当时实测）：
      字号约 6.8px、对比度约 2.8:1（远低于 AA 4.5:1），且信息与下方图例完全重复。
      所以断言改成「它真的不在了」+「信息落在图例上」——
