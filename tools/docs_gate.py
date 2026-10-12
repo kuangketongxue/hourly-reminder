@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""docs_gate.py —— 文档与真源的一致性门（v3.28.0 全量扫描的产物）。
+
+为什么需要它：本轮扫出的问题 80% 不是代码错，是**文档在说已经过期的现状**
+（README.md 整份停在 v3.23.0、README_zh.md 残留 4 处、CLAUDE.md 的派生规律段
+仍写 CYCLE_START = WIN_START + 1 / 11 格 / 账本 21 行 / .ics 12·33·35）。
+人工扫一轮修不完，而且**下一轮改节奏又会漂移**。
+
+判据来自哪里：全部从 `public/index.html` 现场解析（不硬编码期望值）——
+把「15」写进检查器，就等于制造下一个 stale 点。
+
+跑法：
+    python tools/docs_gate.py            # 有 FAIL 退出码 1
+    python tools/docs_gate.py --selftest # 自检：故意喂一条假话，必须被抓到
+
+⚠️ 自检不是可选项。本仓翻过两次「扫描器自己假绿」（SKILL §3b-1、§3e-1），
+   一个报「0 问题」却从未真正匹配过任何东西的检查器，比没有检查器更危险。
+"""
+import io
+import os
+import re
+import sys
+
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP_PATH = os.path.join(ROOT, "public", "index.html")
+DOCS = ["README.md", "README_zh.md", "CLAUDE.md"]
+
+# 退役层：这些词在「讲现状」的文档里出现就是撒谎
+RETIRED = ["听说", "突围", "默写", "错题", "科目写作", "LSNS", "WDS", "DICTS",
+           "SUBJECTS", "ERS", "KIND_SEQ", "offMin", "SLOTS"]
+# 历史叙述的豁免标记（CLAUDE.md 允许讲历史，README 不允许）
+# 历史叙述的豁免标记：讲「曾经」的行允许出现退役词，只有把它们当**现状**说的才算撒谎。
+# 本仓的文档约定是用 ~~划掉~~ + 「已于 vX 换成…」保留历史行，那是信息不是假话。
+HIST = re.compile(r"v\d+\.\d+|已删|已退场|退场|删除|删层|清掉|下线|已换成|已于|已迁|迁出|历史|历史形态|别加回来|不要再|曾|旧写法|旧版|旧结构|反向断言|不再需要|~~")
+
+
+def truth():
+    src = io.open(APP_PATH, encoding="utf-8").read()
+
+    def one(pat, label, cast=str):
+        m = re.search(pat, src)
+        if not m:
+            raise SystemExit("真源解析失败：%s（正则 %r）" % (label, pat))
+        return cast(m.group(1))
+
+    t = {}
+    t["ver"] = one(r"var APP=\{[^}]*ver:'([0-9.]+)'", "APP.ver")
+    win = re.search(r"var WIN_START\s*=\s*(\d+)\s*,\s*WIN_END\s*=\s*(\d+)", src)
+    assert win, "WIN_START/WIN_END 解析失败"
+    t["win_start"], t["win_end"] = int(win.group(1)), int(win.group(2))
+    cs = re.search(r"var CYCLE_START\s*=\s*([^;]+);", src)
+    assert cs, "CYCLE_START 解析失败"
+    t["cycle_start"] = t["win_start"] if "WIN_START" in cs.group(1) else int(re.search(r"\d+", cs.group(1)).group(0))
+    ce = re.search(r"var CYCLE_EN_END\s*=\s*(\d+)", src)
+    assert ce, "CYCLE_EN_END 解析失败"
+    t["en_end"] = int(ce.group(1))
+    t["en"] = t["en_end"] - t["cycle_start"]
+    t["cn"] = t["win_end"] - t["en_end"]
+    t["rec"] = re.findall(r"\{\s*min:\s*(\d+)\*60\+(\d+)", src)
+    t["rec_times"] = [int(a) * 60 + int(b) for a, b in t["rec"]]
+    eh = re.search(r"var EYE_HOURS\s*=\s*\[([^\]]*)\]", src)
+    assert eh, "EYE_HOURS 解析失败"
+    t["eye"] = [float(x.strip()) for x in eh.group(1).split(",") if x.strip()]
+    t["day_total"] = t["en"] + t["cn"] + len(t["rec_times"])
+    t["sbox"] = t["day_total"] + len(t["eye"])
+    ics = re.findall(r"\[\d+,'[^']*?(\d+)\s*条", src)
+    t["ics"] = [int(x) for x in ics]
+    # 周三大题层（只在周三上 FIRE_ALL，条数 = 开区间内的档数）—— 三个常量各占一行
+    def mint(name):
+        m = re.search(r"var\s+%s\s*=\s*([0-9*+\s]+);" % name, src)
+        if not m:
+            raise SystemExit("自检失败：%s 解析不到 ⇒ 检查器口径破坏了要数的对象" % name)
+        tot = 0
+        # 逐段算：`13*60+30` → 810，`21*60` → 1260，`30`（**步长本来就是分钟数**）→ 30。
+        # 首版在这里翻了车：无条件把首段乘 60 ⇒ BIG_STEP_MIN 变成 1800 ⇒ 大题算出 0 档。
+        for part in m.group(1).split("+"):
+            p = part.strip()
+            if not p:
+                continue
+            if "*" in p:
+                a, b = p.split("*")
+                tot += int(a) * int(b)
+            else:
+                tot += int(p)
+        return tot
+    t["big"] = (mint("BIG_TO_MIN") - mint("BIG_FROM_MIN")) // mint("BIG_STEP_MIN")
+    # 图例格数（`.legend .lg` 的枚数）与遗方每科上限 —— R3 的合法值集合要用
+    t["legend"] = len(re.findall(r'<span class="lg"', src))
+    ym = re.search(r"var YIFU_MAX\s*=\s*(\d+)", src)
+    t["yifu_max"] = int(ym.group(1)) if ym else 0
+    # 🔴 检查器自检：**先把口径证一遍再拿去查别人**（SKILL §3e-1：三套口径每套都能跑出
+    #    一个自洽的数，必须先证明这套口径不会破坏它要数的那个对象）。
+    #    首版就是这里翻的车：正则写成 `\{min:` 而源码是 `{ min:`（多一个空格）⇒
+    #    背诵解析成 0 条 ⇒ DAY_TOTAL 算出 12 ⇒ 6:30/8:30/21:30 与「15 格」全被误报。
+    #    交叉判据：FIRE_ALL = 分母 + 眼操 + 大题，必须等于 .ics 的「全部」档。
+    if t["day_total"] != t["en"] + t["cn"] + len(t["rec_times"]) or not t["rec_times"]:
+        raise SystemExit("自检失败：背诵层解析为空 ⇒ 检查器口径破坏了要数的对象，别看结论")
+    if t["ics"] and t["ics"][-1] != t["day_total"] + len(t["eye"]) + t["big"]:
+        raise SystemExit("自检失败：.ics 全部档 %s ≠ 分母 %s + 眼操 %s + 大题 %s ⇒ 有一处正则是假的"
+                         % (t["ics"][-1], t["day_total"], len(t["eye"]), t["big"]))
+    return t
+
+
+def hm(mins):
+    return "%d:%02d" % (mins // 60, mins % 60)
+
+
+def hm0(mins):
+    return "%02d:%02d" % (mins // 60, mins % 60)
+
+
+def check(path, t, lines=None):
+    bad = []
+    text = lines if lines is not None else io.open(path, encoding="utf-8").read().split("\n")
+    en_lo, en_hi = hm(t["cycle_start"] * 60), hm(t["en_end"] * 60 - 60)
+    eye_set, rec_set = set(), set()
+    for m in t["rec_times"]:
+        rec_set |= {hm(m), hm0(m)}
+    for h in t["eye"]:
+        mm = int(round(h * 60))
+        eye_set |= {hm(mm), hm0(mm)}
+    # 活跃窗口的两个边界（09:00 / 21:00）是文档里合法出现的钟点：横幅、窗口说明都会写它们。
+    # 不放进允许集的话，「背诵 6:30/8:30/21:30 仍会响 · 非提醒时段 21:00–09:00」这类句子
+    # 会因为 21:00 紧邻关键词而被误报 —— 误报一次，人就信十分（§3b-1）。
+    for edge in (t["win_start"] * 60, t["win_end"] * 60):
+        eye_set |= {hm(edge), hm0(edge)}
+        rec_set |= {hm(edge), hm0(edge)}
+
+    def is_hist(n):
+        """本行或**紧邻的上一行**带历史标记 ⇒ 视为在讲曾经，不是在讲现状。
+           文档里「⚠️ 连带清掉：DICTS / SUBJECTS …」后面常跟几行清单，
+           清单行自己不含版本号，只看本行就会大面积误报。"""
+        for idx in (n, n - 1):
+            if 1 <= idx <= len(text) and HIST.search(text[idx - 1]):
+                return True
+        return False
+    # 「格数」类断言的合法值集合。凡是从真源派生的计数都在这里，
+    # ⚠️ 不是把 12/4/24 当「万金油数字」放过，而是它们**确实有真源**：
+    #    整点轮换 12 格（en+cn）、图例 4 格（色名个数）、遗方两组各 12 格（YIFU_MAX）。
+    counts = {str(t["day_total"]), str(t["sbox"]), str(t["en"]), str(t["cn"]),
+              str(t["en"] + t["cn"]), str(len(t["rec_times"])), str(len(t["eye"])),
+              str(t["legend"]), str(t["yifu_max"]), str(2 * t["yifu_max"])} \
+        | set(str(x) for x in t["ics"])
+    # R3 只在**断言句**里查数字：今日/每日/账本/刻度/count/daily 之类主语 + N 格。
+    # 散文里的假设句（「分母多出 2 格」「抓错就少 1 格」）不是对现状的声明，
+    # 硬查它们只会制造噪声 —— 噪声一大检查器就没人看，等于没有（§3b-1）。
+    CLAIM = re.compile(r"今日|每日|每天|全表|账本|刻度|打卡条|count|checkbox|daily|复选框|分母|共\s*$", re.I)
+    for n, line in enumerate(text, 1):
+        s = line.strip()
+        if not s or s.startswith("<!--"):
+            continue
+        # R1 版本：自称当前版本的行必须等于 APP.ver
+        for v in re.findall(r"[vV]ersion\s*\|?\s*v?(\d+\.\d+\.\d+)|现役\s*v?(\d+\.\d+\.\d+)|现役（v(\d+\.\d+\.\d+)", line):
+            got = next((x for x in v if x), None)
+            if got and got != t["ver"]:
+                bad.append(("R1 版本过期", n, "文档 %s ≠ index.html %s" % (got, t["ver"]), s[:90]))
+        for v in re.findall(r"（现役 v(\d+\.\d+\.\d+)）", line):
+            if v != t["ver"]:
+                bad.append(("R1 版本过期", n, "文档 %s ≠ index.html %s" % (v, t["ver"]), s[:90]))
+        # R2 退役层词：讲历史的行豁免（~~划掉~~ / 「已于 vX 换成…」/ 「别加回来」）
+        # ⚠️ ASCII 符号必须**整词匹配**：裸子串会把现役的 `SLOTS_BY_HOUR` / `EYE_TIPS`
+        #    当成已退役的 `SLOTS` 报出来 —— 检查器自己造出来的假红，比漏报更消耗信任。
+        for w in RETIRED:
+            hit = re.search(r"\b%s\b" % re.escape(w), s) if w.isascii() else (w in s)
+            if hit and not is_hist(n):
+                bad.append(("R2 把退役层当现状说：%s" % w, n, "", s[:90]))
+        # R3 格数：只查断言句
+        for num in re.findall(r"(\d+)\s*(?:格|boxes|checkboxes|个复选框|个格子)", s):
+            if not CLAIM.search(s):
+                continue
+            if num not in counts and not is_hist(n):
+                bad.append(("R3 格数 %s 不在真源集合 %s" % (num, sorted(counts)), n, "", s[:90]))
+        # R4 时刻：只在「关键词紧贴着一串时刻」时校验（否则文档里的整点区间会被大面积误报，
+        #    噪声一大就没人看 ⇒ 检查器等于没有）
+        for kw, allowed in (("眼操", eye_set), ("眼保健操", eye_set), ("eye", eye_set),
+                            ("背诵", rec_set), ("recit", rec_set)):
+            for m in re.finditer(kw + r"[^0-9]{0,6}((?:\d{1,2}:\d{2})(?:\s*(?:/|、)\s*\d{1,2}:\d{2})*)", s, re.I):
+                # ⚠️ R4 **不套用上一行豁免**（与 R2 相反）：「眼操 14:00 / 20:00 两点」是
+                #    一个自足的时刻断言，不需要上下文就能判真假；
+                #    借上一行的版本号豁免，会把散文项目符号里的假时刻整条放过（实测漏过 README_zh:116）。
+                if HIST.search(s):
+                    continue
+                for tm in re.findall(r"\d{1,2}:\d{2}", m.group(1)):
+                    if tm not in allowed:
+                        bad.append(("R4「%s」旁的时刻 %s 不在真源 %s" % (kw, tm, sorted(allowed)), n, "", s[:90]))
+    return bad
+
+
+def main():
+    t = truth()
+    print("真源（现场解析自 index.html）：v%s · 英语卷 %d（%s 起）· 语文卷 %d · 背诵 %s · 眼操 %s · DAY_TOTAL %d · sbox %d · .ics %s"
+          % (t["ver"], t["en"], hm(t["cycle_start"] * 60), t["cn"],
+             "/".join(hm(m) for m in t["rec_times"]),
+             "/".join(hm(int(round(h * 60))) for h in t["eye"]), t["day_total"], t["sbox"], t["ics"]))
+    total = 0
+    selftest_failed = "--selftest" in sys.argv
+    for d in DOCS:
+        p = os.path.join(ROOT, d)
+        if not os.path.exists(p):
+            print("跳过（文件不存在）：%s" % d)
+            continue
+        bad = check(p, t)
+        total += len(bad)
+        print("%-14s %s%d 条 FAIL" % (d, "0 · 全部一致" if not bad else "", len(bad)))
+        for rule, n, hint, s in bad:
+            print("   FAIL | %s:%d | %s%s | %s" % (d, n, rule, (" | " + hint) if hint else "", s))
+    if "--selftest" in sys.argv:
+        fake = ["Version | v0.0.1", "今日 99 格", "眼操 10:30 / 15:30 两组", "英语听说 11:00 起"]
+        got = check("README.md", t, lines=fake)
+        ok = len(got) >= 4
+        print("自检：%s（喂 4 条假话，抓到 %d 条）" % ("OK" if ok else "**检查器不可信**", len(got)))
+        selftest_failed = not ok
+    print("合计 %d 条 FAIL" % total)
+    return 1 if (total or selftest_failed) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
