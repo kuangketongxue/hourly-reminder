@@ -1646,9 +1646,12 @@ var REC_LIST  = REC_TIMES.map(function(rt){ return minLabel(rt.min); }).join(' /
 var FIRE_ALL = ALL.concat(EYE_TIPS, BIG_TIPS);
 
 /* ══════════ 休息提醒 —— 每 state.restStep 分钟一档（默认 20），全天 [0,1440) ══════════
-   载体两条互斥路径（判据只有一处：通知是否已授权，见 restNotifyCard）：
-     · 已授权 → 桌面卡片 + 页面右下角浮动倒计时条 .restpill（v3.26.0 补的可见性缺口）
+   载体路径（v3.31.0 起是**两条半**，判据仍在 restNotifyCard 一处）：
+     · 已授权**且卡片真的显示出来** → 桌面卡片 + 页面右下角浮动倒计时条 .restpill（v3.26.0 补的可见性缺口）
      · 未授权 → 整屏盖屏 .restcov 兜底，否则提醒静默丢失
+     · 🔴 已授权但 1.5s 内没等到 show 事件（Windows 通知总开关 / 专注助手 / 锁屏把 toast
+       吞掉，这一路 **既不报 error 也不报 show**）→ 收回浮条，改走整屏盖屏。
+       v3.29.0 只挂 error 事件，等于这条最常被踩的路完全没有兜底。
    每次响 state.restSec 秒（默认 20，可配 10–60），倒计时走完自动消失。独立开关 rr_rest_on。
    ⚠️ 下面两个常量只是**默认值**，运行期一律读 state.restStep / state.restSec。 */
 var REST_STEP_MIN = 20, REST_SEC = 20;
@@ -2816,6 +2819,66 @@ function playRestEnd(){
    ⚠️ 保留 REST_CARD_BODY 不动：正文三行动作与时长无关。 */
 function restCardTitle(){ return '站起来 · '+state.restSec+' 秒'; }
 var REST_CARD_BODY = ['🚶 走动一下', '👀 休息眼睛 · 远眺', '💧 喝口水'].join('\n');
+/* 「系统到底有没有把卡片显示出来」的判据窗口。show/error 事件都在构造后几十毫秒内
+   见分晓，1.5s 是留给慢机器的余量。**三处共用同一套**（到点兜底 / 手动自检 / 套件），
+   不写第二份数字与第二条判据 —— 否则自检说「没显示」而到点分支说「显示了」。 */
+var REST_SHOW_WAIT = 1500;
+var REST_NOT_SHOWN = '桌面卡片没被系统显示 · 检查 Windows 设置 → 系统 → 通知（含专注助手）';
+/* 当前这张卡片的送达监视器。模块级变量只为一个目的存在：**让套件能同步驱动判据**。
+   verify2 是单次 --dump-dom 同步跑（只有 virtual-time 预算），等不到 1.5s 的定时器 ——
+   若为了测试另写一条同步路径，被测的就不是生产代码那条了。
+   现在 probe() 是同一个闭包：定时器到点调它，自检与套件也调它。 */
+var restWatch=null;
+function watchDelivery(nn, onLost, onShown){
+  var w={shown:false, settled:false};
+  w.mark=function(){ w.shown=true; if(onShown) onShown(); return true; };
+  /* 唯一判据出口：已送达 ⇒ true；没送达 ⇒ 触发一次 onLost（settled 保证不重复） */
+  w.probe=function(why){
+    if(w.shown||w.settled) return w.shown;
+    w.settled=true;
+    onLost(why||REST_NOT_SHOWN);
+    return false;
+  };
+  if(nn.addEventListener){
+    nn.addEventListener('show', w.mark);
+    nn.addEventListener('error', function(){ w.probe('系统拒绝显示桌面卡片'); });
+  } else {                          /* 老构造器 / 测试桩没有 addEventListener 时的退路 */
+    nn.onshow=w.mark;
+    nn.onerror=function(){ w.probe('系统拒绝显示桌面卡片'); };
+  }
+  w.timer=setTimeout(function(){ w.probe(); }, REST_SHOW_WAIT);
+  return w;
+}
+/* requireInteraction 让系统**不自动收起**卡片，而休息的语义只有 state.restSec 秒 ⇒
+   到点主动 close。不 close 的话这张卡会一直钉在通知中心，
+   正是「一开始有一张、然后一直那张」的另一半体感。 */
+function closeCardAfter(nn, ms){ setTimeout(function(){ try{ nn.close(); }catch(e){} }, ms); }
+/* ══════════ v3.31.0 · 桌面卡片自检 ══════════
+   🔴 这条存在的理由：**「授权了」和「看得见」是两个事实，而原页面只报前者**。
+      用户报「没有桌面卡片」时，可能的失效点有四个（没授权 / 被浏览器拒绝 / Chrome 发了
+      但 Windows 吞了 / 这一档根本没触发），页面却要给一个 20 分钟的等待才能区分它们。
+      自检把这条链压成一次点击：当场说出权限态、真发一张测试卡、等 show 事件回执。
+   ⚠️ 测试卡用独立 tag（rest-selftest）—— 用 rest-break 会**顶掉刚弹出的那一档真卡片**
+      （同 tag 是替换语义），用户点了自检反而把自己的提醒吃掉。
+   ⚠️ 不在这里申请权限：申请只从 permbarGo / btnPerm / setPerm 三个显式按钮走，
+      且必须由用户的点击直接触发（见 unlockAudio 里删掉自动索要的那段注释）。 */
+function testDesktopCard(){
+  if(!('Notification' in window)){ flash('当前浏览器不支持系统通知 · 到点只会用整屏盖屏提醒', 8000); return; }
+  var p=Notification.permission;
+  if(p==='denied'){ flash('浏览器已拒绝本站通知 · 到点没有桌面卡片。恢复：点地址栏最左侧的图标 → 网站设置 → 通知 → 允许', 10000); return; }
+  if(p!=='granted'){ flash('还没授权 · 点提示条上的「开启桌面卡片」并选择允许', 8000); return; }
+  var nn, done=false;
+  try{
+    nn=new Notification('测试 · 桌面卡片', {
+      body:'看得见这张卡，就等于每 '+state.restStep+' 分钟到点会弹一张（停留 '+state.restSec+' 秒 · 无声）',
+      tag:'rest-selftest', requireInteraction:true, silent:true});
+  }catch(e){ flash('测试卡片创建失败（'+e.message+'）· 到点会改用整屏盖屏提醒', 8000); return; }
+  function ok(){ if(done) return; done=true; flash('已送达 · 右下角这张卡就是每 '+state.restStep+' 分钟那一档的样子', 8000); }
+  function no(why){ if(done) return; done=true; flash(why, 10000); }
+  /* 判据与到点分支同一条（watchDelivery），只是回执的话术不同。 */
+  restWatch=watchDelivery(nn, function(why){ no(why+' · 到点也会自动改用整屏盖屏'); }, ok);
+  closeCardAfter(nn, state.restSec*1000);
+}
 function restNotifyCard(){
   /* ⚠️ **日志必须在两条路径之外写**（v3.15.0 修）：原来logEvent 写在
      「通知已授权」分支里，降级路径（openRestOverlay）完全没写 ——
@@ -2823,24 +2886,39 @@ function restNotifyCard(){
      他们会静默丢失全部休息记录。这与「留存可追溯」的产品承诺直接冲突。
      判据与走哪条路无关，只与「这一档休息确实发生了」有关。 */
   var txt='休息卡片 · 走动 + 休息眼睛 + 喝水';
-  /* v3.29.0：**构造成功 ≠ 用户看得见**。实测（CDP + 真 Notification）：
-     系统拒绝显示时只触发 error 事件、show=false，应用原来毫无反应 ⇒ 这一档
-     休息对用户等于没发生。兜底与未授权降级同构：盖屏 + toast，绝不静默丢失。 */
-  function fallback(){
-    logEvent('rest', null, txt+'（系统卡片没能显示，用页面内提醒）');
+  /* v3.29.0：**构造成功 ≠ 用户看得见**（当时补的是 error 事件兜底）。
+     v3.31.0 把判据换成等 **show 事件**：Windows 把 toast 吞掉时（系统通知总开关、
+     专注助手、锁屏、通知中心被关）Chrome **既不触发 error、也不触发 show** ——
+     只挂 error 等于这条路完全没有兜底，而它恰好是用户报「到点什么都没发生」的主路径。
+     ⚠️ **一条休息档只许写一条 rest 日志**：v3.29.0 的 fallback() 自己 logEvent，
+        而授权分支在构造时已经写过一条 ⇒ error 一响就是 2 条 ⇒ 历史面板休息数翻倍
+        （与本文件上面那条「第三个 restNotifyCard 调用」同族）。现在兜底**只换载体、
+        不补写日志**，日志仍在两条路径之外各写一次。 */
+  var fellBack=false;
+  function carrierLost(why){
+    if(fellBack) return;
+    fellBack=true;
+    closeRestPill();          /* 卡片没到 ⇒ 浮条也不该独自留着（两者同一条载体决定） */
     openRestOverlay();
-    flash('系统卡片没能显示 · 已改用页面内提醒', 6000);
+    flash(why+' · 已改用页面内提醒', 6000);
   }
   try{
     if('Notification' in window && Notification.permission==='granted'){
       /* v3.29.0：requireInteraction:true —— 与任务卡片（notify）同一模式。
          ⛔ 不加这条时卡片在 Windows 上几秒后自动消失，而本应用**全程无声** ⇒
          用户体感正是「一开始有一张、然后一直没有」：卡片在响，只是没人看见它消失。
-         同 tag（rest-break）保留：下一档替换上一档，不在通知中心里堆积。 */
-      var nn=new Notification(restCardTitle(), {body:REST_CARD_BODY, tag:'rest-break', requireInteraction:true});
+         同 tag（rest-break）保留：下一档替换上一档，不在通知中心里堆积。
+         ⚠️ v3.31.0 补 silent:true —— 用户 2026-10-05 的原话是「卡片推送到桌面即可，
+         但是不要发出声音」，而 Windows 给 toast 配了**默认提示音**，构造参数里不写
+         silent 就由系统出声。原来这条承诺只在页面内的声音层成立（playRestTick 判 quiet），
+         桌面那一路一直是漏的。 */
+      var nn=new Notification(restCardTitle(), {body:REST_CARD_BODY, tag:'rest-break',
+        requireInteraction:true, silent:true});
       nn.onclick=function(){ try{ window.focus(); nn.close(); }catch(e){} };
-      if(nn.addEventListener) nn.addEventListener('error', fallback);
-      else nn.onerror=fallback;   /* 老构造器 / 测试桩没有 addEventListener 时的退路 */
+      /* 判据与自检同一条（watchDelivery）：定时器到点调 w.probe()，套件也调同一个
+         w.probe() —— 被测的就是生产那条，不为测试另写一条同步路径。 */
+      restWatch=watchDelivery(nn, carrierLost);
+      closeCardAfter(nn, state.restSec*1000);
       logEvent('rest', null, txt);
       /* 🔴🔴 v3.26.0（本轮唯一 P0，用户直接点名）：**通知已授权时，页面上没有任何
          20 秒的可见物**。
@@ -2850,7 +2928,7 @@ function restNotifyCard(){
          原注释里的理由是「图书馆里整屏盖 20 秒是灾难性的打扰」——
          这个顾虑成立，但**解法是换载体，不是取消可见性**。
          ⇒ 卡片负责「把标签页藏起来的人叫回来」，浮动条负责「让在页面上的人看见 20 秒」。
-         两条路径互斥，判据只有一处（权限是否 granted）。*/
+         两条路径互斥，判据只有一处（权限是否 granted **且卡片真的送达**，见 carrierLost）。*/
       openRestPill();
       return true;
     }
@@ -3096,7 +3174,8 @@ function restTick(){
    **通知已授权时页面上没有任何 20 秒的可见物** ——
    用户看到卡片后不知道「要休息多久」「能不能跳过」。
    本浮动条补的就是这个缺口：卡片负责「把你叫回来」，浮动条负责「让你看见 20 秒」。
-   ⚠️ 与 .restcov（全屏盖屏）**互斥**，判据只有一处（权限是否 granted，见 restNotifyCard）。
+   ⚠️ 与 .restcov（全屏盖屏）**互斥**，判据在 restNotifyCard 一处：权限是否 granted，
+      且授予时卡片是否在 REST_SHOW_WAIT 内真的送达（没送达则 closeRestPill() 后改盖屏）。
    ⚠️ z-index 190，在抽屉(140)之上、盖屏(200)之下。 */
 var restPillEl=document.getElementById('restPill'),
     restPillNumEl=document.getElementById('restPillNum'),
@@ -3385,11 +3464,10 @@ function syncGate(){
   lastGateShown=shown;
   gateEl.classList.toggle('show', shown);
 }
-/* 每个页面文档一次的用户手势处理：把声音真正点起来 + 顺带申请系统通知权限。
+/* 每个页面文档一次的用户手势处理：把声音真正点起来。
    ⚠️ 不能再用 rr_audio_unlocked 提前 return（v3.3.0 修）——那个标志跨页面持久，
    但浏览器的手势授权是**每个文档**的，重开页面必须重新拿一次手势；提前 return 会让
    用户「点了没反应、得反复点」。这里改成永远尝试，代价只是一次 try。 */
-var notifAsked=false;
 function unlockAudio(){
   var ac=ensureAudio();
   if(ac && ac.state==='running'){
@@ -3397,15 +3475,15 @@ function unlockAudio(){
     if(!state.audioUnlocked){ state.audioUnlocked=true; LS.set('rr_audio_unlocked','1'); }
   }
   syncGate();
-  /* 通知权限：后台标签页里 AudioContext 可能被挂起，OS 级通知是后台出声的主力通道。
-     必须在用户手势（pointerdown/keydown/wheel/click）内调用，且每个文档只问一次。 */
-  if(!notifAsked && 'Notification' in window && Notification.permission==='default'){
-    notifAsked=true;
-    try{
-      var _pr=Notification.requestPermission(function(){ syncPermAll(); });
-      if(_pr && _pr.then) _pr.then(syncPermAll, syncPermAll);
-    }catch(e){ syncPermAll(); }
-  }
+  /* 🔴 v3.31.0：**删掉「顺手把通知权限也问了」那一段**。原来这里挂着
+     pointerdown / keydown / wheel / touchstart 四个监听器，文档内首次任意手势就
+     调一次 requestPermission() —— 等于用户在完全不知道这是干什么的时候被浏览器弹窗
+     打断，绝大多数人直接关掉。而被反复忽略的通知申请会触发 Chrome 的**静默拦截**
+     （此后不再显示弹窗，requestPermission() 立即返回 denied），于是这条授权链被它
+     自己打死：denied 态下页面里的三个按钮全都调不动（只有 btnPerm 还会显示），
+     恢复必须用户手动去改浏览器设置 ⇒ 正是「没有桌面卡片授权」那条报告的真身。
+     ⇒ 申请权限只允许发生在**写明用途的显式按钮**上（permbarGo / btnPerm / setPerm），
+       声音解锁与权限申请从此分开，各走各的手势。 */
 }
 gateEl.addEventListener('click', unlockAudio);
 document.addEventListener('pointerdown', unlockAudio);
@@ -3868,7 +3946,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.30.0', build:'2026-10-13' };
+var APP={ name:'复习提醒', ver:'3.31.0', build:'2026-10-13' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3876,6 +3954,15 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.31.0',d:'2026-10-13',b:[
+  {k:'fix',t:'🔴 **授权链被它自己打死**（用户 2026-10-13 点名「没有桌面卡片授权」）—— `unlockAudio()` 挂在 pointerdown / keydown / wheel / touchstart 四个监听器上，文档内**首次任意手势**就顺手调一次 `requestPermission()`：用户在毫无上下文时被浏览器弹窗打断，大概率随手关掉。而被反复忽略的通知申请会让 Chrome 转入**静默拦截** —— 此后不再弹任何窗、`requestPermission()` 立即返回 denied，于是页面上三个授权入口从此全都调不动，只剩一行「需到站点设置里放行」，恢复必须用户手动去改浏览器设置。⇒ 删掉这段自动索要：申请权限只允许发生在**写明用途的显式按钮**上（提示条 / 次按钮 / 设置行），声音解锁与权限申请从此各走各的手势。'},
+  {k:'fix',t:'🔴 **已授权但系统没显示卡片时，应用毫无感知**（用户点名「没有每 20 分钟弹出桌面卡片」）—— Windows 吞掉 toast 时（通知总开关 / 专注助手 / 锁屏）**既不触发 error 也不触发 show**，而 v3.29.0 补的兜底只挂了 error 事件 ⇒ 这一路完全没有兜底，到点就是「什么都没发生」。⇒ 判据换成等 **show 回执**：`watchDelivery()` 在 `REST_SHOW_WAIT`（1.5s）内没等到 show 就判「没送达」，当场收回右下角浮条、改开整屏盖屏，这一档休息绝不静默丢失。'},
+  {k:'fix',t:'🔴 **桌面卡片一直在出声** —— 用户 2026-10-05 的原话是「卡片推送到桌面即可，但是不要发出声音」，而 Windows 给 toast 配了**默认提示音**，构造参数里从来没写 `silent:true` ⇒ 这条承诺只在页面内的声音层成立（`playRestTick` 判 `quiet`），桌面那一路漏了六个版本。现在休息卡片与自检卡都带 `silent:true`。'},
+  {k:'fix',t:'**卡片现在正好停留 state.restSec 秒** —— `requireInteraction:true` 的副作用是系统**永不自动收起**，这张卡会一直钉在通知中心（「一开始有一张、然后一直那张」的另一半体感）。⇒ `closeCardAfter(nn, state.restSec*1000)` 主动关闭，与页面内倒计时共用同一个时长真源，不写死 20 秒。'},
+  {k:'add',t:'**设置页新增「试弹一张」自检** —— 失效点其实有四个（没授权 / 被浏览器拒绝 / Chrome 发了但 Windows 吞了 / 这一档根本没触发），而原来要用 20 分钟的等待才能区分它们。自检把这条链压成一次点击：当场报真实权限态、真发一张测试卡、等 show 回执，没送达就指名去改哪里。⚠️ 它刻意**不挂在授权提示条里** —— 提示条在已授权时整条 hidden，而「已授权却看不见卡片」恰恰是最需要自检的那一批。测试卡用独立 tag（`rest-selftest`）：同 tag 是替换语义，复用 `rest-break` 会让用户点一下自检就把自己的真提醒顶掉。'},
+  {k:'fix',t:'**三处界面文案在说假话** —— ① 设置里已授权写「已开启 · 后台也能响铃」：卡片是**无声**的，而「响铃」是页面内的三音叮当，与权限无关（拿一条声音承诺去换授权）；② denied 态按钮的 title 指「地址栏**右侧**的站点设置」：Chrome 的站点控制面板图标在**最左侧**，照那句话去点根本找不到东西 —— 一条 disabled 按钮的提示文字就是这个功能唯一的恢复路径；③ 未授权后果写「只有页面内提示」，实际载体是整屏盖屏。三条一并订正到可照着做的程度。'},
+  {k:'doc',t:'**新校验都配了负对照**（verify2 新增 13 条）—— 只验「未送达会降级」而不验「送达不会降级」，那「兜底永远触发」这个 bug 会一路绿灯；所以「假 Notification 桩 + 派发 show / 不派发 / 报 error」三种形状各钉一条。⚠️ headless 里 `Notification.permission` 只读，取源断言（`unlockAudio` 里不许再出现 requestPermission）比行为断言更能挡住回退。'},
+ ]},
  {v:'3.30.0',d:'2026-10-13',b:[
   {k:'fix',t:'🔴 **心跳一拍都收不到 ⇒ 提醒永久停摆** —— `heartbeatFresh()` 把「从未收到心跳」当成新鲜，而 `startClock()` 刻意不跑首拍 ⇒ Worker 建成却不发消息时，主时钟与兜底巡检双双不驱动 tick。实测（把 Worker 换成静默桩、每跳 +6 分钟）：休息档不再触发、副标题「下一档」冻在旧值，只有点一下页面才恢复。现在按启动时刻区分「刚建起来」与「永不发消息」，超容差就交给兜底。'},
   {k:'fix',t:'🔴 **界面写「🔔 有声」，到点却一声不响** —— 发声还有第二道闸 `state.sound`，默认 false，而唯一的控件（面板「图书馆静音」那行）错绑在它身上：首帧按 `state.quiet` 画、点击却读写 `state.sound`，静音态下永远点不动。实测假 AudioContext 计数：`rr_quiet=0` 且 `rr_sound` 缺失时到点只建 1 个保活振荡器（0 个叮当），置 `rr_sound=1` 才建 7 个。⇒ 删掉第二个开关，发声只看总闸 `state.quiet` + 音量；那一行改成真的切总闸。'},
@@ -4944,10 +5031,13 @@ function syncPermDesc(txt){
   var el=document.getElementById('permDesc'); if(!el) return;
   var s;
   if(txt) s=txt;
-  else if(!('Notification' in window)) s='当前环境不支持系统通知';
-  else if(Notification.permission==='granted') s='已开启 · 后台也能响铃';
-  else if(Notification.permission==='denied') s='已被浏览器拒绝 · 需到站点设置里放行';
-  else s='未开启 · 后台只靠页面提示';
+  else if(!('Notification' in window)) s='当前环境不支持系统通知 · 到点改用整屏盖屏';
+  /* v3.31.0：原文写「已开启 · 后台也能响铃」—— 两处都不真：卡片是**无声**的
+     （silent:true，用户原话就是不要出声），而「响铃」是页面内的三音叮当，与权限无关。
+     界面不能拿一条声音承诺去换授权。 */
+  else if(Notification.permission==='granted') s='已开启 · 到点在屏幕右下角弹卡片（无声 · 停留 '+state.restSec+' 秒）';
+  else if(Notification.permission==='denied') s='已被浏览器拒绝 · 到点没有桌面卡片 · 恢复只能手动：地址栏最左侧图标 → 网站设置 → 通知 → 允许';
+  else s='未开启 · 点「申请」并在浏览器弹窗里选允许；未授权时到点改用整屏盖屏';
   el.textContent=s;
 }
 /* ══ v3.20.0：常驻授权提示条 ══
@@ -4973,15 +5063,18 @@ function syncPermBar(){
   bar.hidden=!need;
   /* 跨天/重新打开页面时 aria-live 会重读，这里只在文本真变时写（renderYifu 同纪律） */
   var label=(p==='denied')
-    ? '系统通知被浏览器拒绝 · 到点不会弹桌面卡片 · 需到浏览器站点设置里放行'
-    : '未开启桌面卡片 · 标签页切到后台时，到点<b>只有页面内提示</b>，看不到系统卡片';
+    ? '系统通知被浏览器拒绝 · 到点不会弹桌面卡片 · 恢复：<b>地址栏最左侧图标 → 网站设置 → 通知 → 允许</b>（这一步在浏览器的站点设置里，网页无法代你点）'
+    : '未开启桌面卡片 · 标签页切到后台时，到点<b>只有整屏盖屏</b>，屏幕右下角看不到系统卡片';
   if(txt && txt.innerHTML!==label) txt.innerHTML=label;
   if(go){
     go.disabled=(p!=='default' && p!=='unsupported');
     go.textContent=(p==='denied')?'需在站点设置里放行':'开启桌面卡片';
     go.title=(p==='denied')
-      ? '已被浏览器拒绝，页面无法自行恢复 —— 需在地址栏右侧的站点设置里把通知改为允许'
-      : '授权后，标签页在后台也会弹出桌面卡片（图书馆静音状态下仍然有效、无声）';
+      ? /* v3.31.0：原来写「地址栏<b>右侧</b>的站点设置」—— Chrome 的站点控制面板图标在
+           地址栏<b>最左侧</b>（锁形/调节图标），照这句话去点会找不到东西。
+           一条 disabled 按钮的提示文字，就是这个功能唯一的恢复路径，它必须能照着做。 */
+          '已被浏览器拒绝，页面无法自行恢复 —— 点地址栏最左侧的图标 → 网站设置 → 通知 → 允许'
+          : '授权后，每 '+state.restStep+' 分钟会在屏幕右下角弹一张无声卡片（切到别的网站也弹；图书馆静音状态下同样有效）';
   }
 }
 /* v3.0.1：原来只有工具栏按钮刷新，设置面板里的描述要重开抽屉才对 → 统一出口 */
@@ -5013,7 +5106,10 @@ function buildSettingsPane(){
      srow('休息时长','每次休息多少秒', sseg('setRestSec',[15,20,30,45],state.restSec))+
      srow('今日结算','每天 21:00 汇报当天完成情况（休息日不自动弹，仍可手动翻开；只读，不改任何记录）', ssw('setReportOn', state.reportOn))+
      '<div class="row"><div class="rl"><div class="rn">系统通知</div><div class="rd" id="permDesc">—</div></div>'+
-     '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button></div></div>'+
+     '<div class="rc"><button class="dbtn" id="setPerm" type="button">'+permLabel()+'</button>'+
+     /* v3.31.0：自检按钮。它是**常驻**的（不像提示条那样授权后整条消失），因为最需要
+        自检的恰恰是「已授权却看不见卡片」那一批 —— 系统层把 toast 吞掉时网页毫不知情。 */
+     '<button class="dbtn" id="setCardTest" type="button">试弹一张</button></div></div>'+
      '</div></div>';
   h+='<div class="dsec"><h3>日程</h3><div class="grp">'+
      '<div class="row"><div class="rl"><div class="rn">休息日</div>'+
@@ -5195,6 +5291,10 @@ function buildSettingsPane(){
       if(r&&r.then) r.then(syncPermAll, syncPermAll);
     }catch(e){ syncPermDesc(); }
   };
+  /* v3.31.0：桌面卡片自检。挂在设置页是为了**常驻可见** —— 提示条 .permbar 在已授权时
+     整条 hidden，而「已授权但系统吞掉卡片」这一档恰恰最需要入口，藏起来等于没有。 */
+  var btc=document.getElementById('setCardTest');
+  if(btc) btc.onclick=function(){ unlockAudio(); testDesktopCard(); };
   syncPermAll(); renderStoreInfo();
 }
 

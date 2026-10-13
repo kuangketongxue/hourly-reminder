@@ -75,7 +75,15 @@ HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:
         "TICK_FALLBACK_MS:TICK_FALLBACK_MS,TICK_SENTINEL_MS:TICK_SENTINEL_MS,"
         "getClock:function(){return {workerAlive:workerAlive,hasWorker:!!workerClock,hasFallback:!!tickTimer,fallbackRuns:FALLBACK_RUNS,fallbackTicks:FALLBACK_TICK_CALLS,beatCount:BEAT_COUNT};},"
         "setWorkerAlive:function(v){workerAlive=!!v;},"
-        "beatCount:BEAT_COUNT,fireBeat:function(){onHeartbeat(Date.now());return BEAT_COUNT;}};"
+        "beatCount:BEAT_COUNT,fireBeat:function(){onHeartbeat(Date.now());return BEAT_COUNT;},"
+        "testDesktopCard:testDesktopCard,watchDelivery:watchDelivery,closeCardAfter:closeCardAfter,"
+        "getRestWatch:function(){return restWatch;},"
+        # v3.31.0：两条源码断言的取源入口。为什么用取源而不是行为断言 ——
+        # 「解锁声音时顺手把通知也问了」这件事**已经不存在了**，行为断言只能证「现在没做」，
+        # 取源断言能证「以后有人加回来会红」。同 tickSource 一族。
+        "unlockAudioSource:function(){return String(unlockAudio);},"
+        "restNotifySource:function(){return String(restNotifyCard);},"
+        "REST_SHOW_WAIT:REST_SHOW_WAIT};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -2033,6 +2041,105 @@ TEST = r"""
         bar.hidden===true && getComputedStyle(bar).display==='none',
         'hidden='+bar.hidden+' display='+getComputedStyle(bar).display);
     }
+  })();
+
+  /* ══════════ v3.31.0 桌面卡片「到底送达了没有」══════════
+     背景（用户 2026-10-13 点名的两件事，两条根因）：
+       ① **授权链被它自己打死**：unlockAudio 挂在 pointerdown / keydown / wheel /
+          touchstart 四个监听器上，文档内首次任意手势就调 requestPermission() ——
+          用户在毫无上下文时被浏览器弹窗打断，大概率随手关掉；被反复忽略的通知申请
+          会让 Chrome 转入静默拦截（此后不再弹窗、requestPermission 立即返回 denied），
+          于是页面三个按钮全都调不动，只剩一行提示 ⇒ 报告里的「没有桌面卡片授权」。
+       ② **构造成功 ≠ 系统显示**：Windows 把 toast 吞掉时（通知总开关 / 专注助手 /
+          锁屏）**既不触发 error 也不触发 show**，而 v3.29.0 只挂了 error ⇒
+          这一路完全没有兜底，表现正是「每 20 分钟什么都没发生」。
+     ⚠️ headless 里 Notification.permission 是只读的，所以整段换成**假 Notification 桩**；
+        桩必须带 addEventListener，否则 watchDelivery 会退到 onshow/onerror 那一支。
+     ⚠️ 每组正向断言都配一条**负对照**（送达 / 未送达两种桩）：只验「未送达会降级」
+        而不验「送达不会降级」，那「兜底永远触发」这个 bug 会一路绿灯（假检查同族）。
+     ⚠️ 断言前必须显式关掉两层开态：上一段刚 openRestPill() 过，读到的是陈旧值。 */
+  (function(){
+    var RealN=window.Notification, opts=null, last=null;
+    function FakeN(title,o){ this.title=title; this.o=o; opts=o; last=this; this._h={}; }
+    FakeN.permission='granted';
+    FakeN.prototype.addEventListener=function(ev,fn){ (this._h[ev]=this._h[ev]||[]).push(fn); };
+    FakeN.prototype.close=function(){};
+    window.Notification=FakeN;
+    function fire(ev){ ((last&&last._h[ev])||[]).forEach(function(f){ f(); }); }
+    function restN(){ var l=T.getLog(), n=0, i; for(i=0;i<l.length;i++){ if(l[i].act==='rest') n++; } return n; }
+    function wSrc(){ return String(T.watchDelivery); }
+
+    T.closeRestOverlay(); T.closeRestPill();
+    var r1=T.restNotifyCard();
+    t('v3.31.0 已授权 ⇒ 走桌面卡片分支', r1===true, 'ret='+r1);
+    t('v3.31.0 构造参数 tag/requireInteraction/**silent** 三项齐全（用户原话「不要发出声音」；Windows 给 toast 配了默认提示音，不写 silent 就是系统出声）',
+      !!opts && opts.tag==='rest-break' && opts.requireInteraction===true && opts.silent===true,
+      JSON.stringify(opts||{}));
+    t('v3.31.0 已授权且尚未判定送达 ⇒ 浮条开、整屏盖屏不开（两条载体互斥）',
+      T.getRestPillOpen()===true && T.getRestOpen()===false,
+      'pill='+T.getRestPillOpen()+' cov='+T.getRestOpen());
+
+    /* 负对照：系统真的显示了 ⇒ 判据必须停在「已送达」，绝不许改走盖屏 */
+    fire('show');
+    var w1=T.getRestWatch();
+    var p1=w1?w1.probe('x'):null;
+    t('v3.31.0 负对照·已送达：show 触发后 probe() 返 true 且不开盖屏（否则「兜底永远触发」这个 bug 全绿）',
+      p1===true && T.getRestOpen()===false, 'probe='+p1+' cov='+T.getRestOpen());
+
+    /* 核心：未送达的形状 —— 不报 error、也不报 show（Windows 吞 toast） */
+    T.closeRestPill(); T.closeRestOverlay();
+    var before=restN();
+    T.restNotifyCard();
+    var w2=T.getRestWatch();
+    var p2=w2?w2.probe('桌面卡片没被系统显示'):null;
+    t('v3.31.0 未送达 ⇒ probe() 返 false，收回浮条并打开整屏盖屏（这一档绝不静默丢失）',
+      p2===false && T.getRestOpen()===true && T.getRestPillOpen()===false,
+      'probe='+p2+' cov='+T.getRestOpen()+' pill='+T.getRestPillOpen());
+    t('v3.31.0 降级**不补写第二条 rest 日志**（v3.29.0 的 fallback() 自己 logEvent，而授权分支已写过 ⇒ 历史面板休息数翻倍）',
+      restN()===before+1, 'before='+before+' after='+restN()+'（每档只许 +1）');
+    var p2b=w2.probe('again');
+    t('v3.31.0 同一次送达判定只落一次（settled 幂等，定时器与手动驱动不会双触发）',
+      p2b===false && T.getRestOpen()===true, '二次 probe='+p2b);
+
+    /* error 事件那一支（v3.29.0 的行为）不许被 show 判据顶掉 */
+    T.closeRestPill(); T.closeRestOverlay();
+    T.restNotifyCard(); fire('error');
+    t('v3.31.0 报 error 时仍然降级（旧兜底没回退）',
+      T.getRestOpen()===true && T.getRestPillOpen()===false,
+      'cov='+T.getRestOpen()+' pill='+T.getRestPillOpen());
+
+    /* 自检卡片：tag 必须与真卡片分开 */
+    opts=null;
+    T.testDesktopCard();
+    t('v3.31.0 自检用独立 tag=rest-selftest（同 tag 是替换语义，复用 rest-break 会顶掉刚弹出的那一档真卡片）',
+      !!opts && opts.tag==='rest-selftest' && opts.silent===true, JSON.stringify(opts||{}));
+
+    /* 停留时长与主动 close（requireInteraction 让系统不自动收起） */
+    var src=T.restNotifySource();
+    t('v3.31.0 卡片按 state.restSec 主动 close（读真源时长，不写死 20 秒）',
+      /closeCardAfter\(nn,\s*state\.restSec\*1000\)/.test(src),
+      (src.match(/closeCardAfter\([^)]*\)/)||[''])[0]);
+    t('v3.31.0 送达窗口只有一个真源（restNotifyCard 里不出现第二份 1500，等待值只在 watchDelivery）',
+      (src.match(/1500/g)||[]).length===0 && /REST_SHOW_WAIT/.test(wSrc()),
+      '1500@restNotify='+(src.match(/1500/g)||[]).length+' REST_SHOW_WAIT@watch='+/REST_SHOW_WAIT/.test(wSrc()));
+
+    /* ① 的回归闸门：解锁声音不再顺手要权限，但显式入口必须还在。
+       ⚠️ 必须先**剥掉注释**再判 —— unlockAudio 里那段「为什么删掉自动索要」的说明
+          本身就写着 requestPermission 这个词，拿含注释的源码判会**当场假红**（实测踩过：
+          第一次跑就 FAIL，读数 unlockAudio 长度=680）。判据管代码，不管散文。 */
+    var uaSrc=T.unlockAudioSource().replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
+    t('v3.31.0 unlockAudio（去注释后）不再调用 requestPermission（静默拦截就是这么来的）',
+      uaSrc.indexOf('requestPermission')<0,
+      '去注释后长度='+uaSrc.length+' 命中='+uaSrc.indexOf('requestPermission'));
+    t('v3.31.0 显式入口仍在：提示条按钮 + 设置页自检按钮',
+      !!T.permbarGo() && !!document.getElementById('setCardTest'),
+      'permbarGo='+!!T.permbarGo()+' setCardTest='+!!document.getElementById('setCardTest'));
+    var inBar=!!document.querySelector('.permbar #setCardTest');
+    t('v3.31.0 自检按钮不挂在 .permbar 里（已授权时整条提示条消失，而那正是最需要自检的状态）',
+      !inBar, '挂在提示条内='+inBar);
+
+    window.Notification=RealN;
+    T.closeRestOverlay(); T.closeRestPill();
   })();
 
   }catch(e){
