@@ -66,8 +66,15 @@ def truth():
     t["eye"] = [float(x.strip()) for x in eh.group(1).split(",") if x.strip()]
     t["day_total"] = t["en"] + t["cn"] + len(t["rec_times"])
     t["sbox"] = t["day_total"] + len(t["eye"])
-    ics = re.findall(r"\[\d+,'[^']*?(\d+)\s*条", src)
-    t["ics"] = [int(x) for x in ics]
+    # 🔴 v3.30.0：.ics 三档的条数**不再从 label 里抠**。
+    #    原来这里 `re.findall(r"\[\d+,'[^']*?(\d+)\s*条")` 读的正是 index.html 里手写的
+    #    「精简 11 条 / 标准 30 条 / 全部 31 条」；那三处已改成运行时按 filter+onlyDay 派生，
+    #    正则于是抠到空列表，而下游两条判据都写成 `if t["ics"]:` ——
+    #    **门禁静默失去这一项检查（绿灯但失明）**。现在：条数由真源算，
+    #    另加一条反向检查，不许 label 再把数字写回去。
+    ics_hard = re.findall(r"\[\d+,'[^']*?\d+\s*条", src)
+    if ics_hard:
+        raise SystemExit("index.html 的 .ics 档位 label 又写死了条数（%s）⇒ 改回派生" % ics_hard)
     # 周三大题层（只在周三上 FIRE_ALL，条数 = 开区间内的档数）—— 三个常量各占一行
     def mint(name):
         m = re.search(r"var\s+%s\s*=\s*([0-9*+\s]+);" % name, src)
@@ -87,6 +94,12 @@ def truth():
                 tot += int(p)
         return tot
     t["big"] = (mint("BIG_TO_MIN") - mint("BIG_FROM_MIN")) // mint("BIG_STEP_MIN")
+    # 三档条数由真源算出（与 ICS_SCOPES 的三个 filter 一一对应；周三按「不休息」计，
+    # 与页面里「休息日整天不响」的分支无关——文档写的就是「默认排满时导几条」）：
+    #   精简 = 眼操 + 背诵 + 英语卷；标准 = 分母 + 大题（filter 排除眼操）；全部 = 标准 + 眼操
+    t["ics"] = [len(t["eye"]) + len(t["rec_times"]) + t["en"],
+                t["day_total"] + t["big"],
+                t["day_total"] + t["big"] + len(t["eye"])]
     # 图例格数（`.legend .lg` 的枚数）与遗方每科上限 —— R3 的合法值集合要用
     t["legend"] = len(re.findall(r'<span class="lg"', src))
     ym = re.search(r"var YIFU_MAX\s*=\s*(\d+)", src)

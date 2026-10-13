@@ -8,6 +8,7 @@
 import io
 import os
 import re
+import glob
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,12 @@ def _first(*cands):
 
 
 PY = sys.executable
-NODE = _first(r"C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-3/node.exe", "node")
+# 🔴 node 路径不能钉死版本号。这台机器的便携 node 已经是 22.22.2-6 / 24.11.0，
+#    而这里原来写死 22.22.2-3 → _first 找不到就退化成字符串 "node" → PATH 里也没有 node
+#    → 套件在第一个 subprocess.run 当场 FileNotFoundError，**门禁等于没跑却容易被当成通过**。
+#    改为扫目录取实际存在的最新版，取不到再退回 PATH。
+NODE = _first(*sorted(glob.glob(
+    os.path.expanduser("~/.workbuddy/binaries/node/versions/*/node.exe")), reverse=True), "node")
 CHROME = _first(r"C:/Program Files/Google/Chrome/Application/chrome.exe",
                 r"C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
                 "chrome", "msedge")
@@ -767,10 +773,27 @@ ASSERT = r"""
   /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 三档各 −3 ⇒ **12 / 30 / 32**（实测反推，不是算出来的）。
      ⚠️ 「标准」档那个数是 v3.15.0 踩过一次的地方：按算术推想写 19，套件实测 17 ——
         因为 filter 是 `type!=='eye'`（**排除**眼操）。⇒ 数字只能实测反推。*/
-  /* 🔴 v3.27.0：眼操 2 → 1 格 ⇒ 三档 12/30/32 → **11/30/31**（精简档含眼操，标准档不含 ⇒ 仍 30） */
-  t('v3.27.0 三档标签的条数是 11/30/31（精确比对，别再用 indexOf 蒙）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join(' / ')==='精简 11 条（眼操 1 + 背诵 3 + 英语卷 7） / 标准 30 条（再加语文卷 5 · 不含眼操） / 全部 31 条（再加眼操 1）',
-    q('#setIcs option').map(function(o){return o.textContent;}).join(' / '));
+  /* 🔴 v3.30.0 改判据：三档 label 里的条数不再手写，改为现场按
+     「FIRE_ALL + 本档 filter + onlyDay 落在休息日就跳过」派生 ⇒
+     原来那条「精确比对 11/30/31 字符串」断言的正是它自己抄的那份字面量（数字一改就假红，
+     数字错了但两处一起错又照样绿）。现在的判据是**交叉对账**：
+     逐档切 select，比较「该档 label 上的数字」与「切过去之后 #icsPreview 实际导出的条数」
+     —— 后者的来源是 buildICS 的真实事件计数，与 label 的派生路径不是同一处代码。
+     ⚠️ 休息日种子由 <head> 钉死为「不是今天」，所以预览不会走到「整周休息 ⇒ 0 条」那一支。 */
+  (function(){
+    var sel=document.getElementById('setIcs'), pv=document.getElementById('icsPreview');
+    var prev=sel.value, bad=[];
+    Array.prototype.forEach.call(sel.options, function(o){
+      sel.value=o.value;
+      sel.dispatchEvent(new Event('change'));
+      var m1=/(\d+)\s*条/.exec(o.textContent), m2=/^(\d+)\s*条/.exec(pv.textContent);
+      if(!m1 || !m2 || m1[1]!==m2[1])
+        bad.push('label['+o.textContent+'] 预览['+pv.textContent+']');
+    });
+    sel.value=prev; sel.dispatchEvent(new Event('change'));   /* 复原，别污染后续断言 */
+    t('v3.30.0 三档 label 的条数 = 切到该档后 .ics 预览实际导出的条数（交叉对账）',
+      bad.length===0, bad.join(' | ')||'三档一致');
+  })();
   t('v3.4.0 备份提示带圆点态（.bak 沿用 nowDot 语言）',
     document.getElementById('backupHint').classList.contains('bak'),
     document.getElementById('backupHint').className);

@@ -5,7 +5,7 @@
    ⑥ dayMin：13:30 三科默写（v3.12.0 起是唯一的半点任务）/ 轮换 11 格全在整点 / 休息 20min 档 / 错过补响
    ⚠️ 全篇不得依赖真实星期与真实时刻：见文末「钉死环境」的两条纪律。
 """
-import io, os, re, shutil, subprocess, sys, tempfile, time
+import io, os, re, shutil, subprocess, sys, tempfile, time, glob
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # 路径全部相对本脚本：临时产物一律进系统临时目录，绝不落进仓库
@@ -24,7 +24,10 @@ def _first(*cands):
 
 
 PY = sys.executable
-NODE = _first(r"C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-3/node.exe", "node")
+# 🔴 node 路径不能钉死版本号（同 verify_hourly.py）：写死的 22.22.2-3 在本机已不存在，
+#    _first 退化成 "node" 而 PATH 里没有 → 套件第一个 subprocess 就炸，门禁等于没跑。
+NODE = _first(*sorted(glob.glob(
+    os.path.expanduser("~/.workbuddy/binaries/node/versions/*/node.exe")), reverse=True), "node")
 CHROME = _first(r"C:/Program Files/Google/Chrome/Application/chrome.exe",
                 r"C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
                 "chrome", "msedge")
@@ -48,6 +51,7 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:function(){return reportOpen;},isOffDay:isOffDay,getRestOn:function(){return state.restOn;},getRestLast:function(){return LS.get(REST_LAST_KEY,'')||'';},checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:RECS,ALL:ALL,FIRE_ALL:FIRE_ALL,"
         "restDue:restDue,restNotifyCard:restNotifyCard,REST_LAST_KEY:REST_LAST_KEY,REST_STEP_MIN:REST_STEP_MIN,nextRestLabel:nextRestLabel,minLabel:minLabel,DAY_TOTAL:DAY_TOTAL,dayStartTs:dayStartTs,tickSource:function(){return String(tick);},"
         "REST_FROM_MIN:REST_FROM_MIN,REST_TO_MIN:REST_TO_MIN,LIB_QUIET_DEFAULT:LIB_QUIET_DEFAULT,"
+        "OFFDAYS_DEFAULT:OFFDAYS_DEFAULT,"
         "getState:function(){return {quiet:state.quiet,sound:state.sound,vol:state.vol,restOn:state.restOn};},"
         "syncSound:syncSound,syncGate:syncGate,syncSoundSw:syncSoundSw,ensureAudio:ensureAudio,audioRunning:audioRunning,"
         "syncPermBar:syncPermBar,syncPermAll:syncPermAll,permLabel:permLabel,permCanAsk:permCanAsk,"
@@ -851,7 +855,13 @@ TEST = r"""
     var gone=null;
     try{ gone=localStorage.getItem('rr_probe'); }catch(e){}
     t('恢复出厂清掉全部 rr_*', gone===null, 'probe='+gone);
-    t('恢复出厂复位休息日 = 周三/周六', T.state.offDays.join(',')==='3,6', T.state.offDays.join(','));
+    /* 🔴 v3.30.0：判据换成「与 OFFDAYS_DEFAULT 同一个值」，不再抄 '3,6'。
+       原断言把 v3.10.x 的旧默认钉在测试里 —— 而 v3.21.0 起真源默认是 '6'（只周六），
+       于是「恢复出厂」当场把周三设成休息日 ⇒ 周三大题层整天不响，
+       刷新一次又变回周六（factoryReset 当时不写盘）。断言跟着旧默认一起绿了四个版本。 */
+    t('恢复出厂复位休息日 = OFFDAYS_DEFAULT（v3.21.0 起只有周六）',
+      T.state.offDays.join(',')===T.OFFDAYS_DEFAULT,
+      'offDays='+T.state.offDays.join(',')+' 默认='+T.OFFDAYS_DEFAULT);
     t('恢复出厂复位音量 = 70', T.state.vol===70, String(T.state.vol));
     /* —— 还原「今天不休息」：优先回到 <head> 里那颗种子，种子没了就用「今天 +4 天」 —— */
     var back=seedOff!==null && seedOff!=='' ? seedOff : String((new Date().getDay()+4)%7);
@@ -1500,6 +1510,12 @@ TEST = r"""
     T.getLog().length=before;
 
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
+    /* 🔴 v3.30.0：这一段跑在 offDays=[3,6] 上，而 buildICS 现在认 onlyDay ——
+       周三被列成休息日 ⇒ 15 条周三大题**整层不进日历**（与页面里「休息日整天不响」同口径），
+       下面 11/30/31 与「13:30 有且只有一条」的期望才有意义。
+       ⇒ 段内临时把周三放行，段末连同 onlyDay 的新增断言一起复原。 */
+    var icsOff0=T.state.offDays.slice();
+    T.state.offDays=icsOff0.filter(function(x){ return x!==T.BIG_DAY; });
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
     /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 各档 −3 ⇒ **12 / 30 / 32**（实测 buildICS 读数）。
@@ -1541,9 +1557,17 @@ TEST = r"""
     var miss=[];
     need.forEach(function(p){ if((un.match(new RegExp(p.replace(/[-]/g,'\\-'),'g'))||[]).length!==r3.n) miss.push(p+((un.match(new RegExp(p.replace(/-/g,'\\-'),'g'))||[]).length)); });
     t('每个事件都带 UID/DTSTAMP/DTSTART/DTEND/RRULE/SUMMARY 与显示闹钟', miss.length===0, miss.join(' '));
-    t('BYDAY 排除休息日（周三六休 → SU,MO,TU,TH,FR）',
-      un.indexOf('RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,TH,FR')>=0 && un.indexOf(';BYDAY=SU,MO,TU,WE')<0,
-      (un.match(/BYDAY=[A-Z,]+/)||[])[0]);
+    /* v3.30.0：本段现在临时把周三放行（好让 onlyDay 大题层参与导出），
+       所以这条不能再读段内那份 `un` —— 它测的是「休息日要从 BYDAY 里摘掉」，与 onlyDay 无关。
+       ⇒ 显式造一份「周三 + 周六都休」的导出来判。 */
+    (function(){
+      var save=T.state.offDays.slice(); T.state.offDays=[3,6];
+      var u3=T.buildICS(3,fixNow).text.replace(/\r\n /g,'');
+      T.state.offDays=save;
+      t('BYDAY 排除休息日（周三六休 → SU,MO,TU,TH,FR）',
+        u3.indexOf('RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,TH,FR')>=0 && u3.indexOf(';BYDAY=SU,MO,TU,WE')<0,
+        (u3.match(/BYDAY=[A-Z,]+/)||[])[0]);
+    })();
     t('DTSTART 用浮动本地时间（不带 Z），DTSTAMP 用 UTC（带 Z）',
       /DTSTART:2026\d{4}T\d{6}(\r?\n|$)/.test(un) && /DTSTAMP:\d{8}T\d{6}Z/.test(un),
       (un.match(/DTSTART:[^\r\n]*/)||[])[0]+' '+(un.match(/DTSTAMP:[^\r\n]*/)||[])[0]);
@@ -1583,6 +1607,34 @@ TEST = r"""
     var r0=T.buildICS(3,fixNow);
     t('整周都是休息日 → 导出 0 条而不是产出一个空日历', r0.n===0 && r0.text==='', r0.n);
     T.state.offDays=saveOff;
+    /* ══ v3.30.0 新增：onlyDay 层进日历的两条硬判据 ══
+       本轮实测定性的根因：checkFire / catchupMissed / 账本三处都读 s.onlyDay，
+       **只有 buildICS 不读** ⇒ 15 条「数学/物理/化学大题」带着 BYDAY=<除休息日外的每一天>
+       进系统日历 ⇒ 手机每天 13:30–20:30 都弹大题。日历恰恰是「标签页没开也能响」那条通道，
+       错了比页面里更硬。判据必须双向：放行那天只重复一次/周，休息日则整层不导。 */
+    (function(){
+      var save=T.state.offDays.slice();
+      var when=new Date(2026,8,19,12,0,0,0);            /* 周六=休息日、周三不是 */
+      T.state.offDays=[6];  var on=T.buildICS(3,when);
+      T.state.offDays=[3,6]; var off=T.buildICS(3,when);
+      T.state.offDays=save;
+      function unfold(t){ return t.replace(/\r\n /g,''); }
+      function nEv(t){ return (t.match(/BEGIN:VEVENT/g)||[]).length; }
+      var bigOn=unfold(on.text).split('BEGIN:VEVENT').filter(function(x){ return x.indexOf('大题')>=0; });
+      var otherOn=unfold(on.text).split('BEGIN:VEVENT').filter(function(x){ return x.indexOf('SUMMARY:')>=0 && x.indexOf('大题')<0; });
+      t('v3.30.0 onlyDay：大题档只在周三重复（BYDAY=WE），其余档不因它而变',
+        bigOn.length===T.BIG_TIPS.length &&
+        bigOn.every(function(x){ return x.indexOf('RRULE:FREQ=WEEKLY;BYDAY=WE'+String.fromCharCode(13)+String.fromCharCode(10))>=0; }) &&
+        otherOn.every(function(x){ return x.indexOf('BYDAY=WE'+String.fromCharCode(13)+String.fromCharCode(10))<0; }),
+        '大题事件='+bigOn.length+'/'+T.BIG_TIPS.length+' · 非大题档='+otherOn.length);
+      t('v3.30.0 周三列成休息日 ⇒ 大题整层不导（条数差 = BIG_TIPS 条数）',
+        nEv(on.text)-nEv(off.text)===T.BIG_TIPS.length,
+        '放行='+nEv(on.text)+' 排除='+nEv(off.text)+' 差='+(nEv(on.text)-nEv(off.text)));
+      t('v3.30.0 DTSTAMP 用 UTC（带 Z 且与本地拼法不同），DTSTART 仍是浮动本地',
+        /^DTSTAMP:\d{8}T\d{6}Z$/m.test(unfold(on.text)) && /^DTSTART:\d{8}T\d{6}$/m.test(unfold(on.text)),
+        (unfold(on.text).match(/DTSTAMP:[^\r\n]*/)||[])[0]+' / '+(unfold(on.text).match(/DTSTART:[^\r\n]*/)||[])[0]);
+    })();
+    T.state.offDays=icsOff0;    /* 复原到本段开始前的值 */
     t('icsFold 对纯 ASCII 短行不加折行（不无谓改写）', T.icsFold('SUMMARY:abc')==='SUMMARY:abc', T.icsFold('SUMMARY:abc'));
     var longL='SUMMARY:'+new Array(41).join('诵');   /* 40 个中文 = 120 字节，必须折 */
     t('icsFold 不会把多字节字符切一半（每段仍是合法 UTF-8）',
@@ -1626,7 +1678,8 @@ TEST = r"""
     T.factoryReset();
     t('v3.10.1 恢复出厂后「今日结算」开关复位为开（原来它被漏在复位清单外）',
       T.state.reportOn===true, 'reportOn='+T.state.reportOn);
-    t('v3.10.1 恢复出厂后休息日回默认周三/周六', T.state.offDays.join(',')==='3,6', T.state.offDays.join(','));
+    t('v3.30.0 恢复出厂后休息日 = OFFDAYS_DEFAULT（不再钉死 3,6；且当场写盘/内存一致）',
+      T.state.offDays.join(',')===T.OFFDAYS_DEFAULT, T.state.offDays.join(','));
     localStorage.setItem('rr_offdays', offSave.join(','));
     T.state.offDays=offSave;
     t('v3.10.1 休息日种子已复原（自检：后面没有按真实星期分叉的断言了）',

@@ -83,7 +83,7 @@
 - 流程：GitHub 主仓写好内容 → 改写成小红书文章发布 → 链接回填主仓 README「已发布文章」索引
 
 ---
-## 工具：`public/index.html`（黄铜座钟，现役 v3.29.0）
+## 工具：`public/index.html`（黄铜座钟，现役 v3.30.0）
 
 单文件 HTML 提醒工具：**可 360° 旋转的 3D 黄铜座钟** + 到点全屏弹窗 + 提示音 + **尽量零授权的后台提醒**（首次解锁顺带申请系统通知作后台主力线索，可拒绝）。浏览器常开一个 tab 当复习节奏钟。
 
@@ -192,7 +192,7 @@
 ```js
 /* v3.0.1：休息日**只有一份真源** —— state.offDays（`isOffDay()` 直接读它）。
    曾经是 state.offDays + 模块级 OFF_DAYS 双份、靠 4 处手写同步，漏一处就「设置说周日休、实际按周三休」。
-   默认值在 loadOffDays() 里（`'3,6'`），存 localStorage `rr_offdays`；用户可在设置里改。 */
+   默认值 = `OFFDAYS_DEFAULT`（v3.21.0 起是 `'6'`，只周六），存 localStorage `rr_offdays`；用户可在设置里改。 */
 var WIN_START = 9, WIN_END = 21;      // 活跃窗口 [09:00, 21:00)
 
 /* ⚠️ v3.24.0：SUBJECTS / SUBJ_BY_ID 已随默写层整段删除（曾用于默写格子的图标与名称）。

@@ -34,7 +34,7 @@
      v3.15.0：听说与突围退场 ⇒ --c-lsn（黄）与 --c-wd（天青）一并删除。
      ⚠️ 留着不Referenced 的颜色变量不是「无害的备份」—— 它会被下一任改作息的人
         当成「还有这一类任务」而把它加回图例，那正是 v3.11.0 删过一次的东西。 */
-     v3.5.0 删 --c-write：写作层下线后，红色不再是活动色（朱砂只留签名位/秒针） */
+  /* v3.5.0 删 --c-write：写作层下线后，红色不再是活动色（朱砂只留签名位/秒针） */
   --c-eye:#5f9e5a;    /* 绿 · 眼保健操 */
   --c-rest:#c48a3e;   /* 暖琥珀 · 休息日 / 非提醒时段提示 */
   --c-rec:#8d7ad6;    /* 紫 · 背诵类（真身在 JS ACT.rec，这里同值镜像） */
@@ -148,7 +148,7 @@ svg.dial{width:100%;height:100%;display:block;overflow:visible}
 /* v3.12.1：.b-k 原来用 #c8ab6a（浅金），但背板是 radial-gradient 从 #b18f2e 亮端
    扫到 #3a2d0c 暗端 —— 8.5px 小字落在中段只有 3.34:1、亮端 1.39:1，等于看不清。
    背板整体是**亮铜**，所以正确解法是反过来用深色字 + 一点点高光描边。 */
-.d3-back .b-k{font-family:var(--mono);font-size:8.5px;letter-spacing:2.6px;color:#2a1f08;text-shadow:0 1px 0 rgba(255,240,200,.28)}  /* v3.12.1：原 #c8ab6a 在背板
+.d3-back .b-k{font-family:var(--mono);font-size:8.5px;letter-spacing:2.6px;color:#2a1f08;text-shadow:0 1px 0 rgba(255,240,200,.28)}
 .d3-back .b-t{font-family:var(--mono);font-size:clamp(15px,3.2vw,21px);font-weight:600;
   letter-spacing:2px;color:#f9f0d2;font-variant-numeric:tabular-nums;
   text-shadow:0 1px 0 rgba(0,0,0,.55)}
@@ -1412,16 +1412,23 @@ var GRACE     = 600000;               // 睡醒/重载后 10 分钟补响窗口
 var CATCHUP_MS = 30*60000;            // v3.2.1：错过的提醒补响窗口（GRACE 之外 30 分钟内）
 var CHIME_EVERY = 25000;              // 弹窗未关时的重响间隔（25s）
 var CHIME_MAX= 2;                  // 最多响几次（含首次共 2 次）
-/* v3.15.0：图书馆静音。**不能只把 state.sound 置 false** —— 那只关掉 playChime 一路。
-   本页要静音的入口有三：playChime（弹窗三音叮当）/ playRestTick（秒表滴答）/
+/* v3.15.0：图书馆静音是**总闸**，不是一个音量旋钮。
+   本页发声的入口有四：playChime（弹窗三音叮当）/ playRestTick（秒表滴答）/
    playRestEnd（结束双音），外加后台标签页的保活振荡器 keepAudioAlive。
-   真判据是这个独立开关：为真时连AudioContext 都不建，
+   真判据就是 state.quiet：为真时连 AudioContext 都不建，
    且 syncGate 的「点一下即可响铃」那道门也不再弹（否则界面在撒谎）。
+   ⚠️ v3.30.0 删掉了曾经的第二个开关 state.sound —— 它只关 playChime 一路，
+      默认又恰好是关，于是「🔔 有声」+「到点会响铃」可以同时成立而一声不响。
    图书馆场景是刚需 —— 用户 2026-10-05 原话：「因为我在图书馆所以不能发出声音」。 */
 var LIB_QUIET_DEFAULT = true;         /* 首次访问（无 rr_quiet 键）默认静音 */
 /* v3.12.1：删掉 SNOOZE_MS —— v3.0.0 起实际时长取 snoozeMs()（设置里可调 5/10/15/30min），
    这个写死的常量全文件零引用，只是源码里一个会误导人的「假配置」。 */
-/* 休息日默认值在 loadOffDays() 里（'3,6' = 周三、周六），存 localStorage rr_offdays */
+/* 休息日默认值 = OFFDAYS_DEFAULT（v3.21.0 起是 '6' 周六），消费方是 loadOffDays()。
+   🔴 必须声明在**配置区**而不是 loadOffDays 旁边：state.offDays 在 state 初始化时就会
+   调用 loadOffDays()（那一句在下一千八百行附近），而 `var` 只提升名字、不提升赋值 ——
+   常量写在后面，那一刻读到的是 undefined ⇒ 休息日当场变成「每天都不休」，
+   还会把字符串 "undefined" 写进 rr_offdays（本轮实测抓到）。 */
+var OFFDAYS_DEFAULT = '6';
 function pad(n){ return n<10?'0'+n:''+n; }
 
 /* 活动色：表盘活动环 / 账本行 / 弹窗项 / 现在条 / 打卡条共用同一取值。
@@ -1494,6 +1501,9 @@ function eyeMinOf(h){ return Math.round(h*60); }
 function eyeLabel(h){ return minLabel(eyeMinOf(h)); }
 /* 分钟数 → 「HH:MM」。背诵 / 眼操 / 下一档休息共用这一个格式化真源，别处不再各写一遍。 */
 function minLabel(m){ return pad(Math.floor(m/60))+':'+pad(m%60); }
+/* 一组 slot 的实际时刻跨度（生成顺序即时序）—— 给「09:00 – 15:00 每整点」这类文案用，
+   免得又手写一遍。 */
+function spanOf(list){ return list.length ? (minLabel(list[0].dayMin)+' – '+minLabel(list[list.length-1].dayMin)) : '—'; }
 var EYE_TIPS = [];
 
 /* ══ 周三大题层（v3.21.0）：周三 13:30–21:00 · 数学/物理/化学交替 ══
@@ -1617,12 +1627,17 @@ RECS = REC_TIMES.map(function(rt){
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
 var ALL = EJUANS.concat(CJUANS, RECS);
-var DAY_TOTAL = ALL.length;   /* v3.24.0：7 英语 + 5 语文 + 3 背诵 = 15（眼操 2 也不进分母）
+var DAY_TOTAL = ALL.length;   /* v3.24.0：7 英语 + 5 语文 + 3 背诵 = 15（眼操也不进分母）
    🔴 旧值 18/17 在四代里含义都不同（4+3+3+4+3 / 11+3+3 / 12+3+3 / 7+5+3+3）
    ⇒ 套件里写死总数的断言必须改成查「各层之和」，只查总数会假绿（v3.15.0 注释里的原话）。
    ⚠️ v3.24.0 删默写层时踩到的**数字巧合**再次出现：18 − 3 = 15，
       而 15 恰好也是「英语 7 + 语文 5 + 背诵 3」—— 不同版本含义再次撞号。
       所以断言只查各层条数（EJUANS 7 / CJUANS 5 / RECS 3），永不写死ALL.length。*/
+/* 🔴 v3.30.0：「明天从几点起」「背诵有哪几档」这类**界面上读得到的时刻**一律从这里派生，
+   不再在文案里手写第二遍（手写的那批已经错过三次：横幅的 10:00、结算 toast 的 10:00、
+   结算开关的 20:30）。改作息 ⇒ 文案自己跟上。 */
+var FIRST_MIN = ALL.reduce(function(m,s){ return m<s.dayMin?m:s.dayMin; }, 1e9);   /* 全表最早一档 = 6:30 */
+var REC_LIST  = REC_TIMES.map(function(rt){ return minLabel(rt.min); }).join(' / ');
 
 /* 触发层要扫的全部时刻 = 任务 + 眼操提示。
    分成两份不是重复：`ALL` 管**分母与账本**（只有要打勾的东西），
@@ -1788,7 +1803,11 @@ var state = {
      state.sound 保留但降级为「弹窗提示音」一路的细粒度开关，默认 false。
      两个开关并存不是冗余：quiet = 整个图书馆（总闸），sound = 我现在想不想听叮当。 */
   quiet:  LS.get('rr_quiet', LIB_QUIET_DEFAULT?'1':'0')==='1',
-  sound:  LS.get('rr_sound','0')==='1',
+  /* v3.30.0：删掉 state.sound（连同 rr_sound 键）。
+     它是「提示音」这一路的第二个开关，默认 false，而唯一的 UI（面板「图书馆静音」那行）
+     错绑到它身上 ⇒ 结果是：点工具栏「🔕 静音中」切到「🔔 有声」后，playChime 仍被
+     `!state.sound` 当场 return —— 界面说「到点会响铃」，实测一个叮当振荡器都不建。
+     静音只需要一个判据（总闸 quiet）；音量 0 已经能表达「不想听」。 */
   audioUnlocked: LS.get('rr_audio_unlocked','0')==='1',
   restOn: LS.get('rr_rest_on','1')==='1', /* 休息提醒独立开关（每 state.restStep 分推一次，v3.1.0） */
   /* v3.26.0：休息节奏改为**可配置**（用户点名「优化每20分钟休息20秒的」）。
@@ -2232,6 +2251,29 @@ function gapTier(m){
    ⚠️ v3.11.0：半点任务已全部消失（眼操让出整点后退让规则不再需要）；
       眼操提示也占轴上一格，**push 在任务之后**，所以 14:00/20:00 那两刻是
       「轮换任务行」在上、「眼操提示行」在下 —— 先看要做什么，再看还有什么提示。 */
+/* v3.13.2：账本默认只显示「当前小时 ±2 小时」内的行，首屏才装得下。
+   实测全展开 21 行（v3.13.2 当时，现役 17 行）= 732px，账本区合计 828px、占卡片高度 51%，
+   而表盘（唯一回答「现在该干什么」的载体）只有 336px —— 权重倒挂。
+   ⚠️ **折叠只改display，DOM 里行数一个不少**：`g-<id>` 类、`.sbox`、`.sbtn`、
+   `aria-label` 全部照旧，verify_hourly 那 8 处 `.sbox.g-*` 断言照常取得到格子
+   （改成「不渲染」会让套件静默取空 ⇒ 症状是「合计 0 条」，不是红）。
+   折叠判据读 `updateLedger` 每次都重算，跨整点会自动换窗口。
+   ⚠️ 这一组必须是**模块作用域**：buildTimeline() 与 updateLedger/applyFold 都要读写它们。 */
+var TL_FOLD_MIN=0, TL_FOLD_MAX=99;   /* 由 setFoldWindow() 维护，行数据本身不知道窗口 */
+var TL_FOLD_ON=false;                /* 用户点「展开全天」后置 true，不再自动折叠 */
+function setFoldWindow(){
+  var nm=new Date().getHours()*60+new Date().getMinutes();
+  TL_FOLD_MIN=nm-120; TL_FOLD_MAX=nm+120;
+}
+function rowInFold(min){ return !TL_FOLD_ON && (min<TL_FOLD_MIN || min>TL_FOLD_MAX); }
+
+/* 🔴 轴的行集合必须**按「今天」重算**，而不是「加载那天」：周三大题层只在那个星期几上轴。
+   这段原来是一段一次性的顶层代码，而这一页的使用方式是标签页常开不关 ——
+   实测两种错法：周三 23:59 加载跨到周四，轴上还挂着 15 行「周三专属」；
+   周二加载一路开进周三，则大题层在轴上一行都不显示，而到点照样弹提醒（界面与行为打架）。
+   ⇒ 包成 buildTimeline()，同日行为与原来逐字节相同；跨午夜发现星期变了就重建一次。 */
+var tlEl=null, tlNow=null, tlBuiltDow=-1;
+function buildTimeline(){
 var flatSlots=[];
 ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:s,row:row}); }); });
 /* v3.23.0：眼操**已正式进 ROWS**（新增 eye 组）⇒ 原来这行
@@ -2266,22 +2308,12 @@ for(_h=TL_FROM;_h<=TL_TO;_h++){
 }
 while(_fi<flatSlots.length){ tlSeq.push({t:1,it:flatSlots[_fi]}); _fi++; }
 
-/* v3.13.2：账本默认只显示「当前小时 ±2 小时」内的行，首屏才装得下。
-   实测全展开 21 行（v3.13.2 当时，现役 17 行）= 732px，账本区合计 828px、占卡片高度 51%，
-   而表盘（唯一回答「现在该干什么」的载体）只有 336px —— 权重倒挂。
-   ⚠️ **折叠只改display，DOM 里 21 行一个不少**：`g-<id>` 类、`.sbox`、`.sbtn`、
-   `aria-label` 全部照旧，verify_hourly 那 8 处 `.sbox.g-*` 断言照常取得到格子
-   （改成「不渲染」会让套件静默取空 ⇒ 症状是「合计 0 条」，不是红）。
-   折叠判据读 `updateLedger` 每次都重算，跨整点会自动换窗口。 */
-var TL_FOLD_MIN=0, TL_FOLD_MAX=99;   /* 由 setFoldWindow() 维护，行数据本身不知道窗口 */
-var TL_FOLD_ON=false;                /* 用户点「展开全天」后置 true，不再自动折叠 */
-function setFoldWindow(){
-  var nm=new Date().getHours()*60+new Date().getMinutes();
-  TL_FOLD_MIN=nm-120; TL_FOLD_MAX=nm+120;
-}
-function rowInFold(min){ return !TL_FOLD_ON && (min<TL_FOLD_MIN || min>TL_FOLD_MAX); }
+/* 折叠窗口那一组（TL_FOLD_MIN/MAX/ON + setFoldWindow + rowInFold）必须在**模块作用域**，
+   已移到 buildTimeline() 之前 —— 留在函数里会让它们变成局部声明，
+   于是模块级的 TL_FOLD_* 永远是初始值、setFoldWindow 直接不存在（smoke.js 当场抓到）。 */
 
-var tlEl=document.createElement('div');
+
+tlEl=document.createElement('div');
 tlEl.className='tl';
 ROWS.forEach(function(row){ row.slotEls=[]; });
 /* v3.16.0：「现在」标记节点。表盘说「几点几分」、账本说「一天怎么排」，
@@ -2292,7 +2324,7 @@ ROWS.forEach(function(row){ row.slotEls=[]; });
    **整个断言 IIFE 崩掉、116 条只剩 13 条**（退出码 2，症状是「条数偏少」不是红）。
    ⇒ 纪律同 skill §3h3：插入新节点前先问「有没有既存选择器会命中它」。
    定位基准因此改成 .tl 的 offsetTop（同一父容器内，offsetTop 相对 tasksEl）。 */
-var tlNow=document.createElement('div');
+tlNow=document.createElement('div');
 tlNow.className='tlnow';
 tlNow.setAttribute('aria-hidden','true');
 tlNow.innerHTML='<span class="tnw-l">现在</span>';
@@ -2377,6 +2409,26 @@ tlSeq.forEach(function(seq){
 });
 tasksEl.appendChild(tlEl);
 tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 的行计数 */
+tlBuiltDow=new Date().getDay();
+}
+/* 跨午夜且星期真的变了 ⇒ 按新的一天重建轴（同日永远不会走到这里）。
+   ⚠️ appendChild 是把节点**挪到末尾**，而 .tl 后面还跟着折叠条 ⇒ 重建后必须把折叠条
+      再挪回去，否则它跑到轴上面。lastFoldSig 归零让 applyFold 重算折叠窗口与现在线。 */
+function rebuildTimelineIfNewDow(now){
+  if(now.getDay()===tlBuiltDow) return false;
+  /* 先把旧轴摘掉 —— buildTimeline 是**新建**一对节点，不移的话两条轴会并排挂在同一个
+     容器里（实测周四 00:01 的 .tl > [data-min] 从 17 行变 49 行），
+     而且 applyFold/placeNowLine 用 querySelectorAll 会把两批行一起数。 */
+  if(tlEl && tlEl.parentNode) tlEl.parentNode.removeChild(tlEl);
+  if(tlNow && tlNow.parentNode) tlNow.parentNode.removeChild(tlNow);
+  buildTimeline();
+  tasksEl.appendChild(tlFoldBar);   /* appendChild 是「挪到末尾」，折叠条要在轴之后 */
+  lastFoldSig='';
+  applyFold();
+  updateLedger(now);
+  return true;
+}
+buildTimeline();
 /* ══════════ 遗复区块渲染（v3.19.0）══════════
    独立于 .tl 的第二个容器。🔴 **绝不能挂进 .tl**——
    套件里 `.tl > .sbox`===17 / `.tl > *`===21 是硬断言（verify_hourly 有 8 处依赖），
@@ -2669,7 +2721,7 @@ function updateLedger(now){
 var actx=null;
 function ensureAudio(){
   /* v3.15.0：静音总闸 —— 为真时连 AudioContext 都不建。
-     判据放最前面（而不是只在 playChime 里判 state.sound），因为：
+     判据放最前面（而不是只在各条发声路径里各判一遍），因为：
      ① 三条发声路径必须同一判据，同一判据才能「将来加第四条也不会漏」；
      ② 后台保活振荡器 keepAudioAlive 也在跑，不受总闸约束就等于静音态下
         仍开着一个音频通道。 */
@@ -2701,7 +2753,7 @@ function keepAudioAlive(){
   }catch(e){}
 }
 function playChime(){
-  if(state.quiet || !state.sound || state.vol<=0) return;   /* v3.15.0 quiet 是总闸 */   /* v3.0.1：音量 0 不再发 0.0004 的极轻声 */
+  if(state.quiet || state.vol<=0) return;   /* 总闸 + v3.0.1：音量 0 不再发 0.0004 的极轻声 */
   var ac=ensureAudio(); if(!ac) return;
   var notes=[659.25,987.77,1318.51], t0=ac.currentTime;  /* E6 → B6 → E7 */
   notes.forEach(function(f,ix){
@@ -2720,9 +2772,9 @@ function playChime(){
 
 /* 休息倒计时的秒表滴答（v3.2.0）：闭眼休息看不到环形进度，靠耳朵数。
    每秒一响、滴/答两个音高交替（好数拍子），走完换上扬双音当结束信号。
-   与提示音同走 state.sound / state.vol；提前结束随覆盖层一起停。 */
+   与提示音同走总闸 state.quiet / state.vol；提前结束随覆盖层一起停。 */
 function playRestTick(alt){
-  if(state.quiet || !state.sound || state.vol<=0) return;   /* v3.15.0 quiet 是总闸 */
+  if(state.quiet || state.vol<=0) return;   /* 总闸（v3.30.0 起只有一个开关） */
   var ac=ensureAudio(); if(!ac) return;
   var t0=ac.currentTime;
   var o=ac.createOscillator(), g=ac.createGain();
@@ -2734,7 +2786,7 @@ function playRestTick(alt){
   o.start(t0); o.stop(t0+0.06);
 }
 function playRestEnd(){
-  if(state.quiet || !state.sound || state.vol<=0) return;   /* v3.15.0 quiet 是总闸 */
+  if(state.quiet || state.vol<=0) return;   /* 总闸（v3.30.0 起只有一个开关） */
   var ac=ensureAudio(); if(!ac) return;
   [1318.51,1760].forEach(function(f,ix){
     var st=ac.currentTime+ix*0.14;
@@ -3182,7 +3234,7 @@ function nextPendingHHMM(now){
 }
 function reportLine(ns, due, done, total, nextAt){
   if(ns.rest) return '今天是休息日，这一页不计分。';
-  if(due===0) return '今天还没到第一个时刻 —— 6:30 的第一档一响，这一天就算开始。';
+  if(due===0) return '今天还没到第一个时刻 —— '+minLabel(FIRST_MIN)+' 的第一档一响，这一天就算开始。';
   if(done===0) return '今天还一件都没打勾。';
   if(done>=total) return '今天的 '+total+' 件都做完了。';
   /* v3.13.1：这一支的语义是「到点的都做完了，但今天还剩 total-due 件」。
@@ -3250,7 +3302,11 @@ function closeReport(){
   if(repLastFocus && repLastFocus.focus){ try{ repLastFocus.focus(); }catch(e){} }
   repLastFocus=null;
 }
-repCloseEl.addEventListener('click', function(){ closeReport(); flash('结算收好了 · 明日 6:30 背诵 / 10:00 英语卷照常'); });
+/* 🔴 v3.30.0：这句原来是手写的「明日 6:30 背诵 / 10:00 英语卷照常」——
+   而 v3.21.0 起英语卷首格是 **09:00**，实测关掉结算就弹出一句假话（套件没抓到，
+   它不点这个按钮）。时刻全部从真源派生。 */
+repCloseEl.addEventListener('click', function(){ closeReport();
+  flash('结算收好了 · 明日 '+minLabel(REC_TIMES[0].min)+' 背诵 / '+minLabel(CYCLE_START*60)+' 英语卷照常'); });
 repEl.addEventListener('click', function(e){ if(e.target===repEl) closeReport(); });
 /* v3.10.1：结算层写的是 role=dialog + aria-modal=true，就得和提醒弹窗 / 抽屉 / 休息盖屏
    同一纪律 —— 原来没有焦点陷阱，Tab 会穿到背后被盖住的账本与控件上（读屏也会念出看不见的页面）。 */
@@ -3311,9 +3367,12 @@ var lastGateShown=null;
    原来没有这个函数是因为当时只有工具栏一个控件。缺了它就是 skill §3h3
    那种「状态翻了、界面没变」的半边状态。 */
 function syncSoundSw(){
+  /* v3.30.0：面板那一行现在就是总闸本身 ⇒ 镜像判据与 syncSound 同一条（state.quiet）。
+     原来它算的是 `state.sound && !state.quiet` —— 与首帧 ssw('setSound', state.quiet)
+     的判据相反，于是同一个开关两次渲染读两个变量。 */
   var sw=document.getElementById('setSound');
   if(!sw) return;
-  var want=state.sound && !state.quiet;
+  var want=state.quiet;
   if(want && !sw.classList.contains('on')) sw.classList.add('on');
   else if(!want && sw.classList.contains('on')) sw.classList.remove('on');
 }
@@ -3527,7 +3586,10 @@ function checkFire(now){
     if(rmn>=REST_FROM_MIN && rmn<REST_TO_MIN){
       if(restDue(now)){
         /* v3.29.0：写后读回 —— 写成了才算用掉这一档；写失败时按**同一间隔**
-           在进程内放行（restLastFireReal），不再每秒重刷同一张同 tag 卡片。 */
+           在进程内放行（restLastFireReal），不再每秒重刷同一张同 tag 卡片。
+           🔴 下面两个分支互斥，**每个分支各调一次 restNotifyCard()，别在分支外补第三次**：
+           v3.29.0 落地时就残留过第三个调用（写在分支之后），实测后果是同一档休息
+           写 2 条 rest 日志 + 构造 2 张同 tag 通知，历史面板里的休息数直接翻倍。 */
         var _w=String(now.getTime());
         LS.set(REST_LAST_KEY, _w);
         if(LS.get(REST_LAST_KEY,'')===_w){
@@ -3544,7 +3606,6 @@ function checkFire(now){
            ⚠️ 删之前 grep 过套件：唯一提到 rest@ 的是 verify2_hourly:1295 的
               `T.okSlotKey('rest@1758000000000')` —— 它验的是**键名字符串长什么样**
               （okSlotKey 的正则），与「应用有没有写这个键」无关 ⇒ 不受影响。*/
-        restNotifyCard();
       } else if(LS.get(REST_LAST_KEY,'')===''||LS.get(REST_LAST_KEY,'')==null){
         /* 🔴 v3.26.0 P0 修复③：全新用户首次打开 —— 只**种时间戳**，不触发。
            原来 restDue 的 `last<=0 → true`（0 既是「从未休息过」也是「久未打开」
@@ -3674,7 +3735,7 @@ function renderNow(now){
     /* v3.13.3：这句原本 37 字，CDP 在 360px 量到 .nn clientW 241 / scrollW 337
        （溢出 96px，ellipsis 吃掉末半句）—— 而末句「照响」正是 v3.13.1 订正的要点。
        时刻清单交给上方横幅（它可换行，360px 下 0 溢出），这里只说性质与件数。 */
-    name='非提醒时段 · 背诵 3 档仍会响'; col=REST_COLOR;
+    name='非提醒时段 · 背诵 '+RECS.length+' 档仍会响'; col=REST_COLOR;
   } else {
     var s=SLOTS_BY_HOUR[off];
     col=s.color; name=s.a1;
@@ -3697,16 +3758,22 @@ function renderNow(now){
   elBackNow.textContent=name;
 }
 /* 横幅文案：21:00–21:59 是「今天已经收工」，与 22:00–08:59 的「还没开工」不是一回事，
-   所以仍是两档口径（v2.9.1 立的规矩；v3.5.0 眼操不再挂 21:00，收工档文案随之改掉，
-   但保留「收工 vs 未开工」的区分 —— 合并成一条会把「今天做完了」说成「今天还没开始」）。
-   休息日整日由 CSS（body.is-rest .offbar{display:none}）压倒，不参与这里的分支。 */
-var OFFBAR_OFF='🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 09:00 起 · 语文卷 16:00 起',
-    /* ⚠️ v3.13.1 订正：原文「今日档已排完 · 明日 10:00 开工」是**撒谎**——
-       v3.13.0 把背诵挪到 6:30 / 8:30 / 21:30 之后，21:30 那一档正落在本横幅的
-       21:00–21:59 时段内，而 checkFire 没有窗口闸门、到点照响。
-       横幅说「排完了」、半分钟后弹一次提醒 = 界面与行为互相打脸。
-       现在条同理（renderNow 的窗口外分支已一并订正为「10:00 英语卷开工 · 6:30 背诵已响」）。 */
-    OFFBAR_WRAP='🌙 21:00 收工 · 整点档已排完 · 21:30 背诵待响 · 明日 6:30 再来';
+   所以仍是两档口径（v2.9.1 立的规矩）。休息日整日由 CSS（body.is-rest .offbar{display:none}）
+   压倒，不参与这里的分支。
+   🔴 v3.30.0：整句话改为现场派生。原来两条是手写的常量，实测会撒谎的地方有两处：
+     ① 「21:30 背诵待响」在 21:30 之后仍然挂着（那档明明已经响过了）；
+     ② 时刻一旦改作息就漂移（历史上漂过「明日 10:00 开工」）。 */
+function offbarText(now){
+  var t=now.getTime(), left=[], i;
+  if(now.getHours()===WIN_END){
+    for(i=0;i<ALL.length;i++){ if(slotStartTs(ALL[i])>t) left.push(minLabel(ALL[i].dayMin)); }
+    return '🌙 '+minLabel(WIN_END*60)+' 收工 · 整点档已排完'
+      + (left.length?(' · 还没响：'+left.join(' / ')):' · 今日档已全部到点')
+      + ' · 明日 '+minLabel(FIRST_MIN)+' 起';
+  }
+  return '🌙 非窗口时段 '+minLabel(WIN_END*60)+'–'+minLabel(WIN_START*60)
+    +' · 表盘照走 · 背诵 '+REC_LIST+' 仍会响 · 英语卷 '+pad(CYCLE_START)+':00 起 · 语文卷 '+pad(CYCLE_EN_END)+':00 起';
+}
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
   if(elClock.textContent!==s) elClock.textContent=s;
@@ -3714,14 +3781,16 @@ function renderText(now){
   if(elDay.textContent!==d) elDay.textContent=d;
   document.body.classList.toggle('is-off', !inWindow(now));
   document.body.classList.toggle('is-rest', isOffDay(now));
-  var offTxt=(!isOffDay(now) && now.getHours()===WIN_END) ? OFFBAR_WRAP : OFFBAR_OFF;
+  var offTxt=offbarText(now);
   if(elOffbar.textContent!==offTxt) elOffbar.textContent=offTxt;
   renderRestBar();
 }
 var lastStatKey='';          /* v2.6.0：每秒跑 tick 时，状态不变就不再重写 innerHTML */
 function updateStat(){
-  var s=todayStats();
-  var key=s.done+'/'+s.total+'|'+s.prog;
+  var s=todayStats(), rest=isOffDay(new Date());
+  var key=(rest?'R':'W')+'|'+s.done+'/'+s.total+'|'+s.prog;
+  /* 🔴 缓存键必须含「今天是不是休息日」—— 原来只有 N/15|prog，于是跨午夜进入休息日时
+     字符串照旧 ⇒ 页脚一整天都停在昨天的读数上。 */
   if(key===lastStatKey){
     /* v3.19.0：政治大题不进 15 格统计，但它的数字要在页脚区块里同步 ——
        勾一下之后若因为 lastStatKey 命中而整段 return，遗复的计数就停在旧值。
@@ -3730,7 +3799,12 @@ function updateStat(){
     return;
   }
   lastStatKey=key;
-  elStat.innerHTML='今日 <b>'+s.done+'</b>/'+s.total+' · '+s.prog+' 进行中';
+  /* 🔴 v3.30.0：休息日不再写「今日 0/15」。实测（虚拟周六 13:00）同一屏四处口径打架：
+     页脚 0/15、现在条「今日休息日 · 周六 不工作」、结算面板 total=0「不计分」、
+     历史里 dayTotal() 也是 0。休息日一档都不响，分母就不该是 15。 */
+  elStat.innerHTML = rest
+    ? '今日休息日 · 手动打了 <b>'+s.done+'</b> 件 · 不计分'
+    : '今日 <b>'+s.done+'</b>/'+s.total+' · '+s.prog+' 进行中';
   renderYifu(new Date());   /* v3.19.0：遗复区块与页脚同步渲染 */
 }
 
@@ -3754,7 +3828,8 @@ function tick(){
      catchupMissed 自己是幂等的：已响过的 key 都在 fired 里，每秒扫一次开销可忽略。 */
   catchupMissed(now);
   var dk=dayKey(now);
-  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; lastEyeWin=''; }  /* 跨午夜：强制重绘活动环 + 眼操菱形 */
+  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; lastEyeWin='';
+    rebuildTimelineIfNewDow(now); }   /* 跨午夜：重绘环 + 星期变了就重建轴（周三大题层的唯一依赖） */
   renderBand(now);
   updateLedger(now);
   updateStat();
@@ -3793,7 +3868,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.29.0', build:'2026-10-13' };
+var APP={ name:'复习提醒', ver:'3.30.0', build:'2026-10-13' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3801,6 +3876,21 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.30.0',d:'2026-10-13',b:[
+  {k:'fix',t:'🔴 **心跳一拍都收不到 ⇒ 提醒永久停摆** —— `heartbeatFresh()` 把「从未收到心跳」当成新鲜，而 `startClock()` 刻意不跑首拍 ⇒ Worker 建成却不发消息时，主时钟与兜底巡检双双不驱动 tick。实测（把 Worker 换成静默桩、每跳 +6 分钟）：休息档不再触发、副标题「下一档」冻在旧值，只有点一下页面才恢复。现在按启动时刻区分「刚建起来」与「永不发消息」，超容差就交给兜底。'},
+  {k:'fix',t:'🔴 **界面写「🔔 有声」，到点却一声不响** —— 发声还有第二道闸 `state.sound`，默认 false，而唯一的控件（面板「图书馆静音」那行）错绑在它身上：首帧按 `state.quiet` 画、点击却读写 `state.sound`，静音态下永远点不动。实测假 AudioContext 计数：`rr_quiet=0` 且 `rr_sound` 缺失时到点只建 1 个保活振荡器（0 个叮当），置 `rr_sound=1` 才建 7 个。⇒ 删掉第二个开关，发声只看总闸 `state.quiet` + 音量；那一行改成真的切总闸。'},
+  {k:'fix',t:'🔴 **取消全部休息日，重新打开自己变回「周六休」** —— 全不选时写盘是空串，而 `loadOffDays()` 把空串与「从未设置」混为一谈 ⇒ 周六整天不响任何提醒（实测：当场显示「每天都不休」，重开变「周六休」）。现在只有「键不存在」才回默认值。'},
+  {k:'fix',t:'🔴 **`.ics` 导出忽略 `onlyDay`** —— `checkFire` / `catchupMissed` / 账本三处都认它，只有导出不认 ⇒ 15 条周三大题带着「除休息日外的每一天」进系统日历，手机每天 13:30–20:30 弹大题；日历恰恰是「标签页没开也能响」那条通道。现在：只重复它自己那一天，那天是休息日就整层不导。另修 `DTSTAMP` 用本地数字加 `Z`（UTC+8 下声称早 8 小时，客户端按它判新旧会丢或留双份）。'},
+  {k:'fix',t:'🔴 **每一档休息记两条** —— `checkFire` 的写后读回两个分支各调一次 `restNotifyCard()`，分支**外面**还残留第三次调用 ⇒ 同一档写 2 条休息日志 + 推 2 张同 tag 卡片，历史面板里的休息数直接翻倍（实测每跳 +2）。删掉分支外那次，并写明「别在分支外补第三次」。'},
+  {k:'fix',t:'🔴 **时间轴按「加载那天」定死星期** —— `todayDow` 只在建轴时读一次，而这一页的用法是标签页常开不关。实测：周三 23:59 加载跨到周四，轴上还挂着 15 行「周三专属」；反过来周二加载一路开进周三，则大题层一行都不显示而到点照响。⇒ 建轴包成函数，跨午夜发现星期变了就重建（同日行为逐字节不变）。'},
+  {k:'fix',t:'🔴 **两处 CSS 注释断裂，吞掉 7 条规则** —— `:root` 里一行缺开头的 `/*` ⇒ 错误恢复把下一行的 `--c-eye` 一起吞了（眼操行的空心环与底色全失效）；表盘背面那行行尾注释没闭合 ⇒ 一路吞到 12 行之外，连带「暂停中 / 休息日给表盘压暗」这条状态反馈、`.dial-hint` 的 9px 小字、背面数字读数字号一起消失（实测浏览器解析结果：`--clock-dim` 零命中、`.dial-hint` 字号 16px）。⚠️ 全文 `/*` 与 `*/` 数量是**配平的**，按数量查平衡的检查会假绿。'},
+  {k:'fix',t:'**三句写死的时刻文案在说假话** —— 关掉今日结算的 toast 写「明日 6:30 背诵 / 10:00 英语卷照常」（英语卷首格 v3.21.0 起是 09:00）、结算开关写「每天 20:30 汇报」（真源 21:00）、收工横幅写「21:30 背诵待响」（21:30 之后还挂着）。⇒ 横幅 / 现在条 / 结算 / 设置「日程」块 / `.ics` 三档条数全部改由真源派生，改作息不再需要记得改文案。'},
+  {k:'fix',t:'**休息日页脚仍写「今日 0/15」** —— 同一屏现在条说「今日休息日 · 不工作」、结算面板 total=0 不计分、历史里 `dayTotal()` 也是 0，只有页脚还挂着 15 这个分母。⇒ 休息日改说「不计分」，并把「今天是不是休息日」加进渲染缓存键（否则跨午夜进入休息日，页脚一整天停在昨天的读数）。'},
+  {k:'fix',t:'**改「休息间隔 / 休息时长」抛 `ReferenceError: draw is not defined`** —— 面板重建后调了一个全仓不存在的函数，于是每次点必进控制台一条红、提示 toast 永不执行、副标题「下一档」要等下一分钟才跟上。'},
+  {k:'fix',t:'**恢复出厂与真源不一致** —— 它把休息日写成 `[3,6]`（真源默认是只周六）且当场不写盘 ⇒ 刷新后又是另一副样子；`restStep` / `restSec` 的键已删却不在复位清单里；「JSON 全量备份」也不含这两项 ⇒ 换设备导入后休息节奏静默回 20/20。三处一并接回真源。'},
+  {k:'imp',t:'**清空记录现在也清政治大题 / 英语作文**（按钮承诺的就是「清掉打勾记录」）；**导入不再把 `yifu-undo` 洗成 `sys`**（act 的正则不许连字符，导出再导入会把它变成休息色）；**抽屉的 Tab 焦点陷阱不再把隐藏面板里的按钮算进循环**（原来末位是个 `display:none` 的按钮 ⇒ 不回环，焦点跑到遮罩背后）。'},
+  {k:'doc',t:'**两个门禁自己在撒谎** —— ① 两套套件把 node 路径钉死在 `versions/22.22.2-3`，本机已升版 ⇒ `_first()` 退化成字符串 `node`，套件在第一个 `subprocess.run` 就 `FileNotFoundError`，**门禁等于没跑却容易被当成跑过了**；改为扫目录取实际存在的最新版。② `docs_gate.py` 从 `.ics` 档位 label 抠条数，label 一改派生就抠到空列表，而判据写着 `if t[ics]:` ⇒ 静默失去这项检查；现在条数由真源算，并禁止 label 再写死数字。'},
+ ]},
  {v:'3.29.0',d:'2026-10-13',b:[
   {k:'fix',t:'🔴 **桌面卡片「一开始有一张、然后一直那张」**（用户 2026-10-13 点名）—— 三层原因各修一层：① **授权入口在真实视口出首屏**：提示条 top≈675px，1280×800 的真实笔记本上正好在首屏外，而套件按 1400px 视口量的 900px 阈值全绿（「测试绿」≠「用户看得见」）。移到卡片最顶部（表盘之上），断言改成「top<240 且<半屏」；② **卡片无声且几秒后自动消失**：restNotifyCard 没带 requireInteraction，Windows 上到点自动消失，用户体感就是「从来没有」—— 与任务卡片（notify）同一模式补上；③ **通知显示失败时应用毫无感知**：实测（CDP + 真 Notification）创建失败只触发 error 事件、show=false ⇒ 补 onerror 兜底，失败即退页面内盖屏 + toast，这一档休息绝不静默丢失'},
   {k:'fix',t:'🔴 **rr_last_rest 写失败时每秒用同 tag 重建通知** —— Chrome 的同 tag 语义是「替换」⇒ 用户看到的是一张永远不会变的卡片（与上一条体感同源）。改为写后读回校验：写成了才算用掉这一档；写失败则按同一间隔在进程内放行，不再每秒重刷，并 toast 明说'},
@@ -4153,9 +4243,13 @@ function clampInt(v,lo,hi,d){ v=parseInt(v,10); if(isNaN(v)) return d; return Ma
       否则用户**自己**特意加进去的周三会被静默删掉。
    ⚠️ 只在没有迁移标记时执行一次，且**保留用户其余选择**（只摘掉 3）。*/
 var OFFDAYS_MIG_KEY = 'rr_offdays_v321';
+/* 默认值常量 OFFDAYS_DEFAULT 声明在文件头部的配置区（state 初始化要用到它，var 不提升赋值） */
 function loadOffDays(){
   var raw=LS.get('rr_offdays', null);
-  if(raw===null|| raw===''){ raw='6'; }          /* 从未设置过 ⇒ 新的默认 */
+  /* ⚠️ 只有「键不存在」才是从未设置过。**空串是用户明确选了「每天都不休」**
+     （offDays 全取消时写盘就是 ''），把它一起当默认值的后果实测过：
+     当场界面写「每天都不休」，重新打开却变成「周六休」⇒ 周六全天不响任何提醒。 */
+  if(raw===null||raw===undefined){ raw=OFFDAYS_DEFAULT; }
   if(!LS.get(OFFDAYS_MIG_KEY,'')){
     raw=String(raw).split(',').filter(function(x){ return String(x)!=='3'; }).join(',');
     LS.set(OFFDAYS_MIG_KEY,'1');
@@ -4308,10 +4402,13 @@ function dl(name, text, mime){
 }
 function snapshot(){
   return { app:APP.name, ver:APP.ver, schema:1, exportedAt:new Date().toISOString(),
-    settings:{ paused:state.paused, quiet:state.quiet, sound:state.sound, vol:state.vol, snoozeMin:state.snoozeMin,
+    settings:{ paused:state.paused, quiet:state.quiet, vol:state.vol, snoozeMin:state.snoozeMin,
                restOn:state.restOn, reportOn:state.reportOn,
                offDays:state.offDays.slice(), keepDays:state.keepDays,
-               icsScope:state.icsScope },
+               icsScope:state.icsScope,
+               /* v3.30.0：这两项 v3.26.0 起可配，但一直没进备份 ⇒ 换设备导入后
+                  休息节奏静默回 20/20，而面板写着「JSON 全量备份」。 */
+               restStep:state.restStep, restSec:state.restSec },
     done:Object.keys(done), prog:Object.keys(prog), log:LOG };
 }
 function exportJSON(){
@@ -4352,10 +4449,25 @@ var ICS_SCOPES=[
         全量档 = 11 + 30 = 31。
      ⚠️ 这三个数字同时出现在**下拉标签的可见文案**里（用户直接读得到）——
         所以标签文案必须一起改，否则界面撒谎（与 §3z 的 stale 纪律同族）。*/
-  [1,'精简 11 条（眼操 1 + 背诵 3 + 英语卷 7）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
-  [2,'标准 30 条（再加语文卷 5 · 不含眼操）', function(s){ return s.type!=='eye'; }],
-  [3,'全部 31 条（再加眼操 1）', function(){ return true; }]
+  /* 🔴 v3.30.0：标签里的条数不再手写（原来是「精简 11 条 / 标准 30 条 / 全部 31 条」）。
+     条数 = FIRE_ALL + 本档 filter + onlyDay 跳过规则，现场算走 icsScopeCount()，
+     下拉标签拼上它 ⇒ 改作息或改休息日都不需要再记得改文案。
+     顺带修掉一处实打实的误导：标准/全部两档各含 **15 条周三大题**，旧标签一个字都没提。 */
+  [1,'精简（眼操 + 背诵 + 英语卷）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
+  [2,'标准（再加语文卷 · 不含眼操）', function(s){ return s.type!=='eye'; }],
+  [3,'全部（再加眼操 · 含周三大题）', function(){ return true; }]
 ];
+function icsScopeCount(k){
+  var sc=null, i, n=0;
+  for(i=0;i<ICS_SCOPES.length;i++){ if(ICS_SCOPES[i][0]===k) sc=ICS_SCOPES[i]; }
+  if(!sc) return 0;
+  for(i=0;i<FIRE_ALL.length;i++){ var s=FIRE_ALL[i];
+    if(!sc[2](s)) continue;
+    if(s.onlyDay!=null && state.offDays.indexOf(s.onlyDay)>=0) continue;   /* 与 buildICS 同一跳过规则 */
+    n++;
+  }
+  return n;
+}
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
 function icsSlotDur(s){ return (s.type==='rec'||s.type==='ejun'||s.type==='cjun'
@@ -4365,6 +4477,14 @@ function icsSlotDur(s){ return (s.type==='rec'||s.type==='ejun'||s.type==='cjun'
 function icsStamp(d, local){
   var s=d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
   return local ? s : s+'Z';
+}
+/* RFC 5545：DTSTAMP 必须是 UTC。原来写的是 `icsStamp(now,false)` ——
+   拿**本地**的年月日时分拼一个 `Z` 后缀，在 UTC+8 上等于把时刻声称早了 8 小时。
+   Google/Outlook 用 DTSTAMP 做同 UID 的新旧判定，重复导入新版本时可能被判成「更旧」
+   而丢弃或留下双份。DTSTART/DTEND 仍是浮动本地钟点（那是这套日历的既定语义）。 */
+function icsUtcStamp(d){
+  return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())
+       +'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+'00Z';
 }
 function icsEsc(t){
   return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,')
@@ -4415,18 +4535,28 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
   for(i=0;i<all.length;i++){
     var s=all[i];
     if(!sc[2](s)) continue;
-    var start=icsFirstOccur(icsSlotMin(s), incWeek, now);
+    /* 🔴 v3.30.0：onlyDay 层（周三大题）以前在这里**完全没被读** ——
+       checkFire / catchupMissed / 账本三处都认它，只有导出不认，于是 15 条大题带着
+       `BYDAY=除休息日外的每一天` 进系统日历 ⇒ 手机每天 13:30–20:30 都弹「数学大题」。
+       日历恰恰是「标签页没开也能响」的那条通道，错得比页面更硬。
+       onlyDay 落在休息日时整条不导（与页面里「休息日整天不响」同口径）。 */
+    var inc=incWeek, odDay=(s.onlyDay==null?null:s.onlyDay);
+    if(odDay!=null){
+      if(state.offDays.indexOf(odDay)>=0) continue;
+      inc=[odDay];
+    }
+    var start=icsFirstOccur(icsSlotMin(s), inc, now);
     if(!start) continue;                      /* 整周都是休息日 → 不导 */
     var end=new Date(start.getTime()+icsSlotDur(s)*60000);
     var disp=slotDisplay(s);
     var note=String(s.a2||'')+'\n在网页里打勾记录完成，日历只负责把你叫回来。';
     L.push('BEGIN:VEVENT');
     L.push('UID:'+icsEsc('rr-'+s.id+'@hourly-reminder.pages.dev'));
-    L.push('DTSTAMP:'+icsStamp(now,false));
+    L.push('DTSTAMP:'+icsUtcStamp(now));
     L.push('DTSTART:'+icsStamp(start,true));
     L.push('DTEND:'+icsStamp(end,true));
     /* 每周重复、按星期白名单排除休息日：改休息日后要重新导出一份覆盖 */
-    L.push('RRULE:FREQ=WEEKLY;BYDAY='+byday);
+    L.push('RRULE:FREQ=WEEKLY;BYDAY='+(odDay==null?byday:ICS_DAY[odDay]));
     L.push(icsFold('SUMMARY:'+icsEsc(disp.halo+' '+disp.a1)));
     L.push(icsFold('DESCRIPTION:'+icsEsc(note)));
     /* CATEGORIES 用活动类别（英语卷/眼保健操），不是槽名「第1组」 */
@@ -4479,7 +4609,6 @@ function importJSON(text){
   var n=0, i, k, s=d.settings;
   if(s && typeof s==='object'){
     if(typeof s.quiet==='boolean'){ state.quiet=s.quiet; LS.set('rr_quiet',s.quiet?'1':'0'); }
-    if(typeof s.sound==='boolean'){ state.sound=s.sound; LS.set('rr_sound',s.sound?'1':'0'); }
     if(typeof s.restOn==='boolean'){ state.restOn=s.restOn; LS.set('rr_rest_on',s.restOn?'1':'0'); }
     if(typeof s.reportOn==='boolean'){ state.reportOn=s.reportOn; LS.set('rr_report_on',s.reportOn?'1':'0'); }
     if(typeof s.paused==='boolean'){ state.paused=s.paused; LS.set('rr_paused',s.paused?'1':'0'); }
@@ -4487,6 +4616,10 @@ function importJSON(text){
     if(s.snoozeMin!=null){ state.snoozeMin=clampInt(s.snoozeMin,1,120,state.snoozeMin); LS.set('rr_snooze',state.snoozeMin); }
     if(s.keepDays!=null){ state.keepDays=clampInt(s.keepDays,0,3650,state.keepDays); LS.set('rr_keep',state.keepDays); }
     if(s.icsScope!=null){ state.icsScope=clampInt(s.icsScope,1,3,state.icsScope); LS.set('rr_ics_scope',state.icsScope); }
+    /* v3.30.0：夹住区间与 loadOffDays/state 初始化同一口径（5–60 分 / 10–60 秒），
+       并落盘 —— 否则导入后内存变了、下次打开又回旧值。 */
+    if(s.restStep!=null){ state.restStep=clampInt(s.restStep,5,60,state.restStep); LS.set('rr_rest_step',String(state.restStep)); }
+    if(s.restSec!=null){ state.restSec=clampInt(s.restSec,10,60,state.restSec); LS.set('rr_rest_sec',String(state.restSec)); }
     if(Object.prototype.toString.call(s.offDays)==='[object Array]'){
       /* v3.3.1：导入的是外部数据 —— 与 loadOffDays() 同口径逐个校验（0…6 整数、去重）。
          原来整包 slice()：[9] / ['x'] 会让 offDaysChip() 印出「周undefined休」、
@@ -4517,7 +4650,7 @@ function importJSON(text){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(ed)){ var dte=new Date(et); ed=dte.getFullYear()+'-'+pad(dte.getMonth()+1)+'-'+pad(dte.getDate()); }
       var ne={ t:et, d:ed,
                id:String(e.id||'').slice(0,24), ty:/^[a-z]{1,10}$/.test(String(e.ty||''))?String(e.ty):'sys',
-               act:/^[a-z]{1,10}$/.test(String(e.act||''))?String(e.act):'sys',
+               act:/^[a-z][a-z-]{0,15}$/.test(String(e.act||''))?String(e.act):'sys',
                n:String(e.n||'').slice(0,60) };
       have[kk]=1; LOG.push(ne); n++;
     });
@@ -4546,7 +4679,12 @@ function repaintAll(){
 function clearMap(m){ for(var ck in m){ if(Object.prototype.hasOwnProperty.call(m,ck)) delete m[ck]; } }
 function clearRecords(){
   LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
-  ['rr_log','rr_done','rr_prog','rr_fired'].forEach(function(k){ LS.set(k,''); });
+  /* 政治大题/英语作文的计数也是「打勾记录」的一种（按钮文案就是这么承诺的）。
+     原来 rr_yifu 不在名单里 ⇒ 清了之后那两排的勾还在。
+     ⚠️ 逐键 delete（clearMap），**不能 `yifu={}` 重指对象** —— 与 done/prog/fired 同一条纪律：
+        重指会让任何长期持有旧引用的地方（测试钩子、事件回调）读到一份陈旧快照。 */
+  clearMap(yifu);
+  ['rr_log','rr_done','rr_prog','rr_fired','rr_yifu'].forEach(function(k){ LS.set(k,''); });
   repaintAll();
   flash('已清空记录 · 设置保留');
 }
@@ -4556,9 +4694,15 @@ function factoryReset(){
   try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('rr_')===0) ks.push(k); } }catch(e){}
   ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
   LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
-  state.paused=false; state.quiet=LIB_QUIET_DEFAULT; state.sound=false;
+  /* rr_yifu 也在「全部 rr_* 键」里被删了 ⇒ 内存那份政治大题必须一起清（逐键 delete，
+     不重指对象），否则点一下又把旧计数写回去。 */
+  clearMap(yifu);
+  state.paused=false; state.quiet=LIB_QUIET_DEFAULT;
   state.restOn=true; state.reportOn=true; state.audioUnlocked=false;
-  state.vol=70; state.snoozeMin=15; state.keepDays=90; state.offDays=[3,6];
+  /* 休息间隔/时长也回默认 —— 上面已删键，不重置的话面板继续显示旧值、刷新才跳 */
+  state.restStep=REST_STEP_MIN; state.restSec=REST_SEC;
+  state.vol=70; state.snoozeMin=15; state.keepDays=90;
+  state.offDays=loadOffDays();   /* 键已删 ⇒ 这里返回的就是 OFFDAYS_DEFAULT，与「下次打开」同一个值 */
   state.icsScope=1; state.lastBackup=0;   /* v3.4.0：备份范围与「上次备份」也回默认 */
   syncPause(); syncSound(); syncGate(); syncPermAll();
   repaintAll();
@@ -4675,7 +4819,7 @@ function renderHistory(){
        （凌晨的今天就是 0/0）。改成把「为什么没有分母」说出来。 */
     var tip=x.rest ? x.k+' · 休息日 · 不计入完成率'
           : !x.covered ? x.k+' · 这台设备那天没开过页面 · 不计入（不是漏做）'
-          : x.tot<=0 ? x.k+' · 今天还没到第一个时刻（06:30）· 不计入完成率'
+          : x.tot<=0 ? x.k+' · 今天还没到第一个时刻（'+minLabel(FIRST_MIN)+'）· 不计入完成率'
                        : x.k+' · 完成 '+x.n+'/'+x.tot+(x.miss?' · 漏 '+x.miss:'');
     /* v3.16.1：`x.tot>0` 是这行的**前置条件**，不是可选项。
        `dayDueToday()` 数「今天已到点的任务」，而第一个任务是 06:30
@@ -4859,7 +5003,7 @@ function buildSettingsPane(){
   h+='<div class="dsec"><h3>提醒</h3><div class="grp">'+
      srow('暂停提醒','表盘继续走，但到点不再响铃', ssw('setPaused', state.paused))+
      srow('图书馆静音','总闸 · 关掉三音叮当 + 休息秒表滴答 + 后台保活，全部不发声；'
-          +'桌面卡片不受静音影响（需先开启通知权限）。离开图书馆时在这里打开', ssw('setSound', state.quiet))+
+          +'桌面卡片不受静音影响（需先开启通知权限）。离开图书馆时把这行关掉', ssw('setSound', state.quiet))+
      srow('音量','<span id="volDesc">'+volText()+'</span>',
           '<input type="range" id="setVol" min="0" max="100" step="5" value="'+state.vol+'" aria-label="音量">')+
      srow('稍后提醒','点「稍后提醒」后隔几分钟重弹', sseg('setSnooze',[5,10,15,30],state.snoozeMin))+
@@ -4876,14 +5020,14 @@ function buildSettingsPane(){
      '<div class="rd">选中的日子不响铃，但仍可手动打勾</div>'+
      '<div class="weeks" id="setWeeks"></div></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">活跃窗口</div>'+
-     '<div class="rd">09:00 – 21:00 · 英语卷 09:00 – 15:00 每整点 · 语文卷 16:00 – 20:00 每整点</div></div>'+
+     '<div class="rd">'+minLabel(WIN_START*60)+' – '+minLabel(WIN_END*60)+' · 英语卷 '+spanOf(EJUANS)+' 每整点 · 语文卷 '+spanOf(CJUANS)+' 每整点</div></div>'+
      '<div class="rc"><span class="chip">固定</span></div></div>'+
      /* v3.17.0 订正：原文写「英语卷 10:00/13:00/16:00 · 听说 11:00/14:00/17:00/19:00 ·
         突围 P1–P4 12:00/15:00/18:00/20:00」—— 那是 v3.13.x 的三方轮换表，v3.15.0 听说/突围
         整层退场后**这三行全成了假话**（英语卷实际是 10:00–20:00 每整点 11 格）。
         「休息 每 20min 盖 20s」同样过期：v3.15.0 已改成桌面通知卡片（未授权才降级为页面内面板）。
         ⚠️ 这条是本轮唯一漏网的可见文案 stale —— 前几轮只 grep JS 段与 README，没扫 HTML body。 */
-     '</div><div class="hint">英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格）· 背诵卡片笔记 6:30 / 8:30 / 21:30 · 眼保健操 20:00 一组（可打勾 · 不计入每日格数）· 休息 每 '+state.restStep+' 分钟提醒一次、每次 '+state.restSec+' 秒（通知授权时右下角浮出倒计时条）</div></div>';
+     '</div><div class="hint">英语卷*1类型 '+spanOf(EJUANS)+' 每整点（'+EJUANS.length+' 格）+ 语文卷*1类型 '+spanOf(CJUANS)+' 每整点（'+CJUANS.length+' 格）· 背诵卡片笔记 '+REC_LIST+' · 眼保健操 '+EYE_HOURS.map(function(x){return eyeLabel(x);}).join(' / ')+' '+EYE_TIPS.length+' 组（可打勾 · 不进每日格数）· 休息 每 '+state.restStep+' 分钟提醒一次、每次 '+state.restSec+' 秒（通知授权时右下角浮出倒计时条）</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays,'保留时长'))+
@@ -4898,7 +5042,7 @@ function buildSettingsPane(){
      '<div class="rd">导进手机/电脑日历后<b>标签页没开也能响</b> · 按当前作息与休息日生成 · 日历不知道你打没打勾</div></div>'+
      /* v3.10.0：标签与 ICS_SCOPES 合成一份真源 —— 曾是两处手写（ICS_SCOPES 一份、下拉一份），
         换档时漏改下拉就出现「下拉写 7 条、实际导出 6 条」的界面撒谎（本次套件实抓）。 */
-     '<div class="rc">'+ssel('setIcs', ICS_SCOPES.map(function(sc){ return [sc[0], sc[1]]; }), state.icsScope, '系统日历导出档位')+'</div></div>'+
+     '<div class="rc">'+ssel('setIcs', ICS_SCOPES.map(function(sc){ return [sc[0], sc[1]+' · '+icsScopeCount(sc[0])+' 条']; }), state.icsScope, '系统日历导出档位')+'</div></div>'+
      '<div class="row icsout"><div class="rl"><div class="rd" id="icsPreview">—</div></div>'+
      '<div class="rc"><button class="dbtn" id="setExpIcs" type="button">导出 .ics</button></div></div>'+
      '<div class="row"><div class="rl"><div class="rn">清空记录</div>'+
@@ -4954,14 +5098,17 @@ function buildSettingsPane(){
     state.paused=v; LS.set('rr_paused', v?'1':'0'); syncPause();
     flash(v?'已暂停提醒 · 表盘继续走，不再响铃':'已恢复提醒');
   });
-  /* v3.15.0：与工具栏同一个总闸。原来的写法是「切提示音」，现在 v=true 表示「静音」
-     —— 方向与 state.sound 相反，读代码时极易看错，故在此写明。
-     ⚠️ 工具栏那个按钮是「切总闸」，这一个仍是「切提示音」，两者都读/写 state.quiet/sound，
-        但语义不同：这里 v=true ⇒ sound=true（想听叮当），总闸仍可能把话全灭。 */
-  bindSw('setSound', function(){ return state.sound && !state.quiet; }, function(v){
-    state.sound=v; LS.set('rr_sound', v?'1':'0'); syncSound(); syncGate(); syncSoundSw();
-    if(v){ unlockAudio(); playChime(); }
-    else{ flash('提示音已关 · 页面完全无声'); }
+  /* v3.30.0：这一行与工具栏那个按钮是**同一个总闸**，读写同一个 state.quiet。
+     原来的写法是「这里 v=true ⇒ sound=true（想听叮当），总闸仍可能把话全灭」——
+     于是标签写着「图书馆静音 · 总闸」、描述写着「离开图书馆时在这里打开」，
+     点下去却只翻 rr_sound，总闸纹丝不动：静音态下这行永远点不亮也点不灭，
+     而工具栏那句「已恢复声音 · 到点会响铃」照样撒谎（实测 rr_sound 缺失时
+     到点只建 1 个保活振荡器、0 个叮当振荡器）。一个概念只留一个开关。 */
+  bindSw('setSound', function(){ return state.quiet; }, function(v){
+    state.quiet=v; LS.set('rr_quiet', v?'1':'0');
+    syncSound(); syncGate();
+    flash(v?'已静音 · 提醒只推桌面卡片，不再发出任何声音':'已恢复声音 · 到点会响铃');
+    if(!v){ unlockAudio(); playChime(); }
   });
   bindSw('setRestOn', function(){ return state.restOn; }, function(v){
     state.restOn=v; LS.set('rr_rest_on', v?'1':'0');
@@ -4970,7 +5117,8 @@ function buildSettingsPane(){
   });
   bindSw('setReportOn', function(){ return state.reportOn; }, function(v){
     state.reportOn=v; LS.set('rr_report_on', v?'1':'0');
-    flash(v?'今日结算已开启 · 每天 20:30 汇报':'今日结算已关闭 · 仍可从页脚随时翻开');
+    /* 20:30 是 v3.18.0 的旧时刻；真源是 REPORT_MIN。写死的这句实测就在撒谎。 */
+    flash(v?'今日结算已开启 · 每天 '+minLabel(REPORT_MIN)+' 汇报':'今日结算已关闭 · 仍可从页脚随时翻开');
   });
   /* 音量 */
   var ve=document.getElementById('setVol');
@@ -4997,7 +5145,7 @@ function buildSettingsPane(){
     LS.set('rr_rest_step', String(state.restStep));
     Array.prototype.forEach.call(srs.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===b); });
     /* 描述行里的「每 N 分钟」要跟着改 —— 重建整个设置面板即可 */
-    buildSettingsPane(); draw();
+    buildSettingsPane(); renderSub();
     flash('休息间隔改为 '+state.restStep+' 分钟');
   });
   var srsc=document.getElementById('setRestSec');
@@ -5006,7 +5154,7 @@ function buildSettingsPane(){
     state.restSec=clampInt(b.getAttribute('data-v'),10,60,20);
     LS.set('rr_rest_sec', String(state.restSec));
     Array.prototype.forEach.call(srsc.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===b); });
-    buildSettingsPane(); draw();
+    buildSettingsPane(); renderSub();
     flash('休息时长改为 '+state.restSec+' 秒');
   });
   /* 稍后提醒时长 */
@@ -5130,7 +5278,12 @@ maskEl.addEventListener('click', closeDrawer);
 /* 焦点陷阱：抽屉打开时 Tab 只在面板内循环 */
 drawerEl.addEventListener('keydown', function(e){
   if(e.key!=='Tab') return;
-  var f=drawerEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  /* 🔴 v3.30.0：候选必须**先滤掉不可见的**。抽屉里三个面板靠 hidden（display:none）切换，
+     但 querySelectorAll 照样把隐藏面板里的按钮全列出来 ⇒ last 取到一个 display:none 的元素，
+     `last.focus()` 无效、`document.activeElement===last` 永不成立 ⇒ Tab 到末位不回环，
+     焦点跑到遮罩背后（而 aria-modal="true" 正告诉读屏「外面不存在」）。 */
+  var all=drawerEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  var f=Array.prototype.filter.call(all, function(n){ return n.offsetParent!==null || n.getClientRects().length>0; });
   if(!f.length) return;
   var first=f[0], last=f[f.length-1];
   if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
@@ -5186,6 +5339,14 @@ var workerClock=null, workerAlive=false, tickTimer=null;
    主时钟又已死 ⇒ **到点提醒整体停摆，点一下页面（触发 focus/visibilitychange 重启 Worker）才恢复**。
    ⇒ 真源改成「距上次心跳的毫秒数」，由 `heartbeatFresh()` 现场判定，不缓存结论。 */
 var lastBeatAt=0;
+/* v3.30.0：时钟启动时刻 —— 专门用来堵「一拍都没收到」这一支。
+   原来 `heartbeatFresh()` 见 lastBeatAt===0 就判「新鲜」（以为是自己刚建起来），
+   但 Worker **建成却一条消息都不发**时（被回收 / 后台文档里 Worker 定时器被挂起 /
+   个别环境 blob worker 静默失败）lastBeatAt 永远停在 0 ⇒ 恒判新鲜 ⇒
+   兜底巡检永远不驱动 tick，而 startClock 又刻意不跑首拍 ⇒ 提醒整体停摆且不自愈。
+   实测（CDP，把 Worker 换成不发消息的桩）：跳到下一个 6 分钟档，休息档不再触发、
+   副标题「下一档」冻在旧值，只有 focus/visibilitychange 才救回来。 */
+var clockStartAt=0;
 /* v3.16.2：心跳计数。**它存在的唯一理由是让套件能观测「心跳到底有没有驱动 tick」**——
    没有可观测量，「Worker 心跳驱动提醒」这件事在回归测试里就是不可验证的断言。
    ⚠️ 生产环境里它只是个自增整数（每秒一次，量级可忽略）；不要拿它当业务计数器。 */
@@ -5201,11 +5362,14 @@ var FALLBACK_RUNS=0, FALLBACK_TICK_CALLS=0;
 /* 心跳新鲜度：距上次心跳是否在容差内。
    ⚠️ 容差必须**大于**兜底巡检间隔（5s），否则会出现「还没到下一轮巡检、上一轮已超时」
        的窗口，白白驱动一次 tick（功能无害，但计数会脏、断言会假红）。
-       取 12s = 5s 巡检 + 7s 余量：连续丢 10 个心跳周期才判死。 */
+       取 12s = 5s 巡检 + 7s 余量：连续丢 10 个心跳周期才判死。
+   ⚠️ 「还一条心跳都没收到」不能算新鲜 —— 那既是「刚刚建起来」（正常，1s 内就有第一拍），
+      也是「Worker 建成但永不发消息」（停摆）。两者用 clockStartAt 分开：
+      启动容差内不算死，超过容差判死并由兜底巡检顶上。 */
 var BEAT_STALE_MS = 12000;
 function heartbeatFresh(){
   if(!workerAlive) return false;
-  if(!lastBeatAt) return true;      /* 刚建起来还没收到第一拍：不算死，否则建起来就误判 */
+  if(!lastBeatAt) return (Date.now()-clockStartAt) <= BEAT_STALE_MS;   /* 一拍都没收到：超过容差就判死，交给兜底 */
   return (Date.now()-lastBeatAt) <= BEAT_STALE_MS;
 }
 function onHeartbeat(){
@@ -5238,6 +5402,7 @@ function startFallbackTick(){
 }
 /* 主入口：优先 Worker 心跳，退化到裸定时器 */
 function startClock(){
+  clockStartAt=Date.now();
   try{
     if(typeof Worker==='function' && typeof Blob==='function' && window.URL && URL.createObjectURL){
       var url=URL.createObjectURL(new Blob([TICK_SRC], {type:'application/javascript'}));
