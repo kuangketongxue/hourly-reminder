@@ -30,11 +30,18 @@ DOCS = ["README.md", "README_zh.md", "CLAUDE.md"]
 
 # 退役层：这些词在「讲现状」的文档里出现就是撒谎
 RETIRED = ["听说", "突围", "默写", "错题", "科目写作", "LSNS", "WDS", "DICTS",
-           "SUBJECTS", "ERS", "KIND_SEQ", "offMin", "SLOTS"]
+           "SUBJECTS", "ERS", "KIND_SEQ", "offMin", "SLOTS",
+           # v3.32.0 两层退场：yifu 打勾条（政治大题 / 英语作文）与周三大题层（数/物/化）
+           "大题", "YIFU", "BIG_TIPS", "onlyDay"]
 # 历史叙述的豁免标记（CLAUDE.md 允许讲历史，README 不允许）
 # 历史叙述的豁免标记：讲「曾经」的行允许出现退役词，只有把它们当**现状**说的才算撒谎。
 # 本仓的文档约定是用 ~~划掉~~ + 「已于 vX 换成…」保留历史行，那是信息不是假话。
-HIST = re.compile(r"v\d+\.\d+|已删|已退场|退场|删除|删层|清掉|下线|已换成|已于|已迁|迁出|历史|历史形态|别加回来|不要再|曾|旧写法|旧版|旧结构|反向断言|不再需要|~~")
+HIST = re.compile(r"v\d+\.\d+|已删|已退场|退场|删除|删层|清掉|下线|已换成|已于|已迁|迁出|历史|历史形态|别加回来|不要再|曾|旧写法|旧版|旧结构|反向断言|不再需要|当时|~~")
+
+# R6 的星期字典：getDay() 口径（0=周日）。文档两种语言都写，所以两套都要认。
+WD_ZH = {"周日": 0, "周一": 1, "周二": 2, "周三": 3, "周四": 4, "周五": 5, "周六": 6}
+WD_EN = {"sunday": 0, "monday": 1, "tuesday": 2, "wednesday": 3,
+         "thursday": 4, "friday": 5, "saturday": 6}
 
 
 def truth():
@@ -75,45 +82,31 @@ def truth():
     ics_hard = re.findall(r"\[\d+,'[^']*?\d+\s*条", src)
     if ics_hard:
         raise SystemExit("index.html 的 .ics 档位 label 又写死了条数（%s）⇒ 改回派生" % ics_hard)
-    # 周三大题层（只在周三上 FIRE_ALL，条数 = 开区间内的档数）—— 三个常量各占一行
-    def mint(name):
-        m = re.search(r"var\s+%s\s*=\s*([0-9*+\s]+);" % name, src)
-        if not m:
-            raise SystemExit("自检失败：%s 解析不到 ⇒ 检查器口径破坏了要数的对象" % name)
-        tot = 0
-        # 逐段算：`13*60+30` → 810，`21*60` → 1260，`30`（**步长本来就是分钟数**）→ 30。
-        # 首版在这里翻了车：无条件把首段乘 60 ⇒ BIG_STEP_MIN 变成 1800 ⇒ 大题算出 0 档。
-        for part in m.group(1).split("+"):
-            p = part.strip()
-            if not p:
-                continue
-            if "*" in p:
-                a, b = p.split("*")
-                tot += int(a) * int(b)
-            else:
-                tot += int(p)
-        return tot
-    t["big"] = (mint("BIG_TO_MIN") - mint("BIG_FROM_MIN")) // mint("BIG_STEP_MIN")
-    # 三档条数由真源算出（与 ICS_SCOPES 的三个 filter 一一对应；周三按「不休息」计，
-    # 与页面里「休息日整天不响」的分支无关——文档写的就是「默认排满时导几条」）：
-    #   精简 = 眼操 + 背诵 + 英语卷；标准 = 分母 + 大题（filter 排除眼操）；全部 = 标准 + 眼操
+    # 三档条数由真源算出（与 ICS_SCOPES 的三个 filter 一一对应）：
+    #   精简 = 眼操 + 背诵 + 英语卷；标准 = 分母（filter 排除眼操）；全部 = 标准 + 眼操
+    #   v3.32.0：周三大题层退场 ⇒ 标准档不再叠加任何额外层
     t["ics"] = [len(t["eye"]) + len(t["rec_times"]) + t["en"],
-                t["day_total"] + t["big"],
-                t["day_total"] + t["big"] + len(t["eye"])]
-    # 图例格数（`.legend .lg` 的枚数）与遗方每科上限 —— R3 的合法值集合要用
+                t["day_total"],
+                t["day_total"] + len(t["eye"])]
+    # 图例格数（`.legend .lg` 的枚数）—— R3 的合法值集合要用
     t["legend"] = len(re.findall(r'<span class="lg"', src))
-    ym = re.search(r"var YIFU_MAX\s*=\s*(\d+)", src)
-    t["yifu_max"] = int(ym.group(1)) if ym else 0
+    # R6 的尺子：默认休息日。真源是配置区的 OFFDAYS_DEFAULT（字符串 '6' 或 '3,6'）。
+    #   ⚠️ 这条规则之所以要新增：v3.21.0 把默认从 '3,6' 改成 '6'，而 README_zh 的
+    #      「周三和周六是默认休息日」一直活到 v3.31 —— 因为检查器**从来没有查过休息日**。
+    od = re.search(r"var OFFDAYS_DEFAULT\s*=\s*'([-\d,]*)'", src)
+    if not od:
+        raise SystemExit("真源解析失败：OFFDAYS_DEFAULT（R6 没有尺子可量）")
+    t["offdays"] = sorted(int(x) for x in od.group(1).split(",") if x != "")
     # 🔴 检查器自检：**先把口径证一遍再拿去查别人**（SKILL §3e-1：三套口径每套都能跑出
     #    一个自洽的数，必须先证明这套口径不会破坏它要数的那个对象）。
     #    首版就是这里翻的车：正则写成 `\{min:` 而源码是 `{ min:`（多一个空格）⇒
     #    背诵解析成 0 条 ⇒ DAY_TOTAL 算出 12 ⇒ 6:30/8:30/21:30 与「15 格」全被误报。
-    #    交叉判据：FIRE_ALL = 分母 + 眼操 + 大题，必须等于 .ics 的「全部」档。
+    #    交叉判据：FIRE_ALL = 分母 + 眼操，必须等于 .ics 的「全部」档（v3.32.0 起无大题层）。
     if t["day_total"] != t["en"] + t["cn"] + len(t["rec_times"]) or not t["rec_times"]:
         raise SystemExit("自检失败：背诵层解析为空 ⇒ 检查器口径破坏了要数的对象，别看结论")
-    if t["ics"] and t["ics"][-1] != t["day_total"] + len(t["eye"]) + t["big"]:
-        raise SystemExit("自检失败：.ics 全部档 %s ≠ 分母 %s + 眼操 %s + 大题 %s ⇒ 有一处正则是假的"
-                         % (t["ics"][-1], t["day_total"], len(t["eye"]), t["big"]))
+    if t["ics"] and t["ics"][-1] != t["day_total"] + len(t["eye"]):
+        raise SystemExit("自检失败：.ics 全部档 %s ≠ 分母 %s + 眼操 %s ⇒ 有一处正则是假的"
+                         % (t["ics"][-1], t["day_total"], len(t["eye"])))
     return t
 
 
@@ -152,10 +145,10 @@ def check(path, t, lines=None):
         return False
     # 「格数」类断言的合法值集合。凡是从真源派生的计数都在这里，
     # ⚠️ 不是把 12/4/24 当「万金油数字」放过，而是它们**确实有真源**：
-    #    整点轮换 12 格（en+cn）、图例 4 格（色名个数）、遗方两组各 12 格（YIFU_MAX）。
+    #    整点轮换 12 格（en+cn）、图例 4 格（色名个数）。v3.32.0：yifu 的 12 随层退场移出集合。
     counts = {str(t["day_total"]), str(t["sbox"]), str(t["en"]), str(t["cn"]),
               str(t["en"] + t["cn"]), str(len(t["rec_times"])), str(len(t["eye"])),
-              str(t["legend"]), str(t["yifu_max"]), str(2 * t["yifu_max"])} \
+              str(t["legend"])} \
         | set(str(x) for x in t["ics"])
     # R3 只在**断言句**里查数字：今日/每日/账本/刻度/count/daily 之类主语 + N 格。
     # 散文里的假设句（「分母多出 2 格」「抓错就少 1 格」）不是对现状的声明，
@@ -166,7 +159,10 @@ def check(path, t, lines=None):
         if not s or s.startswith("<!--"):
             continue
         # R1 版本：自称当前版本的行必须等于 APP.ver
-        for v in re.findall(r"[vV]ersion\s*\|?\s*v?(\d+\.\d+\.\d+)|现役\s*v?(\d+\.\d+\.\d+)|现役（v(\d+\.\d+\.\d+)", line):
+        #   ⚠️ 「当前版本 |」这一支是 v3.32.0 补的：README_zh 用中文表头，旧正则只认
+        #      [vV]ersion 与 现役 ⇒ README_zh:31 写着 v3.23.0 一路假绿到 v3.31。
+        for v in re.findall(r"[vV]ersion\s*\|?\s*v?(\d+\.\d+\.\d+)|现役\s*v?(\d+\.\d+\.\d+)"
+                            r"|现役（v(\d+\.\d+\.\d+)|当前版本\s*\|?\s*v?(\d+\.\d+\.\d+)", line):
             got = next((x for x in v if x), None)
             if got and got != t["ver"]:
                 bad.append(("R1 版本过期", n, "文档 %s ≠ index.html %s" % (got, t["ver"]), s[:90]))
@@ -199,6 +195,30 @@ def check(path, t, lines=None):
                 for tm in re.findall(r"\d{1,2}:\d{2}", m.group(1)):
                     if tm not in allowed:
                         bad.append(("R4「%s」旁的时刻 %s 不在真源 %s" % (kw, tm, sorted(allowed)), n, "", s[:90]))
+        # R5 .ics 三档条数（v3.32.0 补）：讲「导几条」的行必须等于由真源算出的三档。
+        #   旧版只有 R3 的「格/boxes」口径 ⇒ README.md 的「11 / 30 / 31 events」与
+        #   README_zh 的「8 / 11 / 19 条」全都不在射程里，两处各错了几个版本没人知道。
+        #   ⚠️ 尾向断言 `(?!\s*/\s*\d)` 是必需的：不然「10 / 15 / 20 / 30 分钟」会被切成 10/15/20。
+        if re.search(r"\.ics|三档|scopes?", s, re.I):
+            for m in re.finditer(r"(?<![\d/])(\d+)\s*/\s*(\d+)\s*/\s*(\d+)(?!\s*/\s*\d)", s):
+                got = [int(m.group(i)) for i in (1, 2, 3)]
+                if got != t["ics"] and not is_hist(n):
+                    bad.append(("R5 .ics 三档 %s ≠ 真源 %s" % (got, t["ics"]), n, "", s[:90]))
+        # R6 默认休息日（v3.32.0 补）：自称「默认…休息日」的句子，星期集合必须等于 OFFDAYS_DEFAULT。
+        #   只在同一行同时出现「默认」与「休息日 / rest day」时才立案 —— 否则
+        #   「写死过周三六休」这类讲历史的句子会被大面积误报（误报比漏报更消耗信任，§3b-1）。
+        if "默认" in s and re.search(r"休息日|rest day", s, re.I):
+            found = set()
+            low = s.lower()
+            for name, idx in WD_ZH.items():
+                if name in s:
+                    found.add(idx)
+            for name, idx in WD_EN.items():
+                if name in low:
+                    found.add(idx)
+            if found and found != set(t["offdays"]) and not is_hist(n):
+                bad.append(("R6 默认休息日写的是 %s，真源是 %s"
+                            % (sorted(found), t["offdays"]), n, "", s[:90]))
     return bad
 
 
@@ -221,10 +241,19 @@ def main():
         for rule, n, hint, s in bad:
             print("   FAIL | %s:%d | %s%s | %s" % (d, n, rule, (" | " + hint) if hint else "", s))
     if "--selftest" in sys.argv:
-        fake = ["Version | v0.0.1", "今日 99 格", "眼操 10:30 / 15:30 两组", "英语听说 11:00 起"]
+        fake = ["Version | v0.0.1", "今日 99 格", "眼操 10:30 / 15:30 两组", "英语听说 11:00 起",
+                "每日大题 · 交替做 12 格",   # v3.32.0：新退役词必须真的能红
+                "三档范围 8 / 11 / 19 条",              # R5：旧的 .ics 条数
+                "周三和周六是默认休息日",                # R6：v3.21.0 之前就过期的说法
+                "当前版本 | v0.0.2"]                    # R1 中文表头那一支
+        # ⚠️ 顺序是判据的一部分：is_hist 会看**上一行**，而 `v\d+\.\d+` 也算历史标记 ——
+        #    把带版本号的假话排在待查行前面，会让上一条假话被上一行「豁免」掉（实测踩到，
+        #    表现为「喂 8 条只抓到 7 条」）。自检失败先查是不是这个，别急着改判据。
         got = check("README.md", t, lines=fake)
-        ok = len(got) >= 4
-        print("自检：%s（喂 4 条假话，抓到 %d 条）" % ("OK" if ok else "**检查器不可信**", len(got)))
+        ok = len(got) >= 8
+        print("自检：%s（喂 8 条假话，抓到 %d 条）" % ("OK" if ok else "**检查器不可信**", len(got)))
+        for rule, n, hint, s in got:
+            print("   抓到 | %s | %s" % (rule, s[:60]))
         selftest_failed = not ok
     print("合计 %d 条 FAIL" % total)
     return 1 if (total or selftest_failed) else 0

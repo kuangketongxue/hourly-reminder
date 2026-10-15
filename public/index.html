@@ -287,7 +287,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
   background:rgba(244,236,217,.55);opacity:0;transition:opacity .2s}
 .tl>[data-hour="1"] .taxis::after{opacity:1}
 .tl>[data-hour="1"] .tnode{box-shadow:0 0 0 3px rgba(14,10,7,.92),0 0 0 4px rgba(244,236,217,.10)}
-/* 同刻多任务（周三 13:30 大题 / 整点任务）用小菱形节点区分，
+/* 同刻多任务（现役只有 20:00 = 语文卷末格 + 眼操）用小菱形节点区分，
    不然「四个连续的点」看起来像四件独立的事，其实是一刻。 */
 .tl>[data-gap="0"] .tnode{width:7px;height:7px;border-radius:2px;
   transform:translate(-50%,-50%) rotate(45deg)}
@@ -357,13 +357,13 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 /* v3.11.0 起眼操曾是「提示行」（.tlrow.tipeye）：到点弹窗但**不用打勾**。
    ⚠️ **v3.23.0 已改版**：眼操正式进 ROWS、走普通 .sbox 任务格（有复选框）。
       ⚠️ **v3.27.0 再改**：两组（10:30 / 15:30）→ **20:00 一组**。
-   下面这套 .tipeye 样式**只服务剩下的大题层**（周三数/物/化，仍是 tip:true）。
+   ⚠️ **v3.32.0**：周三大题层退场 ⇒ 这套 .tipeye 规则**暂时没有生产者**（渲染分支保留）。套件把 `.tl > .tlrow.tipeye` 钉死为 0（verify_hourly），谁把某层改回提示行形态那条就红。
    原注释（保留供追溯）：14:00 / 20:00 到点会弹窗提醒，但**不用打勾**、
    不进分母 —— 版式复用空档刻度的「无复选框」，只把节点与文字染成眼操绿，
    与真正的任务行分得开（也跟 07/08/09/21 那几行灰刻度分得开）。
    ⚠️ 文字仍走「活动色混羊皮纸」（视觉系统规则⑲），纯绿实测 5.43:1（这条纪律本来只针对朱砂 2.90:1 与旧写作红 3.45:1，混色只是更稳）。 */
 /* v3.21.0：取色改读 `--box-c`（该行 slot 自己的色），不再写死 --c-eye。
-     原因：大题层复用 tip 行但有**三个不同色**（数学蓝/物理绿/化学赭），
+     原因（当时）：大题层复用 tip 行但有**三个不同色**（数学蓝/物理绿/化学赭），
      写死眼操绿 ⇒ 三科大题在账本上长得一模一样，等于没区分。
      ⚠️ `--box-c` 每行都由 slotDisplay(slot).color 注入，所以这里不用读 type。 */
 .tlrow.tipeye .slabel{color:color-mix(in srgb,var(--box-c) 30%,var(--parch))}
@@ -484,7 +484,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
        图书馆里不该出声，但仍然需要知道到点会有卡片。
    ⚠️ 判据只有一处：通知权限不是 granted 就显示。没有第二份真源。
    ⚠️ 不进 .tl（`.tl > *` = 17 行是硬断言），不进 .ctrl（`.ctrl .btn.sec` 有等高断言）——
-      挂在两者之间的 body 直属位置，与 .yifu 同级。 */
+      挂在两者之间的 body 直属位置，与 .ledger 同级。 */
 /* v3.22.0：位置移到 .ledger 之前（首屏可见）+ 视觉强化。
    ⚠️ 原来挂在页尾 ⇒ 按钮 top≈1370px / 文档高 1400px ⇒ 首屏根本看不到，
       用户报「没有看到开启桌面卡片」。**位置本身就是可用性缺陷**。 */
@@ -509,7 +509,7 @@ body.is-rest .nowbar,body.is-off .nowbar{opacity:.82}
 .permbar .pgo[disabled]{opacity:.40;cursor:default}
 .permbar .pgo[disabled]:hover{background:rgba(201,162,39,.10)}
 /* 静音态不隐藏这条提示 —— 静音与桌面卡片是两件事（见上）。但要降一级语气，
-   避免在图书馆里显得刺眼（与 .yifu.is-rest 同一手法：压暗，不隐藏）。 */
+   避免在图书馆里显得刺眼（手法是压暗，不隐藏）。 */
 body.is-quiet .permbar{opacity:.94}
 
 .credit{margin-top:11px;font-size:9.5px;color:var(--muted-2);line-height:1.85;letter-spacing:.4px}
@@ -611,38 +611,6 @@ body.is-quiet .permbar{opacity:.94}
   font-family:var(--cjk);font-size:12px;line-height:1.65;color:var(--parch-2);letter-spacing:.4px}
 .repfoot{margin-top:17px;display:flex;justify-content:flex-end;gap:8px}
 /* 页脚入口：战报不该只在 21:00 那一秒可见 —— 任何时候点这行都能翻开当天结算 */
-/* ══ 政治大题区（v3.19.0 建层，v3.20.0 由「遗复」改名）══
-   全天自由任务：不定时、不计分、做完一个划掉一个。
-   ⚠️ 独立区块，**不进 .tl**（`.tl > *` = 17 行是硬断言，见 CLAUDE.md §3h3）。
-   视觉沿用既有 .sbox 语汇（同样的复选框形状与 --box-c 取色），但整体降一级：
-   它不是「到点该做的事」，不该跟英语卷/背诵/眼操抢同一层的注意力。 */
-.yifu{margin:14px 0 0;padding:12px 13px 13px;border-radius:14px;
-  background:rgba(244,236,217,.035);border:1px solid rgba(201,162,74,.20)}
-.yifu-hd{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
-.yifu-nm{font-size:13px;font-weight:700;color:var(--parch);letter-spacing:.3px}
-.yifu-hint{font-size:10.5px;color:var(--muted-2);letter-spacing:.2px;margin-left:auto;text-align:right}
-.yifu-body{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.yifu-tally{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
-.yifu-tally b{font-size:19px;font-weight:700;color:#d9a520;line-height:1}
-.yifu-tally span{font-size:10.5px;color:var(--muted-2)}
-/* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe-core 报 20 个 .yifu-dot 全部 < 24px。
-   根因**不是** .yifu-dot 自身尺寸小（它是 26px，达标），而是
-   `margin-left:-5.5px` 让相邻两个 26px 盒子**互相重叠 5.5px**
-   ⇒ 命中区被邻居盖掉，每个格子的**可点区域实际只有 20.5px**。
-   🔴 「元素尺寸达标」≠「命中区达标」—— axe 量的是**实际可点面积**，
-      这正是自研脚本（量 getBoundingClientRect 宽高）**测不到**的那一类。
-   ✅ 修法：改用 flex `gap:5.5px` 表达同一视觉间距，去掉负 margin。
-      视觉间距不变（26 − 15 = 11px方块，gap 5.5 ⇒ 方块间净距 5.5px，与原来一致），
-      但**命中区不再重叠** ⇒ 每个都是完整 26×26。
-      ⚠️ 第一列的 margin-left:-5.5px 原本还兼了「抵消容器左边距」的作用 ——
-         去掉后整组会右移 5.5px，用 margin-left:-5.5px 补在**容器**上（不是子项上），
-         这样左边缘对齐不变，而子项之间不再重叠。*/
-.yifu-dots{display:flex;gap:5.5px;flex-wrap:wrap;margin-left:-5.5px}
-.yifu-dots>.yifu-dot{margin:0}   /* v3.25.0：负 margin 已换成父级 gap，命中区不再互相覆盖 */
-/* WCAG 2.5.8：命中区 ≥24×24（verify_hourly 有硬断言）。做法是「视觉小、命中大」——
-   元素本身 26×26 透明命中区，内层::before 画15px 的可见方点。
-   ⚠️ 不能把方点直接放大到 24px：12 个 ×(24+5gap)=348px，加上「撤销一个」
-   在 390px 宽的手机上会挤爆换行。两条约束要同时满足。 */
 /* ══════════ v3.26.0 · 休息浮动倒计时 ══════════
    通知已授权 → 桌面卡片（把人叫回来）+ 本浮动条（让人看见 20 秒）；
    未授权   → 全屏覆盖层 .restcov 兜底（浮动条与它是**互斥**的，
@@ -675,57 +643,6 @@ body.is-quiet .permbar{opacity:.94}
   .restpill{right:10px;left:10px;bottom:10px;justify-content:space-between}
   .restpill .rp-txt{font-size:11px}
 }
-.yifu-dot{width:26px;height:26px;border:none;background:none;padding:0;
-  cursor:pointer;position:relative;display:grid;place-items:center;
-  transition:transform .18s}
-.yifu-dot::before{content:"";width:15px;height:15px;border-radius:5px;
-  border:1.5px solid rgba(201,162,74,.42);background:rgba(6,5,3,.22);
-  transition:background .18s,border-color .18s}
-.yifu-dot:hover::before{border-color:#d9a520;background:rgba(201,162,74,.14)}
-.yifu-dot:active{transform:scale(.92)}
-.yifu-dot:focus-visible{outline:none}
-.yifu-dot:focus-visible::before{outline:2px solid var(--brass);outline-offset:2px}
-.yifu-dot[aria-pressed="true"]::before{background:#d9a520;border-color:#d9a520}
-.yifu-dot[aria-pressed="true"]::after{content:"✓";position:absolute;
-  display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#1a1508;
-  line-height:1;pointer-events:none}
-.yifu-undo{background:none;border:1px solid rgba(244,236,217,.16);border-radius:8px;
-  min-height:26px;padding:5px 10px;font-size:10.5px;color:var(--muted);cursor:pointer;
-  font-family:inherit;margin-left:auto;transition:color .18s,border-color .18s}
-.yifu-undo:hover{color:var(--parch);border-color:rgba(244,236,217,.34)}
-.yifu-undo:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.yifu-undo[disabled]{opacity:.36;cursor:default}
-.yifu-msg{font-size:10.5px;color:var(--muted-2);flex-basis:100%;line-height:1.55;margin:1px 0 0}
-
-/* ══ v3.22.0 · 两科分组（政治大题 / 英语作文）══
-   WCAG 1.4.1：颜色**不是唯一区分手段** —— 每组还有组标题文字（政治 / 作文）、
-   每格 aria-label 带科目全名，视觉与读屏都靠文字。
-   ⚠️ 配色是**离线算过**的（§3c-0，不必等 headless）：
-     亮起方点 政治橙 #c8862f = 5.30:1 · 作文青 #3f9e8c = 4.97:1（需 ≥3，WCAG 1.4.11）
-     未亮边框 alpha .70 = 3.31:1 / 3.11:1（同上）—— ⚠️ 别为了「看起来轻」调回 .42，
-       那是 2.03:1，不达标；而这层边框**承载「这里有一个可点的格子」这个信息**。
-   ⚠️ 组标签沿用各自科目色（5.30 / 4.97:1，满足正文 4.5:1），不另提亮。 */
-.yifu-2col{gap:9px 14px;align-items:flex-start}
-.yifu-grp{flex:1 1 168px;min-width:0;
-  padding:7px 9px 6px;border-radius:10px;
-  background:rgba(6,5,3,.20);border:1px solid rgba(201,162,39,.14)}
-.yifu-glab{display:flex;align-items:center;gap:5px;margin-bottom:5px}
-.yifu-gico{font-size:12px;line-height:1}
-.yifu-gnm{font-size:11.5px;font-weight:700;letter-spacing:.3px;
-  color:var(--dot-c);white-space:nowrap}
-.yifu-glab .yifu-tally{margin-left:auto}
-.yifu-glab .yifu-tally b{font-size:15px;color:var(--dot-c)}
-.yifu-foot{display:flex;justify-content:flex-end;margin-top:8px}
-/* 组内格子沿用 .yifu-dot 的 26px 命中区，仅取色跟随科目 */
-.yifu-grp .yifu-dot::before{border-color:color-mix(in srgb,var(--dot-c) 70%,transparent);
-  background:rgba(6,5,3,.22)}
-.yifu-grp .yifu-dot:hover::before{border-color:var(--dot-c);
-  background:color-mix(in srgb,var(--dot-c) 16%,transparent)}
-.yifu-grp .yifu-dot[aria-pressed="true"]::before{background:var(--dot-c);border-color:var(--dot-c)}
-/* 亮起态的勾是深色（--dot-c 都是浅色系），与既有 .yifu-dot 一致 */
-.yifu-grp .yifu-dot[aria-pressed="true"]::after{color:#1a1508}
-.yifu-grp .yifu-dot:focus-visible::before{outline:2px solid var(--brass);outline-offset:2px}
-.yifu.is-rest{opacity:.62}
 .statbtn{background:none;border:none;padding:5px 9px;border-radius:9px;cursor:pointer;
   font:inherit;color:inherit;letter-spacing:inherit;
   transition:background .18s,color .18s}
@@ -1035,18 +952,6 @@ details.logv[open]{background:rgba(201,162,39,.045)}
    ⚠️ `.drawer` 的关闭态靠 transform:translateX(102%) 移出屏幕 —— reduce 下只能砍 transition，
       **绝不能**覆写 transform，否则抽屉关不上屏。 */
 @media (prefers-reduced-motion:reduce){
-  /* v3.26.0 补：.yifu-dot::before 的 background/border-color 过渡 —— v3.25.0 加这一层时
-     漏了（它只覆盖了 .yifu-dot 自身的 transform 过渡，伪元素是独立主体）。
-     §3e-1 的对账脚本能报出它，但要注意该脚本**只认最后一个类名**，
-     伪元素选择器 `.yifu-dot::before` 的末位类名是 .yifu-dot ⇒ 会被误判成「已覆盖」。
-     人工复核才发现真漏了—— 与 §3e-1 结尾「判据仍是逐个人工复核」一致。 */
-  .yifu-dot::before{transition:none}
-  /* v3.29.0 补：.yifu-dot **自身**的 transition:transform .18s —— v3.26.0 只补了
-     伪元素 ::before，元素自身 :active 的 scale(.92) 在低动效下仍会缩放 .18s。
-     （§3e-1 对账脚本只认末位类名，`.yifu-dot::before` 会被误判成「已覆盖」——
-      与 v3.26.0 注释里记的同族教训一模一样，这次漏的是元素自身。） */
-  .yifu-dot{transition:none}
-  .yifu-undo{transition:none}
   /* v3.26.0 新增：休息浮动倒计时的滑入位移 */
   .restpill{transition:none}
   .card>*{animation:none;opacity:1}
@@ -1289,9 +1194,6 @@ details.logv[open]{background:rgba(201,162,39,.045)}
          ⚠️ 别再把它往下挪：判据是 syncPermBar 一处 + 套件「top<240 且<半屏」。 -->
 
     <section class="ledger" id="tasks" aria-label="今日进度"></section>
-    <!-- v3.20.0 政治大题区（v3.19.0 建层时叫「遗复」）：与 .tasks 平级（**不是 .tl 的子节点**）——
-         `.tl > *` = 17 行在套件里是硬断言，挂进去会让断言崩（CLAUDE.md §3h3）。 -->
-    <section class="yifu" id="yifu" aria-label="政治大题（全天自由任务）"></section>
 
     <nav class="ctrl">
       <button class="btn pri" id="btnPause" type="button" aria-pressed="false">暂停提醒</button>
@@ -1450,9 +1352,9 @@ var ACT = {
         事件流里那一条也会掉色到 REST_COLOR（暖琥珀）—— 与 v3.15.0 删 lsn/wd 的
         「留空键会静默取错色」是同一条纪律，只是方向相反：**新增层要补键，删除层要留键。** */
   dict:  { label:'默写（旧）', color:'#8d7ad6' },    // 紫 · 仅供历史日志取色取名，不再有新记录
-  math:  { label:'数学大题', color:'#6f9fd8' },    // 蓝 · 数学大题（周三大题层）
-  phys:  { label:'物理大题', color:'#7fb98a' },    // 绿 · 物理大题 —— 与数学蓝形成冷暖区分
-  chem:  { label:'化学大题', color:'#c98a86' },    // 赭 · 化学大题
+  math:  { label:'数学大题', color:'#6f9fd8' },    // 蓝 · 数学大题（层已随 v3.32.0 退场，仅供 90 天历史取色）
+  phys:  { label:'物理大题', color:'#7fb98a' },    // 绿 · 物理大题（同上，只服务历史日志）
+  chem:  { label:'化学大题', color:'#c98a86' },    // 赭 · 化学大题（同上，只服务历史日志）
   sys:   { label:'休息',     color:'#c48a3e' }     // 暖琥珀 · 休息档（= REST_COLOR）
 };
 var REST_COLOR = '#c48a3e';           // 休息日 / 非提醒时段提示色（暖琥珀）
@@ -1505,45 +1407,14 @@ function minLabel(m){ return pad(Math.floor(m/60))+':'+pad(m%60); }
    免得又手写一遍。 */
 function spanOf(list){ return list.length ? (minLabel(list[0].dayMin)+' – '+minLabel(list[list.length-1].dayMin)) : '—'; }
 var EYE_TIPS = [];
-
-/* ══ 周三大题层（v3.21.0）：周三 13:30–21:00 · 数学/物理/化学交替 ══
-   用户2026-10-08 口径：「周三13:30~21点也要提醒，只是提醒的是数学大题*1、
-   物理大题*1、化学大题*1 个交替进行」；已确认：**额外加一层**（不替换周三的
-   英语/语文卷），且**周三从休息日里去掉**（否则整天不弹任何提醒，这条等于不存在）。
-
-   🔴 **复用眼操的 tip:true 机制，不新造一套**：眼操自 v3.11.0 起就走这条路 ——
-      到点弹窗 + 通知 + .ics + 进 fired，但**不进 ALL、不进分母、账本上是一行纯提示**。
-      ⇒ 大题层同理：它是「周三专属的额外提醒」，不是每日分母的一部分。
-      ⚠️ 如果让它进分母，DAY_TOTAL 就得按「周三 25 / 其他日 18」走，
-         打卡条刻度、结算网格、.ics 三档条数全要变成变量 —— 而这些恰恰是
-         套件里断言最密的地方（§3c「不确定就别动分母」）。
-
-   ⚠️ **周三必须从休息日移除**：休息日 `isOffDay()` 会让 checkFire 整个 return。
-      这条 13:30 的自动请求是给已在用本应用的人（localStorage 里 rr_offdays 已是 '3,6'），
-      默认值改成 '6' 对老用户无效 —— 所以要在 loadOffDays 里做一次迁移。
-
-   ⚠️ 时刻表：13:30 起每 30 分钟一档，到 20:30 收 ⇒ **15 档**（BIG_TO_MIN=21:00 是**开区间**上界）。
-      13:30 那一档与整点任务不同刻、但同处一个多小时区间，弹窗按各自绝对分钟响。
-      ⚠️ v3.24.0：默写层删除后，「同一分钟多格」在全表只剩这一种情形（大题 15 档互不撞）。 */
-var BIG_DAY = 3;                /* 周三（getDay(): 0=周日） */
-var BIG_FROM_MIN = 13*60+30;    /* 13:30 起 */
-var BIG_TO_MIN   = 21*60;       /* 到 21:00 */
-var BIG_STEP_MIN = 30;          /* 每 30 分钟一档 */
-var BIG_SUBJ = [
-  { type:'math', nm:'数学大题', ico:'数', halo:'📐', color:ACT.math.color },
-  { type:'phys', nm:'物理大题', ico:'物', halo:'🔭', color:ACT.phys.color },
-  { type:'chem', nm:'化学大题', ico:'化', halo:'⚗️', color:ACT.chem.color }
-];
-var BIG_TIPS = [], _b, _bi;
-for(_b=BIG_FROM_MIN, _bi=0; _b<BIG_TO_MIN; _b+=BIG_STEP_MIN, _bi++){
-  var bs = BIG_SUBJ[_bi % BIG_SUBJ.length];   /* 数学 → 物理 → 化学 → 数学… 严格交替 */
-  BIG_TIPS.push({
-    id:'big'+_b, type:bs.type, dayMin:_b, name:bs.nm, ico:bs.ico, halo:bs.halo, color:bs.color,
-    a1:bs.nm + '*1 · ' + pad(Math.floor(_b/60)) + ':' + pad(_b%60),
-    a2:'周三专属 · ' + pad(Math.floor(_b/60)) + ':' + pad(_b%60) + ' · 做一道' + bs.nm.replace('大题',''),
-    tip:true, onlyDay:BIG_DAY            /* onlyDay 是新语义：只在周三触发 */
-  });
-}
+/* ══ v3.32.0：周三大题层（BIG_TIPS，周三 13:30–20:30 数/物/化 15 档）整体退场 ══
+   与 yifu 打勾条同批删除（用户 2026-10-13：没有时间做）。连带退场的语义：
+     · FIRE_ALL 不再 concat BIG_TIPS ⇒ .ics 标准/全量档条数由 icsScopeCount() 重算；
+     · `onlyDay` 语义随之失去唯一消费者 ⇒ checkFire / catchupMissed / icsScopeCount /
+       buildICS 四处分支一并删除（留着就是「看起来还在生效」的死规则，§3zl 判据二）；
+     · 跨午夜重建时间轴的 machinery（tlBuiltDow / rebuildTimelineIfNewDow）当初只为
+       周三大题上轴而建（v3.21.0），轴自此与星期无关 ⇒ 一并删除；
+     · TYPE_COLOR 的 math / phys / chem 三键**保留**（§3zp：90 天历史里仍有旧记录）。 */
 /* v3.23.0：时刻改成10:30 / 15:30（**非整点**），且**不再带 tip:true**。
    ⚠️ `tip:true` 是「账本上渲染成 .tlrow.tipeye 提示行、无复选框」的开关；
       去掉它才会走普通 .sbox 任务格的渲染分支（带 .sbtn）。
@@ -1643,7 +1514,7 @@ var REC_LIST  = REC_TIMES.map(function(rt){ return minLabel(rt.min); }).join(' /
    分成两份不是重复：`ALL` 管**分母与账本**（只有要打勾的东西），
    `FIRE_ALL` 管 **checkFire / catchupMissed / .ics**（到点该提醒你的事，含不用打勾的眼操）。
    写新代码时先问一句「我要的是「要做的事」还是「要计数的事」」，别随手抓一个就用。 */
-var FIRE_ALL = ALL.concat(EYE_TIPS, BIG_TIPS);
+var FIRE_ALL = ALL.concat(EYE_TIPS);   /* v3.32.0：周三大题层退场，不再 concat BIG_TIPS */
 
 /* ══════════ 休息提醒 —— 每 state.restStep 分钟一档（默认 20），全天 [0,1440) ══════════
    载体路径（v3.31.0 起是**两条半**，判据仍在 restNotifyCard 一处）：
@@ -1886,101 +1757,17 @@ function saveProg(){  saveKeys(prog, 'rr_prog'); }
 /* 日期键：仅用于跨午夜检测（点选区已于 v2.4.0 移除，不再有按日期的科目持久化） */
 function dayKey(now){ return now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()); }
 
-/* ══════════ 政治大题（v3.20.0 改名自「遗复」）：全天自由任务 ══════════
-   v3.19.0 初版需求（2026-10-07 原话）：「加一个新的任务，全天不限制什么时候做遗复，
-   做一个就复选框打一个勾」。
-   v3.20.0 用户改口径（2026-10-08 原话）：「遗复改为做一道政治大题」——
-   **只换任务内容，计数机制一字不改**（格子数 / 点格划掉 / 撤销一个 /
-   独立持久化 / 不进 ALL / 不计分 / 不弹窗全部原样）。
-
-   ⭐ 它与现有 15 格是**两种不同的东西**，不要往那张表里塞：
-     · 15 格：每格绑定固定 dayMin、到点弹窗、不做记 miss、进分母/打卡条/结算/.ics
-     · 政治大题：不定时、不弹窗、不计分、做完一道划一道（可做任意多个）
-   ⇒ 独立区块 + 独立持久化，**不进 ROWS / ALL / DAY_TOTAL / FIRE_ALL / tlSeq / pruneKeys**。
-     对既有统计是**零影响**，这也是「不进那些表」的直接收益。
-
-   🔴 持久化必须自己一套：`pruneKeys` 只保留 `槽id@时间戳` 形态的键
-      （`ts=+String(k).split('@')[1]`），而这里是 `{ 'YYYY-MM-DD': n }` ——
-      走 persistKey 会被**自己清空**且被 try 静默吞掉。
-   ⚠️ 只存当天累计数、按 dayKey 分键 ⇒ 跨天自动是新的一天，不存在「昨天没清今天的」这类脏数据。
-   ⚠️ 上限 YIFU_MAX 只是防手滑连点把数字刷爆，不参与任何统计口径。 */
-var YIFU_MAX=12, YIFU_LS='rr_yifu';
-/* v3.22.0：从「单科目计数」改为「政治大题 + 英语作文」两科。
-   存储结构 `{日期: {pol: n, cpo: n}}`；
-   ⚠️ **旧结构是 `{日期: 数字}`**，不迁移的话老用户当天的政治大题会**静默归零**
-      —— 判据是 `typeof o[k]==='number'`：是数字就当成政治大题（旧口径只可能记政治）。
-   ⚠️ 两科上限各自12（互不影响）—— 「交替做」时某一科做超了也不该卡住另一科。 */
-var YIFU_SUBJ = [
-  { id:'pol', nm:'政治大题', short:'政治', ico:'📝', color:'#c8862f', halo:'📝' },
-  { id:'cpo', nm:'英语作文', short:'作文', ico:'✍️', color:'#3f9e8c', halo:'✍️' }
-];
-var yifu={};       /* { 'YYYY-MM-DD': {pol:n, cpo:n} } */
-function yifuLoad(){
-  try{ var o=JSON.parse(LS.get(YIFU_LS,''));
-       if(Object.prototype.toString.call(o)==='[object Object]'){
-         for(var k in o){
-           if(!Object.prototype.hasOwnProperty.call(o,k)) continue;
-           var v=o[k];
-           /* 🔴 v3.22.0旧结构迁移：老版本存的是 `{日期: 数字}`，新版本是 `{日期:{pol,cpo}}`。
-              不迁移的后果是**静默丢数据** —— 老用户当天的政治大题计数会归零且无任何提示
-              （比报错更糟：界面看起来一切正常，只是数据没了）。
-              判据 `typeof v==='number'`：老口径下唯一可能记的就是政治大题。*/
-           if(typeof v==='number' && v>0){
-             yifu[k]={pol:Math.min(YIFU_MAX, Math.floor(v)), cpo:0};
-           }else if(v && typeof v==='object'){
-             yifu[k]={pol:Math.min(YIFU_MAX, Math.floor(v.pol)||0),
-                      cpo:Math.min(YIFU_MAX, Math.floor(v.cpo)||0)};
-           }
-         }
-       }
-  }catch(e){}
-}
-function yifuSave(){ try{ LS.set(YIFU_LS, JSON.stringify(yifu)); }catch(e){} }
-/* v3.22.0：yifuGet 返回**总数**（两科之和），yifuGetOf 返回单科。
-   ⚠️ 套件里 20+ 条断言用的是 yifuGet()，签名与「总数」语义都保持不变 ⇒ 断言不用改。*/
-function yifuGet(now){
-  var d=yifu[dayKey(now||new Date())];
-  if(!d) return 0;
-  if(typeof d==='number') return d>0 ? Math.floor(d) : 0;    /* 迁移前兜底 */
-  return (d.pol||0)+(d.cpo||0);
-}
-function yifuGetOf(subj, now){
-  var d=yifu[dayKey(now||new Date())];
-  if(!d) return 0;
-  if(typeof d==='number') return (subj==='pol'&&d>0) ? Math.floor(d) : 0;
-  return d[subj]||0;
-}
-function yifuSet(n, now){
-  var k=dayKey(now||new Date());
-  /* ⚠️ **旧签名必须继续能用**：套件用 yifuSet(n) 验「上限夹住 / 跨天归零 / 不进分母」，
-     语义是**总数**。所以 n>0 时总数**全部记到政治** ——
-     既让老断言继续成立，也与上面迁移时「旧数字归政治」同一口径。*/
-  if(n>0) yifu[k]={pol:Math.min(YIFU_MAX, n), cpo:0}; else delete yifu[k];
-  yifuSave();
-}
-function yifuSetOf(subj, n, now){
-  var k=dayKey(now||new Date());
-  if(!yifu[k] || typeof yifu[k]==='number') yifu[k]={pol:(typeof yifu[k]==='number'?yifu[k]:0), cpo:0};
-  if(n>0) yifu[k][subj]=Math.min(YIFU_MAX, Math.floor(n));
-  else delete yifu[k][subj];
-  var empty=!(yifu[k].pol>0) && !(yifu[k].cpo>0);
-  if(empty) delete yifu[k];
-  yifuSave();
-}
-/* v3.22.0：delta 作用于**指定科目**（默认政治，保持旧调用点语义不变）。
-   ⚠️ 上限是**每科各自 12**，不是两科合计 12 ——
-      「交替做」时某一科做超了不该卡住另一科，这是本轮的关键区分。 */
-function yifuBump(delta, subj, now){
-  if(subj===undefined || subj===null || typeof subj!=='string'){ now=subj; subj='pol'; }
-  var n=Math.max(0, Math.min(YIFU_MAX, yifuGetOf(subj, now)+delta));
-  yifuSetOf(subj, n, now);
-  /* 事件流复用既有的 logEvent(act, slot, nameOverride)：
-     第三参传名字即可（它就是为「非 slot 事件」留的口子）。只记增/减，不记每次点同一个格。
-     ⚠️ v3.22.0：名字带科目（政治大题 / 英语作文），否则事件流里两科分不清。 */
-  var _nm=(YIFU_SUBJ.filter(function(x){ return x.id===subj; })[0]||YIFU_SUBJ[0]).nm;
-  logEvent(delta>0?'yifu':'yifu-undo', null, _nm+delta);
-  return n;
-}
+/* ══════════ v3.32.0：政治大题 / 英语作文自由打勾条（yifu）与周三大题层整体退场 ══════════
+   用户 2026-10-13：「删除每日大题· 交替做，因为没有时间做」，并确认周三数/物/化
+   提醒层一起删。两层对统计口径的影响：
+     · yifu 从不进 ROWS / ALL / DAY_TOTAL / FIRE_ALL / tlSeq / .ics ⇒ 删除零数值影响；
+     · 周三大题（BIG_TIPS）曾进 FIRE_ALL 与 .ics 标准/全量档 ⇒ 删除后这两档条数
+       由 icsScopeCount() 现场重算（v3.30.0 起标签条数不手写），下拉文案自动跟上。
+   持久化键 rr_yifu 留在老用户 localStorage 里无人读（无害，不做迁移）；
+   事件流里 act 为 yifu / yifu-undo 的旧记录仍按 fallback 渲染（ACT_LABEL 本就没有
+   这两个键，删除前后显示一致）。
+   ⚠️ 退场层的颜色键按 §3zp 保留：TYPE_COLOR 的 math / phys / chem 不删 ——
+      90 天历史里仍有 ty:'math' 等旧记录，删键会让它们掉色到 REST_COLOR。 */
 
 /* ══════════ 时间与边界 ══════════ */
 function hhmm(d){ return pad(d.getHours())+':'+pad(d.getMinutes()); }
@@ -2243,14 +2030,14 @@ tasksEl.appendChild(headEl);
    ⚠️ 判据是 `dayMin` 之差（真实时间），**不是行号之差**。08:30 背诵与 09:00 英语卷
    只隔 30 分钟却是两行。任何「按行号算间隔」的写法都会错。 */
 function gapTier(m){
-  if(m<=0)   return 0;   /* 同刻多任务：周三 13:30 大题层（唯一还活着的同刻多格） */
+  if(m<=0)   return 0;   /* 同刻多任务：现役只有 20:00（语文卷末格 + 眼操） */
   if(m<=30)  return 1;   /* 紧凑：半点接整点 */
   if(m<=60)  return 2;   /* 标准：整点接整点 */
   if(m<=120) return 3;   /* 宽松：两小时档 */
   return 4;               /* 很宽：超过两小时 */
 }
 /* ══ ② 归并序列：整点刻度 + 落在该小时的整点任务。
-   排序用 dayMin，同刻的多条（仅周三的大题层）保持原序 —— Array#sort 在现代引擎里稳定。
+   排序用 dayMin，同刻的多条（现役只有 20:00 那一组）保持原序 —— Array#sort 在现代引擎里稳定。
    ⚠️ v3.11.0：半点任务已全部消失（眼操让出整点后退让规则不再需要）；
       眼操提示也占轴上一格，**push 在任务之后**，所以 14:00/20:00 那两刻是
       「轮换任务行」在上、「眼操提示行」在下 —— 先看要做什么，再看还有什么提示。 */
@@ -2270,12 +2057,10 @@ function setFoldWindow(){
 }
 function rowInFold(min){ return !TL_FOLD_ON && (min<TL_FOLD_MIN || min>TL_FOLD_MAX); }
 
-/* 🔴 轴的行集合必须**按「今天」重算**，而不是「加载那天」：周三大题层只在那个星期几上轴。
-   这段原来是一段一次性的顶层代码，而这一页的使用方式是标签页常开不关 ——
-   实测两种错法：周三 23:59 加载跨到周四，轴上还挂着 15 行「周三专属」；
-   周二加载一路开进周三，则大题层在轴上一行都不显示，而到点照样弹提醒（界面与行为打架）。
-   ⇒ 包成 buildTimeline()，同日行为与原来逐字节相同；跨午夜发现星期变了就重建一次。 */
-var tlEl=null, tlNow=null, tlBuiltDow=-1;
+/* 轴的行集合由 buildTimeline() 现算（折叠窗口 / 设置变化时重入）。
+   v3.32.0 之前这里还有一条「跨午夜星期变了就重建」的纪律 —— 它只为周三大题层
+   （onlyDay 上轴）而存在；该层退场后轴与星期无关，重建 machinery 一并删除。 */
+var tlEl=null, tlNow=null;
 function buildTimeline(){
 var flatSlots=[];
 ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:s,row:row}); }); });
@@ -2285,18 +2070,7 @@ ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:
    🔴 千万**别再加回来** —— ROWS.forEach 已把 EYE_TIPS 展开了两次份（每格重复），
      症状是「20:00 出现两枚眼操格子」，而所有计数类断言只会显示「多了 1 个」
      ⇒ 很容易被当成「分母变了」去误修。
-   ⚠️ bigTips 那段（大题层）**保持不变** —— 它仍走 tip:true
-     （不进分母、账本上是一行提示、只在周三上轴）。 */
-/* v3.21.0：大题层只在周三出现在时间轴上 —— 非周三列出 15 条「周三专属」提醒
-   是纯噪音（而且会让人以为今天该做大题）。
-   ⚠️ 判据用 `new Date().getDay()`，与 checkFire 的 onlyDay 判据**同一口径** ——
-      两处不一致会出现「轴上不显示但到点却响」或反之的幽灵。
-   ⚠️ 这里 filter 的是**轴的显示**，不影响 FIRE_ALL（那里checkFire 自己判）。*/
-var todayDow = new Date().getDay();
-BIG_TIPS.forEach(function(t){
-  if(t.onlyDay!=null && todayDow!==t.onlyDay) return;   /* 今天不是周三 ⇒ 不上轴 */
-  flatSlots.push({slot:t, row:null, tip:true});
-});
+   ⚠️ v3.32.0：bigTips 那段随周三大题层退场一并删除（时间轴自此与星期无关）。 */
 flatSlots.sort(function(a,b){ return a.slot.dayMin-b.slot.dayMin; });
 var tlSeq=[], _fi=0, _h, _hm;
 for(_h=TL_FROM;_h<=TL_TO;_h++){
@@ -2412,122 +2186,12 @@ tlSeq.forEach(function(seq){
 });
 tasksEl.appendChild(tlEl);
 tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 的行计数 */
-tlBuiltDow=new Date().getDay();
 }
-/* 跨午夜且星期真的变了 ⇒ 按新的一天重建轴（同日永远不会走到这里）。
-   ⚠️ appendChild 是把节点**挪到末尾**，而 .tl 后面还跟着折叠条 ⇒ 重建后必须把折叠条
-      再挪回去，否则它跑到轴上面。lastFoldSig 归零让 applyFold 重算折叠窗口与现在线。 */
-function rebuildTimelineIfNewDow(now){
-  if(now.getDay()===tlBuiltDow) return false;
-  /* 先把旧轴摘掉 —— buildTimeline 是**新建**一对节点，不移的话两条轴会并排挂在同一个
-     容器里（实测周四 00:01 的 .tl > [data-min] 从 17 行变 49 行），
-     而且 applyFold/placeNowLine 用 querySelectorAll 会把两批行一起数。 */
-  if(tlEl && tlEl.parentNode) tlEl.parentNode.removeChild(tlEl);
-  if(tlNow && tlNow.parentNode) tlNow.parentNode.removeChild(tlNow);
-  buildTimeline();
-  tasksEl.appendChild(tlFoldBar);   /* appendChild 是「挪到末尾」，折叠条要在轴之后 */
-  lastFoldSig='';
-  applyFold();
-  updateLedger(now);
-  return true;
-}
+/* v3.32.0：rebuildTimelineIfNewDow 退场 —— 它只为周三大题上轴而建（v3.21.0），
+   轴自此与星期无关，跨午夜不再需要重建。 */
 buildTimeline();
-/* ══════════ 遗复区块渲染（v3.19.0）══════════
-   独立于 .tl 的第二个容器。🔴 **绝不能挂进 .tl**——
-   套件里 `.tl > .sbox`===17 / `.tl > *`===21 是硬断言（verify_hourly 有 8 处依赖），
-   多一个子节点会让它们当场崩（CLAUDE.md §3h3 记录的正是这类事故）。
-   DOM 只建一次，之后只改class / aria-pressed / 计数文本 —— 与 updateLedger 同一条纪律
-   （每秒重建 DOM 会打断焦点、让键盘用户丢位置）。 */
-var yifuEl=document.getElementById('yifu');
-var yifuLastKey='';
-/* ══ v3.22.0：政治大题 + 英语作文 两科，交替显示 ══
-   🔴 **为什么两科要各自独立计数，而不是一个总数**：
-      用户口径是「一天两种都做」——总数记在一个格子里的话，
-      「今天做了 3 道」根本看不出是政治 3 道还是政治 2 + 作文 1，
-      而这两种情况的「下一步该做什么」完全不同。
-   ⚠️ **WCAG 1.4.1：颜色不是唯一区分手段** ⇒ 每组除颜色外还有
-      组标题文字（政治 / 作文）、每格 aria-label 带科目全名，
-      视觉与读屏都靠文字区分，不依赖辨色。
-   ⚠️ 每科上限各12（互不影响）：交替做时某科做超了不该卡住另一科。 */
-function yifuGroupHtml(sj){
-  var i, dots='';
-  for(i=0;i<YIFU_MAX;i++){
-    dots+='<button class="yifu-dot" type="button" aria-pressed="false" '+
-          'style="--dot-c:'+sj.color+'" '+
-          'aria-label="'+sj.nm+'第 '+(i+1)+' 道" data-yifu-i="'+i+'" data-yifu-s="'+sj.id+'"></button>';
-  }
-  return '<div class="yifu-grp" data-yifu-g="'+sj.id+'" style="--dot-c:'+sj.color+'">'+
-    '<div class="yifu-glab"><span class="yifu-gico" aria-hidden="true">'+sj.ico+'</span>'+
-      '<span class="yifu-gnm">'+sj.nm+'</span>'+
-      '<span class="yifu-tally"><b id="yifuN_'+sj.id+'">0</b><span>道</span></span>'+
-    '</div>'+
-    '<div class="yifu-dots" id="yifuDots_'+sj.id+'">'+dots+'</div>'+
-  '</div>';
-}
-function buildYifu(){
-  if(!yifuEl || yifuEl.dataset.built==='1') return;
-  var i, groups='';
-  for(i=0;i<YIFU_SUBJ.length;i++) groups+=yifuGroupHtml(YIFU_SUBJ[i]);
-  yifuEl.innerHTML=
-    '<div class="yifu-hd">'+
-      '<span class="yifu-nm">📝 每日大题· 交替做</span>'+
-      '<span class="yifu-hint">全天随时 · 政治与作文交替 · 不计入今日 '+DAY_TOTAL+' 格</span>'+
-    '</div>'+
-    '<div class="yifu-body yifu-2col">'+ groups +'</div>'+
-    '<div class="yifu-foot">'+
-      '<button class="yifu-undo" type="button" id="yifuUndo" disabled>撤销最后一个</button>'+
-    '</div>'+
-    '<p class="yifu-msg">两科各自计数：做完一科就点那一科的格子'+
-      '（点最右那格 +1，点已亮的格 −1）。题面与作答写在纸上，这里只记「今天各做了几道」。'+
-      '两科都不进打卡条 / 结算 / 每日格数。</p>';
-  yifuEl.dataset.built='1';
-  yifuEl.addEventListener('click', function(e){
-    var dot=e.target.closest ? e.target.closest('.yifu-dot') : null;
-    if(dot){
-      var idx=+dot.getAttribute('data-yifu-i'), sj=dot.getAttribute('data-yifu-s');
-      var cur=yifuGetOf(sj);
-      /* 点第 i 格：已亮则退到 i，未亮则跳到 i+1 —— 与「划掉一个」的直觉一致 */
-      yifuBump(idx<cur ? -(cur-idx) : (idx+1-cur), sj);
-      renderYifu(new Date());
-      return;
-    }
-    if(e.target && e.target.id==='yifuUndo'){
-      /* 撤销「最后一个」：哪科做得更多就退哪科；平手时退政治（先做的那个）。
-         ⚠️ 不能只退政治 —— 那是旧口径遗留，用户会看到「撤销」对作文无效。*/
-      var a=yifuGetOf('pol'), b=yifuGetOf('cpo');
-      if(a+b>0) yifuBump(-1, a>=b?'pol':'cpo');
-      renderYifu(new Date());
-    }
-  });
-}
-function renderYifu(now){
-  if(!yifuEl) return;
-  buildYifu();
-  now=now||new Date();
-  var i, si;
-  /* v3.22.0：key 用「两科各自计数」而不是总数 ——
-     旧版 `n+'|'+isOffDay` 在两科之间挪一格时总数不变 ⇒ 界面不刷新（漏更新）。*/
-  var key=YIFU_SUBJ.map(function(s){ return yifuGetOf(s.id, now); }).join(',')+'|'+isOffDay(now);
-  if(key===yifuLastKey) return;
-  yifuLastKey=key;
-  /* 🔴 按 data-yifu-s 逐组渲染，不能用 querySelectorAll('.yifu-dot') 一把梭 ——
-     那样两组会共用同一个 n，点政治格会把作文格也点亮。 */
-  for(si=0; si<YIFU_SUBJ.length; si++){
-    var sj=YIFU_SUBJ[si], n=yifuGetOf(sj.id, now);
-    var nEl=document.getElementById('yifuN_'+sj.id);
-    if(nEl) nEl.textContent=String(n);
-    var dots=yifuEl.querySelectorAll('.yifu-dot[data-yifu-s="'+sj.id+'"]');
-    for(i=0;i<dots.length;i++){
-      var on=i<n;
-      dots[i].setAttribute('aria-pressed', on?'true':'false');
-      dots[i].setAttribute('aria-label', sj.nm+'第 '+(i+1)+' 道'+(on?'（已做）':'（未做）'));
-    }
-  }
-  var u=document.getElementById('yifuUndo');
-  if(u) u.disabled=(yifuGet(now)<=0);
-  /* 休息日压暗：与账本同一口径（v3.12.1 只压三个色块，不压整块账本） */
-  yifuEl.classList.toggle('is-rest', isOffDay(now));
-}
+/* v3.32.0：遗复区块（yifu）渲染整段退场 —— buildYifu / renderYifu / yifuGroupHtml
+   与两个模块变量一并删除；调用点（tick / 打勾 click / 清空记录）同步摘除。 */
 /* v3.16.0：首帧就要定位一次（applyFold 里那次调用发生在 tl 还没进文档时，
    getBoundingClientRect 全是 0 —— 所以进文档后再补一次）。 */
 requestAnimationFrame(placeNowLine);
@@ -3560,7 +3224,7 @@ document.addEventListener('keydown', function(e){
 });
 
 /* ══════════ 触发判定 ══════════ */
-/* 同一分钟可能到点多件事（周三的大题层与整点任务），全部合并进同一个弹窗。
+/* 同一分钟可能到点多件事（现役：20:00 的语文卷末格与眼操），全部合并进同一个弹窗。
    v2.4.0 删除了「写一科结束」二次提醒——逐段提醒已覆盖，保留会重复弹两次。
    v3.5.0：四层时刻统一到 dayMin 后，这里塌成一次扫描 ——
    原来的 inWin 闸门（整点桶吃闸门、背诵豁免）一并废除：
@@ -3580,12 +3244,6 @@ function checkFire(now){
   /* v3.11.0：扫的是 FIRE_ALL（任务 + 眼操提示）—— 眼操不打勾，但到点照样要提醒你 */
   for(var i=0;i<FIRE_ALL.length;i++){
     var s=FIRE_ALL[i], b=slotStartTs(s), key=s.id+'@'+b;
-    /* v3.21.0：`onlyDay` 让某个 slot 只在指定星期几触发（周三大题层用）。
-       ⚠️ 判据是 getDay() 的实时值，不是「今天是不是周三」——
-          后者会把「周三专属」变成「今天恰好是周三且我恰好想学大题」，
-          而 slot 的 dayMin 是按「今天」算的（slotStartTs 用 dayStartTs()），
-          所以到点那天的星期就是真实判据，两者必须一致才不会出现「周三的档在周二响」。*/
-    if(s.onlyDay!=null && now.getDay()!==s.onlyDay) continue;
     if(t>=b && t-b<=GRACE && !fired[key]){
       fired[key]=true;
       items.push({slot:s, key:key});
@@ -3708,9 +3366,6 @@ function catchupMissed(now){
   function scan(list){
     for(var i=0;i<list.length;i++){
       var sl=list[i], b=slotStartTs(sl), k=sl.id+'@'+b;
-      /* v3.21.0：与 checkFire 同一条 onlyDay 规则 —— 两处必须一致，
-         否则会出现「checkFire 不响但 catchup 补响」的幽灵提醒。*/
-      if(sl.onlyDay!=null && now.getDay()!==sl.onlyDay) continue;
       if(fired[k]) continue;
       if(t-b>GRACE && t-b<=CATCHUP_MS){ fired[k]=true; items.push({slot:sl,key:k}); }
     }
@@ -3870,10 +3525,6 @@ function updateStat(){
   /* 🔴 缓存键必须含「今天是不是休息日」—— 原来只有 N/15|prog，于是跨午夜进入休息日时
      字符串照旧 ⇒ 页脚一整天都停在昨天的读数上。 */
   if(key===lastStatKey){
-    /* v3.19.0：政治大题不进 15 格统计，但它的数字要在页脚区块里同步 ——
-       勾一下之后若因为 lastStatKey 命中而整段 return，遗复的计数就停在旧值。
-       渲染函数自带 key 去重，所以这里无条件调它成本可忽略。 */
-    renderYifu(new Date());
     return;
   }
   lastStatKey=key;
@@ -3883,7 +3534,6 @@ function updateStat(){
   elStat.innerHTML = rest
     ? '今日休息日 · 手动打了 <b>'+s.done+'</b> 件 · 不计分'
     : '今日 <b>'+s.done+'</b>/'+s.total+' · '+s.prog+' 进行中';
-  renderYifu(new Date());   /* v3.19.0：遗复区块与页脚同步渲染 */
 }
 
 /* ══════════ 主循环 ══════════ */
@@ -3906,8 +3556,7 @@ function tick(){
      catchupMissed 自己是幂等的：已响过的 key 都在 fired 里，每秒扫一次开销可忽略。 */
   catchupMissed(now);
   var dk=dayKey(now);
-  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; lastEyeWin='';
-    rebuildTimelineIfNewDow(now); }   /* 跨午夜：重绘环 + 星期变了就重建轴（周三大题层的唯一依赖） */
+  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; lastEyeWin=''; }   /* 跨午夜：环与眼操窗口缓存归零重绘 */
   renderBand(now);
   updateLedger(now);
   updateStat();
@@ -3946,7 +3595,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.31.0', build:'2026-10-13' };
+var APP={ name:'复习提醒', ver:'3.32.0', build:'2026-10-13' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3954,6 +3603,13 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.32.0',d:'2026-10-15',b:[
+  {k:'chg',t:'**删除「每日大题· 交替做」自由打勾条**（政治大题 + 英语作文两组各 12 格）—— 用户 2026-10-13 原话「因为没有时间做」。该层从不进分母 / 打卡条 / 结算 / .ics，删除对统计口径零影响；持久化键 rr_yifu 留在老用户本地无人再读，事件流里 act 为 yifu 的旧记录显示与删除前一致。顺带实测确认、并随本层消亡一个真 bug：`yifuLoad` 自 v3.19.0 起**零调用** ⇒ 重载页面后当天的打勾数不恢复（界面显示 0），再点一格还会把持久化值覆盖成 1 —— 静默数据丢失，两套套件 437 条断言一条都没覆盖到（它们都在页内直接调 yifuSet / yifuGet，从不重载）。'},
+  {k:'chg',t:'**周三数/物/化大题提醒层整体退场**（13:30–20:30 每 30 分钟一档 × 15，用户同批确认一起删）—— FIRE_ALL 不再含它，.ics 标准 / 全量两档的条数由 icsScopeCount 现场重算，下拉标签的可见文案自动跟上；`onlyDay` 语义失去唯一消费者，checkFire / catchupMissed / icsScopeCount / buildICS 四处分支与「跨午夜星期变了就重建时间轴」的 machinery 一并删除（轴自此与星期无关）。TYPE_COLOR 的 math / phys / chem 三键按「删层要留键」保留：90 天事件历史里仍有 ty 为这三者的旧记录，删键会让它们掉色成休息色。'},
+  {k:'fix',t:'🔴 **日历预览不再把代码故障说成「整周都是休息日」** —— 删层时 buildICS 里漏改一处 `odDay` 引用，函数当场抛 ReferenceError；`renderIcsPreview` 的 catch 只写 `r={n:0}` ⇒ 界面平静地吐出一句假文案，只有导出按钮那侧会报真错（本轮由 L3 / L4 两套套件抓到：三档 label 与预览对不上账、L4 直接中断丢掉 27 条断言）。现在预览异常时原样报出错误文本，并注明「不是休息日的问题」。'},
+  {k:'doc',t:'**三份文档与本层同步**，并清掉六处把周三大题层当现役在讲的注释（`gapTier`、小菱形节点、`.tipeye` 归属、ACT 三键、触发判定与归并序列）。实测发现 **README_zh 的「当前版本」表头一直停在 v3.23.0**，而 `docs_gate` 的版本判据只认 `Version` 与「现役」两种写法 —— 中文那份从 v3.24 起每个版本都在说谎，门禁全程绿灯。'},
+  {k:'imp',t:'`docs_gate` 补三条判据并把自检从 5 条假话加到 **8 条**：R1 认中文表头「当前版本」、**R5 查 .ics 三档条数**（README.md 的 11/30/31 与 README_zh 的 8/11/19 都在射程外错了几个版本）、**R6 查默认休息日**（真源 `OFFDAYS_DEFAULT`，旧文档仍在说「周三和周六」）。历史豁免词补「当时」。'}
+ ]},
  {v:'3.31.0',d:'2026-10-13',b:[
   {k:'fix',t:'🔴 **授权链被它自己打死**（用户 2026-10-13 点名「没有桌面卡片授权」）—— `unlockAudio()` 挂在 pointerdown / keydown / wheel / touchstart 四个监听器上，文档内**首次任意手势**就顺手调一次 `requestPermission()`：用户在毫无上下文时被浏览器弹窗打断，大概率随手关掉。而被反复忽略的通知申请会让 Chrome 转入**静默拦截** —— 此后不再弹任何窗、`requestPermission()` 立即返回 denied，于是页面上三个授权入口从此全都调不动，只剩一行「需到站点设置里放行」，恢复必须用户手动去改浏览器设置。⇒ 删掉这段自动索要：申请权限只允许发生在**写明用途的显式按钮**上（提示条 / 次按钮 / 设置行），声音解锁与权限申请从此各走各的手势。'},
   {k:'fix',t:'🔴 **已授权但系统没显示卡片时，应用毫无感知**（用户点名「没有每 20 分钟弹出桌面卡片」）—— Windows 吞掉 toast 时（通知总开关 / 专注助手 / 锁屏）**既不触发 error 也不触发 show**，而 v3.29.0 补的兜底只挂了 error 事件 ⇒ 这一路完全没有兜底，到点就是「什么都没发生」。⇒ 判据换成等 **show 回执**：`watchDelivery()` 在 `REST_SHOW_WAIT`（1.5s）内没等到 show 就判「没送达」，当场收回右下角浮条、改开整屏盖屏，这一档休息绝不静默丢失。'},
@@ -4530,19 +4186,12 @@ var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
    ⚠️ 数字巧合提醒：ALL.length（15）与「标准档条数」是两个不同的量，撞号纯属巧合，
       别拿其中一个当另一个的判据。 */
 var ICS_SCOPES=[
-  /* 🔴 v3.27.0：眼操 2 → **1** 格 ⇒ 三档 12 / 30 / 32 → **11 / 30 / 31**。
-     ⚠️ 精简档含 eye ⇒ 它跟着眼操格数变（11 而不是 12）；
-        标准档 filter 是 `type!=='eye'` ⇒ **不受影响**（仍 30）；
-        全量档 = 11 + 30 = 31。
-     ⚠️ 这三个数字同时出现在**下拉标签的可见文案**里（用户直接读得到）——
-        所以标签文案必须一起改，否则界面撒谎（与 §3z 的 stale 纪律同族）。*/
-  /* 🔴 v3.30.0：标签里的条数不再手写（原来是「精简 11 条 / 标准 30 条 / 全部 31 条」）。
-     条数 = FIRE_ALL + 本档 filter + onlyDay 跳过规则，现场算走 icsScopeCount()，
-     下拉标签拼上它 ⇒ 改作息或改休息日都不需要再记得改文案。
-     顺带修掉一处实打实的误导：标准/全部两档各含 **15 条周三大题**，旧标签一个字都没提。 */
+  /* 🔴 v3.32.0：周三大题层退场 ⇒ FIRE_ALL 少 15 档，标准/全量两档条数
+     由 icsScopeCount() 现场重算（v3.30.0 起标签条数不手写）⇒ 下拉可见文案自动跟上。
+     历史：v3.27.0 眼操 2→1 格使三档 12/30/32→11/30/31；v3.30.0 起条数不再手写。 */
   [1,'精简（眼操 + 背诵 + 英语卷）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
   [2,'标准（再加语文卷 · 不含眼操）', function(s){ return s.type!=='eye'; }],
-  [3,'全部（再加眼操 · 含周三大题）', function(){ return true; }]
+  [3,'全部（再加眼操）', function(){ return true; }]
 ];
 function icsScopeCount(k){
   var sc=null, i, n=0;
@@ -4550,15 +4199,13 @@ function icsScopeCount(k){
   if(!sc) return 0;
   for(i=0;i<FIRE_ALL.length;i++){ var s=FIRE_ALL[i];
     if(!sc[2](s)) continue;
-    if(s.onlyDay!=null && state.offDays.indexOf(s.onlyDay)>=0) continue;   /* 与 buildICS 同一跳过规则 */
     n++;
   }
   return n;
 }
 /* 槽的当日分钟数 = dayMin，与 slotStartTs 同一套语义（v3.5.0 起只有一个基点） */
 function icsSlotMin(s){ return s.dayMin; }
-function icsSlotDur(s){ return (s.type==='rec'||s.type==='ejun'||s.type==='cjun'
-  ||s.type==='math'||s.type==='phys'||s.type==='chem') ? 30 : 20; }
+function icsSlotDur(s){ return (s.type==='rec'||s.type==='ejun'||s.type==='cjun') ? 30 : 20; }
 /* 浮动本地时间：考生不跨时区，写 TZID 反而要背一份 VTIMEZONE（且各客户端实现不一）。
    换到别的时区设备，事件会跟着本地钟点走 —— 这正是「09:00 开始」想要的语义。 */
 function icsStamp(d, local){
@@ -4622,16 +4269,7 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
   for(i=0;i<all.length;i++){
     var s=all[i];
     if(!sc[2](s)) continue;
-    /* 🔴 v3.30.0：onlyDay 层（周三大题）以前在这里**完全没被读** ——
-       checkFire / catchupMissed / 账本三处都认它，只有导出不认，于是 15 条大题带着
-       `BYDAY=除休息日外的每一天` 进系统日历 ⇒ 手机每天 13:30–20:30 都弹「数学大题」。
-       日历恰恰是「标签页没开也能响」的那条通道，错得比页面更硬。
-       onlyDay 落在休息日时整条不导（与页面里「休息日整天不响」同口径）。 */
-    var inc=incWeek, odDay=(s.onlyDay==null?null:s.onlyDay);
-    if(odDay!=null){
-      if(state.offDays.indexOf(odDay)>=0) continue;
-      inc=[odDay];
-    }
+    var inc=incWeek;   /* v3.32.0：onlyDay 分支随周三大题层退场删除（已无消费者） */
     var start=icsFirstOccur(icsSlotMin(s), inc, now);
     if(!start) continue;                      /* 整周都是休息日 → 不导 */
     var end=new Date(start.getTime()+icsSlotDur(s)*60000);
@@ -4643,7 +4281,7 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
     L.push('DTSTART:'+icsStamp(start,true));
     L.push('DTEND:'+icsStamp(end,true));
     /* 每周重复、按星期白名单排除休息日：改休息日后要重新导出一份覆盖 */
-    L.push('RRULE:FREQ=WEEKLY;BYDAY='+(odDay==null?byday:ICS_DAY[odDay]));
+    L.push('RRULE:FREQ=WEEKLY;BYDAY='+byday);
     L.push(icsFold('SUMMARY:'+icsEsc(disp.halo+' '+disp.a1)));
     L.push(icsFold('DESCRIPTION:'+icsEsc(note)));
     /* CATEGORIES 用活动类别（英语卷/眼保健操），不是槽名「第1组」 */
@@ -4664,11 +4302,15 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
    不是另一套文案（避免标签说 7 条、实际导出 8 条那种两层真值） */
 function renderIcsPreview(){
   var el=document.getElementById('icsPreview'); if(!el) return;
-  var r;
-  try{ r=buildICS(state.icsScope); }catch(e){ r={n:0}; }
+  var r, err=null;
+  /* buildICS 抛异常时不能说「整周都是休息日」—— 那是把代码故障伪装成一句正常文案。
+     v3.32.0 实测：删周三大题层时漏改一处 `odDay`，预览当场变成一句假话，
+     而真错只在导出按钮那侧报出来（exportICS 会把 e.message 打给你）。 */
+  try{ r=buildICS(state.icsScope); }catch(e){ r={n:0}; err=(e&&e.message)||String(e); }
   var wd=0, d;
   for(d=0;d<=6;d++){ if(state.offDays.indexOf(d)<0) wd++; }
-  var t=r.n ? (r.n+' 条 · 每周 '+wd+' 天'+(state.offDays.length?'（'+offDaysChip()+'）':'')+' · 本机钟点')
+  var t=err ? ('预览失败：'+err+'（不是休息日的问题，导出会报同一个错）')
+      : r.n ? (r.n+' 条 · 每周 '+wd+' 天'+(state.offDays.length?'（'+offDaysChip()+'）':'')+' · 本机钟点')
             : '整周都是休息日 · 现在没有可导出的档';
   if(el.textContent!==t) el.textContent=t;
 }
@@ -4766,12 +4408,7 @@ function repaintAll(){
 function clearMap(m){ for(var ck in m){ if(Object.prototype.hasOwnProperty.call(m,ck)) delete m[ck]; } }
 function clearRecords(){
   LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
-  /* 政治大题/英语作文的计数也是「打勾记录」的一种（按钮文案就是这么承诺的）。
-     原来 rr_yifu 不在名单里 ⇒ 清了之后那两排的勾还在。
-     ⚠️ 逐键 delete（clearMap），**不能 `yifu={}` 重指对象** —— 与 done/prog/fired 同一条纪律：
-        重指会让任何长期持有旧引用的地方（测试钩子、事件回调）读到一份陈旧快照。 */
-  clearMap(yifu);
-  ['rr_log','rr_done','rr_prog','rr_fired','rr_yifu'].forEach(function(k){ LS.set(k,''); });
+  ['rr_log','rr_done','rr_prog','rr_fired'].forEach(function(k){ LS.set(k,''); });
   repaintAll();
   flash('已清空记录 · 设置保留');
 }
@@ -4781,9 +4418,6 @@ function factoryReset(){
   try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf('rr_')===0) ks.push(k); } }catch(e){}
   ks.forEach(function(k){ try{ localStorage.removeItem(k); }catch(e){} });
   LOG=[]; clearMap(done); clearMap(prog); clearMap(fired);
-  /* rr_yifu 也在「全部 rr_* 键」里被删了 ⇒ 内存那份政治大题必须一起清（逐键 delete，
-     不重指对象），否则点一下又把旧计数写回去。 */
-  clearMap(yifu);
   state.paused=false; state.quiet=LIB_QUIET_DEFAULT;
   state.restOn=true; state.reportOn=true; state.audioUnlocked=false;
   /* 休息间隔/时长也回默认 —— 上面已删键，不重置的话面板继续显示旧值、刷新才跳 */

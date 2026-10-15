@@ -106,14 +106,14 @@ ASSERT = r"""
      06/07/08 三个空刻度随之消失（20 行 → 18 行，空档刻度 4 → 2：只剩 09 与 21）。 */
   /* 🔴 v3.23.0：眼操从「提示行」升级成「可打勾任务格」⇒ 这一行的三个数字全变：
      · sbox   18 → **20**（12 整点 + 3 背诵 + 3 默写 + **2 眼操**）
-     · tipeye  2 → **0**（眼操不再走 .tlrow.tipeye；那一类现在只服务周三大题层，
-              而大题层**只在周三上轴** ⇒ 非周三恒为 0，这是**正确行为**不是 bug）
+     · tipeye  2 → **0**（眼操不再走 .tlrow.tipeye；那一类当时只服务周三大题层，
+              而大题层**只在周三上轴** ⇒ 非周三恒为 0；v3.32.0 该层退场后更无生产者）
      · tlrow   3 → **1**（只剩 21:00 那个空档刻度）
      ⚠️ v3.24.0：默写层整层删除 ⇒ 下面这四个数字全部再变一次（**实测读数，非推算**）：
      · sbox   20 → **17**（12 整点 + 3 背诵 + **2 眼操**）
      · 轴行数 21 → **18**
      · tlrow  恒 **1**（只剩 21:00 收工刻度）
-     · tipeye 恒 **0**（这一类现在只服务周三大题层，而大题层只在周三上轴）
+     · tipeye 恒 **0**（v3.32.0：周三大题层退场，这一类已无生产者）
      ⚠️ 必须同时钉这四个数：只查 sbox===17 会在「别处重复 3 格」时假绿。*/
   /* 🔴 v3.27.0：眼操 2 格 → **1 格**（20:00，用户 2026-10-12 定版）⇒ sbox 17 → **16**、
      轴行数 18 → **17**（实测读数见下面 FAIL 诊断字段）。
@@ -293,7 +293,7 @@ ASSERT = r"""
   /* 🔴 v3.27.0：同刻相邻对由 0 → **1**，成因是本轮把眼操收进 20:00 ——
      而 20:00 已是**语文卷的末格**，于是「20:00 语文卷」与「20:00 眼操」自然同刻。
      实测读数（data-min:gap）：… 1140:2 1200:2 **1200:0** 1260:2 1290:1
-     ⚠️ 这是**排程事实、不是缺陷**，且与周三大题层「同刻多格」的处理方式完全一致：
+     ⚠️ 这是**排程事实、不是缺陷**（周三大题层同刻多格时走的也是这套归并，该层已于 v3.32.0 退场）：
         归并循环把同刻的两件事**并排显示、pitch 为 0**，用户一眼能看到「这两件撞在 20:00」。
      ⚠️ 但**不能把断言改成 >=0 就完事**（§3q：老断言变红先问「是 bug 还是纪律的正常表现」，
         而这条的纪律是「非周三时同刻相邻对必须可枚举、且 gap 必须为 0」——
@@ -403,38 +403,14 @@ ASSERT = r"""
       return /\d+ 行/.test(al) && /遮住约/.test(al); })(),
     (function(){ var bar=document.querySelector('.tlfoldbar');
       return bar? bar.getAttribute('aria-label') : 'no bar'; })());
-  /* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe 报 20 个 .yifu-dot 全部 <24px。
-     根因**不是元素自身小**（26px 达标），而是负 margin 让相邻命中区**互相重叠**。
-     ⚠️ 判据必须量「**相邻两格中心的距离**」，不能只量单格宽高 ——
-        单格 26px 永远达标，重叠只有量间距才看得见（这正是自研脚本漏掉的那一类）。*/
-  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
-    (function(){
-      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
-      if(dots.length<2) return false;
-      var bad=0, checked=0;
-      for(var i=1;i<dots.length;i++){
-        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
-        if(Math.abs(a.top-b.top)>2) continue;      /* 换行时距离判据不适用 */
-        checked++;
-        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
-      }
-      return checked>0 && bad===0;
-    })(),
-    (function(){
-      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
-      if(dots.length<2) return '只有 '+dots.length+' 格';
-      var w=dots[0].getBoundingClientRect().width, gaps=[];
-      for(var i=1;i<dots.length;i++){
-        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
-        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
-      }
-      return '单格宽='+Math.round(w*10)/10+' 同行中心距='+gaps.join(',');
-    })());
-  t('v3.25.0 遗复方格单格命中区 ≥24px（26px 不能退）',
-    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return false;
-      var r=d.getBoundingClientRect(); return r.width>=23.5 && r.height>=23.5; })(),
-    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return 'no .yifu-dot';
-      var r=d.getBoundingClientRect(); return Math.round(r.width*10)/10+'x'+Math.round(r.height*10)/10; })());
+  /* v3.32.0：yifu 打勾条与周三大题层退场 —— 补**反向断言**（§3zp：不补则哪天误加回来无人报红）。
+     原「遗复方格命中区中心距」判据的手法保留在 skill §3zj，代码随层删除。 */
+  t('v3.32.0 yifu 打勾条已退场（无 #yifu / 无 .yifu-dot / 无 .yifu-grp）',
+    !document.getElementById('yifu') && document.querySelectorAll('.yifu,.yifu-dot,.yifu-grp').length===0,
+    '#yifu='+(document.getElementById('yifu')?'present':'null')+' dots='+document.querySelectorAll('.yifu-dot').length);
+  t('v3.32.0 轴上没有「大题」提示行（周三大题层已退场）',
+    [].slice.call(document.querySelectorAll('.tl [data-min]')).every(function(e){ return e.textContent.indexOf('大题')<0; }),
+    '含大题行数='+[].slice.call(document.querySelectorAll('.tl [data-min]')).filter(function(e){ return e.textContent.indexOf('大题')>=0; }).length);
   /* 🔴 v3.25.0：#sub 曾是 <p aria-label> —— ARIA 规范禁止（<p> 无该支持角色），读屏忽略。 */
   t('v3.25.0 #sub 不是 <p aria-label>，改用 role=group（ARIA 合规）',
     (function(){ var e=document.getElementById('sub'); if(!e) return false;
@@ -458,38 +434,14 @@ ASSERT = r"""
       return /\d+ 行/.test(al) && /遮住约/.test(al); })(),
     (function(){ var bar=document.querySelector('.tlfoldbar');
       return bar? bar.getAttribute('aria-label') : 'no bar'; })());
-  /* 🔴 v3.25.0 WCAG 2.2 · 2.5.8 Target Size (AA)：axe 报 20 个 .yifu-dot 全部 <24px。
-     根因**不是元素自身小**（26px 达标），而是负 margin 让相邻命中区**互相重叠**。
-     ⚠️ 判据必须量「**相邻两格中心的距离**」，不能只量单格宽高 ——
-        单格 26px 永远达标，重叠只有量间距才看得见（这正是自研脚本漏掉的那一类）。*/
-  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
-    (function(){
-      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
-      if(dots.length<2) return false;
-      var bad=0, checked=0;
-      for(var i=1;i<dots.length;i++){
-        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
-        if(Math.abs(a.top-b.top)>2) continue;      /* 换行时距离判据不适用 */
-        checked++;
-        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
-      }
-      return checked>0 && bad===0;
-    })(),
-    (function(){
-      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
-      if(dots.length<2) return '只有 '+dots.length+' 格';
-      var w=dots[0].getBoundingClientRect().width, gaps=[];
-      for(var i=1;i<dots.length;i++){
-        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
-        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
-      }
-      return '单格宽='+Math.round(w*10)/10+' 同行中心距='+gaps.join(',');
-    })());
-  t('v3.25.0 遗复方格单格命中区 >=24px（26px 不能退）',
-    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return false;
-      var r=d.getBoundingClientRect(); return r.width>=23.5 && r.height>=23.5; })(),
-    (function(){ var d=document.querySelector('.yifu-dot'); if(!d) return 'no .yifu-dot';
-      var r=d.getBoundingClientRect(); return Math.round(r.width*10)/10+'x'+Math.round(r.height*10)/10; })());
+  /* v3.32.0：yifu 打勾条与周三大题层退场 —— 补**反向断言**（§3zp：不补则哪天误加回来无人报红）。
+     原「遗复方格命中区中心距」判据的手法保留在 skill §3zj，代码随层删除。 */
+  t('v3.32.0 yifu 打勾条已退场（无 #yifu / 无 .yifu-dot / 无 .yifu-grp）',
+    !document.getElementById('yifu') && document.querySelectorAll('.yifu,.yifu-dot,.yifu-grp').length===0,
+    '#yifu='+(document.getElementById('yifu')?'present':'null')+' dots='+document.querySelectorAll('.yifu-dot').length);
+  t('v3.32.0 轴上没有「大题」提示行（周三大题层已退场）',
+    [].slice.call(document.querySelectorAll('.tl [data-min]')).every(function(e){ return e.textContent.indexOf('大题')<0; }),
+    '含大题行数='+[].slice.call(document.querySelectorAll('.tl [data-min]')).filter(function(e){ return e.textContent.indexOf('大题')>=0; }).length);
   /* 🔴 v3.25.0：#sub 曾是 <p aria-label> —— ARIA 规范禁止（<p> 无该支持角色），读屏忽略。 */
   t('v3.25.0 #sub 不是 <p aria-label>，改用 role=group（ARIA 合规）',
     (function(){ var e=document.getElementById('sub'); if(!e) return false;
@@ -774,7 +726,7 @@ ASSERT = r"""
      ⚠️ 「标准」档那个数是 v3.15.0 踩过一次的地方：按算术推想写 19，套件实测 17 ——
         因为 filter 是 `type!=='eye'`（**排除**眼操）。⇒ 数字只能实测反推。*/
   /* 🔴 v3.30.0 改判据：三档 label 里的条数不再手写，改为现场按
-     「FIRE_ALL + 本档 filter + onlyDay 落在休息日就跳过」派生 ⇒
+     「FIRE_ALL + 本档 filter」派生（v3.32.0：onlyDay 随周三大题层一起退场）⇒
      原来那条「精确比对 11/30/31 字符串」断言的正是它自己抄的那份字面量（数字一改就假红，
      数字错了但两处一起错又照样绿）。现在的判据是**交叉对账**：
      逐档切 select，比较「该档 label 上的数字」与「切过去之后 #icsPreview 实际导出的条数」

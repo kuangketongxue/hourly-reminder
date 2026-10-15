@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.31.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.32.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -91,7 +91,6 @@ By task:
 | **Chinese paper\* type-1** | **16:00 – 20:00, every hour** | **5** | yes |
 | Card recitation | **6:30 / 8:30 / 21:30** (outside the window) | 3 | yes |
 | Eye exercises | **20:00**, one set | 1 | **no** |
-| Big-question prompts (Wednesdays only) | **13:30 – 20:30, every 30 min** = 15 (math / physics / chemistry alternating) | 0 | no |
 
 **15 checkboxes count toward the daily score** — **12 on the hourly rotation** (7 English + 5 Chinese) plus **3 recitation slots**. The eye box is tickable but uncounted, so **the ledger shows 16 boxes on 17 axis rows** (one row is the 21:00 idle tick, which has no checkbox) while the progress bar keeps **15 notches**.
 Since v3.8.0 everything sits on **one vertical 09:00–21:00 timeline**: each row reads time → task name → checkbox, and the groups are interleaved by clock time so the order you see is the order of your day. Whole hours with nothing scheduled (21:00) stay on the axis as empty ticks — no checkbox, not counted.
@@ -111,7 +110,7 @@ The **rest break** is not a task and is not part of those 15. It arrives **every
 
 ### Rest days
 
-Saturdays are the **default** rest day (v3.21.0: Wednesday was removed so the Wednesday big-question layer can fire) — no **task** reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated. Since v3.0.0 the rest days are **configurable** in Settings (any combination of the seven weekdays), and the ledger **stays clickable** so you can still tick things off by hand. Two things still happen on a rest day: the **rest break keeps firing** (v3.27.0 — resting is a physical need, not a study task), and on **Wednesdays** the big-question layer prompts 15 times (13:30–20:30, math / physics / chemistry alternating) without ever entering the daily count. The daily settlement does **not** open by itself on a rest day, and if you open it by hand it says the page is not scored.
+Saturdays are the **default** rest day — no **task** reminders, no work. The clock shows a "休息日" banner, the ledger is dimmed, and the dial is desaturated. Since v3.0.0 the rest days are **configurable** in Settings (any combination of the seven weekdays), and the ledger **stays clickable** so you can still tick things off by hand. What still happens on a rest day: the **rest break keeps firing** (v3.27.0 — resting is a physical need, not a study task). The daily settlement does **not** open by itself on a rest day, and if you open it by hand it says the page is not scored.
 
 **Features:**
 - 🔮 **3D clock**: a brass body with real thickness you can drag to spin 360° (pure CSS 3D — no dependencies, works offline)
@@ -119,7 +118,6 @@ Saturdays are the **default** rest day (v3.21.0: Wednesday was removed so the We
 - 🕰️ 12-hour brass clock with a 12-segment activity ring (purple English / teal Chinese — yellow and the third colour left the ring when those layers were retired), current segment highlighted
 - 🎯 "Now" bar: tells you what this hour is for and how much of it is left
 - ✅ Checkboxes with **overdue highlighting**: pending → in-progress (pulsing) → done, and since v3.6.0 any slot whose time has passed but is still unticked turns **cinnabar** (frame + corner dot + screen-reader label), so "not yet due" and "due but not done" are told apart at a glance (**15** counted: **7 English paper\* type-1 + 5 Chinese paper\* type-1** + 3 recitation, laid out on one vertical 09:00–21:00 timeline since v3.8.0 — the 1 eye-exercise box is tickable but not counted)
-- 🔁 **Yifu (all-day free task)**: an independent strip below the ledger with **two groups of 12 tappable squares** (politics big-question + English composition) — do one whenever you like, tick one off, as many as you like. **Not counted in the 15 ticks**: no notch strip, no settlement, no daily total
 - 🧾 **Daily settlement at 21:00**: a read-only receipt of the day — a **15-tick ruler** (done / due-but-missed / not-yet-due), per-group subtotals, and one plain-language line. It never writes anything. Opens by itself at 21:00 (yields to the reminder modal if one fires at the same minute; **not on rest days** — the footer button still works then) and any time from the footer. Toggleable in Settings
 - ⏳ **Rest break**: every **20 minutes by default** (10 / 15 / 20 / 30 in Settings), **around the clock** rather than only inside the study window, and it also fires on rest days. Silent desktop card + corner countdown pill (or an in-page full-screen ring countdown when notifications are not granted); the break lasts **20 s by default** (10–60 s). Skipping it **defers a full interval**, and the subtitle chip always shows the next one
 - 🔔 Alert modal: "Got it" (stops chime, marks in-progress) + "Remind later" (configurable snooze — 5/10/15/30 min, default 15; undoable within 8s)
@@ -128,7 +126,7 @@ Saturdays are the **default** rest day (v3.21.0: Wednesday was removed so the We
 - 📊 **History & traceability**: **completion-rate first** (today / 14-day / missed items / valid streak ≥60%), 14-day bars scaled by rate, per-event stream — every tick / undo / alert / "got it" / rest break is written to a local log (`rr_log`, 90-day retention). Net done = ticks − undos; rest days are excluded from the denominator
 - 💾 localStorage persistence (`rr_fired`, `rr_prog`, `rr_done`, `rr_rest_on`, `rr_log`, `rr_vol`, `rr_snooze`, `rr_keep`, `rr_offdays`, `rr_audio_unlocked`, `rr_ics_scope`, `rr_report_on`, `rr_last_backup`; 3-day rolling cleanup for the tick state)
 - 📤 Export JSON (full backup) / CSV (event log), import (merge mode)
-- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: **11 / 30 / 31 events** (minimal = eye exercise + recitation + English paper; standard adds the Chinese paper; full adds everything that fires). The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
+- 📅 **Export the schedule as `.ics`**: import it into your phone/desktop calendar and reminders fire **even with the tab closed** — zero permissions, no backend, weekly recurrence with rest days excluded. Three scopes: **11 / 15 / 16 events** (minimal = eye exercise + recitation + English paper; standard adds the Chinese paper; full adds everything that fires). The calendar can't know what you ticked, so the default scope only carries the must-be-there slots
 - 🔄 **Multi-tab safe**: state is persisted one checkbox at a time and the page listens for `storage` events, so two tabs no longer overwrite each other's ticks (settings are deliberately not synced)
 - 💾 **Stale-backup nudge**: settings warn once no export is older than 7 days (any export format resets it)
 - 🧾 In-app changelog with collapsible per-version entries and 新增 / 改进 / 修复 / 文档 tags

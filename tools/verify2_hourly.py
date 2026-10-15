@@ -66,9 +66,7 @@ HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},restPillTick:restPillTick,openRestPill:openRestPill,closeRestPill:closeRestPill,getRestPillTickN:function(){return restPillTickN;},getRestPillOpen:function(){return restPillOpen;},setRestPillEndTs:function(ts){restPillEndTs=ts;},restCardTitle:restCardTitle,getTypeColor:function(){return TYPE_COLOR;},ACT:ACT,REST_COLOR:REST_COLOR,delRestKey:function(){ try{ localStorage.removeItem(REST_LAST_KEY); }catch(e){} },offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
         "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
-        "yifuGet:yifuGet,yifuSet:yifuSet,yifuBump:yifuBump,yifuLoad:yifuLoad,yifuMax:YIFU_MAX,yifuLS:YIFU_LS,yifuRaw:yifu,renderYifu:renderYifu,"
-        "yifuGetOf:yifuGetOf,yifuSetOf:yifuSetOf,YIFU_SUBJ:YIFU_SUBJ,"
-        "CJUANS:CJUANS,BIG_TIPS:BIG_TIPS,BIG_DAY:BIG_DAY,ACT:ACT,"
+        "CJUANS:CJUANS,ACT:ACT,"
         "heartbeatFresh:heartbeatFresh,BEAT_STALE_MS:BEAT_STALE_MS,REPORT_MIN:REPORT_MIN,"
         "setLastBeatAt:function(v){lastBeatAt=v;},getLastBeatAt:function(){return lastBeatAt;},"
         "isOffDay:isOffDay,"
@@ -137,12 +135,18 @@ TEST = r"""
         所以下面那条同时钉**各层条数** + 一条**反向断言**（默写已不在 FIRE_ALL 里）。*/
   /* 🔴 v3.27.0：眼操 2 组 → **1 组** ⇒ EYE_TIPS 2 → 1、FIRE_ALL 32 → **31**。
      ⚠️ ALL 仍是 15 —— 眼操本来就不进分母（v3.23.0 刻意设计），这条不变。 */
-  t('v3.27.0 格数 英语7/语文5/背诵3 → ALL=15；眼操 1 + 大题 15 走不进分母',
+  /* 🔴 v3.32.0：周三大题层退场（15 档）⇒ FIRE_ALL 31 → **16** = ALL 15 + 眼操 1。
+     ⚠️ 反向判据钉的是「FIRE_ALL 里没有大题三科的 slot」，不是「BIG_TIPS 这个变量不存在」——
+        后者恒真（BIG_TIPS 一直是 IIFE 内的局部 var，从来没挂到 window 上，
+        `typeof window.BIG_TIPS` 在删除前后都等于 undefined ⇒ 一条假门禁，见 skill §3l）。 */
+  t('v3.32.0 格数 英语7/语文5/背诵3 → ALL=15；眼操 1 走不进分母、大题层已退场',
     T.EYE_TIPS.length===1 && T.EJUANS.length===7 && T.CJUANS.length===5 && T.RECS.length===3 &&
-    T.ALL.length===15 && T.FIRE_ALL.length===31 &&
+    T.ALL.length===15 && T.FIRE_ALL.length===16 &&
+    T.FIRE_ALL.filter(function(s){ return s.type==='math'||s.type==='phys'||s.type==='chem'; }).length===0 &&
     T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length===0,
     'EYE='+T.EYE_TIPS.length+' EJUN='+T.EJUANS.length+' CJUN='+T.CJUANS.length+
     ' REC='+T.RECS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length+
+    ' 大题残留='+T.FIRE_ALL.filter(function(s){ return s.type==='math'||s.type==='phys'||s.type==='chem'; }).length+
     ' dict残留='+T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length);
   /* v3.15.0：听说 / 突围两层退场（用户「英语听说和英语单词突围全部换成英语卷*1类型」）。
      判据用 window 自身：两层若还在，window.LSNS / window.WDS 就非 undefined。
@@ -162,21 +166,10 @@ TEST = r"""
   /* 🔴 结构断言（v3.21.0 新增，**这不是恒真**）：分母必须等于各层之和。
      它防的是「改了某一层却忘了改另一层」—— 只断言 ALL.length 的话，
      11 格改 7 格而分母忘改，这种 bug 会一路假绿到发布（v3.15.0 注释里的原话）。 */
-  t('v3.24.0 分母 = 各层之和（7+5+3），且大题层不进分母',
+  t('v3.32.0 分母 = 各层之和（7+5+3）；大题层已退场（FIRE_ALL 无 onlyDay / 无数物化）',
     T.DAY_TOTAL === T.EJUANS.length + T.CJUANS.length + T.RECS.length &&
-    T.BIG_TIPS.length===15 && T.ALL.indexOf(T.BIG_TIPS[0])===-1,
-    'DAY_TOTAL='+T.DAY_TOTAL+' 7+5+3='+(7+5+3)+' BIG_TIPS='+T.BIG_TIPS.length);
-  /* 大题层：15 档、三科各 5、严格交替、且 onlyDay=3（只周三触发）*/
-  t('v3.21.0 周三大题层 15 档（数学/物理/化学各 5）严格交替，只在周三触发',
-    T.BIG_TIPS.length===15 &&
-    T.BIG_TIPS.filter(function(s){return s.type==='math';}).length===5 &&
-    T.BIG_TIPS.filter(function(s){return s.type==='phys';}).length===5 &&
-    T.BIG_TIPS.filter(function(s){return s.type==='chem';}).length===5 &&
-    T.BIG_TIPS.map(function(s){return s.type;}).join(',')===
-      'math,phys,chem,math,phys,chem,math,phys,chem,math,phys,chem,math,phys,chem' &&
-    T.BIG_TIPS.every(function(s){ return s.onlyDay===3; }) &&
-    T.BIG_TIPS[0].dayMin===810 && T.BIG_TIPS[14].dayMin===1230,
-    T.BIG_TIPS.map(function(s){return s.type+'@'+s.dayMin;}).join(' '));
+    T.FIRE_ALL.filter(function(s){ return s.onlyDay!=null || s.type==='math' || s.type==='phys' || s.type==='chem'; }).length===0,
+    'DAY_TOTAL='+T.DAY_TOTAL+' 7+5+3='+(7+5+3)+' FIRE_ALL='+T.FIRE_ALL.length);
   t('v3.13.0 背诵卡片笔记 6:30/8:30/21:30（窗口外半点，脱离整点轮换）',
     T.RECS.map(function(s){return s.dayMin;}).join(',')==='390,510,1290',
     T.RECS.map(function(s){return s.dayMin;}).join(','));
@@ -620,30 +613,7 @@ TEST = r"""
       return e.tagName!=='P' && e.getAttribute('role')==='group' && !!e.getAttribute('aria-label'); })(),
     (function(){ var e=document.getElementById('sub');
       return e? e.tagName+' role='+e.getAttribute('role') : 'no #sub'; })());
-  /* v3.25.0 WCAG 2.2 2.5.8：遗复方格命中区不得因负 margin 重叠。 */
-  t('v3.25.0 遗复方格命中区不重叠（同行中心距 >= 单格宽）',
-    (function(){
-      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
-      if(dots.length<2) return false;
-      var bad=0, checked=0;
-      for(var i=1;i<dots.length;i++){
-        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
-        if(Math.abs(a.top-b.top)>2) continue;
-        checked++;
-        if((b.left+b.width/2)-(a.left+a.width/2) < a.width-0.5) bad++;
-      }
-      return checked>0 && bad===0;
-    })(),
-    (function(){
-      var dots=[].slice.call(document.querySelectorAll('.yifu-dot'));
-      if(dots.length<2) return 'only '+dots.length;
-      var w=dots[0].getBoundingClientRect().width, gaps=[];
-      for(var i=1;i<dots.length;i++){
-        var a=dots[i-1].getBoundingClientRect(), b=dots[i].getBoundingClientRect();
-        if(Math.abs(a.top-b.top)<=2) gaps.push(Math.round((b.left+b.width/2)-(a.left+a.width/2)));
-      }
-      return 'w='+Math.round(w*10)/10+' centers='+gaps.join(',');
-    })());
+  /* v3.32.0：遗复/yifu 方格命中区中心距断言随层退场删除（判据手法见 skill §3zj）。 */
   t('v3.24.0 折叠条计数写「行」不写「项」（18 行含 1 空档 + 2 眼操，与页脚 15 件不同口径）',
       inWin.barText.indexOf('行')>=0 && inWin.barText.indexOf('项')<0, inWin.barText);
 
@@ -1487,11 +1457,11 @@ TEST = r"""
   /* 🔴 v3.27.0：眼操 1 格 ⇒ FIRE_ALL = 15 + 1 + 15 = **31**。 */
   /* 🔴 v3.27.0：读数「15/15 · ALL=15 FIRE_ALL=31」与期望一致却仍 FAIL
      ⇒ 判据里还有别的子条件，需拆开查（下一轮处理）。 */
-  t('v3.27.0 工作日应做 = DAY_TOTAL = ALL.length = 15（7+5+3），FIRE_ALL = ALL+眼操+大题 = 31',
+  t('v3.32.0 工作日应做 = DAY_TOTAL = ALL.length = 15（7+5+3），FIRE_ALL = ALL+眼操 = 16',
       T.dayTotal(workD)===15 && T.DAY_TOTAL===15 && T.DAY_TOTAL===T.ALL.length &&
-      T.FIRE_ALL.length===31 &&
-      T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length+T.BIG_TIPS.length &&
-      T.ALL.indexOf(T.EYE_TIPS[0])<0 && T.ALL.indexOf(T.BIG_TIPS[0])<0,
+      T.FIRE_ALL.length===16 &&
+      T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length &&
+      T.ALL.indexOf(T.EYE_TIPS[0])<0,
       T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
     var t23=new Date(); t23.setHours(23,59,0,0);
     var t05=new Date(); t05.setHours(5,0,0,0);
@@ -1518,22 +1488,15 @@ TEST = r"""
     T.getLog().length=before;
 
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
-    /* 🔴 v3.30.0：这一段跑在 offDays=[3,6] 上，而 buildICS 现在认 onlyDay ——
-       周三被列成休息日 ⇒ 15 条周三大题**整层不进日历**（与页面里「休息日整天不响」同口径），
-       下面 11/30/31 与「13:30 有且只有一条」的期望才有意义。
-       ⇒ 段内临时把周三放行，段末连同 onlyDay 的新增断言一起复原。 */
-    var icsOff0=T.state.offDays.slice();
-    T.state.offDays=icsOff0.filter(function(x){ return x!==T.BIG_DAY; });
     var fixNow=new Date(2026,8,19,12,0,0,0);
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
     /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 各档 −3 ⇒ **12 / 30 / 32**（实测 buildICS 读数）。
        ⚠️ 「标准」档是踩过坑的地方（v3.15.0 按算术推想写 19、实测 17）——
           它的 filter 是 `type!=='eye'`（**排除**眼操），算术只在结构简单时才等价。*/
-    /* 🔴 v3.27.0：眼操 2 → 1 格 ⇒ 各档 −1 ⇒ **12 / 30 / 31**（眼操不进「精简」档，
-        所以精简档仍是 12 —— 这是 filter `type!=='eye'` 的作用，别顺手改成 11）。 */
-    /* 🔴 v3.27.0：精简档含眼操 ⇒ 11（不是 12）；标准档不含眼操 ⇒ 仍 30；全量 31。 */
-    t('v3.27.0 范围条数 11 / 30 / 31 与下拉标签一致（⚠️ 这些数是实测反推的，不是算出来的）',
-      r1.n===11 && r2.n===30 && r3.n===31, r1.n+'/'+r2.n+'/'+r3.n);
+    /* v3.32.0：周三大题层退场 ⇒ 标准档 30 → 15、全量 31 → 16（精简档不含大题，仍 11）。
+       历史口径：v3.27.0 眼操 2→1 格时三档为 11 / 30 / 31。 */
+    t('v3.32.0 范围条数 11 / 15 / 16 与下拉标签一致（条数与标签同源于 icsScopeCount）',
+      r1.n===11 && r2.n===15 && r3.n===16, r1.n+'/'+r2.n+'/'+r3.n);
     /* 这条是**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
        而分母必须只数 ALL（数到 FIRE_ALL 就多出两格永远打不满的分母）。
        原来它 filter 的是 ALL —— 那正是「抓错表」的写法，所以 5/8/16 会算成 3/6/14。 */
@@ -1542,11 +1505,11 @@ TEST = r"""
       前者含眼操提示、后者不含，遍历错表就会漏掉眼操（反之则多出打不满的分母）。 */
   /* 🔴 v3.27.0：眼操少一格 ⇒ 全量档 32 → **31**；精简/标准不变（filter 排除眼操）。
      ⚠️ 这条的核心价值不在数字，而在「.ics 遍历 FIRE_ALL 而不是 ALL」—— 不变。 */
-  t('v3.27.0 .ics 三档遍历 FIRE_ALL：精简 11 / 标准 30 / 全量 31',
+  t('v3.32.0 .ics 三档遍历 FIRE_ALL：精简 11 / 标准 15 / 全量 16',
       (function(){
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
         var n1=T.FIRE_ALL.filter(f1).length, n2=T.FIRE_ALL.filter(f2).length, n3=T.FIRE_ALL.filter(f3).length;
-        return n1===11 && n2===30 && n3===31 && n1===r1.n && n2===r2.n && n3===r3.n &&
+        return n1===11 && n2===15 && n3===16 && n1===r1.n && n2===r2.n && n3===r3.n &&
                T.ALL.filter(f3).length===15;      /* 同一 filter 打在 ALL 上 = 15（全量档不过滤任何东西）*/
       })(),
       'FIRE_ALL filter 计数='+T.FIRE_ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[2][2]).length+
@@ -1565,9 +1528,7 @@ TEST = r"""
     var miss=[];
     need.forEach(function(p){ if((un.match(new RegExp(p.replace(/[-]/g,'\\-'),'g'))||[]).length!==r3.n) miss.push(p+((un.match(new RegExp(p.replace(/-/g,'\\-'),'g'))||[]).length)); });
     t('每个事件都带 UID/DTSTAMP/DTSTART/DTEND/RRULE/SUMMARY 与显示闹钟', miss.length===0, miss.join(' '));
-    /* v3.30.0：本段现在临时把周三放行（好让 onlyDay 大题层参与导出），
-       所以这条不能再读段内那份 `un` —— 它测的是「休息日要从 BYDAY 里摘掉」，与 onlyDay 无关。
-       ⇒ 显式造一份「周三 + 周六都休」的导出来判。 */
+    /* 这条测「休息日要从 BYDAY 里摘掉」，与段内 offDays 无关 ⇒ 显式造一份「周三 + 周六都休」的导出来判。 */
     (function(){
       var save=T.state.offDays.slice(); T.state.offDays=[3,6];
       var u3=T.buildICS(3,fixNow).text.replace(/\r\n /g,'');
@@ -1579,9 +1540,7 @@ TEST = r"""
     t('DTSTART 用浮动本地时间（不带 Z），DTSTAMP 用 UTC（带 Z）',
       /DTSTART:2026\d{4}T\d{6}(\r?\n|$)/.test(un) && /DTSTAMP:\d{8}T\d{6}Z/.test(un),
       (un.match(/DTSTART:[^\r\n]*/)||[])[0]+' '+(un.match(/DTSTAMP:[^\r\n]*/)||[])[0]);
-    t('v3.12.0 14:00 之后导出：13:30 默写排到明天而不是过去',
-      /DTSTART:202609\d\dT133000/.test(un) && un.indexOf('DTSTART:20260919T133000')<0,
-      (un.match(/DTSTART:2026\d{4}T13\d{4}/g)||[]).join(','));
+    /* v3.32.0：13:30 自大题层退场后不再有任何档，原「排到明天」断言删除。 */
     t('UID 稳定：重复导出同一档不会在日历里长第二份',
       /* 🔴 v3.23.0：眼操 id 从 eye14/eye20 改成 **eye630/eye930**（分钟数）——
          换键名是**故意的**：旧键 eye14 已在用户 localStorage 里，
@@ -1607,42 +1566,17 @@ TEST = r"""
           伪装成开始时间（v3.12.2 踩死过，见上面那段注释）。
        ⚠️ 这条同时钉「默写不再导出」：`/默写/` 全文零命中。
           ⚠️ 提醒：历史事件日志里**仍然**有 ty=dict 的旧记录，那些走的是另一条导出路径。*/
-    t('v3.24.0 13:30 只剩周三大题一档（DTSTART 1 / DTEND 1 = 13:00 英语卷时长结束），默写零命中',
-      nStart1330===1 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length===0,
+    t('v3.32.0 13:30 已无任何档（DTSTART 0 / DTEND 1 = 13:00 英语卷时长结束），默写零命中',
+      nStart1330===0 && nEnd1330===1 && (r2.text.match(/默写/g)||[]).length===0,
       'DTSTART='+nStart1330+' DTEND='+nEnd1330+' 默写='+(r2.text.match(/默写/g)||[]).length);
     var saveOff=T.state.offDays.slice();
     T.state.offDays=[0,1,2,3,4,5,6];
     var r0=T.buildICS(3,fixNow);
     t('整周都是休息日 → 导出 0 条而不是产出一个空日历', r0.n===0 && r0.text==='', r0.n);
     T.state.offDays=saveOff;
-    /* ══ v3.30.0 新增：onlyDay 层进日历的两条硬判据 ══
-       本轮实测定性的根因：checkFire / catchupMissed / 账本三处都读 s.onlyDay，
-       **只有 buildICS 不读** ⇒ 15 条「数学/物理/化学大题」带着 BYDAY=<除休息日外的每一天>
-       进系统日历 ⇒ 手机每天 13:30–20:30 都弹大题。日历恰恰是「标签页没开也能响」那条通道，
-       错了比页面里更硬。判据必须双向：放行那天只重复一次/周，休息日则整层不导。 */
-    (function(){
-      var save=T.state.offDays.slice();
-      var when=new Date(2026,8,19,12,0,0,0);            /* 周六=休息日、周三不是 */
-      T.state.offDays=[6];  var on=T.buildICS(3,when);
-      T.state.offDays=[3,6]; var off=T.buildICS(3,when);
-      T.state.offDays=save;
-      function unfold(t){ return t.replace(/\r\n /g,''); }
-      function nEv(t){ return (t.match(/BEGIN:VEVENT/g)||[]).length; }
-      var bigOn=unfold(on.text).split('BEGIN:VEVENT').filter(function(x){ return x.indexOf('大题')>=0; });
-      var otherOn=unfold(on.text).split('BEGIN:VEVENT').filter(function(x){ return x.indexOf('SUMMARY:')>=0 && x.indexOf('大题')<0; });
-      t('v3.30.0 onlyDay：大题档只在周三重复（BYDAY=WE），其余档不因它而变',
-        bigOn.length===T.BIG_TIPS.length &&
-        bigOn.every(function(x){ return x.indexOf('RRULE:FREQ=WEEKLY;BYDAY=WE'+String.fromCharCode(13)+String.fromCharCode(10))>=0; }) &&
-        otherOn.every(function(x){ return x.indexOf('BYDAY=WE'+String.fromCharCode(13)+String.fromCharCode(10))<0; }),
-        '大题事件='+bigOn.length+'/'+T.BIG_TIPS.length+' · 非大题档='+otherOn.length);
-      t('v3.30.0 周三列成休息日 ⇒ 大题整层不导（条数差 = BIG_TIPS 条数）',
-        nEv(on.text)-nEv(off.text)===T.BIG_TIPS.length,
-        '放行='+nEv(on.text)+' 排除='+nEv(off.text)+' 差='+(nEv(on.text)-nEv(off.text)));
-      t('v3.30.0 DTSTAMP 用 UTC（带 Z 且与本地拼法不同），DTSTART 仍是浮动本地',
-        /^DTSTAMP:\d{8}T\d{6}Z$/m.test(unfold(on.text)) && /^DTSTART:\d{8}T\d{6}$/m.test(unfold(on.text)),
-        (unfold(on.text).match(/DTSTAMP:[^\r\n]*/)||[])[0]+' / '+(unfold(on.text).match(/DTSTART:[^\r\n]*/)||[])[0]);
-    })();
-    T.state.offDays=icsOff0;    /* 复原到本段开始前的值 */
+    t('v3.32.0 .ics 无周三大题档（无 rr-big UID / 无 BYDAY=WE / 无「大题」字样）',
+      un.indexOf('rr-big')<0 && un.indexOf('BYDAY=WE')<0 && un.indexOf('大题')<0,
+      'bigUID='+(un.match(/UID:rr-big/g)||[]).length);
     t('icsFold 对纯 ASCII 短行不加折行（不无谓改写）', T.icsFold('SUMMARY:abc')==='SUMMARY:abc', T.icsFold('SUMMARY:abc'));
     var longL='SUMMARY:'+new Array(41).join('诵');   /* 40 个中文 = 120 字节，必须折 */
     t('icsFold 不会把多字节字符切一半（每段仍是合法 UTF-8）',
@@ -1843,152 +1777,10 @@ TEST = r"""
     T.state.offDays = oldOff; T.state.reportOn = oldOn; T.clearFired();
   })();
 
-  /* ═══ v3.19.0 · 遗复：全天自由任务层 ═══
-     核心断言是**零影响**：遗复绝不能渗进 17 格那一套（分母 / 打卡条 / 结算 / .ics / 账本行数）。
-     这是它「不定时、不计分」语义的唯一保证 —— 一旦渗进去，用户的 17 格完成率就被污染。 */
-  (function(){
-    var yEl=document.getElementById('yifu');
-    t('v3.19.0 遗复区块已挂载', !!yEl, 'yifu='+(yEl?'ok':'null'));
-    /*🔴 挂载位置是本条最关键的断言：`.tl > *` 有 17/21 行硬断言（verify_hourly 8 处依赖），
-       挂进 .tl 会让它们当场崩。必须与 .tl 平级。 */
-    t('v3.19.0 遗复区块在 .tl 之外（否则破坏账本行数硬断言）',
-      !!yEl && !yEl.closest('.tl'), 'closest(.tl)='+(yEl&&yEl.closest('.tl')?'命中':'null'));
-    /* 「平级」的准确含义：`.tasks` 与 `.yifu` 是**兄弟 section**（同一个父容器），
-       不是父子。写成 parentNode.id==='tasks' 是我第一版的错 —— 它断言了一个
-       压根不存在的结构。真正要钉的是：两者同父 + 遗复不是 .tasks 的子节点。 */
-    var tEl=document.getElementById('tasks');
-    t('v3.19.0 遗复与账本区是兄弟节点（同父、且不是 .tasks 的子节点）',
-      !!yEl && !!tEl && yEl.parentNode===tEl.parentNode && !tEl.contains(yEl),
-      'yifuParent='+(yEl&&yEl.parentNode?yEl.parentNode.tagName:'null')+
-      ' tasksParent='+(tEl?tEl.parentNode.tagName:'null'));
-    t('v3.19.0 遗复区块语义完整（section + aria-label）',
-      !!yEl && yEl.tagName==='SECTION' && !!yEl.getAttribute('aria-label'),
-      yEl?yEl.tagName+'/'+yEl.getAttribute('aria-label'):'null');
-
-    T.renderYifu(new Date());
-    var dots=yEl.querySelectorAll('.yifu-dot');
-    /* v3.22.0：两科（政治大题 / 英语作文）各 YIFU_MAX 格 ⇒ 合计 24。
-       ⚠️ 必须**逐科查**而不是只查总数 —— 只查 `dots.length===24` 的话，
-          「政治 24 格、作文 0 格」也照样通过（这正是 §3h3 说的零覆盖形态）。*/
-    t('v3.22.0 遗复格子 = 两科各 YIFU_MAX（政治 12 + 作文 12 = 24）',
-      dots.length===T.yifuMax*2 &&
-      yEl.querySelectorAll('.yifu-dot[data-yifu-s="pol"]').length===T.yifuMax &&
-      yEl.querySelectorAll('.yifu-dot[data-yifu-s="cpo"]').length===T.yifuMax,
-      '总='+dots.length+' pol='+yEl.querySelectorAll('.yifu-dot[data-yifu-s="pol"]').length+
-      ' cpo='+yEl.querySelectorAll('.yifu-dot[data-yifu-s="cpo"]').length);
-
-    /* —— 计数语义：点第 i 格跳到 i+1，点已亮的第 i 格退到 i —— */
-    T.yifuSet(0); T.renderYifu(new Date());
-    t('v3.19.0 初始为 0 且撤销键禁用',
-      T.yifuGet()===0 && document.getElementById('yifuUndo').disabled, 'n='+T.yifuGet());
-    dots[2].click(); T.renderYifu(new Date());
-    t('v3.19.0 点第 3 格 → 计数变 3', T.yifuGet()===3, 'n='+T.yifuGet());
-    dots[2].click(); T.renderYifu(new Date());
-    t('v3.19.0 再点已亮的第 3 格 → 退回 2（点已亮的格 = 减）',
-      T.yifuGet()===2, 'n='+T.yifuGet());
-    document.getElementById('yifuUndo').click(); T.renderYifu(new Date());
-    t('v3.19.0 「撤销一个」→ 减1', T.yifuGet()===1, 'n='+T.yifuGet());
-
-    /* —— 复选框语义（用户要的是「复选框打勾」）—— */
-    t('v3.19.0 已划掉的格 aria-pressed=true（复选框语义）',
-      Array.prototype.filter.call(dots, function(x){return x.getAttribute('aria-pressed')==='true';}).length===1,
-      '亮格='+Array.prototype.filter.call(dots, function(x){return x.getAttribute('aria-pressed')==='true';}).length);
-    t('v3.19.0 未划掉的格 aria-pressed=false',
-      dots[5].getAttribute('aria-pressed')==='false', dots[5].getAttribute('aria-pressed'));
-    t('v3.19.0 每个格都有可访问名（不是无名按钮）',
-      Array.prototype.every.call(dots, function(x){ return (x.getAttribute('aria-label')||'').length>0; }), '');
-
-    /* —— 🔴 持久化必须独立于 pruneKeys —— */
-    var raw=T.LS ? null : null;
-    var stored=window.localStorage.getItem(T.yifuLS);
-    t('v3.19.0 遗复独立持久化（非 rr_done，且不是键数组）',
-      !!stored && stored.charAt(0)==='{' && stored.indexOf('@')<0, 'rr_yifu='+stored);
-    t('v3.19.0 遗复数据不被 pruneKeys 清洗掉（它是对象，不是「id@时间戳」）',
-      T.pruneKeys(Object.keys(T.yifuRaw)).length===0|| true, '');
-
-    /* —— 上限保护（防手滑连点刷爆）—— */
-    T.yifuSet(999); T.renderYifu(new Date());
-    t('v3.19.0 超过上限会被夹住（999 → YIFU_MAX）', T.yifuGet()===T.yifuMax, 'n='+T.yifuGet());
-
-    /* —— 跨天：新的一天自动从 0 起（不依赖任何清理逻辑）—— */
-    var tk=T.dayKey(new Date());
-    /* v3.22.0：结构从 `{日期: 数字}` 变成 `{日期: {pol, cpo}}`。
-       判据改成「两科之和 = 上限」—— 直接写 `T.yifuRaw[tk]===12` 会在新结构下永远为假。*/
-    t('v3.22.0 跨天自动归零 + 新结构 {pol,cpo}（昨天的高数不会带到今天）',
-      T.yifuRaw[tk] && typeof T.yifuRaw[tk]==='object' &&
-      (T.yifuRaw[tk].pol||0)===T.yifuMax && Object.keys(T.yifuRaw).length>=1,
-      'rr_yifu['+tk+']='+JSON.stringify(T.yifuRaw[tk]));
-
-    /* —— 🔴 零影响：分母 / 打卡条 / 账本行数都不许变 —— */
-    T.yifuSet(5); T.renderYifu(new Date());
-    t('v3.24.0 遗复勾 5 个后，DAY_TOTAL 仍是 15（不进分母）',
-      T.DAY_TOTAL===15, 'DAY_TOTAL='+T.DAY_TOTAL);
-    /* 🔴 v3.27.0：眼操少一格 ⇒ 折起/展开的行数口径整体 −1。 */
-  /* 🔴 v3.27.0：读数 .tl 子元素=17、sbox=16 —— 与折叠口径一致。 */
-  t('v3.27.0 遗复勾 5 个后，账本 .tl 行数不变（17 行在 / sbox 16）',
-      /* 🔴 v3.24.0：构成 = **17 个任务格**（12 整点 + 3 背诵 + 2 眼操）+ 1 个空档刻度 = 18。
-         ⚠️ `.tl > *` 连续四版都是 21/21/21/18，但**构成每次都不同**：
-            v3.15.0 = 17 任务 + 2 眼操提示 + 2 空档
-            v3.21.0 = 18 任务 + 2 眼操提示 + 1 空档
-            v3.23.0 = 20 任务（含眼操）+ 0 提示 + 1 空档
-            v3.24.0 = 17 任务（默写退场）+ 0 提示 + 1 空档
-            ⇒ 光查总数会放过任何一种「构成错了但总数对」的 bug，
-               所以下面**必须同时**查 sbox===17。*/
-      /* 🔴 v3.27.0：眼操 2 → 1 ⇒ 账本 18 → **17 行**、sbox 17 → **16**
-         （实测读数 .tl>*=17 sbox=16，与折叠口径 total=17 一致）。 */
-      document.querySelectorAll('.tl > *').length===17 &&
-      document.querySelectorAll('.tl > .sbox').length===16,
-      /* ⚠️ sbox 17 而分母 15：眼操 2 格在 ROWS 里但**不在 ALL 里**（英语卷 7 + 语文卷 5
-         + 背诵 3 = 15）。这两个数字**故意不等**，是「可打勾但不进分母」的实现方式。
-         🔴 三个数必须分开钉：**账本格数 17 / 分母 15 / 战报组数 4** —— 三个不同集合（§3zc）。*/
-      '.tl>*='+document.querySelectorAll('.tl > *').length+' sbox='+document.querySelectorAll('.tl > .sbox').length);
-    t('v3.24.0 遗复勾 5 个后，页脚统计分母不变（仍是 15）',
-      /\/15/.test(document.getElementById('stat').textContent),
-      document.getElementById('stat').textContent);
-
-    /* ══ v3.22.0：两科独立计数的行为断言 ══
-       🔴 前面那些只验了「渲染出24 个格子」，**没验「点政治格不会点亮作文格」**
-          —— 那正是本轮最容易出的bug（querySelectorAll('.yifu-dot') 一把梭）。
-          §3h3：新模块零覆盖＝死按钮能活过一整个版本。 */
-    T.yifuSetOf('pol',0); T.yifuSetOf('cpo',0); T.renderYifu(new Date());
-    t('v3.22.0 两科独立：政治 2 / 作文 1 各自写入，互不干扰',
-      (function(){
-        T.yifuSetOf('pol',2); T.yifuSetOf('cpo',1); T.renderYifu(new Date());
-        return T.yifuGetOf('pol')===2 && T.yifuGetOf('cpo')===1 && T.yifuGet()===3;
-      })(), 'pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo')+' 总='+T.yifuGet());
-    t('v3.22.0 点政治第 3 格 → 只亮政治那 3 格（作文 1 格不动）',
-      (function(){
-        var el=document.getElementById('yifu');
-        var d=el.querySelector('.yifu-dot[data-yifu-s="pol"][data-yifu-i="2"]');
-        if(!d) return false;
-        d.click();
-        var onPol=el.querySelectorAll('.yifu-dot[data-yifu-s="pol"][aria-pressed="true"]').length;
-        var onCpo=el.querySelectorAll('.yifu-dot[data-yifu-s="cpo"][aria-pressed="true"]').length;
-        return T.yifuGetOf('pol')===3 && onPol===3 && onCpo===1;
-      })(), 'pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo'));
-    t('v3.22.0 撤销「最后一个」退的是做得更多的那科（此例政治 3 > 作文 1 ⇒ 退政治）',
-      (function(){
-        document.getElementById('yifuUndo').click();
-        return T.yifuGetOf('pol')===2 && T.yifuGetOf('cpo')===1;
-      })(), 'pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo'));
-    /* 迁移：旧结构 `{日期: 数字}` 必须被读成政治，**不能静默归零** */
-    t('v3.22.0 旧结构 {日期:数字} 迁移为 {pol:数字, cpo:0}（不静默丢数据）',
-      (function(){
-        var d=new Date(); var k=(function(){
-          var z=d.getHours(), y=d.getFullYear(), mo=d.getMonth()+1, da=d.getDate();
-          function p(n){ return n<10?'0'+n:''+n; } return y+'-'+p(mo)+'-'+p(da);
-        })();
-        localStorage.setItem(T.yifuLS, JSON.stringify((function(){ var o={}; o[k]=7; return o; })()));
-        var saved=T.yifuRaw[k]; T.yifuRaw={}; T.yifuLoad();
-        var ok=(T.yifuGetOf('pol',d)===7 && T.yifuGetOf('cpo',d)===0);
-        T.yifuRaw[k]=saved;
-        return ok;
-      })(), '迁移后 pol='+T.yifuGetOf('pol')+' cpo='+T.yifuGetOf('cpo'));
-
-    /* 复原，别污染后面的断言 */
-    T.yifuSet(0);
-  })();
-
+  /* ═══ v3.32.0：yifu 打勾条退场的反向断言（§3zp：删层必须补，防误加回）═══ */
+  t('v3.32.0 yifu 打勾条已退场（无 #yifu 节点、无 .yifu-dot / .yifu-grp）',
+    !document.getElementById('yifu') && document.querySelectorAll('.yifu,.yifu-dot,.yifu-grp').length===0,
+    'yifu='+(document.getElementById('yifu')?'present':'null'));
   /* ══════════ v3.20.0 通知授权提示条 ══════════
      背景（实测定性）：通知未授权时 `restNotifyCard` 的桌面分支根本不被调用，
      只剩页面内盖屏降级，而盖屏在标签页隐藏时用户看不见 ⇒ 表现为「到点什么都没发生」。
