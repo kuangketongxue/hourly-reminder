@@ -49,6 +49,11 @@ shutil.copyfile(REPO + "/\u80cc\u666f\u56fe\u7247.jpg", VDIR + "/\u80cc\u666f\u5
 #   （症状是「合计 0 条，FAIL 0 条」+ 退出码 0 —— 最容易被当成通过，§3f①）。
 #   纪律同§3g：删任何内部符号后，grep <符号名> tools/verify2_hourly.py 必须零命中。
 HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:function(){return reportOpen;},isOffDay:isOffDay,getRestOn:function(){return state.restOn;},getRestLast:function(){return LS.get(REST_LAST_KEY,'')||'';},checkFire:checkFire,EYE_TIPS:EYE_TIPS,EJUANS:EJUANS,RECS:RECS,ALL:ALL,FIRE_ALL:FIRE_ALL,"
+        # v3.33.0：文档层 + 恭喜通知的符号（断言要直读真源，不写死科目/条数）
+        "DOCS:DOCS,DOC_ALL:DOC_ALL,DOC_PLAN:DOC_PLAN,DOC_MIN:DOC_MIN,docSlotsFor:docSlotsFor,SLOT_ROW:SLOT_ROW,CELEB_ROWS:CELEB_ROWS,"
+        "celebrateIfRowDone:celebrateIfRowDone,getCelOpen:function(){return celOpen;},closeCelebrate:closeCelebrate,"
+        "REC_OUT_LIST:REC_OUT_LIST,refillFireAll:refillFireAll,rebuildTimelineIfNewDow:rebuildTimelineIfNewDow,"
+        "nextSlotBoundary:nextSlotBoundary,fmtNext:fmtNext,ROWS:ROWS,"
         "restDue:restDue,restNotifyCard:restNotifyCard,REST_LAST_KEY:REST_LAST_KEY,REST_STEP_MIN:REST_STEP_MIN,nextRestLabel:nextRestLabel,minLabel:minLabel,DAY_TOTAL:DAY_TOTAL,dayStartTs:dayStartTs,tickSource:function(){return String(tick);},"
         "REST_FROM_MIN:REST_FROM_MIN,REST_TO_MIN:REST_TO_MIN,LIB_QUIET_DEFAULT:LIB_QUIET_DEFAULT,"
         "OFFDAYS_DEFAULT:OFFDAYS_DEFAULT,"
@@ -61,7 +66,7 @@ HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:
         "SLOTS_BY_HOUR:SLOTS_BY_HOUR,IDLE_SLOT:IDLE_SLOT,EYE_HOURS:EYE_HOURS,slotHourOff:slotHourOff,"
         "renderNow:renderNow,state:state,fired:fired,updateLedger:updateLedger,getSlotState:getSlotState,slotStartTs:slotStartTs,"
         "dismissAlert:dismissAlert,todayAnchor:todayAnchor,renderText:renderText,isOffDay:isOffDay,"
-        "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,markBackedUp:markBackedUp,"
+        "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,icsScopeCount:icsScopeCount,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
         "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},restPillTick:restPillTick,openRestPill:openRestPill,closeRestPill:closeRestPill,getRestPillTickN:function(){return restPillTickN;},getRestPillOpen:function(){return restPillOpen;},setRestPillEndTs:function(ts){restPillEndTs=ts;},restCardTitle:restCardTitle,getTypeColor:function(){return TYPE_COLOR;},ACT:ACT,REST_COLOR:REST_COLOR,delRestKey:function(){ try{ localStorage.removeItem(REST_LAST_KEY); }catch(e){} },offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
@@ -104,6 +109,12 @@ TEST = r"""
   var A=T.todayAnchor().getTime();
   function at(minAfter9, sec){ return new Date(A + minAfter9*60000 + (sec||1)*1000); }
 
+  /* ══ v3.33.0：知识点文档格「按星期排」（周六没有）══
+     ⇒ 它的有无由**真实星期**决定（DOC_PLAN 无 dow=6），套件必须现场算，不能写死。
+     ⚠️ 与「休息日种子」不是一回事：种子把 isOffDay(今天) 压成 false，
+        而文档格的判据是**星期**，不受种子影响 ⇒ 周六跑套件时它确实不在。 */
+  var DOCN = (new Date().getDay()===6) ? 0 : 1;
+
   /* 🚨 v3.27.0 隔离补丁：**真实心跳会污染断言结果，且症状随「几点跑」变化。**
      Worker 心跳每秒驱动 tick() → checkFire(new Date())，用的是**真实时钟**。
      于是测试跑到某一分钟，真实休息档到点 ⇒ 盖屏打开 / 弹窗插入真实项，
@@ -139,13 +150,17 @@ TEST = r"""
      ⚠️ 反向判据钉的是「FIRE_ALL 里没有大题三科的 slot」，不是「BIG_TIPS 这个变量不存在」——
         后者恒真（BIG_TIPS 一直是 IIFE 内的局部 var，从来没挂到 window 上，
         `typeof window.BIG_TIPS` 在删除前后都等于 undefined ⇒ 一条假门禁，见 skill §3l）。 */
-  t('v3.32.0 格数 英语7/语文5/背诵3 → ALL=15；眼操 1 走不进分母、大题层已退场',
+  t('v3.33.0 格数 英语7/语文5/背诵3 → ALL=15；知识点文档 DOCN 格与眼操同走「不进分母」',
     T.EYE_TIPS.length===1 && T.EJUANS.length===7 && T.CJUANS.length===5 && T.RECS.length===3 &&
-    T.ALL.length===15 && T.FIRE_ALL.length===16 &&
+    T.ALL.length===15 && T.FIRE_ALL.length===(16+DOCN) &&
+    T.DOCS.length===DOCN && T.DOC_ALL.length===6 &&
+    /* 反向断言：文档**不在 ALL**（进了分母就把「15」变成「有时 15 有时 16」） */
+    T.ALL.filter(function(s){ return s.type==='doc'; }).length===0 &&
     T.FIRE_ALL.filter(function(s){ return s.type==='math'||s.type==='phys'||s.type==='chem'; }).length===0 &&
     T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length===0,
     'EYE='+T.EYE_TIPS.length+' EJUN='+T.EJUANS.length+' CJUN='+T.CJUANS.length+
-    ' REC='+T.RECS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length+
+    ' REC='+T.RECS.length+' ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length+'(期望 '+(16+DOCN)+')'+
+    ' DOCS='+T.DOCS.length+'(期望 '+DOCN+') DOC_ALL='+T.DOC_ALL.length+
     ' 大题残留='+T.FIRE_ALL.filter(function(s){ return s.type==='math'||s.type==='phys'||s.type==='chem'; }).length+
     ' dict残留='+T.FIRE_ALL.filter(function(s){ return s.type==='dict'; }).length);
   /* v3.15.0：听说 / 突围两层退场（用户「英语听说和英语单词突围全部换成英语卷*1类型」）。
@@ -170,12 +185,24 @@ TEST = r"""
     T.DAY_TOTAL === T.EJUANS.length + T.CJUANS.length + T.RECS.length &&
     T.FIRE_ALL.filter(function(s){ return s.onlyDay!=null || s.type==='math' || s.type==='phys' || s.type==='chem'; }).length===0,
     'DAY_TOTAL='+T.DAY_TOTAL+' 7+5+3='+(7+5+3)+' FIRE_ALL='+T.FIRE_ALL.length);
-  t('v3.13.0 背诵卡片笔记 6:30/8:30/21:30（窗口外半点，脱离整点轮换）',
-    T.RECS.map(function(s){return s.dayMin;}).join(',')==='390,510,1290',
+  t('v3.33.0 背诵卡片笔记 6:30/8:30/20:30（晚间档已从 21:30 前移，21:00 后不再提醒）',
+    T.RECS.map(function(s){return s.dayMin;}).join(',')==='390,510,1230',
     T.RECS.map(function(s){return s.dayMin;}).join(','));
-  t('v3.13.0 背诵的三个半点不占整点桶（off 为 -3/-1/12，SLOTS_BY_HOUR 只喂整点表）',
-    T.RECS.every(function(s){ var off=Math.floor(s.dayMin/60)-9; return off<0 || off>11; }),
-    T.RECS.map(function(s){return Math.floor(s.dayMin/60)-9;}).join(','));
+  /* 🔴 v3.33.0：这条断言的口径**必须换**（原判据已失效，不是「放宽」）。
+     旧判据是「三个背诵档的 slotHourOff 都越界（off<0 || off>11）」——
+     那是当时侥幸成立的性质：非整点档恰好都落在桶范围外，填充循环不写守卫也没事。
+     晚间背诵挪到 **20:30** 后 off=**11**（合法桶号）⇒ 这条直接红，而**桶 11 会被背诵覆盖**
+     （活动环变紫、20:00–21:00 的「现在」条改口）—— 本轮实测确实发生了。
+     ⇒ 正确判据是**行为**：非整点档一律不占桶，且桶 11 仍归语文卷。 */
+  t('v3.33.0 背诵三档都是半点（不占整点桶）；桶 11 仍归语文卷，未被 20:30 背诵覆盖',
+    T.RECS.every(function(s){ return s.dayMin%60!==0; }) &&
+    !!T.SLOTS_BY_HOUR[11] && T.SLOTS_BY_HOUR[11].type==='cjun' &&
+    T.RECS.every(function(s){
+      var b=T.SLOTS_BY_HOUR[Math.floor(s.dayMin/60)-9];
+      return !b || b.type!=='rec';
+    }),
+    T.RECS.map(function(s){ return s.dayMin+'→off'+((Math.floor(s.dayMin/60)-9)); }).join(',')+
+    ' 桶11='+(T.SLOTS_BY_HOUR[11]?T.SLOTS_BY_HOUR[11].type:'空'));
   /* 🔴 v3.23.0 判据**双重反转**（用户 2026-10-09：时刻改 10:30/15:30 + 要有复选框）：
        时刻：840,1200（14:00/20:00）→ **630,930**（10:30/15:30）
        tip： 每条都带 tip:true → **每条都不带**（`tip:true` 正是「渲染成无复选框提示行」的开关，
@@ -249,9 +276,9 @@ TEST = r"""
   /* 🔴 v3.27.0：眼操只剩 20:00 一格 ⇒ 12:05 之前 miss 从 7 降为 **6**（少了 10:30 那格），
      账本格子 17 → **16**。分母 DAY_TOTAL **仍是 15**（眼操不进分母，这条纪律没变）。
      ⚠️ 期望值 miss 由「含眼操 10:30」改为「不含」—— 20:00 那格在 12:05 之后，还没到点。 */
-    t('v3.27.0 12:05 miss = 6（眼操已挪到 20:00，此刻还没到点）；账本 16 格 / 分母仍 15（眼操不进分母）',
-      got===exp && cells===16 && T.DAY_TOTAL===15,
-      'miss='+got+' exp='+exp+' cells='+cells+' DAY_TOTAL='+T.DAY_TOTAL);
+    t('v3.33.0 12:05 miss = 6（眼操与文档都在 20:00，此刻还没到点）；账本 16+DOCN 格 / 分母仍 15（两类都不进分母）',
+      got===exp && cells===(16+DOCN) && T.DAY_TOTAL===15,
+      'miss='+got+' exp='+exp+' cells='+cells+'(期望 '+(16+DOCN)+') DOCN='+DOCN+' DAY_TOTAL='+T.DAY_TOTAL);
     /* 休息日整日没有「应做」—— 把没勾的格子画红是撒谎（同 todayNotches 的口径） */
     var old=T.state.offDays.slice();
     T.state.offDays=[new Date().getDay()];
@@ -291,7 +318,16 @@ TEST = r"""
         与「钉死休息日」「套件必须跑在非休息日」是同一条纪律的三种形态。
         症状长得极像「我的改动引发了一个无关的老 bug」，但根因是这条断言自己没站稳。 */
   T.setRestLast(0);
-  T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(0));
+  T.dismissAlert(); T.closeRestOverlay();
+  /* 🔴 v3.33.0 补 `T.clearFired()`（本轮实测踩到，属**真实存在的**时间型假红）：
+     页面在**真实时钟**下加载时，`tick()` 的 `catchupMissed` 会把「刚过去 ≤30 分钟」的档补响
+     —— 套件若在 09:05–09:30 之间跑，09:00 那格就已被写进 `fired`，
+     于是这里的 `checkFire(at(0))` 收集不到任何项、弹窗不开（`#alertList` 里那条是**上一次的残留**，
+     `dismissAlert()` 只关弹窗、不清列表 ⇒ 读数看着像「已经弹过了」）。
+     ⚠️ 与 v3.27.0 给休息档设 `rr_last_rest` 未来值是同一类隔离：**两条触发通道都要隔离**。
+        判据：这条断言原本只在「跑批时刻恰好不在任何档的 +30 分钟内」才通过。 */
+  T.clearFired();
+  T.checkFire(at(0));
   /* v3.21.0：09:00 已是英语卷 ⇒ 到点会弹窗，不再是「静默」。
      ⚠️ 这条与上一条同源改动：09:00 的性质从「空档」变成「任务」，
         所以「不弹」这个判据必须跟着翻转，否则断言与实现相反。*/
@@ -343,16 +379,13 @@ TEST = r"""
     cnt('做眼保健操')===0,
     'eyeCnt='+cnt('做眼保健操')+' items='+items().join(' / '));
 
-  // ⑤ 20:00：v3.27.0 起**又是 2 项**（语文卷末格 + 眼操，眼操收进 20:00）
+  // ⑤ 20:00：v3.27.0 起又是 2 项，v3.33.0 加文档层 ⇒ 2+DOCN 项（+知识点文档）
   T.dismissAlert(); T.closeRestOverlay(); T.checkFire(at(660));
-  /* 🔴 v3.27.0：眼操从 10:30/15:30 两组收成 **20:00 一组**，而 20:00 正是语文卷末格
-     ⇒ 这一档从「只 1 项」翻回「2 项同一分钟」—— 与 v3.23.0 之前的形态一样，
-        但原因不同：那时是眼操提示行与任务同刻，现在是两组**任务格**同刻并排。
-     ⚠️ 这条断言的判据**翻转了两次**（v3.23.0 从 2→1，v3.27.0 从 1→2）——
-        每次翻转都要重新确认「同刻合并」逻辑仍成立（GRACE 内的两个 slot 进同一个弹窗）。
-     ⚠️ 同时钉住身份：语文卷那项 + 眼操那项，不能只数 2。 */
-  t('v3.27.0 20:00 → 2 项（语文卷末格 + 眼保健操，同刻合并进同一弹窗）',
-    items().length===2 && cnt('语文卷*1类型')===1 && cnt('做眼保健操')===1,
+  /* 🔴 v3.33.0：20:00 从「语文卷末格 + 眼操」两格变**三格**（+ 当日知识点文档）。
+     ⚠️ 判据仍要钉**身份**而不是只数个数：语文卷、眼操各 1，文档按 DOCN。 */
+  t('v3.33.0 20:00 → 2+DOCN 项（语文卷末格 + 眼保健操 + 知识点文档，同刻合并进同一弹窗）',
+    items().length===(2+DOCN) && cnt('语文卷*1类型')===1 && cnt('做眼保健操')===1 &&
+    (DOCN? cnt('知识点文档')===1 : true),
     items().join(' / '));
 
   // ⑥ 14:00：v3.23.0 起**只有 1 项**（眼操第 1 组已挪到 10:30）
@@ -511,15 +544,19 @@ TEST = r"""
       t('v3.13.1 结语无畸形：不含「0 件」/破折号后双空格/空时刻尾巴/undefined',
         bad.length===0, bad.length? bad.join(' || ') : args.length+' 个组合全过');
     })();
-    /* ⑨ nextPendingHHMM 时刻表真源：20:30→21:30、21:31→空、19:00→20:00。
-          用真实 slotStartTs 驱动，不写死返回值。 */
+    /* ⑨ nextPendingHHMM 时刻表真源：20:30→空、21:31→空、19:00→20:00。
+          用真实 slotStartTs 驱动，不写死返回值。
+          🔴 v3.33.0：晚间背诵从 21:30 前移到 **20:30** ⇒ 20:30 之后当天**再没有任何档**，
+             所以 20:30 那一刻的「下一档」是空串（原期望 21:30 已不成立）。*/
     (function(){
       function mkNow(h,m){ var d=new Date(); d.setHours(0,0,0,0); d.setHours(h,m,0,0); return d; }
-      line2('nextPendingHHMM 20:30 → 21:30（唯一未到点的是晚间背诵）',
-        '21:30', T.nextPendingHHMM(mkNow(20,30)));
+      line2('v3.33.0 nextPendingHHMM 20:30 → 空串（20:30 已是当天最后一档）',
+        '', T.nextPendingHHMM(mkNow(20,30)));
+      line2('v3.33.0 nextPendingHHMM 20:00 → 20:30（下一档是晚间背诵）',
+        '20:30', T.nextPendingHHMM(mkNow(20,0)));
       line2('nextPendingHHMM 21:31 → 空串（今天全部到点）',
         '', T.nextPendingHHMM(mkNow(21,31)));
-      line2('nextPendingHHMM 19:00 → 20:00（下一档是突围 P4）',
+      line2('v3.33.0 nextPendingHHMM 19:00 → 20:00（下一档是语文卷末格）',
         '20:00', T.nextPendingHHMM(mkNow(19,0)));
       /* 守恒：due + pending 必须恒等于 total —— 防止将来改作息时两份时刻表分叉。
          ⚠️ 这条是 VIS-02 的根因防线：nextPendingHHMM 若另写一份时刻表，恒等式立刻破 */
@@ -593,8 +630,8 @@ TEST = r"""
        原判据「可见 < 17」在本轮**恒真**（5<17），已失去审计价值 ——
        正是 §3f⓪ 说的「恒真断言比没有断言更糟」。
        ⇒ 收窄为钉真实读数：窗口内 5 行可见、12 行折起。 */
-    t('v3.27.0 14:01 窗口内：折起窗口外的行（17 行在、可见 5 / 折起 12）',
-      inWin.total===17 && inWin.hidden>0 && inWin.hidden<17, JSON.stringify(inWin));
+    t('v3.33.0 14:01 窗口内：折起窗口外的行（17+DOCN 行在、可见 5 / 折起 12+DOCN）',
+      inWin.total===(17+DOCN) && inWin.hidden===(12+DOCN) && inWin.hidden<inWin.total, JSON.stringify(inWin));
     t('v3.13.3 14:01 折叠条可见且 aria-expanded=false（有折叠 = 已收起一部分）',
       inWin.barHidden===false && inWin.barExpanded==='false' && inWin.dataFolded==='1',
       'hidden='+inWin.barHidden+' expanded='+inWin.barExpanded+' dataFolded='+inWin.dataFolded);
@@ -779,8 +816,8 @@ TEST = r"""
     T.setRestLast(now-21*60000);
     t('v3.15.0 距上次休息 21 分钟 ⇒ 提醒',
       T.restDue(new Date())===true, String(T.restDue(new Date())));
-    t('v3.15.0 休息时段是全天 [0,1440)（不再跟随 09:00–21:00 作息窗口）',
-      T.REST_FROM_MIN===0 && T.REST_TO_MIN===1440,
+    t('v3.33.0 休息时段 [0,1260) —— 上界收到 21:00（21 点后不再有任何提醒，含休息档）',
+      T.REST_FROM_MIN===0 && T.REST_TO_MIN===1260,
       '['+T.REST_FROM_MIN+','+T.REST_TO_MIN+')');
     t('v3.15.0 休息间隔常量仍是 20 分钟', T.REST_STEP_MIN===20, String(T.REST_STEP_MIN));
   })();
@@ -970,17 +1007,28 @@ TEST = r"""
        ① 结算开着 → 休息让位；② 关掉结算 → 休息立刻补上（让位不是丢弃）。
        ⚠️ 别用 clearFired()「清干净」：fired 一清，checkFire 会重新弹结算，
           reportOpen 又变true —— 那就是「为了让断言过而制造另一个状态」。 */
-    T.closeReport();
-    T.checkFire(at(730));                       // 21:10 → 已过作息窗口，但休息时段是全天
+    /* 🔴 v3.33.0：休息档上界从 1440 收到 **1260（21:00）** —— 用户「21 点后不要提醒了，
+       包括 20 分钟休息的那个」。⇒ 这里必须**钉住两支**，缺一支就不算验到新纪律：
+         ① 窗口内（20:50）休息照常开 —— 防止「收口时把整条腿砍掉」；
+         ② 窗口外（21:10）关掉结算后再 checkFire，休息仍然**不开**。
+       原断言是「21:10 关掉结算 → 休息补上」，那是旧口径（全天休息），本版**口径反转**
+       ⇒ 改写为反向断言，并把「原因」写清：不是让位、是压根不在时段内。 */
+    T.state.paused=false; T.dismissAlert(); T.closeRestOverlay();
+    T.setRestLast(Date.now()-30*60000);
+    T.checkFire(at(710));                       // 20:50 → 仍在 [00:00,21:00) 内
+    t('v3.33.0 20:50 → 休息档照常打开（收口只砍 21:00 之后的尾巴，窗口内行为不变）',
+      T.getRestOpen()===true, 'restOpen='+T.getRestOpen());
+    T.closeRestOverlay();
+    T.setRestLast(Date.now()-30*60000);
+    T.clearFired();
+    T.checkFire(at(730));                       // 21:10 → 已过 21:00 收口
     t('v3.18.0 21:10 结算自动弹 → 休息档顺延（让位纪律，结算优先级更高）',
       document.getElementById('report').classList.contains('show') && T.getRestOpen()===false,
       'report='+document.getElementById('report').className+' restOpen='+T.getRestOpen());
     T.closeReport();                           /* 用户看完结算关掉 */
     T.checkFire(at(730));
-    /* v3.15.0 语义变更：休息时段从 [540,1260) 改为**全天 [0,1440)** ——
-       休息是生理需求不是学习任务，它的时钟是「你在用电脑」而不是「你的作息表」。 */
-  t('v3.18.0 关掉结算后 21:10 → 休息档补上（休息时段是全天，不再跟随 09:00–21:00 窗口）',
-    T.getRestOpen()===true, String(T.getRestOpen()));
+  t('v3.33.0 关掉结算后 21:10 → 休息档**仍然不开**（21:00 后彻底静默，不是让位）',
+    T.getRestOpen()===false, String(T.getRestOpen()));
     T.dismissAlert(); T.closeRestOverlay();
   })();
 
@@ -1457,12 +1505,15 @@ TEST = r"""
   /* 🔴 v3.27.0：眼操 1 格 ⇒ FIRE_ALL = 15 + 1 + 15 = **31**。 */
   /* 🔴 v3.27.0：读数「15/15 · ALL=15 FIRE_ALL=31」与期望一致却仍 FAIL
      ⇒ 判据里还有别的子条件，需拆开查（下一轮处理）。 */
-  t('v3.32.0 工作日应做 = DAY_TOTAL = ALL.length = 15（7+5+3），FIRE_ALL = ALL+眼操 = 16',
-      T.dayTotal(workD)===15 && T.DAY_TOTAL===15 && T.DAY_TOTAL===T.ALL.length &&
-      T.FIRE_ALL.length===16 &&
-      T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length &&
-      T.ALL.indexOf(T.EYE_TIPS[0])<0,
-      T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length);
+  t('v3.33.0 工作日应做 = DAY_TOTAL = ALL.length = 15（7+5+3），FIRE_ALL = ALL+眼操+文档 = 16+DOCN',
+    T.dayTotal(workD)===15 && T.DAY_TOTAL===15 && T.DAY_TOTAL===T.ALL.length &&
+    T.FIRE_ALL.length===(16+DOCN) &&
+    T.FIRE_ALL.length===T.ALL.length+T.EYE_TIPS.length+T.DOCS.length &&
+    T.ALL.indexOf(T.EYE_TIPS[0])<0 &&
+    (DOCN? T.ALL.indexOf(T.DOCS[0])<0 : true) &&
+    T.FIRE_ALL.indexOf(T.EYE_TIPS[0])>=0 &&
+    (DOCN? T.FIRE_ALL.indexOf(T.DOCS[0])>=0 : true),
+    T.dayTotal(workD)+'/'+T.DAY_TOTAL+' · ALL='+T.ALL.length+' FIRE_ALL='+T.FIRE_ALL.length+' DOCN='+DOCN);
     var t23=new Date(); t23.setHours(23,59,0,0);
     var t05=new Date(); t05.setHours(5,0,0,0);
     var t1330=new Date(); t1330.setHours(13,30,0,0);
@@ -1489,30 +1540,53 @@ TEST = r"""
 
     /* ── 4) .ics 日历导出（结构 + 折叠 + 重复规则）── */
     var fixNow=new Date(2026,8,19,12,0,0,0);
+    /* ⚠️ 2026-09-19 是**周六**；套件在 <head> 种下的休息日是 `(今天+4)%7`（随跑批日变），
+       而文档层是**按星期**的一条一条 ⇒ 若种下的那天正好是某个科目的日子，那条会被跳过，
+       条数就随「几点跑」浮动。⇒ 这里**显式钉死默认休息日 [6]**，条数才可写死。
+       🔴 同时钉「下拉标签（icsScopeCount）=== 实际导出条数（buildICS）」—— 这是本版
+          新增的风险点：文档层是第一个按星期排的层，「标签算 6 条、实际导 5 条」的差
+          只在休息日命中某科目时才出现，不写这条断言就抓不到。 */
+    var offSaveIcs=T.state.offDays.slice();
+    T.state.offDays=[6];
     var r1=T.buildICS(1,fixNow), r2=T.buildICS(2,fixNow), r3=T.buildICS(3,fixNow);
-    /* ⚠️ v3.24.0：默写 3 格退场 ⇒ 各档 −3 ⇒ **12 / 30 / 32**（实测 buildICS 读数）。
+    var c1=T.icsScopeCount(1), c2=T.icsScopeCount(2), c3=T.icsScopeCount(3);
+    /* ⚠️ 这里**不**立刻还原 `offDays` —— 下面一整段 .ics 断言（含 `T.buildICS(3,fixNow)===r3.text`
+       那条 UID 稳定性断言）都依赖「同一份 r3」。还原动作统一挪到本段末尾（见 `offSaveIcs`）。 */
+    /* v3.24.0：默写 3 格退场 ⇒ 各档 −3 ⇒ 12 / 30 / 32（实测 buildICS 读数）。
        ⚠️ 「标准」档是踩过坑的地方（v3.15.0 按算术推想写 19、实测 17）——
-          它的 filter 是 `type!=='eye'`（**排除**眼操），算术只在结构简单时才等价。*/
-    /* v3.32.0：周三大题层退场 ⇒ 标准档 30 → 15、全量 31 → 16（精简档不含大题，仍 11）。
-       历史口径：v3.27.0 眼操 2→1 格时三档为 11 / 30 / 31。 */
-    t('v3.32.0 范围条数 11 / 15 / 16 与下拉标签一致（条数与标签同源于 icsScopeCount）',
-      r1.n===11 && r2.n===15 && r3.n===16, r1.n+'/'+r2.n+'/'+r3.n);
+          它的 filter 是 `type!=='eye'`（**排除**眼操），算术只在结构简单时才等价。
+       v3.32.0：周三大题层退场 ⇒ 标准档 30 → 15、全量 31 → 16（精简档不含大题，仍 11）。
+       🔴 v3.33.0：文档层按星期拆 **6 条 VEVENT** ⇒ 标准/全量各 **+6** = **21 / 22**
+          （精简档 filter 是 eye|rec|ejun，**不含 doc** ⇒ 仍是 11）。 */
+    t('v3.33.0 范围条数 11 / 21 / 22，且下拉标签 === 实际导出（icsScopeCount 与 buildICS 同口径）',
+      r1.n===11 && r2.n===21 && r3.n===22 &&
+      c1===r1.n && c2===r2.n && c3===r3.n,
+      '导出='+r1.n+'/'+r2.n+'/'+r3.n+' 标签='+c1+'/'+c2+'/'+c3);
     /* 这条是**关键交叉验证**：.ics 必须遍历 FIRE_ALL（不遍历就漏掉眼操提示），
        而分母必须只数 ALL（数到 FIRE_ALL 就多出两格永远打不满的分母）。
        原来它 filter 的是 ALL —— 那正是「抓错表」的写法，所以 5/8/16 会算成 3/6/14。 */
     /* v3.15.0：条数 16 / 17 / 19（17 是实测反推的，见 p24 补丁注释）。
    ⚠️ 这条断言的**核心价值不在数字**，而在「.ics 遍历 FIRE_ALL 而不是 ALL」——
       前者含眼操提示、后者不含，遍历错表就会漏掉眼操（反之则多出打不满的分母）。 */
-  /* 🔴 v3.27.0：眼操少一格 ⇒ 全量档 32 → **31**；精简/标准不变（filter 排除眼操）。
-     ⚠️ 这条的核心价值不在数字，而在「.ics 遍历 FIRE_ALL 而不是 ALL」—— 不变。 */
-  t('v3.32.0 .ics 三档遍历 FIRE_ALL：精简 11 / 标准 15 / 全量 16',
+  /* 🔴 v3.33.0：文档层**不进 FIRE_ALL 的计数**（它按星期拆条），所以这条拆成两半：
+       · FIRE_ALL 的**非文档**部分 filter 计数 = 11 / 15 / 16（与 v3.32.0 完全一致）；
+       · 文档层按 filter 计 0 / 6 / 6（精简档 filter 不含 doc）；
+       · 两半相加必须等于 buildICS 的实际条数 ⇒ 这条同时钉住「聚合与实物同源」。 */
+  t('v3.33.0 .ics 三档 = FIRE_ALL 非文档部分 + 文档按星期（0/6/6）；同一 filter 打在 ALL 上 = 15',
       (function(){
+        var offSave=T.state.offDays.slice(); T.state.offDays=[6];
         var f1=T.ICS_SCOPES[0][2], f2=T.ICS_SCOPES[1][2], f3=T.ICS_SCOPES[2][2];
-        var n1=T.FIRE_ALL.filter(f1).length, n2=T.FIRE_ALL.filter(f2).length, n3=T.FIRE_ALL.filter(f3).length;
-        return n1===11 && n2===15 && n3===16 && n1===r1.n && n2===r2.n && n3===r3.n &&
-               T.ALL.filter(f3).length===15;      /* 同一 filter 打在 ALL 上 = 15（全量档不过滤任何东西）*/
+        function nodoc(f){ return T.FIRE_ALL.filter(function(s){ return s.type!=='doc' && f(s); }).length; }
+        function docs(f){ return T.DOC_ALL.filter(function(s){ return f(s); }).length; }
+        var ok = nodoc(f1)===11 && nodoc(f2)===15 && nodoc(f3)===16 &&
+                 docs(f1)===0  && docs(f2)===6  && docs(f3)===6  &&
+                 (nodoc(f1)+docs(f1))===r1.n && (nodoc(f2)+docs(f2))===r2.n &&
+                 (nodoc(f3)+docs(f3))===r3.n &&
+                 T.ALL.filter(f3).length===15;      /* 同一 filter 打在 ALL 上 = 15（全量档不过滤任何东西）*/
+        T.state.offDays=offSave;
+        return ok;
       })(),
-      'FIRE_ALL filter 计数='+T.FIRE_ALL.filter(T.ICS_SCOPES[0][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[1][2]).length+'/'+T.FIRE_ALL.filter(T.ICS_SCOPES[2][2]).length+
+      'FIRE_ALL 非文档 filter 计数='+T.FIRE_ALL.filter(function(s){return s.type!=='doc'&&T.ICS_SCOPES[0][2](s);}).length+'/'+T.FIRE_ALL.filter(function(s){return s.type!=='doc'&&T.ICS_SCOPES[1][2](s);}).length+'/'+T.FIRE_ALL.filter(function(s){return s.type!=='doc'&&T.ICS_SCOPES[2][2](s);}).length+
       ' · 同一 filter 打在 ALL 上='+T.ALL.filter(T.ICS_SCOPES[2][2]).length);
     var enc=new TextEncoder(), lines=r3.text.split('\r\n'), toolong=[];
     lines.forEach(function(x){ if(enc.encode(x).length>75) toolong.push(x.slice(0,24)); });
@@ -1574,9 +1648,22 @@ TEST = r"""
     var r0=T.buildICS(3,fixNow);
     t('整周都是休息日 → 导出 0 条而不是产出一个空日历', r0.n===0 && r0.text==='', r0.n);
     T.state.offDays=saveOff;
-    t('v3.32.0 .ics 无周三大题档（无 rr-big UID / 无 BYDAY=WE / 无「大题」字样）',
-      un.indexOf('rr-big')<0 && un.indexOf('BYDAY=WE')<0 && un.indexOf('大题')<0,
-      'bigUID='+(un.match(/UID:rr-big/g)||[]).length);
+    t('v3.33.0 .ics 无周三大题档（无 rr-big UID / 无「大题」字样）；唯一的 BYDAY=WE 是周三的知识点文档',
+      un.indexOf('rr-big')<0 && un.indexOf('大题')<0 &&
+      (function(){
+        /* v3.33.0：文档层按星期拆条 ⇒ **合法地**出现 BYDAY=WE（周三那科的文档）。
+           所以不能再用「BYDAY=WE 零命中」当判据（那是 v3.32.0 删大题层时的写法）——
+           改成逐条 VEVENT 检查：WE 只允许出现在 UID 为 rr-doc 的那一条里。 */
+        var blocks=un.split('BEGIN:VEVENT').slice(1), weN=0, badWe=0;
+        blocks.forEach(function(b){
+          if(b.indexOf('BYDAY=WE')<0) return;
+          weN++;
+          if(b.indexOf('UID:rr-doc')<0) badWe++;
+        });
+        return weN===1 && badWe===0;
+      })(),
+      'bigUID='+(un.match(/UID:rr-big/g)||[]).length+' WE块='+((un.match(/BYDAY=[A-Z,]*WE/g)||[]).length));
+    T.state.offDays=offSaveIcs;   /* ⚠️ .ics 整段结束时才还原休息日（见 offSaveIcs 的注释） */
     t('icsFold 对纯 ASCII 短行不加折行（不无谓改写）', T.icsFold('SUMMARY:abc')==='SUMMARY:abc', T.icsFold('SUMMARY:abc'));
     var longL='SUMMARY:'+new Array(41).join('诵');   /* 40 个中文 = 120 字节，必须折 */
     t('icsFold 不会把多字节字符切一半（每段仍是合法 UTF-8）',
@@ -1932,6 +2019,128 @@ TEST = r"""
 
     window.Notification=RealN;
     T.closeRestOverlay(); T.closeRestPill();
+  })();
+
+  /* ═══════ v3.33.0 · 知识点文档补全 + 「完成一大类」恭喜通知 ═══════
+     🔴 这两块都是本版**新增**的，必须同批补覆盖（§3h3：v3.13.3 的折叠模块零覆盖 ⇒
+        「点了完全没反应」活过一整个版本还发版）。本段覆盖：层结构 / 进 FIRE_ALL 不进 ALL /
+        到点入弹窗 / 四大类各自的恭喜触发 / 眼操**不属于**四大类 / 关闭语义。 */
+  (function(){
+    /* ① 层结构：今日 DOCN 格、20:00、type=doc、科目 = 今天星期对应的那一科（周六无） */
+    t('v3.33.0 文档层结构：今日 DOCN 格、20:00（1200）、type=doc、科目与星期一致、DOC_ALL=6',
+      (function(){
+        if(T.DOCS.length!==DOCN || T.DOC_ALL.length!==6) return false;
+        if(!DOCN) return true;
+        var s=T.DOCS[0], d=new Date().getDay(), exp=null, i;
+        for(i=0;i<T.DOC_PLAN.length;i++){ if(T.DOC_PLAN[i].dow===d) exp=T.DOC_PLAN[i]; }
+        return !!exp && s.dayMin===1200 && s.dayMin===T.DOC_MIN && s.type==='doc' &&
+               s.dow===d && s.subj===exp.subj && s.a1.indexOf(exp.subj)===0;
+      })(),
+      'DOCS='+T.DOCS.length+'(期望 '+DOCN+') DOC_ALL='+T.DOC_ALL.length+' 首格='+(T.DOCS[0]?T.DOCS[0].a1:'—'));
+
+    /* ② 进 FIRE_ALL（到点会提醒）+ 不进 ALL（页脚分母仍 15）—— 「要做的事」与「要计数的事」 */
+    t('v3.33.0 文档格进 FIRE_ALL、不进 ALL（页脚分母仍是 15，不随星期浮动）',
+      (DOCN? T.FIRE_ALL.indexOf(T.DOCS[0])>=0 : true) &&
+      T.ALL.filter(function(s){ return s.type==='doc'; }).length===0 &&
+      /\/15/.test(document.getElementById('stat').textContent),
+      'FIRE_ALL='+T.FIRE_ALL.length+' ALL 里的 doc 数='+T.ALL.filter(function(s){ return s.type==='doc'; }).length+
+      ' stat='+document.getElementById('stat').textContent);
+
+    /* ③ 20:00 那一刻弹窗必须含它（同刻三件事：语文卷末格 + 文档 + 眼保健操） */
+    T.clearFired(); T.dismissAlert(); T.closeRestOverlay(); T.state.paused=false;
+    (function(){ var save=T.state.offDays.slice(); T.state.offDays=[];
+      T.checkFire(at(660));               /* 09:00 + 660min = 20:00 */
+      T.state.offDays=save; })();
+    t('v3.33.0 20:00 到点 ⇒ 弹窗含 语文卷 + 知识点文档 + 眼保健操 三项（同刻合并进一个弹窗）',
+      (DOCN? cnt('知识点文档')===1 : true) &&
+      cnt('语文卷*1类型 · 20:00')===1 && cnt('做眼保健操')>=1,
+      items().join(' / '));
+    T.dismissAlert();
+
+    /* ④ 英语卷 7 格：前 6 次不弹、第 7 次弹恭喜。用**真实 .sbtn.click()** 触发
+       （不直接调 toggleDone —— 后者不验事件链，v3.13.3 的「死按钮」正是这么漏掉的）。 */
+    var ebtns=Array.prototype.slice.call(document.querySelectorAll('.sbox.g-ejun .sbtn'));
+    T.closeCelebrate();
+    ebtns.forEach(function(b){ if(b.closest('.sbox').classList.contains('done')) b.click(); });
+    var celAt=-1;
+    ebtns.forEach(function(b,i){ b.click(); if(T.getCelOpen() && celAt<0) celAt=i; });
+    t('v3.33.0 英语卷 7 格全勾 ⇒ **第 7 格**那一刻才弹恭喜（前 6 次不弹）',
+      ebtns.length===7 && celAt===6, 'n='+ebtns.length+' 首次弹于第 '+(celAt<0?'—':(celAt+1))+' 格');
+    t('v3.33.0 恭喜文案：标题含类别名 + 正文写明「去规划表 ☑️ 打勾」',
+      /恭喜/.test(document.getElementById('celTitle').textContent) &&
+      document.getElementById('celTitle').textContent.indexOf('英语卷')>=0 &&
+      /去规划表/.test(document.getElementById('celebrate').textContent),
+      document.getElementById('celTitle').textContent+' | '+document.getElementById('celSub').textContent);
+
+    /* ⑤ 眼保健操**不属于**四大类 ⇒ 勾它不该弹恭喜（否则「四大类」这个口径就废了） */
+    T.closeCelebrate();
+    (function(){
+      var eb=document.querySelector('.sbox.g-eye .sbtn');
+      if(!eb) return;
+      if(eb.closest('.sbox').classList.contains('done')) eb.click();   /* 先撤 */
+      eb.click();                                                     /* 再勾 */
+      t('v3.33.0 眼保健操**不算**「一大类」：勾满它也不弹恭喜（它不进分母、不在 CELEB_ROWS）',
+        T.getCelOpen()===false, 'celOpen='+T.getCelOpen());
+      eb.click();                                                     /* 复原 */
+    })();
+
+    /* ⑥ 知识点文档 1 格 = 「一大类」⇒ 勾上就弹；且标题带当天科目 */
+    T.closeCelebrate();
+    (function(){
+      var db=document.querySelector('.sbox.g-doc .sbtn');
+      if(!db){
+        t('v3.33.0 周六无文档格 ⇒ 这一类今天不存在（断言按 DOCN 跳过）', DOCN===0, 'DOCN='+DOCN);
+        return;
+      }
+      if(db.closest('.sbox').classList.contains('done')) db.click();
+      T.closeCelebrate();
+      db.click();
+      var ti=document.getElementById('celTitle').textContent;
+      t('v3.33.0 当日知识点文档勾上 ⇒ 弹恭喜，且标题带当天科目（'+T.DOCS[0].subj+'）',
+        T.getCelOpen()===true && ti.indexOf('恭喜')>=0 && ti.indexOf(T.DOCS[0].subj)>=0,
+        'celOpen='+T.getCelOpen()+' title='+ti);
+    })();
+
+    /* ⑦ 关闭语义：关掉 ≠ 不存在（§3d⑪：必须回 visibility:hidden，否则 Tab 会选中看不见的关闭键） */    t('v3.33.0 恭喜卡片可关：关闭后 celOpen=false 且 aria-hidden=true（Tab 不会再选中它）',
+      (function(){ T.closeCelebrate();
+        var e=document.getElementById('celebrate');
+        return T.getCelOpen()===false && e.getAttribute('aria-hidden')==='true'; })(),
+      'celOpen='+T.getCelOpen()+' aria-hidden='+document.getElementById('celebrate').getAttribute('aria-hidden'));
+    t('v3.33.0 恭喜卡片关闭态 visibility:hidden（不会让读屏念出一个看不见的 dialog / Tab 选中它）',
+      (function(){
+        var e=document.getElementById('celebrate'), prev=e.style.transition;
+        T.closeCelebrate();
+        /* ⚠️ transition 由**渲染器时钟**驱动，JS 同步断言里不会被推进 ⇒ 先掐掉再读终态，
+           否则读到的是 `.42s` 延迟期的中间态（§3f②「别读动画中间态」）。 */
+        e.style.transition='none';
+        var v=getComputedStyle(e).visibility, vb=getComputedStyle(document.getElementById('celClose')).visibility;
+        e.style.transition=prev;
+        return v==='hidden' && vb==='hidden';
+      })(),
+      'card='+getComputedStyle(document.getElementById('celebrate')).visibility+
+      ' btn='+getComputedStyle(document.getElementById('celClose')).visibility);
+
+    /* ⑧ v3.33.0：**空 slots 组不能把 tick 打死**。
+       周六的文档组就是空数组（默认休息日恰好也是周六 ⇒ 平时被 `fmtNext` 的 isOffDay 短路掩盖着）。
+       但**只要用户把休息日改成别的日子**，周六就成了工作日 ⇒ `nextSlotBoundary` 走到
+       `row.slots[0].dayMin` ⇒ undefined ⇒ TypeError，而它是被 `updateLedger` 的 `ROWS.forEach`
+       调用的 ⇒ 每秒的 `tick()` 整条挂掉（页面当场失去全部实时更新）。
+       本段直接把文档组清空再跑一次 updateLedger —— 这就是那条路径的可执行复现。 */
+    t('v3.33.0 空 slots 组不抛错：nextSlotBoundary 返回有限值、fmtNext 给「—」、updateLedger 照跑',
+      (function(){
+        var fake={ id:'doc', sname:'知识点文档', slots:[] };
+        var b=T.nextSlotBoundary(new Date(), fake), f=T.fmtNext(new Date(), fake);
+        var save=T.DOCS.slice(), threw=false;
+        try{
+          T.DOCS.length=0; T.refillFireAll();
+          T.updateLedger(new Date());          /* ⚠️ v3.33.0 之前这里会 TypeError */
+        }catch(e){ threw=true; }
+        T.DOCS.length=0; save.forEach(function(s){ T.DOCS.push(s); });
+        T.refillFireAll(); T.updateLedger(new Date());
+        return !threw && typeof b==='number' && isFinite(b) && b>Date.now() &&
+               !!f && f.text==='—' && T.DOCS.length===DOCN;
+      })(),
+      'boundary='+T.nextSlotBoundary(new Date(), {slots:[]})+' fmt='+T.fmtNext(new Date(), {slots:[]}).text);
   })();
 
   }catch(e){
