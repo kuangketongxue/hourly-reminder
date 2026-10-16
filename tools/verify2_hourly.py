@@ -86,7 +86,7 @@ HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:
         # 取源断言能证「以后有人加回来会红」。同 tickSource 一族。
         "unlockAudioSource:function(){return String(unlockAudio);},"
         "restNotifySource:function(){return String(restNotifyCard);},"
-        "REST_SHOW_WAIT:REST_SHOW_WAIT};"
+        "REST_SHOW_WAIT:REST_SHOW_WAIT,snoozeFire:snoozeFire,snoozeRemaining:snoozeRemaining,snoozeRest:snoozeRest,REST_SNOOZE_MIN:REST_SNOOZE_MIN};"
         "\n})();")
 probe = src.replace("\n})();", HOOK)
 assert probe != src, "钩子注入失败"
@@ -405,6 +405,68 @@ TEST = r"""
   // ⑧ 21:20 什么都不响
   T.dismissAlert(); T.checkFire(at(740));
   t('21:20 → 无提醒', !document.getElementById('alert').classList.contains('show'));
+
+  /* ═══ v3.34.0 · 提前打勾的任务到点不提醒（用户 2026-10-16）═══
+     三条触发路径同一判据：checkFire 到点扫描 / catchupMissed 睡醒补响 / 稍后提醒重弹。
+     ⚠️ 休息通道隔离：本段开头把 rr_last_rest 推到未来一小时（restDue 恒假），
+        结尾按原值恢复（键原本不存在就删键）—— 与 §3b-2 / §4d 同一条纪律。
+     ⚠️ fired 也隔离：每段 clearFired()。判据方向靠「对照断言」钉住：
+        没打勾必须照响，打勾必须不响，两条都在才不会写反。 */
+  (function(){
+    var alertEl=document.getElementById('alert');
+    var k=T.slotKey(T.EJUANS[1]);              /* 10:00 英语卷（EJUANS[0] = 09:00） */
+    var restBefore=T.getRestLast();
+    T.dismissAlert(); T.closeRestOverlay(); T.clearFired();
+    T.setRestLast(Date.now()+3600000);         /* 休息通道隔离：本段不关心休息 */
+    /* ① 对照：没打勾 ⇒ 10:00 照响（判据方向别写反） */
+    T.checkFire(at(60));
+    t('v3.34.0 对照：未打勾 ⇒ 10:00 照响 1 项',
+      alertEl.classList.contains('show') && cnt('英语卷*1类型 · 10:00')===1, items().join(' / '));
+    T.dismissAlert(); T.clearFired();
+    /* ② 提前打勾 ⇒ 到点不提醒；且 fired 不记（撤销后宽限期内可恢复） */
+    T.persistKey(T.done,'rr_done',k,true);
+    t('v3.34.0 提前打勾后 done 表里确实有它', T.getDone(k), String(T.getDone(k)));
+    T.checkFire(at(60));
+    t('v3.34.0 提前打勾 ⇒ 到点不提醒（弹窗不开）',
+      !alertEl.classList.contains('show'), 'show='+alertEl.classList.contains('show'));
+    t('v3.34.0 提前打勾 ⇒ fired 也不记（撤销后宽限期内恢复提醒）',
+      !T.fired[k], 'fired='+String(!!T.fired[k]));
+    /* ③ 撤销打勾 ⇒ 宽限期内恢复提醒（事情重新变回未完成） */
+    T.persistKey(T.done,'rr_done',k,false);
+    T.checkFire(at(65));                       /* 10:05 仍在 GRACE(10min) 内 */
+    t('v3.34.0 撤销打勾 ⇒ 宽限期内恢复提醒',
+      alertEl.classList.contains('show') && cnt('英语卷*1类型 · 10:00')===1, items().join(' / '));
+    T.dismissAlert(); T.clearFired();
+    /* ④ 睡醒补响同样跳过已打勾（10:25：10:00 那档落在 (GRACE,30min]） */
+    T.persistKey(T.done,'rr_done',k,true);
+    T.catchupMissed(at(85));
+    t('v3.34.0 睡醒补响跳过已打勾（不弹、也不记 fired）',
+      !alertEl.classList.contains('show') && !T.fired[k], 'show='+alertEl.classList.contains('show'));
+    /* ⑤ 对照：没打勾 ⇒ 补响照补 */
+    T.persistKey(T.done,'rr_done',k,false);
+    T.catchupMissed(at(85));
+    t('v3.34.0 对照：未打勾 ⇒ 睡醒补响照补',
+      alertEl.classList.contains('show'), 'show='+alertEl.classList.contains('show'));
+    T.dismissAlert(); T.clearFired();
+    /* ⑥ 稍后提醒重弹也过滤已打勾（直接驱动生产定时器回调 snoozeFire） */
+    T.checkFire(at(60));
+    document.getElementById('alertSnooze').click();      /* 快照 10:00 那条 + 关弹窗 */
+    t('v3.34.0 稍后的快照 = 10:00 那 1 条',
+      T.getSnoozeKeys().length===1 && T.getSnoozeKeys()[0]===k,
+      'snooze='+T.getSnoozeKeys().join(','));
+    T.persistKey(T.done,'rr_done',k,true);               /* 稍后期间做完了 */
+    T.snoozeFire();
+    t('v3.34.0 稍后期间已完成 ⇒ 不再重弹',
+      !alertEl.classList.contains('show'), 'show='+alertEl.classList.contains('show'));
+    T.persistKey(T.done,'rr_done',k,false);              /* 对照：没做完 ⇒ 照弹 */
+    T.snoozeFire();
+    t('v3.34.0 对照：稍后期间没做完 ⇒ 重弹照响',
+      alertEl.classList.contains('show'), 'show='+alertEl.classList.contains('show'));
+    /* 复位：done / fired / 休息键全部归还原状，不污染后面的段 */
+    T.dismissAlert(); T.clearFired();
+    T.persistKey(T.done,'rr_done',k,false);
+    if(restBefore==='') T.delRestKey(); else T.setRestLast(Number(restBefore));
+  })();
 
   /* ═══ v3.9.0 · 今日结算的触发与让位（v3.18.0 起时刻为 21:00）═══
      ⚠️ 结算时刻已经**没有任务到点**（当天最后一件事是 20:00 的英语卷，21:30 背诵还没到），
@@ -1014,12 +1076,17 @@ TEST = r"""
        原断言是「21:10 关掉结算 → 休息补上」，那是旧口径（全天休息），本版**口径反转**
        ⇒ 改写为反向断言，并把「原因」写清：不是让位、是压根不在时段内。 */
     T.state.paused=false; T.dismissAlert(); T.closeRestOverlay();
-    T.setRestLast(Date.now()-30*60000);
+    /* v3.34.0 修脚手架混用时种：rr_last_rest 必须与 at(N) **同一套时钟**。
+       原来写 Date.now()-30min，而 at(710) 是模拟的 20:50 —— 套件若在 21 点后跑，
+       （20:50 − 真实 21:09）为负 ⇒ restDue 恒假 ⇒ 本条假红。
+       基线对照（stash 掉本轮改动）确认：未改动代码同时刻跑同样红，非本轮引入。
+       改成从模拟时刻回退 30 分钟，任意真实时刻下都 deterministic。 */
+    T.setRestLast(at(710).getTime()-30*60000);
     T.checkFire(at(710));                       // 20:50 → 仍在 [00:00,21:00) 内
     t('v3.33.0 20:50 → 休息档照常打开（收口只砍 21:00 之后的尾巴，窗口内行为不变）',
       T.getRestOpen()===true, 'restOpen='+T.getRestOpen());
     T.closeRestOverlay();
-    T.setRestLast(Date.now()-30*60000);
+    T.setRestLast(at(730).getTime()-30*60000);  /* 同 ①a：模拟时钟自洽（21:10 已被时段闸门挡死） */
     T.clearFired();
     T.checkFire(at(730));                       // 21:10 → 已过 21:00 收口
     t('v3.18.0 21:10 结算自动弹 → 休息档顺延（让位纪律，结算优先级更高）',
@@ -1142,14 +1209,59 @@ TEST = r"""
     t('v3.28.0 点「跳过」→ rr_last_rest 重置为此刻（顺延一整档）',
       _sk1>=_sk0-1500 && _sk1<=Date.now()+1500,
       'last='+_sk1+' 期望区间=['+_sk0+', '+Date.now()+']');
+    /* v3.34.0 修脚手架：21:00 之后 nextRestLabel 的合法形态是「明日 00:00」
+       （v3.33.0 收口的正确行为，不是 bug）。本条断言的主旨是「toast 必须说出
+       下一档时刻、而不是含糊的『休息结束』」⇒ 两种合法形态都收。
+       基线对照确认：未改动代码在 21 点后跑同样红。 */
     t('v3.28.0 跳过后的 toast 说出「顺延一整档」与下一档时刻（不是含糊的「休息结束」）',
-      /顺延一整档 · 下一档 (\d\d:\d\d)/.test((document.getElementById('toast')||{}).textContent||''),
+      /顺延一整档 · 下一档 (\d\d:\d\d|明日 \d\d:\d\d)/.test((document.getElementById('toast')||{}).textContent||''),
       'toast='+(document.getElementById('toast')||{}).textContent);
     T.setRestLast(Date.now()-25*60000);
     var _nat=Number(T.getRestLast());
     T.openRestPill(); T.setRestPillEndTs(Date.now()-5); T.restPillTick();
     t('v3.28.0 倒计时自然走完 → **不**重计 last（与「跳过顺延」两种语义分开）',
       Number(T.getRestLast())===_nat, 'before='+_nat+' after='+T.getRestLast());
+
+    /* ④c v3.34.0：休息「稍后提醒」（用户 2026-10-16 选定的优化项）——
+       与「跳过」分工：跳过 = 从现在重计一整档；稍后 = 只晚 REST_SNOOZE_MIN 分钟。
+       判据读 rr_last_rest（持久化状态）⇒ 本段自己 setRestLast 隔离（§3b-2），
+       state.restStep/restSec 自己存、自己还原。两条载体（浮条 / 盖屏）各测一遍。 */
+    (function(){
+      var _step=T.state.restStep, _sec=T.state.restSec, _snz=T.REST_SNOOZE_MIN;
+      T.state.restStep=20; T.state.restSec=10;
+      /* ── 浮条路径 ── */
+      T.closeRestOverlay(); T.closeRestPill(); T.setRestLast(0);
+      var _t0=Date.now();
+      T.openRestPill();
+      var _sz=document.getElementById('restPillSnooze');
+      t('v3.34.0 浮动条有「稍后」按钮（打开时可见、可点击）',
+        !!_sz && _sz.hidden===false, 'exists='+!!_sz+' hidden='+(_sz?_sz.hidden:'?'));
+      _sz.click();
+      var _l=Number(T.getRestLast()), _due=_l+20*60000;
+      t('v3.34.0 浮条点「稍后」→ 浮条关闭 + rr_last_rest 拨回到 (step−稍后) 分钟前',
+        T.getRestPillOpen()===false && _l>=_t0-(20-_snz+1)*60000 && _l<=Date.now()+2000,
+        'last='+_l+' t0='+_t0+' step=20 snooze='+_snz);
+      t('v3.34.0 稍后 ⇒ 正好 5 分钟后 due、差 1 分钟不 due（与「跳过=一整档」分开）',
+        T.restDue(new Date(_due+3000))===true && T.restDue(new Date(_due-60000))===false,
+        'due='+_due+' now='+Date.now());
+      t('v3.34.0 稍后的 toast 说明时长、不写具体钟点（21 点后会撒谎）',
+        /已稍后 · 5 分钟后再提醒休息/.test((document.getElementById('toast')||{}).textContent||''),
+        'toast='+(document.getElementById('toast')||{}).textContent);
+      /* ── 盖屏路径（未授权降级那条）── */
+      T.closeRestPill(); T.setRestLast(0);
+      T.openRestOverlay();
+      document.getElementById('restSnooze').click();
+      var _l2=Number(T.getRestLast()), _due2=_l2+20*60000;
+      t('v3.34.0 盖屏点「稍后」→ 盖屏关闭 + 同样拨回 (step−稍后) 分钟',
+        T.getRestOpen()===false && _l2>=Date.now()-(20-_snz+1)*60000,
+        'last='+_l2);
+      t('v3.34.0 盖屏稍后 ⇒ 5 分钟后 due',
+        T.restDue(new Date(_due2+3000))===true && T.restDue(new Date(_due2-60000))===false,
+        'due='+_due2+' now='+Date.now());
+      /* 复位：状态与浮条/盖屏都归位，不污染后面的段（⑤ 会自己 setRestLast(0)） */
+      T.state.restStep=_step; T.state.restSec=_sec;
+      T.closeRestPill(); T.closeRestOverlay(); T.setRestLast(0);
+    })();
 
     /* ⑤ **互斥**（本轮最关键的一条）：通知已授权 ⇒ 浮动条；
           未授权 ⇒ 全屏盖屏。两条路径不同时出现。
@@ -1210,7 +1322,11 @@ TEST = r"""
       T.setRestLast(Date.now()-5*60000);
       var _last=Number(T.getRestLast());
       T.state.restStep=30; T.renderSub();
-      var _exp=T.minLabel(Math.floor((_last+30*60000-T.dayStartTs())/60000)%1440);
+      /* v3.34.0 修脚手架：期望值必须把「21:00 后 ⇒ 明日 00:00」这支一并现算 ——
+         nextRestLabel 读真实时钟，套件在 21 点后跑时芯片的合法形态就是「明日 00:00」
+         （v3.33.0 收口的正确行为，基线对照确认非本轮引入）。 */
+      var _afterCut=Math.floor((Date.now()-T.dayStartTs())/60000)>=T.REST_TO_MIN;
+      var _exp=_afterCut ? '明日 00:00' : T.minLabel(Math.floor((_last+30*60000-T.dayStartTs())/60000)%1440);
       t('v3.28.0 间隔 30 分 → chip 显示「每 30 分 · 下一档 = last+30min」',
         !!_sub && _sub.textContent.indexOf('休息 每 30 分 · 下一档 '+_exp)>=0,
         'chip='+(_sub?_sub.textContent:'missing')+' 期望='+_exp);
