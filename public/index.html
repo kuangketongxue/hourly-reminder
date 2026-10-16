@@ -2704,10 +2704,30 @@ function playRestEnd(){
       降级用已有 toast（z150+ 让位纪律已排明）。 */
 /* v3.26.0：标题里的秒数改为**运行时读 state.restSec**。
    ⚠️ 原来写死 20 秒，而桌面卡片的标题是用户第一眼看到的字——
-      时长做成可配置之后，这个字符串就会变成新的 stale 点（改了设置、卡片还写 20 秒）。
-   ⚠️ 保留 REST_CARD_BODY 不动：正文三行动作与时长无关。 */
+      时长做成可配置之后，这个字符串就会变成新的 stale 点（改了设置、卡片还写 20 秒）。 */
 function restCardTitle(){ return '站起来 · '+state.restSec+' 秒'; }
-var REST_CARD_BODY = ['🚶 走动一下', '👀 休息眼睛 · 远眺', '💧 喝口水'].join('\n');
+/* v3.36.0：正文前三行是固定动作建议（与时长无关，保留为常量）；
+   第四行「进度」必须现算 ⇒ 整个正文从常量改成 restCardBody() 函数。
+   进度解决的真问题：一天 30+ 档卡片内容一模一样，用户既没有信息量、
+   也看不见一天的节奏。档号数**今天的 rest 日志**（LOG 单一真源）+ 本档 ——
+   ⚠️ 不用 rr_last_rest 反推档号：它只存最后一次休息，跨天 / 清记录后推不出来；
+   ⚠️ 剩余档数走 restLeftCount(now) 纯函数，不在这里另起一套时间逻辑。 */
+var REST_CARD_LINES = ['🚶 走动一下', '👀 休息眼睛 · 远眺', '💧 喝口水'];
+function restCardBody(){
+  var n=0, i, dk=dayKey(new Date());
+  for(i=0;i<LOG.length;i++){ if(LOG[i] && LOG[i].act==='rest' && LOG[i].d===dk) n++; }
+  var left=restLeftCount(new Date());
+  return REST_CARD_LINES.join('\n')+'\n'+(left>0
+    ? '今日第 '+(n+1)+' 档 · 还有 '+left+' 档到收工'
+    : '今日第 '+(n+1)+' 档 · 今天最后一档');
+}
+/* v3.36.0：从 now 起到 21:00 收工还剩几档休息（下一档约在 now+step，之后每 step 一档）。
+   纯函数（除 now 外只读 state.restStep 与常量）⇒ 套件用模拟时刻就能确定性断言，
+   不靠真实时钟（§3.28.0 纯函数纪律）。20:59 触发时如实返回 0——那时确实是当天最后一档。 */
+function restLeftCount(now){
+  var nowMin=Math.floor((now.getTime()-dayStartTs())/60000);
+  return Math.max(0, Math.ceil((REST_TO_MIN-nowMin-state.restStep)/state.restStep));
+}
 /* 「系统到底有没有把卡片显示出来」的判据窗口。show/error 事件都在构造后几十毫秒内
    见分晓，1.5s 是留给慢机器的余量。**三处共用同一套**（到点兜底 / 手动自检 / 套件），
    不写第二份数字与第二条判据 —— 否则自检说「没显示」而到点分支说「显示了」。 */
@@ -2801,7 +2821,7 @@ function restNotifyCard(){
          但是不要发出声音」，而 Windows 给 toast 配了**默认提示音**，构造参数里不写
          silent 就由系统出声。原来这条承诺只在页面内的声音层成立（playRestTick 判 quiet），
          桌面那一路一直是漏的。 */
-      var nn=new Notification(restCardTitle(), {body:REST_CARD_BODY, tag:'rest-break',
+      var nn=new Notification(restCardTitle(), {body:restCardBody(), tag:'rest-break',
         requireInteraction:true, silent:true});
       nn.onclick=function(){ try{ window.focus(); nn.close(); }catch(e){} };
       /* 判据与自检同一条（watchDelivery）：定时器到点调 w.probe()，套件也调同一个
@@ -3944,7 +3964,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.35.0', build:'2026-10-16' };
+var APP={ name:'复习提醒', ver:'3.36.0', build:'2026-10-16' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3952,6 +3972,9 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.36.0',d:'2026-10-16',b:[
+  {k:'add',t:'**桌面卡片正文带进度**（用户 2026-10-16 选定的优化方向）：前三行动作建议不变，第四行现算「今日第 N 档 · 还有 M 档到收工」—— 一天 30 多档内容一模一样，既没信息量也看不见节奏。档号数当天的休息记录（+本档），剩余档数是到 21:00 收工的纯函数现算；当天最后一档会如实说「今天最后一档」。'},
+ ]},
  {v:'3.35.0',d:'2026-10-16',b:[
   {k:'add',t:'**休息完成有了闭环反馈**：倒计时自然走完时弹出「✓ 这一档休息完成 · 下一档 HH:MM」—— 原来浮条是静默消失、盖屏只有一声结束音，「等完 20 秒」和「跳过 / 稍后」在反馈上区分不出「真休息完了」。浮条归零同时补上结束音（与盖屏对齐，受静音总闸控制；不加每秒滴答，保持角落提示形态的安静）。'},
  ]},
