@@ -1222,6 +1222,35 @@ TEST = r"""
     t('v3.28.0 倒计时自然走完 → **不**重计 last（与「跳过顺延」两种语义分开）',
       Number(T.getRestLast())===_nat, 'before='+_nat+' after='+T.getRestLast());
 
+    /* ④d v3.35.0：休息完成闭环 —— 自然走完给轻反馈（toast），
+       跳过 / 稍后不写这条 toast ⇒ 三种终态在反馈上分得开。
+       驱动方式与 ④b 同一条：setEndTs(过去) + tick() 走归零分支（生产代码本体）。 */
+    T.closeRestPill(); T.closeRestOverlay();
+    T.setRestLast(Date.now()-25*60000);
+    T.openRestPill(); T.setRestPillEndTs(Date.now()-5); T.restPillTick();
+    t('v3.35.0 浮条自然走完 → toast 说出「这一档休息完成」与下一档时刻',
+      /✓ 这一档休息完成 · 下一档 /.test((document.getElementById('toast')||{}).textContent||''),
+      'toast='+(document.getElementById('toast')||{}).textContent);
+    T.closeRestPill();
+    T.setRestLast(Date.now()-25*60000);
+    T.openRestOverlay(); T.setRestEndTs(Date.now()-5); T.restTick();
+    t('v3.35.0 盖屏自然走完 → 同样说出「这一档休息完成」（两条载体对齐）',
+      /✓ 这一档休息完成 · 下一档 /.test((document.getElementById('toast')||{}).textContent||''),
+      'toast='+(document.getElementById('toast')||{}).textContent);
+    T.closeRestOverlay();
+    /* 反向两条：跳过 / 稍后不冒「完成」—— 没歇成不能说成歇完了 */
+    T.setRestLast(Date.now()-25*60000);
+    T.openRestPill(); document.getElementById('restPillSkip').click();
+    t('v3.35.0 反向：跳过不写「休息完成」（三种终态反馈可分）',
+      !/休息完成/.test((document.getElementById('toast')||{}).textContent||''),
+      'toast='+(document.getElementById('toast')||{}).textContent);
+    T.setRestLast(Date.now()-25*60000);
+    T.openRestPill(); document.getElementById('restPillSnooze').click();
+    t('v3.35.0 反向：稍后不写「休息完成」',
+      !/休息完成/.test((document.getElementById('toast')||{}).textContent||''),
+      'toast='+(document.getElementById('toast')||{}).textContent);
+    T.closeRestPill(); T.setRestLast(0);
+
     /* ④c v3.34.0：休息「稍后提醒」（用户 2026-10-16 选定的优化项）——
        与「跳过」分工：跳过 = 从现在重计一整档；稍后 = 只晚 REST_SNOOZE_MIN 分钟。
        判据读 rr_last_rest（持久化状态）⇒ 本段自己 setRestLast 隔离（§3b-2），
