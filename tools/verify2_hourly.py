@@ -69,7 +69,7 @@ HOOK = ("\nwindow.__T={getAlertOpen:function(){return alertOpen;},getReportOpen:
         "importJSON:importJSON,\n        ""persistKey:persistKey,readKeysArr:readKeysArr,pruneKeys:pruneKeys,saveKeys:saveKeys,reloadKeys:reloadKeys,\n        ""done:done,prog:prog,slotKey:slotKey,dayNet:dayNet,dayTotal:dayTotal,dayDueToday:dayDueToday,DAY_TOTAL:DAY_TOTAL,\n        ""buildICS:buildICS,icsFold:icsFold,icsSlotMin:icsSlotMin,ICS_SCOPES:ICS_SCOPES,icsScopeCount:icsScopeCount,markBackedUp:markBackedUp,"
         "getSnoozeKeys:function(){ return snoozeItems.map(function(i){ return i.key; }); },"
         "getCurrentKeys:function(){ return currentItems.map(function(i){ return i.key; }); },"
-        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},restPillTick:restPillTick,openRestPill:openRestPill,closeRestPill:closeRestPill,getRestPillTickN:function(){return restPillTickN;},getRestPillOpen:function(){return restPillOpen;},setRestPillEndTs:function(ts){restPillEndTs=ts;},restCardTitle:restCardTitle,getTypeColor:function(){return TYPE_COLOR;},ACT:ACT,REST_COLOR:REST_COLOR,delRestKey:function(){ try{ localStorage.removeItem(REST_LAST_KEY); }catch(e){} },offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
+        "getFiredWhileHidden:function(){return firedWhileHidden;},replayChimeIfNeeded:replayChimeIfNeeded,closeRestOverlay:closeRestOverlay,openRestOverlay:openRestOverlay,restTick:restTick,setRestEndTs:function(ts){restEndTs=ts;},getRestTickN:function(){return restTickN;},getRestOpen:function(){return restOpen;},restPillTick:restPillTick,openRestPill:openRestPill,closeRestPill:closeRestPill,getRestPillTickN:function(){return restPillTickN;},getRestPillOpen:function(){return restPillOpen;},setRestPillEndTs:function(ts){restPillEndTs=ts;},restCardTitle:restCardTitle,restCardBody:restCardBody,restLeftCount:restLeftCount,getTypeColor:function(){return TYPE_COLOR;},ACT:ACT,REST_COLOR:REST_COLOR,delRestKey:function(){ try{ localStorage.removeItem(REST_LAST_KEY); }catch(e){} },offDaysChip:offDaysChip,offDaysSentence:offDaysSentence,renderSub:renderSub,renderRestBar:renderRestBar,clearRecords:clearRecords,factoryReset:factoryReset,getLog:function(){return LOG;},dayKey:dayKey,getDone:function(k){return !!done[k];},renderHistory:renderHistory,catchupMissed:catchupMissed,openReport:openReport,closeReport:closeReport,getReportOpen:function(){return reportOpen;},pruneKeys:pruneKeys,okSlotKey:okSlotKey,reportLine:reportLine,nextPendingHHMM:nextPendingHHMM,paintClock:paintClock,reduceMotion:reduceMotion,clearFired:function(){ for(var k in fired) delete fired[k]; },foldState:function(){ return {min:TL_FOLD_MIN,max:TL_FOLD_MAX,on:TL_FOLD_ON,  hidden:document.querySelectorAll('.tl > [data-min].folded').length,  total:document.querySelectorAll('.tl > [data-min]').length,  barHidden:tlFoldBar.hidden,  barText:(tlFoldBar.querySelector('.ft')||{}).textContent,  barExpanded:tlFoldBar.getAttribute('aria-expanded'),  dataFolded:tlEl.getAttribute('data-folded')}; },applyFold:applyFold,toggleFold:toggleFold,inWindow:inWindow,"
         "startClock:startClock,onHeartbeat:onHeartbeat,tick:tick,fallbackTick:fallbackTick,TICK_SRC:TICK_SRC,"
         "CJUANS:CJUANS,ACT:ACT,"
         "heartbeatFresh:heartbeatFresh,BEAT_STALE_MS:BEAT_STALE_MS,REPORT_MIN:REPORT_MIN,"
@@ -1330,6 +1330,39 @@ TEST = r"""
       'num='+document.getElementById('restNum').textContent);
     t('v3.26.0 桌面卡片标题读可配置秒数（不写死 20）',
       T.restCardTitle().indexOf('30')>=0, T.restCardTitle());
+
+    /* ⑥a v3.36.0：桌面卡片正文带进度（用户 2026-10-16 选定方向「内容带上进度」）。
+       前三行固定动作 + 第四行现算进度；restLeftCount 是纯函数 ⇒ 模拟时刻确定性断言。 */
+    (function(){
+      var _st=T.state.restStep;
+      var _body=T.restCardBody();
+      t('v3.36.0 卡片正文前三行动作建议保留',
+        _body.indexOf('🚶 走动一下')>=0 && _body.indexOf('👀 休息眼睛 · 远眺')>=0 && _body.indexOf('💧 喝口水')>=0,
+        _body.replace(/\n/g,' / '));
+      t('v3.36.0 卡片正文第四行带进度（今日第 N 档 · 还有 M 档 / 最后一档）',
+        /今日第 \d+ 档 · (还有 \d+ 档到收工|今天最后一档)/.test(_body),
+        _body.replace(/\n/g,' / '));
+      /* 档号 = 今日 rest 日志数 + 1：保存-清空-写 2 条-断言-还原（不动 localStorage） */
+      var _L=T.getLog(), _saved=_L.slice();
+      _L.length=0;
+      var _dk=T.dayKey(new Date());
+      for(var _i=0;_i<2;_i++) _L.push({t:Date.now(), d:_dk, id:'', ty:'sys', act:'rest', n:'x'});
+      t('v3.36.0 档号 = 今日 rest 日志数 + 1（清空后写 2 条 ⇒ 本档第 3 档）',
+        T.restCardBody().indexOf('今日第 3 档')>=0, T.restCardBody().replace(/\n/g,' / '));
+      _L.length=0; _saved.forEach(function(e){ _L.push(e); });
+      /* restLeftCount 纯函数：只依赖日内分钟位置，任何真实时刻跑都确定 */
+      function _at(h,m){ var d=new Date(); d.setHours(h,m,0,0); return d; }
+      T.state.restStep=20;
+      t('v3.36.0 距收工档数：09:00 / step20 ⇒ 35 档',
+        T.restLeftCount(_at(9,0))===35, String(T.restLeftCount(_at(9,0))));
+      t('v3.36.0 距收工档数：20:30 ⇒ 1 档、20:59 ⇒ 0 档（最后一档如实说）',
+        T.restLeftCount(_at(20,30))===1 && T.restLeftCount(_at(20,59))===0,
+        '20:30='+T.restLeftCount(_at(20,30))+' 20:59='+T.restLeftCount(_at(20,59)));
+      T.state.restStep=30;
+      t('v3.36.0 距收工档数跟着 restStep 走（step30 / 09:00 ⇒ 23 档）',
+        T.restLeftCount(_at(9,0))===23, String(T.restLeftCount(_at(9,0))));
+      T.state.restStep=_st;
+    })();
     T.closeRestOverlay();
     /* 状态侧：间隔改了，due 判据跟着变 */
     T.setRestLast(Date.now()-25*60000);
