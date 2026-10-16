@@ -640,8 +640,10 @@ body.is-quiet .permbar{opacity:.94}
 .restpill .rp-skip:hover{background:rgba(244,236,217,.15)}
 .restpill .rp-skip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 @media (max-width:460px){
-  .restpill{right:10px;left:10px;bottom:10px;justify-content:space-between}
+  /* v3.34.0：多了一颗「稍后」按钮 ⇒ gap 10→8、秒数最小宽 34→28，给 320px 留余量 */
+  .restpill{right:10px;left:10px;bottom:10px;justify-content:space-between;gap:8px}
   .restpill .rp-txt{font-size:11px}
+  .restpill .rp-num{min-width:28px}
 }
 .statbtn{background:none;border:none;padding:5px 9px;border-radius:9px;cursor:pointer;
   font:inherit;color:inherit;letter-spacing:inherit;
@@ -675,6 +677,10 @@ body.is-quiet .permbar{opacity:.94}
   color:#ddd2ba;font-family:var(--cjk);font-size:11px;letter-spacing:1px}
 .rskip:hover{background:rgba(244,236,217,.14)}
 .rskip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+/* v3.34.0：盖屏按钮行（提前结束 + 稍后）。flex 居中 + gap + 换行兜底小屏；
+   .rskip 自带的 margin-top:16px 在行容器里会重复 ⇒ 行内归零（改一处必须改另一处）。 */
+.rbtns{margin-top:16px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.rbtns .rskip{margin-top:0}
 
 /* ============ 轻提示 ============ */
 .toast{position:fixed;top:20px;left:50%;z-index:220;
@@ -1323,7 +1329,10 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="rnum" id="restNum">20</span>
     </div>
     <div class="rtxt">走动一下 · 远眺休息眼睛 · 喝口水</div>
-    <button class="rskip" id="restSkip" type="button">提前结束</button>
+    <div class="rbtns">
+      <button class="rskip" id="restSkip" type="button">提前结束</button>
+      <button class="rskip" id="restSnooze" type="button">稍后</button>
+    </div>
   </div>
 </div>
 
@@ -1340,6 +1349,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
   <span class="rp-num" id="restPillNum" aria-hidden="true">20</span>
   <span class="rp-txt">走动 · 休息眼睛 · 喝水</span>
   <button class="rp-skip" id="restPillSkip" type="button">跳过</button>
+  <button class="rp-skip" id="restPillSnooze" type="button">稍后</button>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1648,6 +1658,10 @@ var FIRE_ALL = ALL.concat(EYE_TIPS, DOCS);   /* v3.32.0 起不再 concat BIG_TIP
    每次响 state.restSec 秒（默认 20，可配 10–60），倒计时走完自动消失。独立开关 rr_rest_on。
    ⚠️ 下面两个常量只是**默认值**，运行期一律读 state.restStep / state.restSec。 */
 var REST_STEP_MIN = 20, REST_SEC = 20;
+/* v3.34.0：休息「稍后」的固定推迟时长（分钟）。与任务弹窗的「稍后提醒」同一词汇，
+   但休息只给一个档位 —— 它解决的是「现在不方便、5 分钟后再来」，不是「换个时间」；
+   做成长档可配会把两种语义搅混（「跳过」已经承担「这一档不要了」）。 */
+var REST_SNOOZE_MIN = 5;
 /* v3.15.0：**不再跟随作息窗口** —— 休息是生理需求不是学习任务，
    它的时钟应该是「你在用电脑」而不是「你的作息表」。
    🔴 v3.33.0：上界从 1440 收到 **1260（21:00）** —— 用户 2026-10-16
@@ -2954,7 +2968,30 @@ document.getElementById('alertOk').addEventListener('click', function(){
   updateStat();
   flash('已收到提醒 · 写到完成后再打勾 ✓');
 });
-/* 稍后提醒：15 分钟后重弹 */
+/* v3.34.0：定时器回调提成命名函数 + 「哪些还没做完」的过滤独立出来。
+   两个理由：① 套件能直接驱动生产代码本体（不为测试另写一条同步路径）；
+   ② 「稍后的任务都做完了」是一等场景，值得有自己的函数与一句话反馈。 */
+function snoozeRemaining(){
+  return snoozeItems.filter(function(it){ return !done[it.key]; });
+}
+function snoozeFire(){
+  snoozeTimer=null;
+  /* v3.0.0：全局暂停优先于「稍后提醒」——原实现无视暂停直接弹，暂停后仍会被打断 */
+  if(state.paused){ flash('已暂停提醒 · 这条「稍后提醒」不再重弹'); return; }
+  /* v3.34.0：稍后期间做完的任务不再重弹 —— 与 checkFire 的 done 判据同一条
+     （用户 2026-10-16：「已经提前打勾的任务到点就不需要再提醒了」）。
+     「稍后」稍的是还没做的事；全做完了就一句 toast 收尾，不弹空窗。 */
+  var left=snoozeRemaining();
+  if(!left.length){ flash('稍后的任务都已完成 · 不再提醒'); return; }
+  /* v3.12.1：原来 `if(!alertOpen){ fireAlert(snoozeItems); }` 一带了之 —— alertOpen 为真时
+     既不把新项并进正在显示的弹窗、也不重新排定时器，而 snoozeTimer 已在上一行置 null，
+     这批提醒**再也不会出现**。可达路径：稍后 30min，13:00 背诵点稍后 →
+     背诵到点开新弹窗 → 定时器触发时弹窗正开着 → 13:00 英语卷永久丢失。
+     fireAlert 本身就带合并逻辑（把新项并进已显示的弹窗，见 1735 行上方），
+     所以这里直接调它即可：开着就并进去，不开着就新弹。 */
+  fireAlert(left);
+}
+/* 稍后提醒：默认 15 分钟后重弹（实际读 state.snoozeMin） */
 document.getElementById('alertSnooze').addEventListener('click', function(){
   clearInterval(chimeTimer); chimeTimer=null;
   clearTimeout(snoozeTimer);
@@ -2962,18 +2999,7 @@ document.getElementById('alertSnooze').addEventListener('click', function(){
      如果这 15 分钟里又响过一档（或补响过一次），到点重弹的是最后那批，
      被稍后的那几条就永远没人确认了。 */
   snoozeItems=currentItems.slice();
-  snoozeTimer=setTimeout(function(){
-    snoozeTimer=null;
-    /* v3.0.0：全局暂停优先于「稍后提醒」——原实现无视暂停直接弹，暂停后仍会被打断 */
-    if(state.paused){ flash('已暂停提醒 · 这条「稍后提醒」不再重弹'); return; }
-    /* v3.12.1：原来 `if(!alertOpen){ fireAlert(snoozeItems); }` 一带了之 —— alertOpen 为真时
-       既不把新项并进正在显示的弹窗、也不重新排定时器，而 snoozeTimer 已在上一行置 null，
-       这批提醒**再也不会出现**。可达路径：稍后 30min，13:00 背诵点稍后 →
-       背诵到点开新弹窗 → 定时器触发时弹窗正开着 → 13:00 英语卷永久丢失。
-       fireAlert 本身就带合并逻辑（把新项并进已显示的弹窗，见 1735 行上方），
-       所以这里直接调它即可：开着就并进去，不开着就新弹。 */
-    fireAlert(snoozeItems);
-  }, snoozeMs());
+  snoozeTimer=setTimeout(snoozeFire, snoozeMs());
   dismissAlert();
   flashUndo(state.snoozeMin+' 分钟后重新提醒', '改为知道了', function(){
     clearTimeout(snoozeTimer); snoozeTimer=null;
@@ -3086,7 +3112,8 @@ function playParty(){
 var restCovEl=document.getElementById('restcov'),
     restNumEl=document.getElementById('restNum'),
     restArcEl=document.getElementById('restArc'),
-    restSkipEl=document.getElementById('restSkip');
+    restSkipEl=document.getElementById('restSkip'),
+    restSnoozeEl=document.getElementById('restSnooze');   /* v3.34.0：稍后 */
 var restOpen=false, restTimer=null, restEndTs=0, restLastFocus=null, restLastSec=-1, restTickN=0;
   /* v3.12.1：restTickN 一度被我当死变量删了（应用侧确实不读它），但 verify2_hourly 的
      ⑱b 段靠它确定性地断言「休息秒表每秒恰好响一次」—— 滴/答交替在音频层采不到，
@@ -3117,7 +3144,8 @@ function restTick(){
    ⚠️ z-index 190，在抽屉(140)之上、盖屏(200)之下。 */
 var restPillEl=document.getElementById('restPill'),
     restPillNumEl=document.getElementById('restPillNum'),
-    restPillSkipEl=document.getElementById('restPillSkip');
+    restPillSkipEl=document.getElementById('restPillSkip'),
+    restPillSnoozeEl=document.getElementById('restPillSnooze');   /* v3.34.0：稍后 */
 var restPillOpen=false, restPillTimer=null, restPillEndTs=0, restPillLastSec=-1;
 /* ⚠️ restPillTickN 与 restTickN 同族 —— 应用自身不读它，它是「每秒恰好一响」的
    **可观测抓手**。verify2_hourly 的⑱b 段断言要靠它（滴/答在音频层采不到声）。
@@ -3172,6 +3200,19 @@ function skipRest(){
 if(restPillSkipEl) restPillSkipEl.addEventListener('click', function(){
   closeRestPill(); skipRest();
 });
+/* v3.34.0：「稍后」= 这一档没歇成，但也不是「跳过」—— 只晚 REST_SNOOZE_MIN 分钟。
+   实现走 rr_last_rest 单一真源：把「上次休息」拨回到 (step − snooze) 分钟前
+   ⇒ restDue 正好在 snooze 分钟后为真。与 skipRest 的分工：
+      跳过 = 从现在起重计**一整档**（这一档不要了）；
+      稍后 = 这一档**只是晚点来**（5 分钟后再提醒）。
+   ⚠️ toast 不写具体钟点 —— 21:00 后时段闸门会挡掉，「下一档 HH:MM」会撒谎。 */
+function snoozeRest(){
+  LS.set(REST_LAST_KEY, String(Date.now()-(state.restStep-REST_SNOOZE_MIN)*60000));
+  flash('已稍后 · '+REST_SNOOZE_MIN+' 分钟后再提醒休息');
+}
+if(restPillSnoozeEl) restPillSnoozeEl.addEventListener('click', function(){
+  closeRestPill(); snoozeRest();
+});
 
 function openRestOverlay(){
   if(restOpen) return;
@@ -3200,6 +3241,9 @@ function closeRestOverlay(){
 }
 restSkipEl.addEventListener('click', function(){
   closeRestOverlay(); skipRest();
+});
+restSnoozeEl.addEventListener('click', function(){
+  closeRestOverlay(); snoozeRest();
 });
 
 /* ══════════ 今日结算（v3.9.0） ══════════
@@ -3520,6 +3564,12 @@ function checkFire(now){
   /* v3.11.0：扫的是 FIRE_ALL（任务 + 眼操提示）—— 眼操不打勾，但到点照样要提醒你 */
   for(var i=0;i<FIRE_ALL.length;i++){
     var s=FIRE_ALL[i], b=slotStartTs(s), key=s.id+'@'+b;
+    /* v3.34.0：**提前打勾的任务到点不提醒**（用户 2026-10-16：「已经提前打勾的任务到点就不需要再提醒了」）。
+       判据与账本 miss 态同源：只读 done 表、不碰 fired —— 打勾是「这件事已经做了」的事实，
+       提醒是「到点了该做」的催促，事实优先于催促。
+       ⚠️ 故意不在这里写 fired[key]：撤销打勾要能在宽限期内恢复提醒
+          （事情重新变回未完成，到点窗内照响）。同刻多格（20:00 三格）也只弹没做的几项。*/
+    if(done[key]) continue;
     if(t>=b && t-b<=GRACE && !fired[key]){
       fired[key]=true;
       items.push({slot:s, key:key});
@@ -3642,7 +3692,9 @@ function catchupMissed(now){
   function scan(list){
     for(var i=0;i<list.length;i++){
       var sl=list[i], b=slotStartTs(sl), k=sl.id+'@'+b;
-      if(fired[k]) continue;
+      /* v3.34.0：与 checkFire 同一条判据 —— 已打勾的不补响。
+         「睡醒补弹」补的是「你错过的事」，不是「你已经做了的事」。*/
+      if(fired[k]||done[k]) continue;
       if(t-b>GRACE && t-b<=CATCHUP_MS){ fired[k]=true; items.push({slot:sl,key:k}); }
     }
   }
@@ -3877,7 +3929,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.33.0', build:'2026-10-16' };
+var APP={ name:'复习提醒', ver:'3.34.0', build:'2026-10-16' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3885,6 +3937,11 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.34.0',d:'2026-10-16',b:[
+  {k:'fix',t:'**提前打勾的任务到点不再提醒**（用户 2026-10-16：「已经提前打勾的任务到点就不需要再提醒了」）。三条触发路径同一天收口：到点扫描 `checkFire`、睡醒补响 `catchupMissed`、稍后提醒重弹，全部先看 `done` 表再决定要不要响。判据与账本 miss 态同源 —— 只读 done、不写 fired：撤销打勾后，宽限期内到点窗仍会恢复提醒（事情重新变回未完成）；同刻多格（20:00 三格）也只弹没做的几项。'},
+  {k:'fix',t:'**稍后提醒期间做完的任务不再重弹**：重弹前先过一遍还没做完的，全做完了就一句「不再提醒」收尾，不弹空窗。'},
+  {k:'add',t:'**休息提醒加「稍后」按钮**：浮动倒计时条与整屏盖屏上，「跳过」旁边多一个「稍后」—— 跳过 = 从现在重计一整档，稍后 = 只晚 5 分钟。走 `rr_last_rest` 单一真源实现（把「上次休息」拨回到间隔减 5 分钟前），不新增第二套时间逻辑。'},
+ ]},
  {v:'3.33.0',d:'2026-10-16',b:[
   {k:'add',t:'**新增「知识点文档补全」任务**（用户 2026-10-16：「除周六的每天 20 点加一个新任务并且配有复选框」）—— 时刻固定 `20:00`，科目按星期轮转（周一语文 / 周二数学 / 周三英语 / 周四物理 / 周五化学 / 周日政治，周六不排），与语文卷末格、眼保健操同刻并进同一个弹窗；账本上是一格**可打勾**的 `20:00` 任务，配独立活动色玫 `#c2748f`（四大类里唯一与卷子无关的一类，同色会让「哪一类做完了」读不出来）。'},
   {k:'add',t:'**「完成一大类」的恭喜通知**：英语卷 7 个题型、语文卷 5 个题型、背诵 3 档、当日知识点文档，四类**任一整类勾满**就弹一张恭喜卡片（`z-index 230`，最上层），写明「去规划表 ☑️ 打勾吧」，并配一段四音上行琶音（与提醒音刻意不同调）。判据是打勾那一刻现算 `rowDoneCount(row)===row.slots.length` ⇒ 只在「从不齐到齐」的跃迁上弹一次，不需要「今天已祝贺过」的持久化。'},
