@@ -64,6 +64,15 @@ ASSERT = r"""
   function q(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
   var L=[];
   function t(n,c,x){ L.push((c?'PASS':'FAIL')+' | '+n+' | '+x); }
+  /* ══ v3.33.0：知识点文档补全那一格**按星期排**（周六没有）══
+     ⇒ 它的有无由**真实星期**决定（`DOC_PLAN` 无 dow=6）。
+     套件跑在周六时轴上少一格（sbox 16 / 轴 17 行），其余日子多一格（17 / 18）。
+     断言必须用**同一个判据**现场算，不能写死 —— 写死就是「周六必红、非周六必绿」。
+     ⚠️ 与「休息日种子」不是一回事：种子把 `isOffDay(今天)` 压成 false，
+        但文档格的判据是**星期**，不受种子影响。 */
+  var DOCN = (new Date().getDay()===6) ? 0 : 1;
+  var SBOX = 16 + DOCN;              /* 任务格：英语 7 + 语文 5 + 背诵 3 + 眼操 1 + 文档 DOCN */
+  var TLROWS = SBOX + 1;             /* 轴行数 = 任务格 + 1 个 21:00 空档刻度 */
   /* v3.11.0 护栏：一条**没加空值保护**的断言（例如引用了已删除的元素）会抛 TypeError
      并当场中断整个 IIFE —— 结果是「一条都不吐」。而调用方（人）看到的是
      「合计 0 条，FAIL 0 条」，那读起来就是零失败。实测踩过一次（.dial-note 被删）。
@@ -97,7 +106,7 @@ ASSERT = r"""
       window.__visProbe=o;
       return o.vis==='visible' && o.focus; })(),
     '打开瞬间 visibility='+((window.__visProbe||{}).vis)+' · focus 生效='+((window.__visProbe||{}).focus));
-  (function(){ ['.alert','.report','.restcov','.drawer'].forEach(function(s){
+  (function(){ ['.alert','.report','.restcov','.drawer','.celebrate'].forEach(function(s){
       var e=document.querySelector(s); if(e) e.style.transition='none'; }); })();
   /* v3.8.0：账本从「四张分组卡片 + 横排方格」改成一条竖向时间轴。
      结构断言换成：任务行 14 + 眼操提示行 2 + 空档刻度 2 + 轴顶 4 枚分组 chip，以及轴的时序本身。
@@ -119,23 +128,24 @@ ASSERT = r"""
      轴行数 18 → **17**（实测读数见下面 FAIL 诊断字段）。
      ⚠️ 分母 DAY_TOTAL **仍是 15** —— 眼操本来就不进 ALL（v3.23.0 刻意的设计：
         把它算进完成率会让「完成率 100%」变廉价）。这里变的是**轴上格数**，不是分母。 */
-  t('v3.27.0 时间轴 = 16 个任务行（含眼操 1 格 @20:00）+ 0 个提示行 + 1 个空档刻度（21:00 收工）',
-    q('.tl > .sbox').length===16 && q('.tl > .tlrow.tipeye').length===0 &&
+  t('v3.33.0 时间轴 = 17 个任务行（16 + 文档 DOCN）+ 0 个提示行 + 1 个空档刻度（21:00 收工）',
+    q('.tl > .sbox').length===SBOX && q('.tl > .tlrow.tipeye').length===0 &&
     q('.tl > .tlrow').length===1,
-    'sbox='+q('.tl > .sbox').length+' tipeye='+q('.tl > .tlrow.tipeye').length+
+    'sbox='+q('.tl > .sbox').length+' (期望 '+SBOX+') tipeye='+q('.tl > .tlrow.tipeye').length+
     ' tlrow='+q('.tl > .tlrow').length);
   /* 轴 21 行 = 17 任务 + 2 眼操提示 + 2 空档刻度。v3.13.0 起首行是 06:30 背诵、
      末行是 21:30 背诵（范围外的半点任务由归并循环尾部的 while 追加进轴）。 */
   /* v3.24.0：默写组退场 ⇒ chip 5 枚 → **4 枚**（英语卷 / 语文卷 / 背诵 / 眼保健操）。
      ⚠️ 判据同时钉「id 顺序」与「数量」：只查数量时，顺序错位（eye 插到中间）抓不到。*/
-  t('v3.24.0 轴顶 4 枚分组 chip（英语卷 / 语文卷 / 背诵 / 眼保健操）',
-    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-ejun,lc-cjun,lc-rec,lc-eye' &&
-    q('.tlhead .gnx').length===4,
+  t('v3.33.0 轴顶 5 枚分组 chip（英语卷 / 语文卷 / 背诵 / 知识点文档 / 眼保健操）',
+    q('.tlhead .gv b').map(function(b){ return b.id; }).join(',')==='lc-ejun,lc-cjun,lc-rec,lc-doc,lc-eye' &&
+    q('.tlhead .gnx').length===5,
     q('.tlhead .gv b').map(function(b){ return b.id; }).join(','));
   /* v3.21.0：加 cj（语文卷）。⚠️ 这一条不是「顺手加个变量」——
      少了它，这条断言会在「英语卷 7 格对、语文卷 0 格」时照样通过（总sbox 数对得上）。*/
   var l=q('.sbox.g-lsn').length, e=q('.sbox.g-eye').length,
       rc=q('.sbox.g-rec').length, dc=q('.sbox.g-dict').length,
+      docq=q('.sbox.g-doc').length,
       ej=q('.sbox.g-ejun').length, cj=q('.sbox.g-cjun').length,
       wd=q('.sbox.g-wd').length, wr=q('.sbox.g-write').length,
       tip=q('.tl > .tlrow.tipeye').length;
@@ -154,15 +164,15 @@ ASSERT = r"""
   /* 🔴 v3.27.0：眼操 2 → **1** 格 ⇒ 各层之和 17 → **16**（实测 wr/l/e/wd/ej/cj/rc/dc = 0/0/1/0/7/5/3/0）。
      ⚠️ 「各层之和 === sbox 总数」这条交叉校验必须保留 ——
         只查每层个数时，「某层多 1、另一层少 1」仍然全绿（v3.24.0 加它的理由）。*/
-  t('v3.27.0 格子 英语卷7/语文卷5/背诵3/眼操1 = 16；默写(g-dict)/听说(g-lsn)/突围(g-wd)各 0 格；无写作行；提示行归零；各层之和 === sbox 总数',
-    wr===0 && e===1 && l===0 && wd===0 && ej===7 && cj===5 && rc===3 && dc===0 && tip===0 &&
-    (ej+cj+rc+e)===q('.tl > .sbox').length,
-    'sbox='+(l+e+wd+ej+cj+rc+dc)+' tipeye='+tip+' 明细wr/l/e/wd/ej/cj/rc/dc='+[wr,l,e,wd,ej,cj,rc,dc].join('/'));
+  t('v3.33.0 格子 英语卷7/语文卷5/背诵3/眼操1/文档DOCN = 16+DOCN；默写(g-dict)/听说(g-lsn)/突围(g-wd)各 0 格；无写作行；提示行归零；各层之和 === sbox 总数',
+    wr===0 && e===1 && l===0 && wd===0 && ej===7 && cj===5 && rc===3 && dc===0 && docq===DOCN && tip===0 &&
+    (ej+cj+rc+e+docq)===q('.tl > .sbox').length,
+    'sbox='+(l+e+wd+ej+cj+rc+dc+docq)+' DOCN='+DOCN+' tipeye='+tip+' 明细wr/l/e/wd/ej/cj/rc/dc/doc='+[wr,l,e,wd,ej,cj,rc,dc,docq].join('/'));
   var rl2=q('.sbox.g-rec .slabel'), dl2=q('.sbox.g-dict .slabel'),
       el2j=q('.sbox.g-ejun .slabel');
-  /* v3.13.0：背诵移到 6:30/8:30/21:30 三个窗口外半点；整点 10/13/16 归英语卷 */
-  t('v3.13.0 背诵三格 6:30/8:30/21:30',
-    rl2.map(function(x){return x.textContent;}).join('/')==='06:30/08:30/21:30',
+  /* v3.33.0：晚间背诵 21:30 → **20:30**（21:00 后不再提醒）；三档仍是 6:30/8:30/20:30 */
+  t('v3.33.0 背诵三格 6:30/8:30/20:30',
+    rl2.map(function(x){return x.textContent;}).join('/')==='06:30/08:30/20:30',
     rl2.map(function(x){return x.textContent;}).join('/'));
   /* v3.15.0：英语卷从 3 格（10/13/16）扩到 **11 格**（10:00–20:00 每整点）。
      期望值写死成 11 项字符串，不是「11 次循环」—— 时刻错一位就会红。 */
@@ -239,27 +249,30 @@ ASSERT = r"""
      ⚠️ 行号仍写死（不查时刻）：那样「顺序整体错位」这类 bug 才抓得到。
      ⚠️ v3.27.0 修正记录：这一版第一稿把眼操写成「第 16 行」、语文卷写成「第 15 行」，
         那是按 18 行推的 ⇒ 实测 17 行后下标整体前移一位。**行号必须实测，不能推算。** */
-  t('v3.27.0 时间轴 17 行：首行 06:30 背诵，语文卷 20:00 在第 14 行、眼操紧邻第 15 行，末行 21:30 背诵',
+  t('v3.33.0 时间轴 17+DOCN 行：首行 06:30 背诵，20:00 三格（语文卷/文档/眼操）、20:30 背诵，末行 21:00 空档刻度',
     (function(){ var a=q('.tl > *');
-      if(a.length!==17) return false;
+      if(a.length!==TLROWS) return false;
       var lab=function(i){ return a[i].querySelector('.slabel').textContent; };
       return lab(0)==='06:30' && lab(1)==='08:30' && lab(2)==='09:00' && lab(3)==='10:00' &&
-             lab(12)==='19:00' && lab(13)==='20:00' && lab(14)==='20:00' &&
-             lab(15)==='21:00' && lab(16)==='21:30' &&
-             /* 两层身份写死：13 是语文卷(g-cjun)、14 是眼操(g-eye) ⇒ 防「同一格重复渲染」 */
-             a[13].classList.contains('g-cjun') && a[14].classList.contains('g-eye') &&
-             !a[13].classList.contains('g-eye') && !a[14].classList.contains('g-cjun'); })(),
+             lab(12)==='19:00' && lab(13)==='20:00' &&
+             /* 20:00 同刻三格：cjun → doc(DOCN=1 时) → eye；DOCN=0（周六）时是 cjun → eye */
+             (DOCN? lab(14)==='20:00' : true) &&
+             lab(14+DOCN)==='20:00' &&
+             lab(15+DOCN)==='20:30' && lab(16+DOCN)==='21:00' &&
+             /* 层身份写死：13 是语文卷(g-cjun)、(14+DOCN) 是眼操(g-eye) ⇒ 防「同一格重复渲染」 */
+             a[13].classList.contains('g-cjun') && a[14+DOCN].classList.contains('g-eye') &&
+             !a[13].classList.contains('g-eye') && !a[14+DOCN].classList.contains('g-cjun') &&
+             (DOCN? (a[14].classList.contains('g-doc') && !a[14].classList.contains('g-eye')) : true); })(),
     q('.tl > *').length+' 行 · 前11='+q('.tl > *').slice(0,11).map(function(r){
       return r.querySelector('.slabel').textContent; }).join(' '));
-  t('v3.24.0 时间轴时刻单调不减（四组混排后顺序就是一天的顺序；默写已退场）',
+  t('v3.33.0 时间轴时刻单调不减（四组混排后顺序就是一天的顺序；20:00 三格同刻不算违反）',
     (function(){ var a=q('.tl > *').map(function(r){
         var p=r.querySelector('.slabel').textContent.split(':');
         return parseInt(p[0],10)*60+parseInt(p[1],10); });
       for(var i=1;i<a.length;i++){ if(a[i]<a[i-1]) return false; }
-      /* 🔴 v3.27.0：眼操收成 20:00 一格 ⇒ 行数 18 → **17**；
-         ⚠️ **20:00 的相等（1200,1200）不算违反单调不减**（判据是 < 而非 <=），
-            实测通过即证明这条判据对「同刻相邻」是成立的。 */
-      return a.length===17 && a[0]===390 && a[a.length-1]===1290; })(),
+      /* 🔴 v3.33.0：20:00 由两格（语文卷+眼操）变**三格**（+知识点文档）⇒ 相等对增加；
+         末行由 21:30 背诵改为 **21:00 空档刻度**（晚间背诵已挪到 20:30）。 */
+      return a.length===TLROWS && a[0]===390 && a[a.length-1]===1260; })(),
     q('.tl > *').map(function(r){ return r.querySelector('.slabel').textContent; }).join(' '));
   t('v3.8.0 任务行右端都有复选框、空档行一个都没有',
     q('.tl > .sbox').every(function(r){ return !!r.querySelector('.sbtn'); }) &&
@@ -286,31 +299,27 @@ ASSERT = r"""
     /* 🔴 v3.27.0：行数 18 → **17**（实测读数 03122222222222021，17 位）。
        ⚠️ 实测读数里**出现了一个 0**：20:00 眼操紧跟在 20:00 语文卷之后 ⇒ Δt=0。
           而这条断言只查「档位值在 0..4 之间」，不查 0 是否合理，所以它照过。 */
-    q('.tl > *').length===17 && q('.tl > *').every(function(r){
+    q('.tl > *').length===TLROWS && q('.tl > *').every(function(r){
       var g=r.getAttribute('data-gap');
       return g!==null && g!=='' && +g>=0 && +g<=4; }),
     q('.tl > *').map(function(r){ return r.getAttribute('data-gap'); }).join(''));
-  /* 🔴 v3.27.0：同刻相邻对由 0 → **1**，成因是本轮把眼操收进 20:00 ——
-     而 20:00 已是**语文卷的末格**，于是「20:00 语文卷」与「20:00 眼操」自然同刻。
-     实测读数（data-min:gap）：… 1140:2 1200:2 **1200:0** 1260:2 1290:1
-     ⚠️ 这是**排程事实、不是缺陷**（周三大题层同刻多格时走的也是这套归并，该层已于 v3.32.0 退场）：
-        归并循环把同刻的两件事**并排显示、pitch 为 0**，用户一眼能看到「这两件撞在 20:00」。
-     ⚠️ 但**不能把断言改成 >=0 就完事**（§3q：老断言变红先问「是 bug 还是纪律的正常表现」，
-        而这条的纪律是「非周三时同刻相邻对必须可枚举、且 gap 必须为 0」——
-        放宽成「<=1」就丢掉了「gap 该是 0」这个真正的判据）。⇒ 改为写死 **1 对且 gap 为 0**：
-        哪天有人再排一组同刻，它会立刻红；哪天 gap 不再是 0（排版坏了），它也会红。 */
-  t('v3.27.0 非周三时同刻相邻对 = **恰好 1 对**（20:00 语文卷 + 20:00 眼操），且该对 gap 必须为 0',
+  /* 🔴 v3.33.0：20:00 现在有**三格**（语文卷 + 知识点文档 + 眼保健操）⇒ 同刻相邻对 1 → **2** 对
+     （cjun→doc、doc→eye），两对的 gap 都必须为 0。
+     ⚠️ 仍然写死「对数」而不是放宽成 >=0：哪天有人再排一组同刻它会立刻红，
+        gap 不再是 0（排版坏了）也会红。DOCN=0（周六）时文档不在轴上 ⇒ 回到 1 对。 */
+  t('v3.33.0 同刻相邻对 = 1+DOCN 对（20:00 语文卷→文档→眼操），且每对 gap 必须为 0',
     (function(){ var a=q('.tl > *').map(function(r){
         return {m:+r.getAttribute('data-min'), g:+r.getAttribute('data-gap'),
-                eye:r.classList.contains('g-eye'), cjun:r.classList.contains('g-cjun')};
+                eye:r.classList.contains('g-eye'), cjun:r.classList.contains('g-cjun'),
+                doc:r.classList.contains('g-doc')};
       }), z=[];
       for(var i=1;i<a.length;i++) if(a[i].m===a[i-1].m) z.push({prev:a[i-1], cur:a[i]});
-      /* 唯一那对必须是「语文卷在前、眼操在后」，且时刻恰好是 1200（20:00）
-         ⚠️ 层类名是 **g-cjun**（语文卷），不是 g-ejun（英语卷）——
-            20:00 那格是语文卷末档。上一轮我写错了类名，判据因此恒假。
-            ⚠️ 顺带钉住 g-ejun 为 false：防「哪天 20:00 换成英语卷」时这条悄悄失去意义。*/
-      return z.length===1 && z[0].prev.m===1200 && z[0].cur.m===1200 &&
-             z[0].cur.g===0 && z[0].prev.cjun===true && z[0].cur.eye===true;
+      if(z.length!==(1+DOCN)) return false;
+      if(!z.every(function(p){ return p.prev.m===1200 && p.cur.m===1200 && p.cur.g===0; })) return false;
+      /* 第一对必须是「语文卷在前、其后是文档或眼操」；最后一对必须是「…→眼操」 */
+      var okFirst = z[0].prev.cjun===true && (DOCN ? z[0].cur.doc===true : z[0].cur.eye===true);
+      var okLast  = z[z.length-1].cur.eye===true;
+      return okFirst && okLast;
     })(),
     (function(){ var a=q('.tl > *').map(function(r){ return r.getAttribute('data-min')+':'+r.getAttribute('data-gap'); });
       return a.join(' '); })());
@@ -365,12 +374,11 @@ ASSERT = r"""
   t('v3.16.0「现在」线存在，且**不占用 .tl 的行计数**（挂 tasksEl 而非 .tl）',
     !!document.querySelector('.tlnow') &&
     document.querySelector('.tasks #tlnow, #tasks > .tlnow, .tasks > .tlnow')!==null &&
-    /* 🔴 v3.27.0：行数 18 → **17**（眼操收成一格）。
+    /* 🔴 v3.33.0：行数 17 → **17+DOCN**（新增知识点文档格；周六无）。
        ⚠️ 这条断言的**主旨**是「现在线不占用 .tl 的行计数」——
           行数是它的**辅助判据**，所以必须跟着实际行数走；
-          若哪天眼操再变回两格，这里又要改回 18 —— 那正是「辅助判据」的维护成本，
           改的时候要记得它不是主旨，别把主旨顺手删掉。 */
-    q('.tl > *').length===17 &&
+    q('.tl > *').length===TLROWS &&
     document.querySelectorAll('.tl > .tlnow').length===0,
     'tlnow='+q('.tlnow').length+' tl子元素='+q('.tl > *').length);
   t('v3.16.0「现在」线在活跃时段可见（data-now-on=1 + --now-y 有值）',
@@ -470,22 +478,27 @@ ASSERT = r"""
      lcEl/nxEl 挂成 null（headEl 游离时 getElementById 取不到）时这条照样假绿。
      现在要求它长得像一个时刻，并把四个 chip 一起查。 */
   var lx=document.getElementById('nx-ejun');
-  /* v3.23.0：新增眼保健操组 ⇒ chip 4 → 5 枚；v3.24.0 默写退场 ⇒ 回到 **4** 枚。
-     ⚠️ 眼操那枚的 NEXT 必须是 **10:30**（实测读数 明日09:00|18:00|21:30|明日10:30）
-        —— 这条同时钉住了「眼操时刻已改成 10:30」，
+  /* v3.33.0：新增「知识点文档」组 ⇒ chip 4 → **5** 枚（英语卷/语文卷/背诵/知识点文档/眼保健操）。
+     ⚠️ 眼操那枚的 NEXT 必须是 **20:00**（今天已过则「明日 20:00」），
         因为 chip 的 NEXT 取的是该组最早未完成档的时刻。*/
-  t('v3.24.0 四枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位）',
-    q('.tlhead .gnx').length===4 && q('.tlhead .gnx').every(function(e){
-      return /^(休息日|明日 \d{2}:\d{2}|\d{2}:\d{2})$/.test(e.textContent.trim()); }),
-    q('.tlhead .gnx').map(function(e){ return e.textContent; }).join('|'));
+  t('v3.33.0 五枚 chip 的 NEXT 都是真时刻（不是 --:-- 占位；周六的文档组是「—」）',
+    q('.tlhead .gnx').length===5 && q('.tlhead .gnx').every(function(e){
+      /* 🔴 v3.33.0：周六没有文档档 ⇒ `nx-doc` 显示「—」。
+         判据按**元素 id** 分派，不把「—」写成通用白名单 —— 否则将来哪一组
+         退化成占位符也照样绿（这条断言的全部价值就是盯「NEXT 必须是真时刻」）。 */
+      var txt=e.textContent.trim();
+      if(e.id==='nx-doc' && DOCN===0) return txt==='—';
+      return /^(休息日|明日 \d{2}:\d{2}|\d{2}:\d{2})$/.test(txt); }),
+    q('.tlhead .gnx').map(function(e){ return e.id+'='+e.textContent; }).join('|'));
   t('v3.24.0 stat 总数 15 = 英语 7 + 语文 5 + 背诵 3（眼操与大题不进分母）',
     document.getElementById('stat').textContent.indexOf('/15')>=0,
     document.getElementById('stat').textContent);
   /* v3.15.0：听说（黄）与突围（青）退场 ⇒ 图例 4 格 → **3 格**（紫背诵类 / 绿眼操 / 灰空档）。
      ⚠️ 「总数 = 3」单独查太弱：把图例换成任意三种颜色也能过。
         真正的判据是**黄/青两枚确实不在了** —— 那两枚正是听说 / 突围的身份标记。 */
-  t('v3.15.0 legend=4 且黄(#d9a520)青(#5a9ec9)两枚已下线（听说/突围退场）',
-    q('.legend .lg').length===4 && !/#d9a520/i.test(q('.legend')[0].innerHTML) &&
+  t('v3.33.0 legend=5 且含文档玫 #c2748f；黄(#d9a520)青(#5a9ec9)两枚已下线（听说/突围退场）',
+    q('.legend .lg').length===5 && /#c2748f/i.test(q('.legend')[0].innerHTML) &&
+    !/#d9a520/i.test(q('.legend')[0].innerHTML) &&
     !/#5a9ec9/i.test(q('.legend')[0].innerHTML),
     q('.legend .lg').length+' 格');
   t('now', true, new Date().toString());
@@ -578,8 +591,25 @@ ASSERT = r"""
   t('v3.28.0 副标题眼操 chip === 账本里眼操格的真实时刻（改 EYE_HOURS 忘了派生就会红）',
     !!sub && labs('.sbox.g-eye .slabel')!=='' && sub.textContent.indexOf('眼操 '+labs('.sbox.g-eye .slabel'))>=0,
     'chip='+(sub?sub.textContent:'missing')+' 账本='+labs('.sbox.g-eye .slabel'));
+  /* v3.33.0：新增的文档 chip 同样走交叉对账 —— 它的科目由真实星期决定，
+     套件不写死「语文/数学…」，而是拿**账本那一格的格名**跟 chip 对（周六账本没有该格 ⇒ 只查 chip 写休息）。 */
+  t('v3.33.0 副标题知识点文档 chip 与账本对齐（有格则科目一致；周六写「今日休息」）',
+    (function(){
+      if(!sub) return false;
+      if(DOCN){
+        /* 账本那格的裸名 = 「<科目>知识点文档补全」⇒ 剥掉固定后缀即得科目，
+           再与 chip 的「知识点文档 20:00 · <科目>」对账（**不写死科目**，随真实星期走）。*/
+        var led=labs('.sbox.g-doc .stitle .stx');
+        var subj=led.replace('知识点文档补全','');
+        return subj!=='' && led!=='' && sub.textContent.indexOf('知识点文档 20:00 · '+subj)>=0;
+      }
+      return sub.textContent.indexOf('知识点文档 20:00 · 今日休息')>=0;
+    })(),
+    'chip='+(sub?sub.textContent:'missing')+' 账本='+labs('.sbox.g-doc .stitle .stx')+' DOCN='+DOCN);
   t('v3.28.0 副标题休息 chip 由 restStep 派生且带「下一档」读数（不再写死 20min）',
-    !!sub && /休息 每 \d+ 分 · 下一档 (\d\d:\d\d|即将|已暂停|已关闭)/.test(sub.textContent)
+    /* ⚠️ v3.33.0：21:00 后下一档是「明日 00:00」（休息档已收口到 [00:00,21:00)），
+       所以读数里必须允许 `明日 HH:MM` —— 否则这套断言在 21:00–24:00 跑就假红。 */
+    !!sub && /休息 每 \d+ 分 · 下一档 (\d\d:\d\d|明日 \d\d:\d\d|即将|已暂停|已关闭)/.test(sub.textContent)
     && sub.textContent.indexOf('每 20min')<0, sub ? sub.textContent : 'missing');
   t('v3.15.0 副标题含「英语卷 09:00 起 · 语文卷 16:00 起 每整点」',
     !!sub && sub.textContent.indexOf('英语卷 09:00 起 · 语文卷 16:00 起 每整点')>=0,
@@ -845,9 +875,11 @@ ASSERT = r"""
   /* ═══ v3.3.1 全量扫描修复：层级 / 类名撞车 / 不可聚焦 / 小字与触控目标 ═══ */
   function z(sel){ return parseInt(getComputedStyle(document.querySelector(sel)).zIndex,10); }
   var zMask=z('.mask'), zDrawer=z('.drawer'), zRest=z('.restcov'), zAlert=z('.alert'), zToast=z('.toast');
-  t('层级：遮罩<抽屉<休息盖屏<提醒弹窗<轻提示',
-    zMask<zDrawer && zDrawer<zRest && zRest<zAlert && zAlert<zToast,
-    [zMask,zDrawer,zRest,zAlert,zToast].join('<'));
+  /* v3.33.0：新增最上层「恭喜卡片」230 ⇒ 顶层顺序必须仍然严格递增（§3d⑨：层与层不能互相盖住）*/
+  var zCel=z('.celebrate');
+  t('层级：遮罩<抽屉<休息盖屏<提醒弹窗<轻提示<恭喜卡片',
+    zMask<zDrawer && zDrawer<zRest && zRest<zAlert && zAlert<zToast && zToast<zCel,
+    [zMask,zDrawer,zRest,zAlert,zToast,zCel].join('<'));
   /* ═══ v3.9.0 · 今日结算（每天 20:30 汇报当天完成情况，只读不改）═══
      这一屏是「一天的收据」：14 格刻度 + 四组小计 + 一句结语。
      断言里最要紧的两条是**行为联动**：勾一件，读数必须跟着走；且读数与页脚同源。 */
@@ -857,9 +889,9 @@ ASSERT = r"""
     document.getElementById('report').getAttribute('aria-hidden')==='true' &&
     getComputedStyle(document.querySelector('.report')).visibility==='hidden',
     String(!!document.getElementById('report')));
-  t('v3.9.0 层级：提醒弹窗 < 今日结算 < 轻提示',
-    z('.alert')<z('.report') && z('.report')<z('.toast'),
-    [z('.alert'),z('.report'),z('.toast')].join('<'));
+  t('v3.33.0 层级：提醒弹窗 < 今日结算 < 轻提示 < 恭喜卡片',
+    z('.alert')<z('.report') && z('.report')<z('.toast') && z('.toast')<z('.celebrate'),
+    [z('.alert'),z('.report'),z('.toast'),z('.celebrate')].join('<'));
   t('v3.11.0 页脚「今日 N/14」就是翻开结算的入口（#stat 仍在，口径不变）',
     !!document.getElementById('btnReport') &&
     document.getElementById('btnReport').contains(document.getElementById('stat')),
@@ -881,14 +913,14 @@ ASSERT = r"""
         若哪天这两处数字对不上，就是「眼操混进分母」了。
      🔴 三个数必须分开钉：**战报组数 4 / 打卡条格数 15 / 任务格数 17** ——
         它们来自三个不同的集合（§3zc：可打勾 ≠ 进分母）。*/
-  t('v3.24.0 战报四组小计都是 N/M 形式（英语/语文/背诵/眼保健操），且有一句结语',
-    q('#repList li').length===4 &&
+  t('v3.33.0 战报分组小计都是 N/M 形式（英语/语文/背诵/知识点文档/眼保健操），且有一句结语',
+    q('#repList li').length===(4+DOCN) &&
     q('#repList li').every(function(li){ return /\d\/\d/.test(li.textContent); }) &&
     (document.getElementById('repLine').textContent||'').length>0,
     q('#repList li').map(function(li){ return li.textContent; }).join(' / ')+' → '+document.getElementById('repLine').textContent);
-  t('v3.13.0 刻度两端是真实首末时刻（17 格是件数不是时长，别按时间比例画）',
+  t('v3.33.0 刻度两端是真实首末时刻（15 格是件数不是时长；末档已从 21:30 背诵变 20:30 背诵）',
     (document.getElementById('repCap').textContent||'').indexOf('06:30')>=0 &&
-    (document.getElementById('repCap').textContent||'').indexOf('21:30')>=0,
+    (document.getElementById('repCap').textContent||'').indexOf('20:30')>=0,
     document.getElementById('repCap').textContent);
   (function(){
     var d0=/完成(\d+)/.exec(document.getElementById('repRead').textContent);
@@ -948,11 +980,11 @@ ASSERT = r"""
     }
     return null;
   });
-  t('v3.11.0 四层覆盖层的可见性过渡 = 「显示立刻可见 / 隐藏等淡出」（时长 0s + 延迟 = 淡出时长）',
-    ['.alert','.report','.restcov','.drawer'].every(function(k){
+  t('v3.33.0 五层覆盖层的可见性过渡 = 「显示立刻可见 / 隐藏等淡出」（时长 0s + 延迟 = 淡出时长）',
+    ['.alert','.report','.restcov','.drawer','.celebrate'].every(function(k){
       var v=visDelay(k);
       return !!v && v.d==='0s' && v.e!=='0s' && parseFloat(v.e)>0; }),
-    ['.alert','.report','.restcov','.drawer'].map(function(k){
+    ['.alert','.report','.restcov','.drawer','.celebrate'].map(function(k){
       var v=visDelay(k)||{d:'?',e:'?'}; return k+' → '+v.d+' / '+v.e; }).join(' | '));
   t('v3.10.1 Esc 能关掉今日结算（原来漏了最上层，还会顺手关掉背后的提醒弹窗）',
     (function(){
@@ -961,6 +993,24 @@ ASSERT = r"""
       document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
       return opened && !document.getElementById('report').classList.contains('show'); })(),
     'opened='+document.getElementById('report').classList.contains('show'));
+  /* v3.33.0：恭喜卡片 z230 是**最上层** ⇒ Esc 必须先关它。触发方式用**真实点击**：
+     文档那格只有 1 个，勾上就等于「一大类完成」（周六无该格 ⇒ 跳过）。 */
+  (function(){
+    var db=document.querySelector('.sbox.g-doc .sbtn');
+    if(!db){
+      t('v3.33.0 周六无文档格 ⇒ 本日不适用（按 DOCN 跳过）', DOCN===0, 'DOCN='+DOCN);
+      return;
+    }
+    if(db.closest('.sbox').classList.contains('done')) db.click();   /* 先撤，保证这次是「完成」 */
+    db.click();                                                       /* 勾上 → 弹恭喜 */
+    var cel=document.getElementById('celebrate');
+    var opened=cel.classList.contains('show');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    t('v3.33.0 Esc 能关掉最上层的恭喜卡片（z230，排在结算/弹窗之前）',
+      opened && !cel.classList.contains('show'),
+      'opened='+opened+' after='+cel.classList.contains('show'));
+    db.click();                                                       /* 复原 */
+  })();
   /* 🔴 v3.26.0 改写这条断言的**理由**（它在本轮第一次跑就红了）：
      原断言查的是设置面板里那句「20:00 最后一档」的字面文本，而它有两个过期来源：
        ① v3.15.0 听说 / 突围整层退场 ⇒ 「20:00 最后一档 = 突围 P4」这个说法本身已成假
@@ -988,18 +1038,21 @@ ASSERT = r"""
   t('v3.11.0 表盘色注已删除（低对比度 + 与图例重复 → 删掉，而不是留着）',
     document.querySelector('.dial-note')===null,
     String(document.querySelector('.dial-note')));
-  /* v3.15.0：听说（黄）与突围（青）退场 ⇒ 图例 4 格 → **3 格**（紫背诵类 / 绿眼操 / 灰空档）。
-     ⚠️ 判据不能只查「总数 = 3」—— 换成任意三种颜色也能过。
-        真正的判据是**黄/青两枚确实不在了**（那两枚正是听说/突围的身份标记）。 */
-  t('v3.15.0 图例 4 格（紫 英语卷 / 青 语文卷 / 绿 眼保健操 / 灰 空档），黄(#d9a520)青(#5a9ec9)两枚已下线',
+  /* v3.33.0：新增「知识点文档」枚 ⇒ 图例 4 → **5 格**
+     （紫 背诵类·英语卷 / 青 语文卷 / 玫 知识点文档 / 绿 眼保健操 / 灰 空档）。
+     ⚠️ 判据不能只查「总数 = 5」—— 换成任意五种颜色也能过。
+        真正的判据是**黄/青（听说/突围身份标记）确实不在了** + **玫 #c2748f 确实在**。 */
+  t('v3.33.0 图例 5 格（背诵类·英语卷 / 语文卷 / 知识点文档 / 眼保健操 / 空档），黄(#d9a520)青(#5a9ec9)已下线',
     (function(){ var L0=document.querySelector('.legend');   /* 抽屉历史面板也复用 .legend/.lg，必须限定主图例 */
       var g=L0?Array.prototype.slice.call(L0.querySelectorAll('.lg')):[];
       var html=L0?L0.innerHTML:'';
-      /* v3.21.0：图例 4 格，语文卷插在第二位 ⇒ 眼操 / 空档各后移一格。
-         ⚠️ 顺序也是判据的一部分 —— 只查「有青色的那一格」会放过「语文卷与眼操位置互换」。*/
-      return g.length===4 && !/#d9a520/i.test(html) && !/#5a9ec9/i.test(html) &&
+      /* v3.33.0：文档枚插在第三位（语文卷之后、眼操之前）⇒ 眼操 / 空档各后移一格。
+         ⚠️ 顺序也是判据的一部分 —— 只查「有玫色的那一格」会放过「文档与眼操位置互换」。*/
+      return g.length===5 && !/#d9a520/i.test(html) && !/#5a9ec9/i.test(html) &&
+             /#c2748f/i.test(html) &&
              g[0].textContent.indexOf('背诵类')>=0 && g[1].textContent.indexOf('语文卷')>=0 &&
-             g[2].textContent.indexOf('眼保健操')>=0 &&
+             g[2].textContent.indexOf('知识点文档')>=0 &&
+             g[3].textContent.indexOf('眼保健操')>=0 &&
              g.every(function(e){ return e.textContent.length>0; }); })(),
     (function(){ var L0=document.querySelector('.legend');
       return L0?Array.prototype.slice.call(L0.querySelectorAll('.lg')).map(function(e){ return e.textContent; }).join(' / '):'no legend'; })());
