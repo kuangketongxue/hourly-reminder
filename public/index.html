@@ -3123,7 +3123,7 @@ var REST_RING_C=2*Math.PI*54;   /* r=54 → 339.29 */
 function restTick(){
   if(!restOpen) return;   /* 防御：覆盖层没开着不响不计数（v3.2.0 套件断言） */
   var remain=restEndTs-Date.now();
-  if(remain<=0){ playRestEnd(); closeRestOverlay(); return; }
+  if(remain<=0){ playRestEnd(); closeRestOverlay(); flashRestDone(); return; }
   var sec=Math.ceil(remain/1000);
   restNumEl.textContent=String(sec);
   var off=REST_RING_C*(1-remain/(state.restSec*1000));  /* v3.26.0：同改 */
@@ -3154,7 +3154,12 @@ var restPillTickN=0;
 function restPillTick(){
   if(!restPillOpen) return;
   var remain=restPillEndTs-Date.now();
-  if(remain<=0){ closeRestPill(); return; }
+  /* v3.35.0：与盖屏归零分支对齐 —— 结束音 + 完成 toast。
+     原来浮条归零是静默消失：授权用户（主路径）等完 20 秒什么反馈都没有，
+     而未授权用户（降级路径）反而有 playRestEnd —— 两条路径的完成感不对称。
+     ⚠️ 只补「结束音」这一声，不补每秒滴答：浮条是角落提示形态，
+        每秒响会把「轻提醒」变成「闹钟」（盖屏的滴答是沉浸倒计时形态，保留）。 */
+  if(remain<=0){ playRestEnd(); closeRestPill(); flashRestDone(); return; }
   var sec=Math.ceil(remain/1000);
   if(sec!==restPillLastSec){
     restPillLastSec=sec; restPillTickN++;
@@ -3213,6 +3218,16 @@ function snoozeRest(){
 if(restPillSnoozeEl) restPillSnoozeEl.addEventListener('click', function(){
   closeRestPill(); snoozeRest();
 });
+/* v3.35.0：「这一档休息完成」的轻反馈。为什么需要：
+   自然走完原来是静默事件（浮条直接消失、盖屏只有一声）——「等完 20 秒」
+   与「跳过 / 稍后」在反馈上区分不出「真休息完了」，完成没有闭环。
+   与 v3.33.0「完成一大类有恭喜」同一条产品线：完成要有获得感。
+   ⚠️ 走 toast 而不是弹窗：它该被看到，但不该打断（弹窗会抢焦点）。
+   ⚠️ 下一档时刻取 nextRestLabel() 单一真源；21 点后跨档完成时它说
+      「明日 00:00」，与时段闸门一致，不另写一套时间逻辑。 */
+function flashRestDone(){
+  flash('✓ 这一档休息完成 · 下一档 '+nextRestLabel());
+}
 
 function openRestOverlay(){
   if(restOpen) return;
@@ -3929,7 +3944,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.34.0', build:'2026-10-16' };
+var APP={ name:'复习提醒', ver:'3.35.0', build:'2026-10-16' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3937,6 +3952,9 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.35.0',d:'2026-10-16',b:[
+  {k:'add',t:'**休息完成有了闭环反馈**：倒计时自然走完时弹出「✓ 这一档休息完成 · 下一档 HH:MM」—— 原来浮条是静默消失、盖屏只有一声结束音，「等完 20 秒」和「跳过 / 稍后」在反馈上区分不出「真休息完了」。浮条归零同时补上结束音（与盖屏对齐，受静音总闸控制；不加每秒滴答，保持角落提示形态的安静）。'},
+ ]},
  {v:'3.34.0',d:'2026-10-16',b:[
   {k:'fix',t:'**提前打勾的任务到点不再提醒**（用户 2026-10-16：「已经提前打勾的任务到点就不需要再提醒了」）。三条触发路径同一天收口：到点扫描 `checkFire`、睡醒补响 `catchupMissed`、稍后提醒重弹，全部先看 `done` 表再决定要不要响。判据与账本 miss 态同源 —— 只读 done、不写 fired：撤销打勾后，宽限期内到点窗仍会恢复提醒（事情重新变回未完成）；同刻多格（20:00 三格）也只弹没做的几项。'},
   {k:'fix',t:'**稍后提醒期间做完的任务不再重弹**：重弹前先过一遍还没做完的，全做完了就一句「不再提醒」收尾，不弹空窗。'},
