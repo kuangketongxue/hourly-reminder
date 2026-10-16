@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格），背诵卡片笔记 6:30 / 8:30 / 21:30，20:00 眼保健操一组（可打勾），每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水，今日 15 格本地留存可追溯。">
+<meta name="description" content="黄铜座钟式复习节奏提醒：英语卷*1类型 09:00 – 15:00 每整点（7 格）+ 语文卷*1类型 16:00 – 20:00 每整点（5 格），背诵卡片笔记 6:30 / 8:30 / 20:30，20:00 眼保健操一组（可打勾）+ 当天科目的知识点文档补全任务（可打勾），每 20 分钟推一张无声桌面卡片提醒走动 / 休息眼睛 / 喝水（21:00 后不再提醒），今日 15 格本地留存可追溯。">
 <meta name="theme-color" content="#100c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -690,6 +690,42 @@ body.is-quiet .permbar{opacity:.94}
   font-size:11px;margin-left:10px;transition:background .15s}
 .toast .undo-btn:hover{background:rgba(201,162,39,.30)}
 
+/* ══════════ v3.33.0 · 完成一大类的恭喜通知 ══════════
+   触发点是**用户自己打勾**（不是定时器），所以不会与提醒弹窗/休息盖屏抢时序；
+   但为了「看得见」，层级放在最上：
+     遮罩130 < 抽屉140 < 浮条190 < 盖屏200 < 提醒弹窗210 < 结算215 < 轻提示220 < **恭喜230**。
+   设计目标（用户原话「优化任务完成获得感，每次完成一大类都要弹出恭喜的通知」）：
+   不是一条灰扑扑的 toast，而是一张有仪式感的卡片：图标 + 类别 + 「去规划表打勾」。
+   ⚠️ 定位用 `transform:translate(-50%,…)`，所以 reduce 块里**只砍 transition、绝不覆写 transform**
+      （同 `.tlnow` 那条纪律），否则卡片会永久停在错位。
+   ⚠️ 关掉的卡片必须 `visibility:hidden`（同 §3d⑪「关掉 ≠ 不存在」），否则 Tab 会选中看不见的关闭键。 */
+.celebrate{position:fixed;left:50%;top:22%;z-index:230;
+  transform:translate(-50%,-14px) scale(.82);opacity:0;visibility:hidden;pointer-events:none;
+  width:min(92vw,330px);text-align:center;
+  background:linear-gradient(180deg,rgba(44,34,22,.985),rgba(22,17,11,.99));
+  border:1px solid rgba(201,162,39,.55);border-radius:18px;padding:22px 20px 20px;
+  box-shadow:0 26px 70px -18px rgba(0,0,0,.94),inset 0 1px 0 rgba(255,255,255,.07);
+  transition:opacity .3s ease,transform .42s cubic-bezier(.2,1.25,.35,1),visibility 0s .42s}
+.celebrate.show{opacity:1;visibility:visible;pointer-events:auto;
+  transform:translate(-50%,0) scale(1);
+  transition:opacity .28s ease,transform .42s cubic-bezier(.2,1.25,.35,1),visibility 0s 0s}
+.celebrate .cb-ico{font-size:38px;line-height:1;display:block;margin-bottom:6px}
+.celebrate .cb-t{font-family:var(--display);font-size:16px;font-weight:900;letter-spacing:2px;color:var(--brass-lt)}
+.celebrate .cb-s{margin-top:8px;font-size:12px;line-height:1.7;color:var(--parch-2);letter-spacing:.5px}
+.celebrate .cb-go{margin-top:12px;display:inline-block;font-size:12.5px;letter-spacing:1px;color:var(--parch);
+  padding:7px 15px;border-radius:10px;background:rgba(201,162,39,.16);border:1px solid rgba(201,162,39,.42)}
+/* ⚠️ 关闭键必须是**实心 ≥24px 盒子**（WCAG 2.5.8 触控目标），且要考虑卡片**关闭态带 scale(.82)**
+   —— 套件量的是真实渲染尺寸，26px × 0.82 = 21px 会低于 24。
+   写成 32px（与工具栏 `.ibtn` 同规格）× 0.82 = 26.2px ✓，打开态回到 32px 也仍然协调。 */
+.celebrate .cb-close{position:absolute;top:6px;right:7px;width:32px;height:32px;
+  display:grid;place-items:center;background:none;border:none;color:var(--muted);
+  font-size:15px;line-height:1;cursor:pointer;border-radius:7px}
+.celebrate .cb-close:hover{color:var(--parch)}
+.celebrate .cb-close:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
+@media (max-width:460px){
+  .celebrate{top:16%;width:min(94vw,330px)}
+}
+
 
 /* ══════════ v3.0.0 · 顶部工具栏 / 抽屉 / 数据面板 ══════════
    设计语言参考：腾讯 TDesign（分组设置行 + 分段控件 + 紧凑密度）、
@@ -1022,6 +1058,9 @@ details.logv[open]{background:rgba(201,162,39,.045)}
      ⚠️ 只砍 transition，**不覆写 transform / top / opacity 的取值** ——
         .tlnow 的 opacity 由 [data-now-on="1"] 控制，覆写会让线该藏时藏不住。 */
   .tlnow,.taxis::after{transition:none}
+  /* v3.33.0：恭喜卡片（位移+缩放+淡入）。⚠️ 只砍 transition —— 它的 transform 兼作定位，
+     覆写成 none 会让卡片飞到屏幕左上（同 `.tlnow` / `.alert` 那条纪律）。 */
+  .celebrate,.celebrate .cb-close{transition:none}
   .slabel,.sbtn,.sic,.smk,.btn,.ibtn,.statbtn,.vchip,.rskip,.dclose,.dbtn,.seg button,.sw,.sw::after,.toast .undo-btn,details.logv>summary::after,.sgi .gnx{transition:none}
   .toast{transition:transform .01s}
 }
@@ -1171,7 +1210,7 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="t" id="clock">--:--:--</span>
       <span class="d" id="clockDay">--</span>
     </div>
-    <div class="offbar" id="offbar" role="status" aria-live="polite">🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30/21:30 仍会响 · 英语卷 09:00 起 · 语文卷 16:00 起</div>
+    <div class="offbar" id="offbar" role="status" aria-live="polite">🌙 非窗口时段 21:00–09:00 · 表盘照走 · 背诵 6:30/8:30 仍会响 · 英语卷 09:00 起 · 语文卷 16:00 起</div>
     <div class="restbar" id="restbar" role="status" aria-live="polite">📅 今日休息日</div>
 
     <div class="nowbar" id="nowbar" role="status" aria-live="polite">
@@ -1180,9 +1219,10 @@ details.logv[open]{background:rgba(201,162,39,.045)}
       <span class="nt" id="nowTime"></span>
       <span class="nl" id="nowLeft" aria-live="off"></span>
     </div>
-    <div class="legend" role="img" aria-label="活动色图例：紫 背诵类（英语卷/背诵）/ 青 语文卷 / 绿 眼保健操 / 灰 空档">
+    <div class="legend" role="img" aria-label="活动色图例：紫 背诵类（英语卷/背诵）/ 青 语文卷 / 玫 知识点文档 / 绿 眼保健操 / 灰 空档">
       <span class="lg"><i style="background:#8d7ad6"></i>背诵类 · 英语卷</span>
       <span class="lg"><i style="background:#5b8c9e"></i>语文卷</span>
+      <span class="lg"><i style="background:#c2748f"></i>知识点文档</span>
       <span class="lg"><i style="background:#5f9e5a"></i>眼保健操</span>
       <span class="lg"><i style="background:#8a7d66"></i>空档 · 刚到</span>
     </div>
@@ -1304,6 +1344,17 @@ details.logv[open]{background:rgba(201,162,39,.045)}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- v3.33.0 · 完成一大类的恭喜通知（用户打勾触发，不是定时器）。
+     `role=status` + `aria-live=polite`：读屏会念出「恭喜…去规划表打勾」，
+     而不用把焦点从复选框上抢走（抢焦点会让「连勾几格」变得难用）。 -->
+<div class="celebrate" id="celebrate" role="status" aria-live="polite" aria-hidden="true">
+  <button class="cb-close" id="celClose" type="button" aria-label="关闭恭喜通知">×</button>
+  <span class="cb-ico" id="celIco" aria-hidden="true">🎉</span>
+  <div class="cb-t" id="celTitle"></div>
+  <div class="cb-s" id="celSub"></div>
+  <div class="cb-go">去规划表 ☑️ 打勾吧</div>
+</div>
+
 <script>
 (function(){
 'use strict';
@@ -1332,6 +1383,10 @@ var LIB_QUIET_DEFAULT = true;         /* 首次访问（无 rr_quiet 键）默�
    还会把字符串 "undefined" 写进 rr_offdays（本轮实测抓到）。 */
 var OFFDAYS_DEFAULT = '6';
 function pad(n){ return n<10?'0'+n:''+n; }
+/* 星期短名（0=周日）。🔴 v3.33.0 从 4090 行**前移到配置区** ——
+   `ROWS` 的「知识点文档」那行要在加载期就拼出「周一语文 / 周二数学 …」，
+   而 `var` 只提升名字不提升赋值：常量留在后面，那一刻读到的是 undefined ⇒ 整页崩。 */
+var WK_CN = ['日','一','二','三','四','五','六'];
 
 /* 活动色：表盘活动环 / 账本行 / 弹窗项 / 现在条 / 打卡条共用同一取值。
    CSS 里同值镜像为 --c-eye / --c-rec（空档灰只在 ACT.idle）。
@@ -1343,6 +1398,12 @@ var ACT = {
   rec:   { label:'背诵卡片笔记', color:'#8d7ad6' },   // 紫 · 背诵卡片（6:30/8:30/21:30）
   ejun:  { label:'英语卷*1类型', color:'#8d7ad6' },   // 紫 · 英语卷（上午）
   cjun:  { label:'语文卷*1类型', color:'#5b8c9e' },   // 青 · 语文卷（下午）—— 与英语紫冷暖区分
+  /* v3.33.0：当天科目的「知识点文档补全」任务（20:00，除休息日外每天一格）。
+     ⚠️ 它有独立颜色（玫 #c2748f）而不是借用紫 —— 它是「四大类」里唯一与卷子无关的一类
+        （英语卷 / 语文卷 / 背诵 / 知识点文档），同色会让「哪一类做完了」在看板上读不出来。
+     ⚠️ 不进 `ALL`（分母仍是 15）—— 与眼操同一条纪律：它是「要做的事」不是「要计数的事」，
+        进分母会把完成率的口径搅浑。 */
+  doc:   { label:'知识点文档补全', color:'#c2748f' },
   /* v3.12.1：TYPE_COLOR 早就为 dict / sys 备好了取色，但 ACT 里没有这两个键 ——
      exportCSV 的「类型」列于是打印字面量 `dict` / `sys`，而同样两条记录在事件流里
      显示的是正常色点 + 中文名。同一份数据两处呈现不一致，补齐即对齐。
@@ -1477,14 +1538,18 @@ for(_k=0;_k<CYCLE_N;_k++){
   });
 }
 
-/* 背诵卡片笔记：固定 3 次半点 6:30（晨间）/ 8:30（上午）/ 21:30（晚间），脱离整点轮换。
-   三时刻都在活跃窗口 [09:00,21:00) 之外、且是半点，不占表盘活动环的整点桶，
-   只在时间轴首/尾与到期弹窗出现；提醒按绝对 dayMin 照响。
+/* 背诵卡片笔记：固定 3 次半点 6:30（晨间）/ 8:30（上午）/ 20:30（晚间），脱离整点轮换。
+   ⚠️ v3.33.0：第三档从 **21:30 → 20:30**（用户 2026-10-16「21 点后不要提醒了」）。
+      21:30 落在 21:00 收工之后，是唯一还在深夜响铃的档；挪到 20:30 后全天所有提醒
+      都在 [00:00, 21:00) 内，且背诵仍是 **3 档**（用户口径「背诵 3 个都完成」）。
+   ⚠️ 三时刻里 6:30 / 8:30 在活跃窗口 [09:00,21:00) 之外、20:30 在窗口内但非整点；
+      三个都不占表盘活动环的整点桶（`SLOTS_BY_HOUR` 只吃整点），
+      只在时间轴与到期弹窗出现；提醒按绝对 dayMin 照响。
    v3.15.0：英语卷扩到 10:00–20:00 每整点后，它与背诵仍是两类独立任务（一个占整点、一个占半点）。 */
 var REC_TIMES = [
   { min:6*60+30,  scene:'晨间' },
   { min:8*60+30,  scene:'上午' },
-  { min:21*60+30, scene:'晚间' }
+  { min:20*60+30, scene:'晚间' }
 ];
 RECS = REC_TIMES.map(function(rt){
   var hh=Math.floor(rt.min/60), mm=rt.min%60;
@@ -1494,6 +1559,48 @@ RECS = REC_TIMES.map(function(rt){
     a2:pad(hh)+':'+pad(mm)+' · 过一遍卡片 · 说出关键词再翻面'
   };
 });
+
+/* ══════════ 知识点文档补全任务（v3.33.0 新增）════════════════════════
+   用户 2026-10-16：「除周六的每天 20 点加一个新任务并且配有复选框 ——
+   周一语文 / 周二数学 / 周三英语 / 周四物理 / 周五化学 / 周日政治 知识点文档补全」。
+   · 时刻固定 20:00（`DOC_MIN`），与语文卷末格、眼保健操**同刻**（同分钟多件事照旧并进同一个弹窗）。
+   · **科目按星期轮转**：真源是 `DOC_PLAN`（`dow` = `getDay()`，0=周日）；周六（休息日）不排。
+   · 🔴 **不进 `ALL` / 不进分母**（与眼操同一条纪律）：它是「要做的事」不是「要计数的事」——
+     页脚仍是 `今日 N/15`（全部文档、门禁、README 都按单值写；再往 ALL 里塞一格
+     会让分母变成「有时 15 有时 16」，v3.24.0 的 15 与 v3.32.0 的 15 已经撞过一次号）。
+     四大类（英语卷 / 语文卷 / 背诵 / 知识点文档）的完成度走「完成一大类」的恭喜通知，见 celebrate()。
+   · 🔴 它**在 `FIRE_ALL` 里**（到点要提醒），但 .ics 走**每星期一条**（见 buildICS 的 DOC_ALL 段）：
+     一个 VEVENT 的 SUMMARY 只能是一个名字，而这一层的名字每周换 ⇒ 必须按星期拆 6 条，
+     否则「周一导出、日历却说你每天都做语文」是撒谎。
+   · 🔴 **跨午夜必须重建轴**：科目随星期变，页面跨过 00:00 还开着就得换名字/换有无 ——
+     这正是 v3.32.0 删掉的 `rebuildTimelineIfNewDow`（当时轴与星期无关所以删得掉），
+     本层把它请回来（见该函数注释与 tick 的跨日分支）。 */
+var DOC_MIN = 20*60;
+var DOC_PLAN = [
+  { dow:0, subj:'政治', ico:'政' },
+  { dow:1, subj:'语文', ico:'语' },
+  { dow:2, subj:'数学', ico:'数' },
+  { dow:3, subj:'英语', ico:'英' },
+  { dow:4, subj:'物理', ico:'物' },
+  { dow:5, subj:'化学', ico:'化' }
+  /* ⚠️ dow:6（周六）**刻意缺席** —— 用户口径「除周六」，且周六本就是默认休息日。 */
+];
+function docSlotsFor(dow){
+  for(var i=0;i<DOC_PLAN.length;i++){
+    var p=DOC_PLAN[i];
+    if(p.dow!==dow) continue;
+    return [{ id:'doc'+p.dow, type:'doc', dayMin:DOC_MIN, dow:p.dow, subj:p.subj,
+              name:p.subj+'知识点文档', ico:p.ico, halo:'📄', color:ACT.doc.color,
+              a1:p.subj+'知识点文档补全 · '+minLabel(DOC_MIN),
+              a2:minLabel(DOC_MIN)+' · 把今天的'+p.subj+'知识点补全进文档 · 做完打勾' }];
+  }
+  return [];
+}
+/* ⚠️ `DOCS` 是**今日那一格**（休息日 → 空数组），`DOC_ALL` 是本星期 6 条（.ics 用）。
+   `DOCS` 必须原地可改（rebuildTimelineIfNewDow 跨日时 splice 它，保持引用不变）——
+   因为 `ROWS` 的那一行拿的是这个数组对象本身。 */
+var DOC_ALL = DOC_PLAN.map(function(p){ return docSlotsFor(p.dow)[0]; });
+var DOCS = docSlotsFor(new Date().getDay());
 
 /* 分母唯一真源：统计 / 打卡条 / 补响 / .ics / DAY_TOTAL 全都读这一张表。
    ⚠️ 空档桶不在内（它不是任务、没有复选框）；表内顺序无意义，要时序自己排。 */
@@ -1509,14 +1616,29 @@ var DAY_TOTAL = ALL.length;   /* v3.24.0：7 英语 + 5 语文 + 3 背诵 = 15�
    结算开关的 20:30）。改作息 ⇒ 文案自己跟上。 */
 var FIRST_MIN = ALL.reduce(function(m,s){ return m<s.dayMin?m:s.dayMin; }, 1e9);   /* 全表最早一档 = 6:30 */
 var REC_LIST  = REC_TIMES.map(function(rt){ return minLabel(rt.min); }).join(' / ');
+/* v3.33.0：**活跃窗口之外**的背诵档（横幅「非窗口时段 · 背诵 X 仍会响」用）。
+   原来横幅直接写 REC_LIST（全部三档）—— 第三档挪到 20:30（窗口**内**）后，
+   在 22:00–08:59 的横幅里说「20:30 仍会响」就是撒谎（那档今天早响过了）。
+   判据与 `inWindow()` 同一口径：dayMin 落在 [WIN_START, WIN_END) 之外。 */
+var REC_OUT_LIST = REC_TIMES.filter(function(rt){
+  return rt.min < WIN_START*60 || rt.min >= WIN_END*60;
+}).map(function(rt){ return minLabel(rt.min); }).join(' / ');
 
-/* 触发层要扫的全部时刻 = 任务 + 眼操提示。
+/* 触发层要扫的全部时刻 = 任务 + 眼操提示 + 今日知识点文档补全。
    分成两份不是重复：`ALL` 管**分母与账本**（只有要打勾的东西），
    `FIRE_ALL` 管 **checkFire / catchupMissed / .ics**（到点该提醒你的事，含不用打勾的眼操）。
-   写新代码时先问一句「我要的是「要做的事」还是「要计数的事」」，别随手抓一个就用。 */
-var FIRE_ALL = ALL.concat(EYE_TIPS);   /* v3.32.0：周三大题层退场，不再 concat BIG_TIPS */
+   写新代码时先问一句「我要的是「要做的事」还是「要计数的事」」，别随手抓一个就用。
+   ⚠️ v3.33.0：`DOCS` 加进来 —— 它**不在 `ALL`**（不进分母）但**要提醒**。
+      跨日重建时必须原地重填（见 rebuildTimelineIfNewDow），否则 concat 出来的新数组
+      与这里的引用脱钩 ⇒ 换了一天里那一格还是旧的。 */
+function refillFireAll(){
+  var next=ALL.concat(EYE_TIPS, DOCS);
+  FIRE_ALL.length=0;
+  for(var i=0;i<next.length;i++) FIRE_ALL.push(next[i]);
+}
+var FIRE_ALL = ALL.concat(EYE_TIPS, DOCS);   /* v3.32.0 起不再 concat BIG_TIPS（大题层退场） */
 
-/* ══════════ 休息提醒 —— 每 state.restStep 分钟一档（默认 20），全天 [0,1440) ══════════
+/* ══════════ 休息提醒 —— 每 state.restStep 分钟一档（默认 20），[00:00, 21:00) ══════════
    载体路径（v3.31.0 起是**两条半**，判据仍在 restNotifyCard 一处）：
      · 已授权**且卡片真的显示出来** → 桌面卡片 + 页面右下角浮动倒计时条 .restpill（v3.26.0 补的可见性缺口）
      · 未授权 → 整屏盖屏 .restcov 兜底，否则提醒静默丢失
@@ -1526,10 +1648,13 @@ var FIRE_ALL = ALL.concat(EYE_TIPS);   /* v3.32.0：周三大题层退场，不�
    每次响 state.restSec 秒（默认 20，可配 10–60），倒计时走完自动消失。独立开关 rr_rest_on。
    ⚠️ 下面两个常量只是**默认值**，运行期一律读 state.restStep / state.restSec。 */
 var REST_STEP_MIN = 20, REST_SEC = 20;
-/* v3.15.0：**全天 [0,1440) —— 不再跟随作息窗口**。
-   休息是生理需求不是学习任务，它的时钟应该是「你在用电脑」而不是「你的作息表」。
-   原区间 [540,1260) 恰好漏掉了 21:00 之后的使用。 */
-var REST_FROM_MIN = 0, REST_TO_MIN = 1440;
+/* v3.15.0：**不再跟随作息窗口** —— 休息是生理需求不是学习任务，
+   它的时钟应该是「你在用电脑」而不是「你的作息表」。
+   🔴 v3.33.0：上界从 1440 收到 **1260（21:00）** —— 用户 2026-10-16
+      「21 点后不要提醒了，包括 20 分钟休息的那个」。⇒ 休息档全区间 [00:00, 21:00)，
+      21:00–24:00 不再有任何提醒（`tick` 每秒照跑，但 `rmn<REST_TO_MIN` 挡死）。
+      ⚠️ 下界仍是 0（凌晨在电脑前照样休息）—— 用户只要求砍尾，没要求砍头。 */
+var REST_FROM_MIN = 0, REST_TO_MIN = 1260;   /* [00:00, 21:00) */
 var REST_LAST_KEY = 'rr_last_rest';    /* 上次休息的时刻（时间戳 ms） */
 /* v3.29.0：写失败时的进程内防重刷锚点（真实时刻，不是虚拟/页面时刻）。
    为什么需要：rr_last_rest 是「这一档已经用掉了」的唯一凭据，写在触发那一刻。
@@ -1575,6 +1700,11 @@ function restDue(now){
 function nextRestLabel(){
   if(!state.restOn) return '已关闭';
   if(state.paused) return '已暂停';
+  /* 🔴 v3.33.0：**时段外**（21:00–24:00）—— 休息档今天已经收工，下一档落在明日 REST_FROM_MIN。
+     不写具体钟点会更含糊（原来无脑取模会印出「00:xx」这种当日已过去的时刻）。
+     判据与 checkFire 的 `rmn>=REST_FROM_MIN && rmn<REST_TO_MIN` 同一条口径。 */
+  var nowMin=Math.floor((Date.now()-dayStartTs())/60000);
+  if(nowMin<REST_FROM_MIN || nowMin>=REST_TO_MIN) return '明日 '+minLabel(REST_FROM_MIN);
   var raw=LS.get(REST_LAST_KEY,'');
   if(raw===''){
     return minLabel(Math.floor((Date.now()+state.restStep*60000-dayStartTs())/60000)%1440);
@@ -1583,7 +1713,7 @@ function nextRestLabel(){
   if(!isFinite(last) || last<=0) return '即将';
   var nx=last+state.restStep*60000;
   if(nx<=Date.now()) return '即将';
-  /* %1440：跨午夜时显示「明日 HH:MM」会挤爆 chip，而休息档本来就全天连续 —— 取当日钟点即可 */
+  /* %1440：跨午夜时显示「明日 HH:MM」会挤爆 chip，而休息档本来就连续 —— 取当日钟点即可 */
   return minLabel(Math.floor((nx-dayStartTs())/60000)%1440);
 }
 
@@ -1607,7 +1737,16 @@ var SLOTS_BY_HOUR = {};
    ⚠️ 保留是为了「万一某整点没任务」时 renderNow 不至于读到 undefined（v3.15.0 专门写过这条注释）。*/
 var IDLE_SLOT = { id:'idle0', type:'idle', dayMin:WIN_START*60, name:'空档', ico:'·', halo:'🧳', color:ACT.idle.color,
   a1:'空档 · 该整点不排任务', a2:pad(WIN_START) + ':00 – ' + pad(WIN_START+1) + ':00 · 留白待命' };
-EJUANS.concat(CJUANS, RECS).forEach(function(s){ SLOTS_BY_HOUR[slotHourOff(s)] = s; });
+/* 🔴 v3.33.0：**必须加「整点」守卫** `s.dayMin%60===0`。
+   原来这行是无条件写入的，靠「所有非整点档（6:30/8:30/21:30）的 slotHourOff 都落在
+   [-3,-1]∪[12] 区间外」侥幸没事。本版把晚间背诵挪到 **20:30** ⇒
+   `slotHourOff` = floor(1230/60)-9 = **11** ⇒ 直接**覆盖桶 11（语文卷 20:00）**：
+   活动环那一段变紫、20:00–21:00 的「现在」条也改说背诵 —— 与「每桶只做一件事」的铁律冲突。
+   ⚠️ 这也是 CLAUDE.md 早就写下的纪律（「把半点任务喂进去会覆盖桶 0 或越界」），
+      只是当时的时刻恰好都越界，没被触发过。加守卫后 RECS 只贡献整点档（现在一个都没有）。 */
+EJUANS.concat(CJUANS, RECS).forEach(function(s){
+  if(s.dayMin % 60 === 0) SLOTS_BY_HOUR[slotHourOff(s)] = s;
+});
 /* 安全网：万一某整点桶没被任务占（如以后再调作息），补成空档槽，
    避免 renderNow 直接读 s.color / s.a1 时因 undefined 抛错（现在条每整点都查 SLOTS_BY_HOUR[off]）。
    v3.21.0 起：12 桶全部排满（英语卷 7 + 语文卷 5），没有空桶 —— IDLE_SLOT / makeIdle 只是兜底。 */
@@ -1630,11 +1769,18 @@ for(var _o=0;_o<12;_o++){
    轴上的顺序由 slot.dayMin 现排，不再由本数组的次序决定。
    sname 是顶部 chip 用的短名（正式名太长，4 枚 chip 挤不进 472px 的卡片）。 */
 /* v3.24.0：默写组退场 ⇒ **5 组 → 4 组**（英语卷 / 语文卷 / 背诵 / 眼保健操）。
-   .tlhead 是 flex-wrap:wrap，4 枚 chip 一行放得下（实测 1280px 下 0 溢出）。 */
+   v3.33.0：新增**知识点文档补全**组 ⇒ **5 组**（英语卷 / 语文卷 / 背诵 / 知识点文档 / 眼保健操）。
+   .tlhead 是 flex-wrap:wrap，5 枚 chip 会自动折到第二行（原来 4 枚一行放得下）。 */
 var ROWS = [
   { id:'ejun', sname:'英语卷', name:'英语卷*1类型', d:'09:00 – 15:00 每整点 · 7 格', ico:'📝', cls:'rec', slots:EJUANS },
   { id:'cjun', sname:'语文卷', name:'语文卷*1类型', d:'16:00 – 20:00 每整点 · 5 格', ico:'📖', cls:'rec', slots:CJUANS },
-  { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:'6:30 / 8:30 / 21:30', ico:'🃏', cls:'rec', slots:RECS },
+  { id:'rec',  sname:'背诵', name:'背诵卡片笔记', d:REC_LIST, ico:'🃏', cls:'rec', slots:RECS },
+  /* v3.33.0：当天科目的知识点文档补全（20:00 一格，除周六外每天有；`slots` 直接引用 `DOCS`，
+     跨日重建时 `DOCS` 原地换内容 ⇒ 这一行自动跟着走）。
+     `d` 由 `DOC_PLAN` 派生（本周六天各有科目），**不再手写** —— 手写的时刻表已经错过三次。 */
+  { id:'doc',  sname:'知识点文档', name:'知识点文档补全',
+    d:'20:00 · '+DOC_PLAN.map(function(p){ return '周'+WK_CN[p.dow]+p.subj; }).join(' / '),
+    ico:'📄', cls:'rec', slots:DOCS },
   /* ⚠️ v3.24.0：默写组（id:'dict'）整行删除 —— 用户 2026-10-09 口径「已经不需要做了」。
      连带：账本 21 行 → 18 行（**v3.27.0 再降到 17 行**：眼操 2 格 → 1 格）、chip 5枚 → **4 枚**、
      分母 18 → **15**、.ics 标准/全部档各少 3 条。
@@ -1653,6 +1799,26 @@ var ROWS = [
         漏了 renderSub 的硬编码，而套件断言的恰是那句旧文案 ⇒ 一起绿。 */
   { id:'eye',   sname:'眼保健操', name:'眼保健操', d:EYE_TIPS.map(function(t){ return t.a2.split(' – ')[0]; }).join(' / ')+' · 一组', ico:'👀', cls:'rec', slots:EYE_TIPS }
 ];
+
+/* ══════════ v3.33.0 · 「完成一大类」的恭喜通知 ══════════
+   四大类 = 英语卷(7) / 语文卷(5) / 背诵(3) / 知识点文档(1) —— **正好是 `ALL` 的四张表**
+   （眼保健操不在内：它不进分母，也不该与「整张卷子过完」同级）。
+   用户 2026-10-16：「每次完成一大类都要弹出恭喜的通知，通知我可以去规划表 ☑️ 了」。
+   · 判据 = 那一组的 `rowDoneCount(row) === row.slots.length`，且在**打勾那一刻**成立
+     ⇒ 只在「从不齐 → 齐」的跃迁上弹一次；取消再勾会再弹一次（那是重新完成，合理）。
+   · **不落盘**：不需要「今天已祝贺过」的持久化 —— 跃迁判据天然幂等，
+     重开页面时所有格子已是 done，不会再触发（因为不会有人去点一个已 done 的格子「完成」它）。
+   · `SLOT_ROW` 是 slot.id → row 的反查表。⚠️ id 必须唯一：现役 `eye1200` 与 `doc1200`
+     刻意不同前缀 —— 若都写成 `1200`，反查会把眼操算成文档大类（「打勾眼操就恭喜文档完成」）。*/
+var SLOT_ROW = {};
+ROWS.forEach(function(row){ row.slots.forEach(function(s){ SLOT_ROW[s.id]=row; }); });
+var CELEB_ROWS = { ejun:1, cjun:1, rec:1, doc:1 };
+var CELEB_INFO = {
+  ejun:{ t:'英语卷 7 个题型全完成', s:'一整张英语卷过完了' },
+  cjun:{ t:'语文卷 5 个题型全完成', s:'一整张语文卷过完了' },
+  rec: { t:'背诵卡片 3 档全完成',   s:'晨间 / 上午 / 晚间三档都过了' },
+  doc: { t:'',                     s:'今天的知识点文档补上了' }   /* 标题带科目，见 celebrate() */
+};
 
 /* slot → 展示字段。科目/时段信息在生成时就烘焙进 slot 本身，
    这里不做任何派生 —— 跨午夜也不会陈旧。 */
@@ -1779,8 +1945,17 @@ function inWindow(now){ var a=todayAnchor().getTime(), e=winEnd().getTime(); ret
 /* 某行的下一个边界：按该行真实 slot 列表取最近的一个。
    ⚠️ 不要退回「从 09:00 每 interval 小时步进」—— 各行的真实时刻并不等距
       （v3.11.0 起眼操让出整点，**所有任务都在整点**，不再有半点偏移）。 */
+/* ⚠️ v3.33.0：**必须先挡住空 `row.slots`**。
+   原来末行直接读 `row.slots[0].dayMin` —— 而「知识点文档」组在周六是**空数组**
+   （用户口径「除周六」，且 `DOC_PLAN` 没有 dow=6）。默认休息日就是周六，
+   所以平时走不到这一支（`fmtNext` 的 `isOffDay` 先返回「休息日」）。
+   但只要用户把休息日改成**别的日子**，周六就成了工作日 ⇒ `fmtNext` 不再短路
+   ⇒ 这里 `row.slots[0]` 是 undefined ⇒ **TypeError**，而它是在 `updateLedger` 里被
+   `ROWS.forEach` 调用的 ⇒ 每秒的 `tick()` 整条挂掉（页面当场失去所有实时更新）。
+   ⇒ 空组返回「明日 00:00」这个**无害且可解释**的值，由 `fmtNext` 把文案换成「—」。 */
 function nextSlotBoundary(now, row){
   var ds=dayStartTs(), t=now.getTime(), best=null, i, b;
+  if(!row.slots.length) return ds + 86400000;                      /* v3.33.0：空组兜底 */
   for(i=0;i<row.slots.length;i++){
     b=ds+row.slots[i].dayMin*60000;
     if(b>t && (best===null || b<best)) best=b;
@@ -1815,7 +1990,11 @@ function toggleDone(slot){
   var k=slotKey(slot);
   /* v3.4.0：一勾一撤销都按单键落盘（persistKey），不再整表覆盖另一个标签页的改动 */
   if(done[k]){ persistKey(done,'rr_done',k,false); logEvent('undo', slot); }
-  else { persistKey(done,'rr_done',k,true); persistKey(prog,'rr_prog',k,true); logEvent('done', slot); }
+  else {
+    persistKey(done,'rr_done',k,true); persistKey(prog,'rr_prog',k,true); logEvent('done', slot);
+    /* v3.33.0：勾上之后立刻看这一**大类**是不是刚好齐了 → 弹恭喜（见 celebrateIfRowDone） */
+    celebrateIfRowDone(slot);
+  }
 }
 function todayStats(){
   var ds=dayStartTs(), d=0, p=0, i;
@@ -2030,7 +2209,7 @@ tasksEl.appendChild(headEl);
    ⚠️ 判据是 `dayMin` 之差（真实时间），**不是行号之差**。08:30 背诵与 09:00 英语卷
    只隔 30 分钟却是两行。任何「按行号算间隔」的写法都会错。 */
 function gapTier(m){
-  if(m<=0)   return 0;   /* 同刻多任务：现役只有 20:00（语文卷末格 + 眼操） */
+  if(m<=0)   return 0;   /* 同刻多任务：现役只有 20:00（语文卷末格 + 眼保健操 + 知识点文档） */
   if(m<=30)  return 1;   /* 紧凑：半点接整点 */
   if(m<=60)  return 2;   /* 标准：整点接整点 */
   if(m<=120) return 3;   /* 宽松：两小时档 */
@@ -2058,9 +2237,12 @@ function setFoldWindow(){
 function rowInFold(min){ return !TL_FOLD_ON && (min<TL_FOLD_MIN || min>TL_FOLD_MAX); }
 
 /* 轴的行集合由 buildTimeline() 现算（折叠窗口 / 设置变化时重入）。
-   v3.32.0 之前这里还有一条「跨午夜星期变了就重建」的纪律 —— 它只为周三大题层
-   （onlyDay 上轴）而存在；该层退场后轴与星期无关，重建 machinery 一并删除。 */
-var tlEl=null, tlNow=null;
+   v3.32.0 曾把「跨午夜星期变了就重建」的纪律删掉（当时轴与星期无关）；
+   🔴 v3.33.0 **把它请回来** —— 「知识点文档补全」那格的科目/有无是按星期定的，
+   页面跨过 00:00 还开着就必须换轴，否则第二天整天顶着昨天的科目。
+   重建函数见下方 `rebuildTimelineIfNewDow()`（由 `tick` 的跨日分支驱动）。
+   ⚠️ `tlBuiltDow` 是那次重建的判据：只在**星期真的变了**时才重建（同一天不重建）。 */
+var tlEl=null, tlNow=null, tlBuiltDow=-1;
 function buildTimeline(){
 var flatSlots=[];
 ROWS.forEach(function(row){ row.slots.forEach(function(s){ flatSlots.push({slot:s,row:row}); }); });
@@ -2186,9 +2368,33 @@ tlSeq.forEach(function(seq){
 });
 tasksEl.appendChild(tlEl);
 tasksEl.appendChild(tlNow);      /* v3.16.0：与 .tl 同级，不进 `.tl > *` 的行计数 */
+tlBuiltDow=new Date().getDay();  /* v3.33.0：记住这次建轴时的星期（重建判据） */
 }
-/* v3.32.0：rebuildTimelineIfNewDow 退场 —— 它只为周三大题上轴而建（v3.21.0），
-   轴自此与星期无关，跨午夜不再需要重建。 */
+/* ══════════ v3.33.0 · 跨午夜重建轴（v3.32.0 删掉的 machinery，本层要回来）══════════
+   为什么必须有：「知识点文档补全」那格的**科目与有无都按星期定**（DOC_PLAN，周六无），
+   页面跨过 00:00 还开着时，旧轴会整天顶着昨天的科目/有无 —— 而这一格是用户每天要打勾的。
+   · 判据只看**星期**（同一天内不重建）：NOT 看 dayKey —— 半夜 00:00 星期没变就不该重建，
+     这样把重建次数压到「一周最多 6 次」。
+   · 重建前必须先把旧轴摘掉：buildTimeline() 是**新建**一对节点（tlEl / tlNow），
+     不移的话两条轴会并排挂在同一个容器里，applyFold / placeNowLine 的 querySelectorAll
+     会把两批行一起数（旧仓实测：周四 00:01 的 `.tl > [data-min]` 从 17 变 49 行）。
+   · `DOCS` 必须**原地**改（splice），因为 `ROWS` 那一行拿的是这个数组对象本身；
+     `FIRE_ALL` 也要同步重填（它是 concat 出来的独立数组，见 refillFireAll）。 */
+function rebuildTimelineIfNewDow(now){
+  if(now.getDay()===tlBuiltDow) return false;
+  var nd=docSlotsFor(now.getDay());
+  DOCS.length=0;
+  for(var i=0;i<nd.length;i++) DOCS.push(nd[i]);
+  refillFireAll();
+  if(tlEl && tlEl.parentNode) tlEl.parentNode.removeChild(tlEl);
+  if(tlNow && tlNow.parentNode) tlNow.parentNode.removeChild(tlNow);
+  buildTimeline();
+  tasksEl.appendChild(tlFoldBar);   /* appendChild 是「挪到末尾」，折叠条要在轴之后 */
+  lastFoldSig='';
+  applyFold();
+  updateLedger(now);
+  return true;
+}
 buildTimeline();
 /* v3.32.0：遗复区块（yifu）渲染整段退场 —— buildYifu / renderYifu / yifuGroupHtml
    与两个模块变量一并删除；调用点（tick / 打勾 click / 清空记录）同步摘除。 */
@@ -2198,7 +2404,8 @@ requestAnimationFrame(placeNowLine);
 window.addEventListener('resize', placeNowLine);
 
 /* v3.13.2 折叠执行：切换条 + 每tick 重算窗口。
-   折叠只切 .folded 这一个类 —— DOM 里 17 行始终齐全，`.sbox.g-*` / `.sbtn` /
+   折叠只切 .folded 这一个类 —— DOM 里行数始终齐全（v3.33.0 起平时 18 行 = 17 任务格
+   + 1 个 21:00 空档刻度，周六 17 行），`.sbox.g-*` / `.sbtn` /
    aria-label 全部照旧，所以两份套件的取格断言不受影响。 */
 var tlFoldBar=document.createElement('div');
 tlFoldBar.className='tlfoldbar';
@@ -2331,6 +2538,10 @@ tlFoldBar.addEventListener('keydown', function(e){
 setFoldWindow(); applyFold();
 
 function fmtNext(now, row){
+  /* v3.33.0：**空组的 NEXT 是「—」而不是时刻** —— 「知识点文档」组在周六没有任何档，
+     说「明日 00:00」是编的。放在 `isOffDay` 之前：这个判断与今天休不休息无关，
+     只问「这一组到底有没有东西」。 */
+  if(!row.slots.length){ return {text:'—', tom:true}; }
   if(isOffDay(now)){ return {text:'休息日', tom:true}; }
   var b=nextSlotBoundary(now, row), nx=new Date(b);
   var sameDay=nx.getDate()===now.getDate() && nx.getMonth()===now.getMonth() && nx.getFullYear()===now.getFullYear();
@@ -2808,6 +3019,69 @@ function flashUndo(msg, btnText, onUndo){
   });
 }
 
+/* ══════════ v3.33.0 · 完成一大类的恭喜通知 ══════════ */
+var celEl=document.getElementById('celebrate'),
+    celIcoEl=document.getElementById('celIco'),
+    celTitleEl=document.getElementById('celTitle'),
+    celSubEl=document.getElementById('celSub'),
+    celCloseEl=document.getElementById('celClose');
+var celT=null, celOpen=false;
+/* 打勾那一刻检查「这一大类齐了吗」。判据用现算的 rowDoneCount（读 done 表），
+   **不用「勾之前计数 +1」** —— 后者在「同一格被重复点两次」或「跨标签页同步」
+   时会算错；现算是幂等的。 */
+function celebrateIfRowDone(slot){
+  var row = SLOT_ROW[slot.id];
+  if(!row || !CELEB_ROWS[row.id]) return;
+  if(!row.slots.length) return;
+  if(rowDoneCount(row) !== row.slots.length) return;
+  celebrate(row);
+}
+function celebrate(row){
+  var info = CELEB_INFO[row.id] || { t:(row.sname||row.name)+' 全完成', s:'' };
+  var t = info.t;
+  if(row.id==='doc' && row.slots[0]) t = row.slots[0].subj+'知识点文档补全完成';
+  if(celIcoEl) celIcoEl.textContent='🎉';
+  if(celTitleEl) celTitleEl.textContent='恭喜！'+t;
+  if(celSubEl) celSubEl.textContent=info.s;
+  /* 读屏文案：把整个意思压进一个 live region 可读的句子（卡片里是分块的，
+     读屏会按 DOM 顺序念三块，中间会停顿 —— 这条是给「只想听一句」的用户的） */
+  if(celEl) celEl.setAttribute('aria-label','恭喜：'+t+'。'+info.s+' 可以去规划表打勾了。');
+  celEl.classList.add('show');
+  celEl.setAttribute('aria-hidden','false');
+  celOpen=true;
+  playParty();
+  clearTimeout(celT);
+  celT=setTimeout(closeCelebrate, 6500);
+}
+function closeCelebrate(){
+  clearTimeout(celT);
+  if(!celEl || !celOpen) return;
+  celOpen=false;
+  celEl.classList.remove('show');
+  /* ⚠️ 关掉 ≠ 不存在（§3d⑪）：必须回到 hidden，否则 Tab 会选中看不见的关闭键 */
+  celEl.setAttribute('aria-hidden','true');
+}
+if(celCloseEl) celCloseEl.addEventListener('click', closeCelebrate);
+if(celEl) celEl.addEventListener('click', function(){ closeCelebrate(); });
+/* 庆祝音：四音上行琶音（C6-E6-G6-C7）。与提醒音 playChime（E6-B6-E7）刻意区分 ——
+   「恭喜」和「该干活了」听感必须是两件事。走总闸 quiet / vol（图书馆静音时一声不响）。 */
+function playParty(){
+  if(state.quiet || state.vol<=0) return;
+  var ac=ensureAudio(); if(!ac) return;
+  [1046.5,1318.51,1567.98,2093].forEach(function(f,ix){
+    var st=ac.currentTime+ix*0.11;
+    [{m:1,type:'triangle',peak:0.16*_vol()},{m:2,type:'sine',peak:0.05*_vol()}].forEach(function(v){
+      var o=ac.createOscillator(), g=ac.createGain();
+      o.type=v.type; o.frequency.value=f*v.m;
+      g.gain.setValueAtTime(0.0001,st);
+      g.gain.exponentialRampToValueAtTime(v.peak,st+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001,st+0.5);
+      o.connect(g); g.connect(ac.destination);
+      o.start(st); o.stop(st+0.55);
+    });
+  });
+}
+
 /* ══════════ 休息倒计时覆盖层（v3.1.0） ══════════ */
 var restCovEl=document.getElementById('restcov'),
     restNumEl=document.getElementById('restNum'),
@@ -3207,8 +3481,10 @@ document.addEventListener('keydown', function(e){
   if(e.key==='Escape'){
     /* v3.10.1：按「最上层先关」逐个兜底 —— 今日结算(z215) → 休息盖屏(z200，仅无通知权限时的降级) → 抽屉(z140)
        → 提醒弹窗（它有「知道了 / 稍后提醒」承担主操作，Esc 只兜底）。
-       原来漏了 reportOpen：结算翻开后按 Esc 不但关不掉，还会顺手关掉背后那个提醒弹窗。 */
-    if(reportOpen){ closeReport(); }
+       原来漏了 reportOpen：结算翻开后按 Esc 不但关不掉，还会顺手关掉背后那个提醒弹窗。
+       v3.33.0：恭喜卡片 z230 是**最上层** ⇒ 排在最前（否则 Esc 会穿过它去关结算/弹窗）。 */
+    if(celOpen){ closeCelebrate(); }
+    else if(reportOpen){ closeReport(); }
     else if(restOpen){ closeRestOverlay(); }
     else if(drawerOpen){ closeDrawer(); }
     else { dismissAlert(); }
@@ -3495,7 +3771,9 @@ function renderNow(now){
    压倒，不参与这里的分支。
    🔴 v3.30.0：整句话改为现场派生。原来两条是手写的常量，实测会撒谎的地方有两处：
      ① 「21:30 背诵待响」在 21:30 之后仍然挂着（那档明明已经响过了）；
-     ② 时刻一旦改作息就漂移（历史上漂过「明日 10:00 开工」）。 */
+     ② 时刻一旦改作息就漂移（历史上漂过「明日 10:00 开工」）。
+   ⚠️ v3.33.0：第二支的背诵清单改用 `REC_OUT_LIST`（只列窗口**外**的档）——
+      第三档挪到 20:30 后它落在窗口内，再写「20:30 仍会响」就是撒谎。 */
 function offbarText(now){
   var t=now.getTime(), left=[], i;
   if(now.getHours()===WIN_END){
@@ -3505,7 +3783,7 @@ function offbarText(now){
       + ' · 明日 '+minLabel(FIRST_MIN)+' 起';
   }
   return '🌙 非窗口时段 '+minLabel(WIN_END*60)+'–'+minLabel(WIN_START*60)
-    +' · 表盘照走 · 背诵 '+REC_LIST+' 仍会响 · 英语卷 '+pad(CYCLE_START)+':00 起 · 语文卷 '+pad(CYCLE_EN_END)+':00 起';
+    +' · 表盘照走 · 背诵 '+(REC_OUT_LIST||'—')+' 仍会响 · 英语卷 '+pad(CYCLE_START)+':00 起 · 语文卷 '+pad(CYCLE_EN_END)+':00 起';
 }
 function renderText(now){
   var s=hhmmss(now), d=WEEK[now.getDay()]+' · '+(now.getMonth()+1)+'月'+now.getDate()+'日';
@@ -3556,7 +3834,11 @@ function tick(){
      catchupMissed 自己是幂等的：已响过的 key 都在 fired 里，每秒扫一次开销可忽略。 */
   catchupMissed(now);
   var dk=dayKey(now);
-  if(dk!==lastDayKey){ lastDayKey=dk; lastSector=-99; lastEyeWin=''; }   /* 跨午夜：环与眼操窗口缓存归零重绘 */
+  if(dk!==lastDayKey){
+    lastDayKey=dk; lastSector=-99; lastEyeWin='';
+    /* v3.33.0：跨日若**星期也变了**，重建轴 —— 「知识点文档补全」那格的科目/有无按星期定 */
+    rebuildTimelineIfNewDow(now);
+  }
   renderBand(now);
   updateLedger(now);
   updateStat();
@@ -3595,7 +3877,7 @@ function frame(){
    ③ 仓库根 CHANGELOG.md 的首个 `## [x.y.z]` 标题
    v3.16.0 实测漏了 ①② ⇒ 页脚写着 3.15.0、更新日志停在 3.15.0、仓库已是 3.16.0。
    ⇒ 套件新增一条断言把三者钉在一起（原来两条只查格式与页脚/关于一致）。 */
-var APP={ name:'复习提醒', ver:'3.32.0', build:'2026-10-13' };
+var APP={ name:'复习提醒', ver:'3.33.0', build:'2026-10-16' };
 var CL_KIND={
   add:{l:'新增',c:'#d9a520'},
   imp:{l:'改进',c:'#5f9e5a'},
@@ -3603,6 +3885,16 @@ var CL_KIND={
   doc:{l:'文档',c:'#b9a877'}   /* v3.3.1：原来沿用已删除错题层的那枚专用青，现役配色里不该再出现 */
 };
 var CHANGELOG=[
+ {v:'3.33.0',d:'2026-10-16',b:[
+  {k:'add',t:'**新增「知识点文档补全」任务**（用户 2026-10-16：「除周六的每天 20 点加一个新任务并且配有复选框」）—— 时刻固定 `20:00`，科目按星期轮转（周一语文 / 周二数学 / 周三英语 / 周四物理 / 周五化学 / 周日政治，周六不排），与语文卷末格、眼保健操同刻并进同一个弹窗；账本上是一格**可打勾**的 `20:00` 任务，配独立活动色玫 `#c2748f`（四大类里唯一与卷子无关的一类，同色会让「哪一类做完了」读不出来）。'},
+  {k:'add',t:'**「完成一大类」的恭喜通知**：英语卷 7 个题型、语文卷 5 个题型、背诵 3 档、当日知识点文档，四类**任一整类勾满**就弹一张恭喜卡片（`z-index 230`，最上层），写明「去规划表 ☑️ 打勾吧」，并配一段四音上行琶音（与提醒音刻意不同调）。判据是打勾那一刻现算 `rowDoneCount(row)===row.slots.length` ⇒ 只在「从不齐到齐」的跃迁上弹一次，不需要「今天已祝贺过」的持久化。'},
+  {k:'chg',t:'🔴 **21:00 之后不再有任何提醒**（用户 2026-10-16：「21 点后不要提醒了，包括 20 分钟休息的那个」）。两处收口：① 休息档上界 `REST_TO_MIN` 从 `1440` 收到 **`1260`（21:00）**，全区间 `[00:00, 21:00)`；② 晚间背诵从 **21:30 挪到 20:30** —— 它是当时唯一还在 21:00 之后响铃的档，挪走后全天所有提醒都落在 `[00:00, 21:00)` 内，且背诵仍是 3 档（用户口径「背诵 3 个都完成」）。21:00 那一次的**今日结算**（`REPORT_MIN=1260`）保留：它正好落在边界上，是「收工汇报」而不是夜间打扰。'},
+  {k:'fix',t:'🔴 **修掉一个由本次改动直接暴露的桶覆盖 bug**：`SLOTS_BY_HOUR` 的填充循环原来**没有整点守卫**，靠「所有非整点档的 `slotHourOff` 都越界」侥幸成立。晚间背诵一旦挪到 20:30，`slotHourOff` = `floor(1230/60)-9` = **11** ⇒ 直接覆盖桶 11（语文卷 20:00）—— 活动环那段会变紫、`20:00–21:00` 的「现在」条改口说背诵。已按 CLAUDE.md 早写下的纪律补上 `s.dayMin%60===0` 守卫。'},
+  {k:'chg',t:'**跨午夜重建轴的 machinery 回归**（v3.32.0 才删掉的 `rebuildTimelineIfNewDow` + `tlBuiltDow`）。删它的前提是「轴与星期无关」，而本版新增的文档任务**恰好是第一个与星期有关的东西**（科目每周换、周六没有）⇒ 页面跨过 `00:00` 还开着就必须换轴、换科目，否则第二天整天顶着昨天的名字。重建时 `DOCS` **原地**改（`splice`）、`FIRE_ALL` 同步重填（见 `refillFireAll`），否则 `ROWS` / 触发层拿的还是旧引用。'},
+  {k:'imp',t:'联动同步：图例加第 5 枚「知识点文档」、副标题加第 7 枚 chip（由 `DOC_PLAN` 派生当天科目）、设置页日程 hint 补文档一段、`.ics` 把文档层**按星期拆成 6 条 VEVENT**（一条 VEVENT 的 SUMMARY 只能是一个名字，塞成一条会撒谎成「每天都做语文」）、`.ics` 下拉的档 2/3 条数因此各 +6（`icsScopeCount` 与 `buildICS` 用同一口径）。'},
+  {k:'fix',t:'清掉两处会随本次改动变成假话的文案：① 非窗口时段横幅的背诵清单改用 `REC_OUT_LIST`（只列窗口**外**的档）—— 20:30 落在窗口内，再写「20:30 仍会响」就是撒谎；② `meta description` 与静态横幅里的 `21:30` 一并订正。另把 `WK_CN` 从 4090 行前移到配置区（`ROWS` 加载期就要用它拼「周一语文…」，留后面会读到 undefined 而整页崩）。'},
+  {k:'doc',t:'**三份文档双语文档 + 仓库 CHANGELOG 与门禁同步**：`docs_gate` 的文档层条数纳入 `DOC_ALL`（`.ics` 三档由 `15→21 / 16→22` 这一类派生值改用现场重算），并把 `sbox` 的合法值集合扩成「17 行（周六 16 行）」。'}
+ ]},
  {v:'3.32.0',d:'2026-10-15',b:[
   {k:'chg',t:'**删除「每日大题· 交替做」自由打勾条**（政治大题 + 英语作文两组各 12 格）—— 用户 2026-10-13 原话「因为没有时间做」。该层从不进分母 / 打卡条 / 结算 / .ics，删除对统计口径零影响；持久化键 rr_yifu 留在老用户本地无人再读，事件流里 act 为 yifu 的旧记录显示与删除前一致。顺带实测确认、并随本层消亡一个真 bug：`yifuLoad` 自 v3.19.0 起**零调用** ⇒ 重载页面后当天的打勾数不恢复（界面显示 0），再点一格还会把持久化值覆盖成 1 —— 静默数据丢失，两套套件 437 条断言一条都没覆盖到（它们都在页内直接调 yifuSet / yifuGet，从不重载）。'},
   {k:'chg',t:'**周三数/物/化大题提醒层整体退场**（13:30–20:30 每 30 分钟一档 × 15，用户同批确认一起删）—— FIRE_ALL 不再含它，.ics 标准 / 全量两档的条数由 icsScopeCount 现场重算，下拉标签的可见文案自动跟上；`onlyDay` 语义失去唯一消费者，checkFire / catchupMissed / icsScopeCount / buildICS 四处分支与「跨午夜星期变了就重建时间轴」的 machinery 一并删除（轴自此与星期无关）。TYPE_COLOR 的 math / phys / chem 三键按「删层要留键」保留：90 天事件历史里仍有 ty 为这三者的旧记录，删键会让它们掉色成休息色。'},
@@ -4011,7 +4303,7 @@ function _vol(){ var v=(state&&typeof state.vol==='number')?state.vol/100:0.7; r
    ⚠️ 休息日从 v3.0.0 起可在设置里改，所以「哪几天休」这类文案
    **一个字都不许写死**——副标题 chip、休息日横幅、现在条三处原来都是硬编码，
    用户改成周日休之后界面还在撒谎。三处统一走下面这几个函数。 */
-var WK_CN=['日','一','二','三','四','五','六'];
+/* v3.33.0：WK_CN 已前移到配置区（ROWS 加载期就要用它拼「周一语文…」）—— 这里不再重复声明。 */
 /* 排序：周一…周六在前、周日垫后 → [0,3,6] 读作「周三六日休」而不是「周日三六休」 */
 function offDaysSorted(){
   return state.offDays.slice().sort(function(a,b){ return ((a+6)%7)-((b+6)%7); });
@@ -4037,10 +4329,13 @@ var elSub=document.getElementById('sub');
    ⚠️ 本函数由 tick 的每分钟分支驱动（见 tick 里的 renderSub()），否则「下一档」会冻在加载时刻。 */
 function renderSub(){
   if(!elSub) return;
+  /* v3.33.0：新增第 7 枚「知识点文档」chip —— 它跟眼操一样是**可打勾但不在分母**的一类，
+     必须由真源派生（DOC_PLAN 的星期→科目映射），否则「六枚全部派生」的纪律就破了一角。 */
   var h='<span class="chip">今日 '+DAY_TOTAL+' 格</span>'+
-    '<span class="chip">背诵 '+REC_TIMES.map(function(rt){return minLabel(rt.min);}).join(' / ')+'</span>'+
+    '<span class="chip">背诵 '+REC_LIST+'</span>'+
     '<span class="chip">英语卷 '+pad(CYCLE_START)+':00 起 · 语文卷 '+pad(CYCLE_EN_END)+':00 起 每整点</span>'+
     '<span class="chip">眼操 '+EYE_HOURS.map(function(x){return eyeLabel(x);}).join(' / ')+'</span>'+
+    '<span class="chip">知识点文档 '+minLabel(DOC_MIN)+' · '+(DOCS.length?DOCS[0].subj:'今日休息')+'</span>'+
     '<span class="chip">休息 每 '+state.restStep+' 分 · 下一档 '+nextRestLabel()+'</span>'+
     '<span class="chip rest">'+offDaysChip()+'</span>';
   if(elSub.innerHTML!==h) elSub.innerHTML=h;
@@ -4072,7 +4367,7 @@ var ACT_LABEL={ fire:'提醒', prog:'知道了', done:'完成', undo:'撤销', r
       ⚠️ 别按「这个层是不是主要的」删键：ACT 里 7 个活动色，TYPE_COLOR 少一个
          就静默降级到 REST_COLOR，而 REST_COLOR 是休息色 —— 失败态与业务态撞色。 */
 var TYPE_COLOR={ eye:ACT.eye.color, rec:ACT.rec.color,
-                 ejun:ACT.ejun.color, cjun:ACT.cjun.color,
+                 ejun:ACT.ejun.color, cjun:ACT.cjun.color, doc:ACT.doc.color,
                  dict:ACT.rec.color, idle:ACT.idle.color, sys:REST_COLOR,
                  math:ACT.math.color, phys:ACT.phys.color, chem:ACT.chem.color };
 function logEvent(act, slot, nameOverride){
@@ -4188,9 +4483,12 @@ var ICS_DAY=['SU','MO','TU','WE','TH','FR','SA'];
 var ICS_SCOPES=[
   /* 🔴 v3.32.0：周三大题层退场 ⇒ FIRE_ALL 少 15 档，标准/全量两档条数
      由 icsScopeCount() 现场重算（v3.30.0 起标签条数不手写）⇒ 下拉可见文案自动跟上。
-     历史：v3.27.0 眼操 2→1 格使三档 12/30/32→11/30/31；v3.30.0 起条数不再手写。 */
+     历史：v3.27.0 眼操 2→1 格使三档 12/30/32→11/30/31；v3.30.0 起条数不再手写。
+     🔴 v3.33.0：新增「知识点文档补全」层 —— 它按星期拆成 6 条 VEVENT，
+        档 2/3 各 +6 条；档 1（精简）含它（filter 是 type==='eye'||'rec'||'ejun'，
+        文档是 'doc' ⇒ **不含**）。文案随之改为「再加语文卷 + 文档」。 */
   [1,'精简（眼操 + 背诵 + 英语卷）', function(s){ return s.type==='eye'||s.type==='rec'||s.type==='ejun'; }],
-  [2,'标准（再加语文卷 · 不含眼操）', function(s){ return s.type!=='eye'; }],
+  [2,'标准（再加语文卷 + 知识点文档 · 不含眼操）', function(s){ return s.type!=='eye'; }],
   [3,'全部（再加眼操）', function(){ return true; }]
 ];
 function icsScopeCount(k){
@@ -4198,8 +4496,19 @@ function icsScopeCount(k){
   for(i=0;i<ICS_SCOPES.length;i++){ if(ICS_SCOPES[i][0]===k) sc=ICS_SCOPES[i]; }
   if(!sc) return 0;
   for(i=0;i<FIRE_ALL.length;i++){ var s=FIRE_ALL[i];
+    if(s.type==='doc') continue;      /* 文档层按星期拆条 ⇒ 不在 FIRE_ALL 里数，下面单独数 */
     if(!sc[2](s)) continue;
     n++;
+  }
+  /* 与 buildICS 的文档段**同一个口径**（二者必须同步改，否则标签与导出条数会打架）。
+     🔴 v3.33.0：**必须一并跳过休息日那天** —— 文档层是「一天一条」的，
+        若用户把周三设成休息日，周三那条不会被导出；这里若不跳，
+        下拉会写「标准 21 条」而实际只导 20 条 = 界面撒谎。
+        （其余各层是全周重复的，只有「某天整天休息」才会被跳过，历史上不会出现这种差；
+          文档层是第一个**按星期**排的层，所以这个差是本版才出现的。） */
+  for(i=0;i<DOC_ALL.length;i++){
+    if(state.offDays.indexOf(DOC_ALL[i].dow)>=0) continue;
+    if(sc[2](DOC_ALL[i])) n++;
   }
   return n;
 }
@@ -4268,6 +4577,9 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
   L.push(icsFold('X-WR-CALDESC:由 hourly-reminder.pages.dev v'+APP.ver+' 生成 · 休息日已排除 · 时间为导出设备的本地钟点'));
   for(i=0;i<all.length;i++){
     var s=all[i];
+    /* 🔴 v3.33.0：文档层**不在这个循环里导**（它的 SUMMARY 每周必须换名字，
+       见下面 DOC_ALL 那一段）—— 这里跳过，避免同一天导出两条同 UID 的事件。 */
+    if(s.type==='doc') continue;
     if(!sc[2](s)) continue;
     var inc=incWeek;   /* v3.32.0：onlyDay 分支随周三大题层退场删除（已无消费者） */
     var start=icsFirstOccur(icsSlotMin(s), inc, now);
@@ -4289,6 +4601,36 @@ function buildICS(scopeVal, nowOverride){   /* nowOverride 只给回归套件钉
     L.push('BEGIN:VALARM');
     L.push('ACTION:DISPLAY');
     L.push(icsFold('DESCRIPTION:'+icsEsc(disp.a1)));
+    L.push('TRIGGER:-PT0M');
+    L.push('END:VALARM');
+    L.push('END:VEVENT');
+    n++;
+  }
+  /* ══════════ v3.33.0 · 知识点文档补全：**按星期拆条** ══════════
+     一个 VEVENT 的 SUMMARY 只能是一个名字，而这一层「周一语文 / 周二数学 / …」每周换 ⇒
+     必须每个科目一条、各自只在自己的星期重复（`BYDAY` 只放那一天）。
+     若把今日那一格塞进上面的循环，导出的日历会声称「每天都做语文」—— 撒谎。
+     ⚠️ 条数因此是 `DOC_ALL.length`（6）而不是 1，`icsScopeCount` 必须同样加 6，否则
+        下拉标签说「标准 15 条」而实际导出 21 条（本仓 §3zl 的「界面在撒谎」老病）。 */
+  for(i=0;i<DOC_ALL.length;i++){
+    var ds=DOC_ALL[i];
+    if(!sc[2](ds)) continue;
+    if(state.offDays.indexOf(ds.dow)>=0) continue;      /* 那天是休息日 ⇒ 不排（与 incWeek 同口径） */
+    var dstart=icsFirstOccur(icsSlotMin(ds), [ds.dow], now);
+    if(!dstart) continue;
+    var ddisp=slotDisplay(ds);
+    L.push('BEGIN:VEVENT');
+    L.push('UID:'+icsEsc('rr-'+ds.id+'@hourly-reminder.pages.dev'));
+    L.push('DTSTAMP:'+icsUtcStamp(now));
+    L.push('DTSTART:'+icsStamp(dstart,true));
+    L.push('DTEND:'+icsStamp(new Date(dstart.getTime()+icsSlotDur(ds)*60000),true));
+    L.push('RRULE:FREQ=WEEKLY;BYDAY='+ICS_DAY[ds.dow]);
+    L.push(icsFold('SUMMARY:'+icsEsc(ddisp.halo+' '+ddisp.a1)));
+    L.push(icsFold('DESCRIPTION:'+icsEsc(String(ds.a2||'')+'\n在网页里打勾记录完成，日历只负责把你叫回来。')));
+    L.push('CATEGORIES:'+icsEsc(ACT.doc.label));
+    L.push('BEGIN:VALARM');
+    L.push('ACTION:DISPLAY');
+    L.push(icsFold('DESCRIPTION:'+icsEsc(ddisp.a1)));
     L.push('TRIGGER:-PT0M');
     L.push('END:VALARM');
     L.push('END:VEVENT');
@@ -4757,7 +5099,7 @@ function buildSettingsPane(){
         整层退场后**这三行全成了假话**（英语卷实际是 10:00–20:00 每整点 11 格）。
         「休息 每 20min 盖 20s」同样过期：v3.15.0 已改成桌面通知卡片（未授权才降级为页面内面板）。
         ⚠️ 这条是本轮唯一漏网的可见文案 stale —— 前几轮只 grep JS 段与 README，没扫 HTML body。 */
-     '</div><div class="hint">英语卷*1类型 '+spanOf(EJUANS)+' 每整点（'+EJUANS.length+' 格）+ 语文卷*1类型 '+spanOf(CJUANS)+' 每整点（'+CJUANS.length+' 格）· 背诵卡片笔记 '+REC_LIST+' · 眼保健操 '+EYE_HOURS.map(function(x){return eyeLabel(x);}).join(' / ')+' '+EYE_TIPS.length+' 组（可打勾 · 不进每日格数）· 休息 每 '+state.restStep+' 分钟提醒一次、每次 '+state.restSec+' 秒（通知授权时右下角浮出倒计时条）</div></div>';
+     '</div><div class="hint">英语卷*1类型 '+spanOf(EJUANS)+' 每整点（'+EJUANS.length+' 格）+ 语文卷*1类型 '+spanOf(CJUANS)+' 每整点（'+CJUANS.length+' 格）· 背诵卡片笔记 '+REC_LIST+' · 眼保健操 '+EYE_HOURS.map(function(x){return eyeLabel(x);}).join(' / ')+' '+EYE_TIPS.length+' 组（可打勾 · 不进每日格数）· 知识点文档补全 '+minLabel(DOC_MIN)+'（按星期：'+DOC_PLAN.map(function(p){return '周'+WK_CN[p.dow]+p.subj;}).join(' / ')+' · 可打勾 · 不进每日格数）· 休息 每 '+state.restStep+' 分钟提醒一次、每次 '+state.restSec+' 秒（通知授权时右下角浮出倒计时条 · 21:00 后不再提醒）</div></div>';
   h+='<div class="dsec"><h3>数据留存</h3><div class="grp">'+
      srow('保留时长','超期的事件日志自动清理',
           ssel('setKeep',[[30,'30 天'],[90,'90 天'],[365,'365 天'],[0,'永久']],state.keepDays,'保留时长'))+
