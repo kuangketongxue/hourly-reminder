@@ -71,8 +71,23 @@ def truth():
     eh = re.search(r"var EYE_HOURS\s*=\s*\[([^\]]*)\]", src)
     assert eh, "EYE_HOURS 解析失败"
     t["eye"] = [float(x.strip()) for x in eh.group(1).split(",") if x.strip()]
+    # v3.33.0：新增「知识点文档补全」层 —— 它**按星期**排（周一语文 / 周二数学 / …，周六无），
+    #   在账本上是**今天那一格**，在 .ics 里是**按星期拆的 N 条**。
+    #   两个量必须分开记：`doc_ledger`（账本格数，有/无两种可能）与 `doc_variants`（.ics 条数）。
+    #   ⚠️ 真源解析用 DOC_PLAN 的字面结构（`{ dow:N, subj:'…' }`），不写死 6 ——
+    #      写死就等于制造下一个 stale 点（本文件开头的纪律）。
+    t["doc_variants"] = len(re.findall(r"\{\s*dow:\s*\d+\s*,\s*subj:", src))
+    # 文档层的时刻真源 = `var DOC_MIN = 20*60`（不写死，否则又是一个 stale 点）
+    _dm = re.search(r"var DOC_MIN\s*=\s*(\d+)\s*\*\s*60", src)
+    if not _dm:
+        raise SystemExit("真源解析失败：DOC_MIN（R4 的文档层时刻没有尺子）")
+    t["doc_min"] = int(_dm.group(1)) * 60
     t["day_total"] = t["en"] + t["cn"] + len(t["rec_times"])
-    t["sbox"] = t["day_total"] + len(t["eye"])
+    # 账本 .sbox 格数 = 分母 + 眼操 + 文档今天那一格。
+    # 🔴 文档格**只在非休息日存在**（DOC_PLAN 无 dow=6）⇒ 实际有两种取值，
+    #    `sbox` 记常规值（有文档格），`sbox_sat` 记周六值；两者都进合法值集合。
+    t["sbox"] = t["day_total"] + len(t["eye"]) + 1
+    t["sbox_sat"] = t["day_total"] + len(t["eye"])
     # 🔴 v3.30.0：.ics 三档的条数**不再从 label 里抠**。
     #    原来这里 `re.findall(r"\[\d+,'[^']*?(\d+)\s*条")` 读的正是 index.html 里手写的
     #    「精简 11 条 / 标准 30 条 / 全部 31 条」；那三处已改成运行时按 filter+onlyDay 派生，
@@ -83,11 +98,13 @@ def truth():
     if ics_hard:
         raise SystemExit("index.html 的 .ics 档位 label 又写死了条数（%s）⇒ 改回派生" % ics_hard)
     # 三档条数由真源算出（与 ICS_SCOPES 的三个 filter 一一对应）：
-    #   精简 = 眼操 + 背诵 + 英语卷；标准 = 分母（filter 排除眼操）；全部 = 标准 + 眼操
+    #   精简 = 眼操 + 背诵 + 英语卷；标准 = FIRE_ALL 非文档部分 + 文档按星期；全部 = 标准 + 眼操
     #   v3.32.0：周三大题层退场 ⇒ 标准档不再叠加任何额外层
+    #   v3.33.0：文档层按星期拆成 doc_variants 条 ⇒ 标准/全量各 +doc_variants
+    #     （精简档的 filter 是 eye|rec|ejun，**不含 doc** ⇒ 不变）
     t["ics"] = [len(t["eye"]) + len(t["rec_times"]) + t["en"],
-                t["day_total"],
-                t["day_total"] + len(t["eye"])]
+                t["day_total"] + t["doc_variants"],
+                t["day_total"] + len(t["eye"]) + t["doc_variants"]]
     # 图例格数（`.legend .lg` 的枚数）—— R3 的合法值集合要用
     t["legend"] = len(re.findall(r'<span class="lg"', src))
     # R6 的尺子：默认休息日。真源是配置区的 OFFDAYS_DEFAULT（字符串 '6' 或 '3,6'）。
@@ -101,12 +118,15 @@ def truth():
     #    一个自洽的数，必须先证明这套口径不会破坏它要数的那个对象）。
     #    首版就是这里翻的车：正则写成 `\{min:` 而源码是 `{ min:`（多一个空格）⇒
     #    背诵解析成 0 条 ⇒ DAY_TOTAL 算出 12 ⇒ 6:30/8:30/21:30 与「15 格」全被误报。
-    #    交叉判据：FIRE_ALL = 分母 + 眼操，必须等于 .ics 的「全部」档（v3.32.0 起无大题层）。
+    #    交叉判据：FIRE_ALL = 分母 + 眼操 + 文档按星期，必须等于 .ics 的「全部」档。
     if t["day_total"] != t["en"] + t["cn"] + len(t["rec_times"]) or not t["rec_times"]:
         raise SystemExit("自检失败：背诵层解析为空 ⇒ 检查器口径破坏了要数的对象，别看结论")
-    if t["ics"] and t["ics"][-1] != t["day_total"] + len(t["eye"]):
-        raise SystemExit("自检失败：.ics 全部档 %s ≠ 分母 %s + 眼操 %s ⇒ 有一处正则是假的"
-                         % (t["ics"][-1], t["day_total"], len(t["eye"])))
+    if not t["doc_variants"]:
+        raise SystemExit("自检失败：知识点文档层解析为空（DOC_PLAN 的 `{ dow:N, subj:'…' }` 一条都没匹配到）"
+                         "⇒ 换了个写法就得同步这里，别看结论")
+    if t["ics"] and t["ics"][-1] != t["day_total"] + len(t["eye"]) + t["doc_variants"]:
+        raise SystemExit("自检失败：.ics 全部档 %s ≠ 分母 %s + 眼操 %s + 文档 %s ⇒ 有一处正则是假的"
+                         % (t["ics"][-1], t["day_total"], len(t["eye"]), t["doc_variants"]))
     return t
 
 
@@ -122,18 +142,23 @@ def check(path, t, lines=None):
     bad = []
     text = lines if lines is not None else io.open(path, encoding="utf-8").read().split("\n")
     en_lo, en_hi = hm(t["cycle_start"] * 60), hm(t["en_end"] * 60 - 60)
-    eye_set, rec_set = set(), set()
+    eye_set, rec_set, doc_set = set(), set(), set()
     for m in t["rec_times"]:
         rec_set |= {hm(m), hm0(m)}
     for h in t["eye"]:
         mm = int(round(h * 60))
         eye_set |= {hm(mm), hm0(mm)}
+    # v3.33.0：文档层的时刻只有一个（`DOC_MIN`）。文档里的时刻写法必须与之一致，
+    #   否则「知识点文档 19:00」这类假话会溜过去。
+    dm = t["doc_min"]
+    doc_set |= {hm(dm), hm0(dm)}
     # 活跃窗口的两个边界（09:00 / 21:00）是文档里合法出现的钟点：横幅、窗口说明都会写它们。
     # 不放进允许集的话，「背诵 6:30/8:30/21:30 仍会响 · 非提醒时段 21:00–09:00」这类句子
     # 会因为 21:00 紧邻关键词而被误报 —— 误报一次，人就信十分（§3b-1）。
     for edge in (t["win_start"] * 60, t["win_end"] * 60):
         eye_set |= {hm(edge), hm0(edge)}
         rec_set |= {hm(edge), hm0(edge)}
+        doc_set |= {hm(edge), hm0(edge)}
 
     def is_hist(n):
         """本行或**紧邻的上一行**带历史标记 ⇒ 视为在讲曾经，不是在讲现状。
@@ -146,8 +171,10 @@ def check(path, t, lines=None):
     # 「格数」类断言的合法值集合。凡是从真源派生的计数都在这里，
     # ⚠️ 不是把 12/4/24 当「万金油数字」放过，而是它们**确实有真源**：
     #    整点轮换 12 格（en+cn）、图例 4 格（色名个数）。v3.32.0：yifu 的 12 随层退场移出集合。
-    counts = {str(t["day_total"]), str(t["sbox"]), str(t["en"]), str(t["cn"]),
+    counts = {str(t["day_total"]), str(t["sbox"]), str(t["sbox_sat"]),
+              str(t["en"]), str(t["cn"]),
               str(t["en"] + t["cn"]), str(len(t["rec_times"])), str(len(t["eye"])),
+              str(t["doc_variants"]), str(len(t["eye"]) + 1),
               str(t["legend"])} \
         | set(str(x) for x in t["ics"])
     # R3 只在**断言句**里查数字：今日/每日/账本/刻度/count/daily 之类主语 + N 格。
@@ -185,7 +212,9 @@ def check(path, t, lines=None):
         # R4 时刻：只在「关键词紧贴着一串时刻」时校验（否则文档里的整点区间会被大面积误报，
         #    噪声一大就没人看 ⇒ 检查器等于没有）
         for kw, allowed in (("眼操", eye_set), ("眼保健操", eye_set), ("eye", eye_set),
-                            ("背诵", rec_set), ("recit", rec_set)):
+                            ("背诵", rec_set), ("recit", rec_set),
+                            # v3.33.0：文档层也必须能被量到时刻（否则「文档 19:00」这种假话无门禁）
+                            ("知识点文档", doc_set)):
             for m in re.finditer(kw + r"[^0-9]{0,6}((?:\d{1,2}:\d{2})(?:\s*(?:/|、)\s*\d{1,2}:\d{2})*)", s, re.I):
                 # ⚠️ R4 **不套用上一行豁免**（与 R2 相反）：「眼操 14:00 / 20:00 两点」是
                 #    一个自足的时刻断言，不需要上下文就能判真假；
@@ -224,10 +253,11 @@ def check(path, t, lines=None):
 
 def main():
     t = truth()
-    print("真源（现场解析自 index.html）：v%s · 英语卷 %d（%s 起）· 语文卷 %d · 背诵 %s · 眼操 %s · DAY_TOTAL %d · sbox %d · .ics %s"
+    print("真源（现场解析自 index.html）：v%s · 英语卷 %d（%s 起）· 语文卷 %d · 背诵 %s · 眼操 %s · 知识点文档 %s（%d 条/周）· DAY_TOTAL %d · sbox %d（周六 %d）· .ics %s"
           % (t["ver"], t["en"], hm(t["cycle_start"] * 60), t["cn"],
              "/".join(hm(m) for m in t["rec_times"]),
-             "/".join(hm(int(round(h * 60))) for h in t["eye"]), t["day_total"], t["sbox"], t["ics"]))
+             "/".join(hm(int(round(h * 60))) for h in t["eye"]),
+             hm(t["doc_min"]), t["doc_variants"], t["day_total"], t["sbox"], t["sbox_sat"], t["ics"]))
     total = 0
     selftest_failed = "--selftest" in sys.argv
     for d in DOCS:
@@ -241,7 +271,13 @@ def main():
         for rule, n, hint, s in bad:
             print("   FAIL | %s:%d | %s%s | %s" % (d, n, rule, (" | " + hint) if hint else "", s))
     if "--selftest" in sys.argv:
-        fake = ["Version | v0.0.1", "今日 99 格", "眼操 10:30 / 15:30 两组", "英语听说 11:00 起",
+        fake = ["Version | v0.0.1", "今日 99 格", "眼操 10:30 / 15:30 两组",
+                # v3.33.0：新增两条 —— 文档层时刻（R4）与旧的 .ics 条数（R5）。
+                # ⚠️ 必须插在**中间**：R5 会看上一行是否带历史标记，而 `v\d+\.\d+` 也算标记 ⇒
+                #    排在版本行后面会被「豁免」掉（本文件末尾那条注释讲的正是这个）。
+                "知识点文档 19:00 一格",                 # R4：文档层只有一个时刻（20:00）
+                "知识点文档三档范围 11 / 15 / 16 条",     # R5：v3.33.0 前的旧条数
+                "英语听说 11:00 起",
                 "每日大题 · 交替做 12 格",   # v3.32.0：新退役词必须真的能红
                 "三档范围 8 / 11 / 19 条",              # R5：旧的 .ics 条数
                 "周三和周六是默认休息日",                # R6：v3.21.0 之前就过期的说法
@@ -250,8 +286,8 @@ def main():
         #    把带版本号的假话排在待查行前面，会让上一条假话被上一行「豁免」掉（实测踩到，
         #    表现为「喂 8 条只抓到 7 条」）。自检失败先查是不是这个，别急着改判据。
         got = check("README.md", t, lines=fake)
-        ok = len(got) >= 8
-        print("自检：%s（喂 8 条假话，抓到 %d 条）" % ("OK" if ok else "**检查器不可信**", len(got)))
+        ok = len(got) >= 10
+        print("自检：%s（喂 10 条假话，抓到 %d 条）" % ("OK" if ok else "**检查器不可信**", len(got)))
         for rule, n, hint, s in got:
             print("   抓到 | %s | %s" % (rule, s[:60]))
         selftest_failed = not ok
