@@ -103,6 +103,23 @@ const STATES = [
                   ' rect='+Math.round(r.width)+'x'+Math.round(r.height)+
                   '@'+Math.round(r.left)+','+Math.round(r.top)};
     })()`, false],
+  /* v3.33.0 新增：完成一大类的恭喜卡片。
+     🔴 理由同 v3.26.0 的浮条 —— 它是本版新增的 DOM，而且**默认关闭**（`visibility:hidden`），
+        前 7 个状态都不会打开它 ⇒ 不补这个状态，这个新层等于**完全没被 axe 验过**。
+     顺手把文案填上，让对比度/可读名检查面对的是真实内容而不是空串。 */
+  ['完成恭喜卡片', `(function(){
+      var c=document.getElementById('celebrate'); if(!c) return {ok:false,why:'no #celebrate'};
+      var ti=document.getElementById('celTitle'), su=document.getElementById('celSub');
+      if(ti && !ti.textContent) ti.textContent='恭喜！英语卷 7 个题型全完成';
+      if(su && !su.textContent) su.textContent='一整张英语卷过完了';
+      c.classList.add('show'); c.setAttribute('aria-hidden','false');
+      var cs=getComputedStyle(c), r=c.getBoundingClientRect();
+      /* ⚠️ 必须回传几何：卡片刻意浮在 top:22%，要确认它真落在视口内。 */
+      return {ok: cs.visibility==='visible' && r.width>150 && r.height>80 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' rect='+Math.round(r.width)+'x'+Math.round(r.height)+
+                  '@'+Math.round(r.left)+','+Math.round(r.top)};
+    })()`, false],
   ['展开全天', `(function(){
       var bar=document.querySelector('.tlfoldbar'); if(!bar) return {ok:false,why:'no bar'};
       if(!bar.hidden && bar.getAttribute('aria-expanded')!=='true') bar.click();
