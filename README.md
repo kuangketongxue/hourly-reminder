@@ -28,7 +28,7 @@ The visual is a **12-hour brass desk clock** — the hour hand makes two full ro
 
 | Status | Notes |
 |---|---|
-| Version | v3.33.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v3.34.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 
@@ -79,6 +79,8 @@ The clock runs 09:00–21:00 as **hourly buckets**: one bucket per hour (09–10
 
 **Three moments do not sit on an hour boundary**: **6:30 / 8:30 / 20:30 card recitation** (morning / mid-morning / evening, one each). They fall outside the hourly rotation, so they **do not occupy a bucket on the dial's activity ring**, but `checkFire` has no window gate — **they still ring at their exact clock time** and count toward the daily score. **Nothing fires at or after 21:00** (v3.33.0).
 
+**Ticked-off tasks never ring** (v3.34.0): all three reminder paths — the on-time scan, the wake-up catch-up, and the snooze re-fire — read the done table first, so a task you finished ahead of time is never reminded at its bell. Untick it inside the grace window and the reminder comes back (it is pending again); when several things share a minute (20:00), only the unfinished ones pop up.
+
 **Eye exercises** are a single set at **20:00**, landing on the same minute as the last Chinese paper. Since v3.23.0 it **does have a checkbox** (you can tick it off), but it is deliberately kept out of `ALL` — **not counted** in the daily total, because an eye break should not dilute what "100% completion" means. The dial marks it with one green diamond just outside the ring.
 
 **Knowledge notes** (v3.33.0) are one slot at **20:00**, on every day **except Saturday**, and the subject rotates with the weekday: **Mon Chinese / Tue Maths / Wed English / Thu Physics / Fri Chemistry / Sun Politics**. It carries a normal checkbox in rose `#c2748f`, it does fire its own reminder, and it is **kept out of `ALL`** as well (same rule as the eye break: a thing to do, not a thing that dilutes the completion rate). Its `.ics` export is **split into six per-weekday events** — one `VEVENT` can only carry one summary, so exporting it as a single weekly event would claim you do the same subject every day.
@@ -102,7 +104,7 @@ Since v3.8.0 everything sits on **one vertical 09:00–21:00 timeline**: each ro
 
 **Since v3.16.0 the row spacing on that axis follows real elapsed time** instead of being uniform: same-minute pairs are tightest, 30-minute gaps are tight (6:30 → 8:30 apart from the two-hour case), hour-to-hour gaps are standard, and the **two-hour gap (06:30 → 08:30)** is the widest. So *how long since the previous row* is readable straight off the layout. Whole hours also get a short horizontal tick on the axis (half hours do not), and a brass **"now" line** tracks the real clock — the dial tells you the time, the timeline tells you which stretch of the day you are in.
 
-The **rest break** is not a task and is not part of those 15. It arrives **every 20 minutes by default** (configurable 10 / 15 / 20 / 30) and lasts **20 seconds** (configurable 10–60 s) across the whole day **up to 21:00** — resting is a physical need, not a study task, so it is not tied to the study window, but since v3.33.0 it stops at 21:00 together with everything else (**no reminder of any kind fires after 21:00**). With notification permission granted you get a **silent desktop card** (*move around / rest your eyes / drink water*) **plus a floating countdown pill** in the corner, so the page still shows how long the break lasts; without permission it falls back to an in-page full-screen ring countdown, so the reminder is never silently lost. Dismissing it early means **"skip"**: the next break is deferred by a full interval, and the subtitle chip always shows **when the next one lands** (`下一档 HH:MM`). Rest days included — see v3.27.0.
+The **rest break** is not a task and is not part of those 15. It arrives **every 20 minutes by default** (configurable 10 / 15 / 20 / 30) and lasts **20 seconds** (configurable 10–60 s) across the whole day **up to 21:00** — resting is a physical need, not a study task, so it is not tied to the study window, but since v3.33.0 it stops at 21:00 together with everything else (**no reminder of any kind fires after 21:00**). With notification permission granted you get a **silent desktop card** (*move around / rest your eyes / drink water*) **plus a floating countdown pill** in the corner, so the page still shows how long the break lasts; without permission it falls back to an in-page full-screen ring countdown, so the reminder is never silently lost. Dismissing it early means **"skip"**: the next break is deferred by a full interval, and the subtitle chip always shows **when the next one lands** (`下一档 HH:MM`). Next to it, **"稍后" (snooze, v3.34.0)** defers only **5 minutes** — for "not now, but soon" — while skip still means a full fresh interval. Rest days included — see v3.27.0.
 
 ### Rotating the clock
 
