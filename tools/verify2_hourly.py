@@ -1099,6 +1099,37 @@ TEST = r"""
     T.dismissAlert(); T.closeRestOverlay();
   })();
 
+  /* ═══ v3.37.0 · 休息日全天不推休息档（用户 2026-10-17：「周六全天禁止电子产品保护视力」）═══
+     反转 v3.26.0「休息是生理需求、休息日也休息」。关键在**静默续期**：
+     休息日 due 时 rr_last_rest 被推到当前（checkFire 收到的 now，即 at(200) 的模拟时刻），
+     否则周日一开工会「积压爆发」先补弹一张。手法与 v3.9.0 段同款：把今天设成休息日。 */
+  (function(){
+    var _old=T.state.offDays.slice();
+    T.dismissAlert(); T.closeRestOverlay(); T.closeRestPill(); T.clearFired();
+    T.state.offDays=[new Date().getDay()];        /* 今天设为休息日 */
+    T.setRestLast(0);                              /* 强制 due */
+    T.checkFire(at(200));                          /* 03:20：时段内、非结算时刻 */
+    t('v3.37.0 休息日 due ⇒ 不推休息（盖屏与浮条都不开）',
+      T.getRestOpen()===false && T.getRestPillOpen()===false,
+      'cov='+T.getRestOpen()+' pill='+T.getRestPillOpen());
+    var _exp=at(200).getTime();
+    t('v3.37.0 休息日 due ⇒ rr_last_rest 静默续期到当前时刻（防周日开工积压爆发）',
+      Number(T.getRestLast())===_exp,
+      'last='+T.getRestLast()+' 期望='+_exp);
+    t('v3.37.0 休息日副标题 chip 说「今日不提醒」（与 checkFire 同一条判据）',
+      T.nextRestLabel()==='今日不提醒', T.nextRestLabel());
+    /* 三条对照：恢复工作日后行为不变（只挡休息日，没把功能砍掉） */
+    T.state.offDays=[]; T.setRestLast(0);
+    T.checkFire(at(200));
+    t('v3.37.0 对照：非休息日 due ⇒ 休息照弹（降级路径开盖屏）',
+      T.getRestOpen()===true, 'cov='+T.getRestOpen());
+    t('v3.37.0 对照：非休息日 chip 有具体下一档（不是「今日不提醒」）',
+      T.nextRestLabel()!=='今日不提醒', T.nextRestLabel());
+    T.closeRestOverlay(); T.closeRestPill();
+    /* 复位：休息日配置与休息键都还原，不污染后面的段 */
+    T.state.offDays=_old; T.setRestLast(0);
+  })();
+
   /* ⑱b v3.2.0：休息滴答 —— 秒数每跳一格 restTickN 自增（滴/答交替在音频层，无法 headless 采声，
      但「每秒恰好一响」的调度逻辑可用计数器确定性地断言），走完响结束音并关闭。 */
   (function(){
@@ -1404,9 +1435,12 @@ TEST = r"""
       /lastNowMin!==now\.getMinutes\(\)[\s\S]{0,200}renderSub\(\)/.test(T.tickSource()),
       'tick 里没找到 renderSub()');
 
-    /* ⑦ 休息日**照样**休息（R2 修复的验收点，v3.26.0 P0）。
-          🔴 这是本轮修的行为：原来休息块挂在 isOffDay 闸门之后，
-             而第 3 行 `if(isOffDay(now)) return;` ⇒ 周三/周六全天不休息。 */
+    /* ⑦ 休息日**不推**休息档（v3.37.0 用户口径，反转 v3.26.0 的 R2 修复）。
+          🔴 v3.26.0 P0 当时修的行为是「休息日照样休息」（R2：原来休息块挂在
+             isOffDay 闸门之后 ⇒ 周三/周六全天不休息），理由是「生理需求」。
+             v3.37.0（用户 2026-10-17「周六全天禁止电子产品保护视力」）**反转该结论** ——
+             休息日人就不该碰屏幕，提醒本身成了打扰。反转纪律 ⇒ 断言与注释一起翻面
+             （CLAUDE.md ⑫：不能只改代码不改纪律本体）。 */
     var oldOff=T.state.offDays.slice();
     T.state.offDays=[new Date().getDay()];        /* 让今天成为休息日 */
     T.clearFired(); T.dismissAlert(); T.closeRestOverlay(); T.closeRestPill();
@@ -1422,8 +1456,8 @@ TEST = r"""
           这样无论几点跑结果都一样（§3d：读时间型断言不要引真实时钟）。 */
     T.setRestLast(at(200).getTime()-25*60000); /* 相对被测时刻，已过 25 分钟 ⇒ 必然 due */
     T.checkFire(at(200));
-    t('v3.26.0 休息日 → 休息提醒照样触发（P0 修复②：休息是生理需求，不受作息闸门管）',
-      T.getRestOpen()===true || T.getRestPillOpen()===true,
+    t('v3.37.0 休息日 → 休息档**不再触发**（反转 v3.26.0「生理需求」纪律；用户「周六全天禁止电子产品保护视力」）',
+      T.getRestOpen()===false && T.getRestPillOpen()===false,
       /* v3.27.0 读数扩充：原读数只有 cov/pill 两个布尔，看不出「为什么没触发」。
          判据链是 state.restOn -> !alertOpen -> !reportOpen -> 时段 -> restDue，
          少任何一环都是 cov=false pill=false，读数必须能区分。 */
@@ -1432,6 +1466,9 @@ TEST = r"""
       ' reportOpen='+T.getReportOpen()+' offDay='+T.isOffDay(at(200))+
       ' win='+T.REST_FROM_MIN+'~'+T.REST_TO_MIN+
       ' due='+T.restDue(new Date(at(200)))+' last='+T.getRestLast());
+    t('v3.37.0 休息日 due ⇒ rr_last_rest 静默续期到被测时刻（不推但不续 ⇒ 复工日积压爆发）',
+      Number(T.getRestLast())===at(200).getTime(),
+      'last='+T.getRestLast()+' 期望='+at(200).getTime());
     T.closeRestOverlay(); T.closeRestPill();
     /* ⚠️ 反向断言：休息日的**任务提醒**仍然不响（别把闸门一起拆了）。 */
     t('v3.26.0 休息日 → 任务提醒仍然静默（闸门只对休息档前移，不是拆掉）',
