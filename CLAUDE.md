@@ -72,20 +72,33 @@ public/index.html
 12. **柱状图的尺度 = `max(目标工时, 最高的一天)`**，不是「最高的一天」。
     否则某天干了 16 小时，其余天全被压扁、12 小时目标线跑到图外，图就看不出「有没有过线」。
     渲染有签名缓存（`_chartSig`），别每秒重画。
+13. **层级顺序固定**：遮罩 120 < 休息浮条 130 < 抽屉 140 < 提醒弹窗 160 < 轻提示 170。
+    这条是 v4.1.1 用一次真实事故换来的：v4.0.0 的弹窗在 130、抽屉在 150，
+    「设置开着时到了 19:00」这一档被抽屉整个盖住 —— DOM 打开、`fired` 记账、人看不见，
+    还堵住后面 15 分钟（`alertTask` 非空）。**弹窗必须是除 toast 外最高的一层**；
+    `fireTask` 里那句 `if(!$('sheet').hidden) closeSheet(true)` 是同一件事的第二道保险，别删。
+14. **外部数据一律逐字段消毒**（会话数组尤其）：起点必须是有意义的数字、终点不得早于起点、
+    **只有最后一条**会话允许未结束。少了这一步，一条坏数据就能让今日工时翻倍或恒显示 0h。
+15. **周期性判据一律相对起点算**（休息网格 = `(dayMin - restFrom) % step`），不要对午夜取模：
+    720 除不尽 25 / 35 / 40 / 50 / 55，午夜对齐会整体偏移十几分钟，档数也会少数一档。
 
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 1s，jsdom 真跑页面脚本，117 条）
+# ① 行为断言（约 1s，jsdom 真跑页面脚本，139 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
-# ② 无障碍（约 40s，7 个真实状态）
+# ② 无障碍（约 80s，两档视口 × 7 个真实状态 = 14 次）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/axe_audit.js public/index.html --gate
 ```
 
 - `tools/check.js` 的期望值**现场从 `CFG` 取**，不写第二份时刻表；时刻表改了断言不用改。
+  版本号同理：不写死字面量，改成 `CFG` / 页脚 / 设置里那一行 / `LOG` 首条**四处交叉对账**。
+- ⚠️ **axe 必须跑两档视口**（v4.1.1）：同一份 DOM 在 1280 宽下 axe 报「0 违规 / 87 incomplete」
+  （卡片背景是 `backdrop-filter` + 渐变，读不出合成色），在 430 宽下同一个元素被判定
+  `color-contrast 2.7:1` 的真违规。**只扫桌面 = 把「读不出」当成「没问题」**，这已经不是第一次了。
 - 已退役不再适用：`tools/verify_hourly.py` / `tools/verify2_hourly.py` / `tools/docs_gate.py` /
   `tools/smoke.js`（它们断言的是 v3 的 12 整点桶、5 组账本、16 格分母，v4 里这些都不存在了）。
   **不要为了让它们变绿而改代码**；要恢复那套覆盖面，就按 v4 的结构重写断言。
