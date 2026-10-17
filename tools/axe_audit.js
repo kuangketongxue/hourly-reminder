@@ -158,42 +158,57 @@ async function main() {
   };
 
   await send('Page.enable'); await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1400, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: 'file:///' + path.resolve(FILE).replace(/\\/g, '/') });
-  await new Promise(r => setTimeout(r, 2600));
-  await ev(RESET);
-  await ev(axeSource);
+
+  /* 🔴 两档视口，缺一档就会漏（v4.1.1 实测）：同一份 DOM（`.trow.off` 的 op.55 + 琥珀 .tt）
+     在 1280 宽下 axe 报「0 违规 / 87 incomplete（背景是渐变，读不出合成色）」，
+     在 430 宽下同一个元素被判定 `color-contrast 2.7:1` 的真违规。
+     ⇒ 只扫桌面 = 把「读不出」当成「没问题」。移动端那一档才是能定色的一档；
+        桌面那一档负责桌面布局（≥860 才是双栏），两档都要跑，结论也要分开说。 */
+  const VIEWPORTS = [
+    { tag: '1280', width: 1280, height: 1400, mobile: false },
+    { tag: '430',  width: 430,  height: 932,  mobile: true }
+  ];
 
   const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
   const out = { file: FILE, at: new Date().toISOString(), states: {} };
   let viol = 0, skipped = 0;
 
-  for (const [name, open, isDefault] of STATES) {
+  for (const vp of VIEWPORTS) {
+    await send('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: 1, mobile: vp.mobile });
+    await send('Page.navigate', { url: 'file:///' + path.resolve(FILE).replace(/\\/g, '/') });
+    await new Promise(r => setTimeout(r, 2600));
     await ev(RESET);
-    let opened = { ok: true, why: 'default' };
-    if (!isDefault) {
-      const raw = await ev('(function(){ return JSON.stringify(' + open + '); })()');
-      try { opened = JSON.parse(raw); } catch (e) { opened = { ok: false, why: 'parse fail: ' + String(raw).slice(0, 80) }; }
+    await ev(axeSource);
+    console.log('\n【视口 ' + vp.tag + '】');
+
+    for (const [name, open, isDefault] of STATES) {
+      const key = name + ' @' + vp.tag;
+      await ev(RESET);
+      let opened = { ok: true, why: 'default' };
+      if (!isDefault) {
+        const raw = await ev('(function(){ return JSON.stringify(' + open + '); })()');
+        try { opened = JSON.parse(raw); } catch (e) { opened = { ok: false, why: 'parse fail: ' + String(raw).slice(0, 80) }; }
+      }
+      if (!opened || opened.ok !== true) {
+        skipped++;
+        out.states[key] = { skipped: true, why: (opened && opened.why) || 'unknown' };
+        console.log('── ' + vp.tag + ' ' + name + '：⚠️ SKIP（' + ((opened && opened.why) || '?') + '）');
+        continue;
+      }
+      await new Promise(r => setTimeout(r, 450));
+      if ((await ev('typeof axe')) !== 'object') await ev(axeSource);
+      const res = await ev('axe.run(document, { runOnly: { type: "tag", values: ' + JSON.stringify(TAGS) + ' } })', true);
+      const V = res.violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, tags: v.tags.filter(t => /^wcag/.test(t)), nodes: v.nodes.slice(0, 3).map(n => n.target.join(' ')) }));
+      const I = res.incomplete.map(v => ({ id: v.id, n: v.nodes.length, known: !!KNOWN_FALSE_POSITIVE[v.id] }));
+      viol += V.length;
+      out.states[key] = { opened: opened.why, violations: V, incomplete: I };
+      console.log('── ' + vp.tag + ' ' + name + '（' + opened.why + '）违规 ' + V.length + ' / incomplete ' + I.length);
+      V.forEach(v => {
+        console.log('   [' + v.impact + '] ' + v.id + ' ×' + v.n + '  ' + v.tags.join(','));
+        v.nodes.forEach(t => console.log('       ' + t));
+      });
+      I.filter(x => !x.known).forEach(x => console.log('   ⚠️ incomplete 未定性：' + x.id + ' ×' + x.n));
     }
-    if (!opened || opened.ok !== true) {
-      skipped++;
-      out.states[name] = { skipped: true, why: (opened && opened.why) || 'unknown' };
-      console.log('── ' + name + '：⚠️ SKIP（' + ((opened && opened.why) || '?') + '）');
-      continue;
-    }
-    await new Promise(r => setTimeout(r, 450));
-    if ((await ev('typeof axe')) !== 'object') await ev(axeSource);
-    const res = await ev('axe.run(document, { runOnly: { type: "tag", values: ' + JSON.stringify(TAGS) + ' } })', true);
-    const V = res.violations.map(v => ({ id: v.id, impact: v.impact, n: v.nodes.length, tags: v.tags.filter(t => /^wcag/.test(t)), nodes: v.nodes.slice(0, 3).map(n => n.target.join(' ')) }));
-    const I = res.incomplete.map(v => ({ id: v.id, n: v.nodes.length, known: !!KNOWN_FALSE_POSITIVE[v.id] }));
-    viol += V.length;
-    out.states[name] = { opened: opened.why, violations: V, incomplete: I };
-    console.log('── ' + name + '（' + opened.why + '）违规 ' + V.length + ' / incomplete ' + I.length);
-    V.forEach(v => {
-      console.log('   [' + v.impact + '] ' + v.id + ' ×' + v.n + '  ' + v.tags.join(','));
-      v.nodes.forEach(t => console.log('       ' + t));
-    });
-    I.filter(x => !x.known).forEach(x => console.log('   ⚠️ incomplete 未定性：' + x.id + ' ×' + x.n));
   }
 
   const rules = {};
