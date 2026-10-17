@@ -140,6 +140,36 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .link{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:11px;
   text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px}
 
+/* ============ 桌面提醒提示条 ============ */
+.permbar{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;
+  background:rgba(196,138,62,.16);border:1px solid rgba(196,138,62,.44);font-size:12px}
+@media(min-width:860px){.permbar{grid-column:1/-1}}
+.permbar .pb-tx{flex:1;line-height:1.5;color:#f2e6d0}
+.pb-btn{height:28px;padding:0 11px;border-radius:8px;border:1px solid rgba(201,162,39,.60);
+  background:rgba(201,162,39,.22);color:var(--brass-lt);font-family:var(--cjk);font-size:12px;
+  cursor:pointer;white-space:nowrap}
+.pb-x{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:16px;
+  cursor:pointer;line-height:1;flex:0 0 26px}
+
+/* ============ 近 14 天柱状图 ============ */
+.chart-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:86px;margin-top:14px}
+.chart-goal{position:absolute;left:0;right:0;border-top:1px dashed rgba(244,236,217,.20);pointer-events:none}
+.chart-goal span{position:absolute;right:0;top:-13px;font-size:9px;color:var(--muted-2);letter-spacing:.06em}
+.cday{position:relative;flex:1;height:100%;display:flex;align-items:flex-end}
+.cbar{width:100%;border-radius:3px 3px 0 0;background:rgba(201,162,39,.30);
+  transition:height .4s ease}
+.cbar.hit{background:linear-gradient(180deg,#e8c95f,#b8901f)}
+.cbar.zero{background:rgba(244,236,217,.07)}
+.cbar.today{box-shadow:inset 0 0 0 1px rgba(232,201,95,.75)}
+.cval{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:9px;
+  color:var(--brass-lt);font-family:var(--mono);white-space:nowrap}
+.chart-labels{display:flex;gap:3px;margin-top:5px}
+.chart-labels span{flex:1;text-align:center;font-size:9px;color:var(--muted-2);font-family:var(--mono)}
+.chart-labels span.today{color:var(--brass-lt)}
+.loglist{margin-top:6px}
+.logrow{display:flex;gap:10px;font-size:11.5px;color:var(--muted);padding:5px 0;line-height:1.6}
+.logrow b{color:var(--parch);font-weight:500;font-family:var(--mono);flex:0 0 46px}
+
 /* ============ 弹窗 / 浮条 / 设置 ============ */
 .mask{position:fixed;inset:0;background:rgba(6,5,4,.72);backdrop-filter:blur(3px);z-index:120}
 .alert{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:130;
@@ -208,6 +238,13 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
     <button class="icon-btn" id="setBtn" aria-label="设置" aria-haspopup="dialog">≡</button>
   </header>
 
+  <!-- 桌面提醒卡片未开启时的提示条：页面内提示只在你盯着这一页时有用 -->
+  <div class="permbar" id="permBar" hidden>
+    <span class="pb-tx">桌面提醒卡片未开启 · 切到别的窗口就收不到</span>
+    <button class="pb-btn" id="permBtn">开启</button>
+    <button class="pb-x" id="permClose" aria-label="关掉这条提示">×</button>
+  </div>
+
   <!-- 此刻 -->
   <section class="card now" aria-labelledby="nowTitle">
     <div class="dial">
@@ -264,6 +301,19 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
     </div>
   </section>
 
+  <!-- 近 14 天可视化 -->
+  <section class="card chart" aria-labelledby="chartTitle">
+    <div class="row-between">
+      <span class="lbl" id="chartTitle">最近 14 天 · 每天工时</span>
+      <span class="lbl" id="chartSum">—</span>
+    </div>
+    <div class="chart-bars" id="chartBars" role="img" aria-label="最近 14 天每天工作小时柱状图">
+      <div class="chart-goal" id="goalLine"></div>
+    </div>
+    <div class="chart-labels" id="chartLabels" aria-hidden="true"></div>
+    <div class="sub" id="chartNote">—</div>
+  </section>
+
   <!-- 今日任务 -->
   <section class="card tasks" aria-labelledby="taskTitle">
     <div class="row-between">
@@ -289,6 +339,8 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
     <button class="link" id="notifBtn">开启</button>
     <span class="sep"></span>
     <span>数据只存在本机</span>
+    <span class="sep"></span>
+    <button class="link" id="verBtn">v4.1.0</button>
   </footer>
 </main>
 
@@ -340,6 +392,12 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   </div>
 
   <div class="sgrp">
+    <div class="srow"><span class="sname">更新记录</span>
+      <button class="link" id="logToggle" aria-expanded="false" style="font-size:12px">v4.1.0 ›</button></div>
+    <div class="loglist" id="logList" hidden></div>
+  </div>
+
+  <div class="sgrp">
     <button class="btn" id="sExport">导出全部数据（JSON）</button>
     <button class="btn" id="sClear" style="margin-top:9px">清空今天打勾与计时</button>
     <div class="small-note">作息固定：非周三周六 09 / 11 / 12 / 13 / 14 / 16 / 17 点英语卷各一张，19 点眼保健操一组；休息 09:00–21:00 每 20 分钟一次。周三、周六为休息日，不提醒。</div>
@@ -356,7 +414,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.0.0',
+  version: '4.1.0',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -540,6 +598,7 @@ function tick(){
   renderNow(t);
   renderTimer();
   renderRest(t);
+  renderChart(t);
   renderPill();
   if(isRunning()){
     var s = openSess();
@@ -590,7 +649,8 @@ function fireTask(task, t){
   $('alertDesc').textContent = task.hint;
   show('mask'); show('alert');
   try{ $('alertDone').focus(); }catch(e){}
-  notify('到点了 · ' + task.name, task.hint, 'hr4-task-' + task.id);
+  notify('到点了 · ' + task.name, task.hint + '（今日 ' + doneCount(t) + '/' + TOTAL + '）',
+         'hr4-task-' + task.id, true);
   if(st.cfg.sound) chime();
 }
 function closeAlert(){
@@ -608,20 +668,42 @@ function fireRest(t){
   st.pillEnd = NOW() + st.cfg.sec*1000;
   show('pill');
   renderPill();
-  notify('休息 ' + st.cfg.sec + ' 秒', '站起来 · 看远处 · 喝水', 'hr4-rest');
+  notify('休息 ' + st.cfg.sec + ' 秒',
+         '今天第 ' + restIndex(t) + ' 档 · 还有 ' + Math.max(0, restTotal() - restIndex(t)) + ' 档到收工',
+         'hr4-rest');
   if(st.cfg.sound) chime();
 }
 
 /* ══════════════════════ 六、通知 / 声音 / 提示 ══════════════════════ */
 var haveNotif = (typeof Notification !== 'undefined');
+/* 通知卡片图标：内联 SVG（data URL），不引外部资源，离线可用。
+   ⚠️ 只放 ASCII —— btoa 遇到中文会抛 InvalidCharacterError。 */
+var ICON = 'data:image/svg+xml;base64,' + btoa(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#141110" stroke="#c9a227" stroke-width="5"/><circle cx="32" cy="32" r="3" fill="#e8c95f"/><line x1="32" y1="32" x2="32" y2="17" stroke="#f4ecd9" stroke-width="3.4" stroke-linecap="round"/><line x1="32" y1="32" x2="44" y2="39" stroke="#f4ecd9" stroke-width="2.2" stroke-linecap="round"/></svg>');
 function notifGranted(){ return haveNotif && Notification.permission === 'granted'; }
-function notify(title, body, tag){
+/* 桌面提醒卡片。sticky=true 时用 requireInteraction 让卡片停在桌面直到被点掉
+   —— 任务一天只有 8 张，值得停住；休息一天 36 张，停住会堆成一片，所以不 sticky。 */
+function notify(title, body, tag, sticky){
   if(!notifGranted()) return;
   try{
-    var n = new Notification(title, { body: body, tag: tag, silent: true });
-    setTimeout(function(){ try{ n.close(); }catch(e){} }, 8000);
+    var n = new Notification(title, {
+      body: body, tag: tag, icon: ICON, lang: 'zh-CN', silent: true,
+      requireInteraction: !!sticky
+    });
+    n.onclick = function(){
+      try{ window.focus(); }catch(e){}
+      try{ n.close(); }catch(e){}
+    };
+    setTimeout(function(){ try{ n.close(); }catch(e){} }, sticky ? 30000 : 9000);
   }catch(e){}                                        /* 移动端浏览器常抛，忽略即可 */
 }
+function doneCount(t){
+  var n = 0, i;
+  for(i = 0; i < TASKS.length; i++) if(st.done[tkey(t, TASKS[i].id)]) n++;
+  return n;
+}
+function restTotal(){ return Math.floor((CFG.restTo - CFG.restFrom) / st.cfg.step); }
+function restIndex(t){ return Math.max(1, Math.floor((dayMin(t) - CFG.restFrom) / st.cfg.step) + 1); }
 function askNotif(){
   if(!haveNotif){ toast('这个浏览器不支持桌面通知'); return; }
   try{
@@ -637,6 +719,17 @@ function syncNotifUI(){
   $('notifHint').textContent = on ? '桌面通知已开启' : '桌面通知未开启';
   $('notifBtn').textContent = '开启';
   $('notifBtn').hidden = !!on;
+  syncPermBar();
+}
+/* 未授权时的顶部提示条。为什么需要：页面内的弹窗只在你盯着这一页时看得见，
+   切到别的窗口就等于没有提醒 —— 这张卡片是这个应用能不能「真的叫醒你」的分界线。
+   ⚠️ 用户主动关掉后不再弹（hr4_permooff），但设置里仍可开启。 */
+function syncPermBar(){
+  var bar = $('permBar');
+  if(!bar) return;
+  var perm = haveNotif ? Notification.permission : 'unsupported';
+  var off = lsGet('hr4_permooff', 0) === 1;
+  bar.hidden = notifGranted() || off || perm === 'denied' || perm === 'unsupported';
 }
 var actx = null;
 function chime(){
@@ -843,6 +936,47 @@ function renderPill(){
   $('pillNum').textContent = left;
 }
 
+/* ══════════════════════ 七之二、近 14 天可视化 ══════════════════════
+   为什么是柱状图而不是折线/环形：要回答的问题只有一个——「这十几天有没有塌下来」。
+   柱高 = 当天工时 / 尺度（尺度 = max(目标, 最高的一天)），虚线是 12 小时目标线，
+   所以「过线没过线」是直接看出来的，不需要读数字。 */
+var _chartSig = '';
+function renderChart(t){
+  var goal = st.cfg.goalH*3600, today = startOfDay(t);
+  var sig = dayKey(t) + '|' + Math.floor(todaySec()/60) + '|' + goal + '|' + st.sess.length;
+  if(sig === _chartSig) return;                     /* 每秒重画 14 根柱子是白烧 CPU */
+  _chartSig = sig;
+
+  var vals = [], sum = 0, hit = 0, max = goal, i;
+  for(i = 13; i >= 0; i--){
+    var a = today - i*86400000, v = sumRange(a, a + 86400000);
+    vals.push({ v:v, at:a }); sum += v;
+    if(goal > 0 && v >= goal) hit++;
+    if(v > max) max = v;
+  }
+  var goalPct = max > 0 ? (goal / max * 100) : 0;
+  var bars = '<div class="chart-goal" style="bottom:' + goalPct.toFixed(2) + '%"><span>' + st.cfg.goalH + 'h</span></div>';
+  var labels = '';
+  for(i = 0; i < vals.length; i++){
+    var v = vals[i].v, pct = max > 0 ? (v / max * 100) : 0;
+    var dd = new Date(vals[i].at), isToday = (i === vals.length - 1);
+    var cls = 'cbar' + (isToday ? ' today' : '') + (goal > 0 && v >= goal ? ' hit' : '') + (v < 60 ? ' zero' : '');
+    var h = v < 60 ? 0 : pct;
+    bars += '<div class="cday" title="' + (dd.getMonth()+1) + '/' + dd.getDate() + ' ' + fmtHM(v) + '">' +
+              '<i class="' + cls + '" style="height:' + h.toFixed(1) + '%"></i>' +
+            '</div>';
+    labels += '<span' + (isToday ? ' class="today"' : '') + '>' + (isToday ? '今' : dd.getDate()) + '</span>';
+  }
+  $('chartBars').innerHTML = bars;
+  $('chartLabels').innerHTML = labels;
+  $('chartSum').textContent = '合计 ' + fmtHM(sum);
+  $('chartNote').textContent = sum > 0
+    ? ('今天 ' + fmtHM(vals[vals.length-1].v) + ' · 日均 ' + fmtHM(sum/14) + ' · 达标 ' + hit + ' 天')
+    : '还没有记录 · 点上面「开始计时」，这里就长柱子了';
+  $('chartBars').setAttribute('aria-label',
+    '最近 14 天每天工时柱状图，合计 ' + fmtHM(sum) + '，达标 ' + hit + ' 天，目标 ' + st.cfg.goalH + ' 小时');
+}
+
 /* ══════════════════════ 八、交互 ══════════════════════ */
 $('togBtn').addEventListener('click', toggleTimer);
 
@@ -893,6 +1027,37 @@ function toggleDetail(which){
   row.setAttribute('aria-expanded', open ? 'true' : 'false');
   if(open){ if(which === 'week') renderWeek(); else renderMonth(); }
 }
+
+/* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
+var LOG = [
+  { v:'v4.1.0', d:'10-17', n:'补回版本号、近 14 天工时柱状图、桌面提醒卡片（未授权时顶部提示，卡片带今日进度）' },
+  { v:'v4.0.0', d:'10-17', n:'只保留核心功能：7 档英语卷 + 19 点眼操 + 20 分钟休息 + 12 小时工时计时器' },
+  { v:'v3.37.0', d:'10-17', n:'旧版最后一版（12 个整点桶 + 账本 + 背诵卡片），已归档' }
+];
+function renderLog(){
+  var html = '', i;
+  for(i = 0; i < LOG.length; i++){
+    html += '<div class="logrow"><b>' + LOG[i].v + '</b><span>' + LOG[i].d + ' · ' + LOG[i].n + '</span></div>';
+  }
+  $('logList').innerHTML = html;
+}
+$('logToggle').addEventListener('click', function(){
+  var open = $('logList').hidden;
+  $('logList').hidden = !open;
+  this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if(open) renderLog();
+});
+$('verBtn').addEventListener('click', function(){
+  show('mask'); show('sheet'); syncSettings();
+  $('logList').hidden = false;
+  $('logToggle').setAttribute('aria-expanded', 'true');
+  renderLog();
+});
+$('permBtn').addEventListener('click', askNotif);
+$('permClose').addEventListener('click', function(){
+  lsSet('hr4_permooff', 1);
+  syncPermBar();
+});
 
 $('setBtn').addEventListener('click', function(){ show('mask'); show('sheet'); syncSettings(); });
 $('sheetClose').addEventListener('click', function(){ hide('sheet'); hide('mask'); });
@@ -1006,9 +1171,11 @@ document.addEventListener('visibilitychange', function(){
 normalizeSess();
 prune();
 syncNotifUI();
+$('verBtn').textContent = 'v' + CFG.version;
 renderTasks(NOW());
 renderTimer();
 renderRest(NOW());
+renderChart(NOW());
 tick();
 setInterval(tick, 1000);
 
@@ -1023,7 +1190,8 @@ window.__hr4 = {
   startOfWeek: startOfWeek, startOfMonth: startOfMonth,
   fmtHM: fmtHM, isDone: isDone, isOffDay: isOffDay,
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
-  checkDue: checkDue
+  checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
+  restIndex: restIndex, restTotal: restTotal, LOG: LOG
 };
 })();
 </script>

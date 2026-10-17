@@ -1,6 +1,7 @@
 # CLAUDE.md · 复习提醒 v4（深夜自习室 · 核心版）
 
 > v4.0.0（2026-10-17）整层重写：从 5697 行 / 456KB 砍到 1000 行 / 48KB，只留用户点名的核心功能。
+> v4.1.0 补回三样「被一起砍掉但用户点名要留」的东西：**版本号 / 近 14 天柱状图 / 桌面提醒卡片**。
 > v3.37.0 及以前那份 108KB 的开发规范已随代码作废，需要考古请看 git 历史（`016cbf7` 及之前）。
 
 ## 0. 一句话
@@ -65,15 +66,21 @@ public/index.html
 10. **`aria-label` 不要重复可见文字**：`label-content-name-mismatch`（WCAG 2.5.3）会判违规，
     而且这类违规在人工看截图时完全看不出来（v4.0.0 首次 axe 就抓到 8 条）。
     任务行用 `aria-pressed` 表达状态，可访问名交给可见文字。
+11. **桌面卡片是唯一能穿透到别的窗口的通道**（页面内弹窗只在盯着这一页时有用）。
+    ⇒ 未授权时顶部必须有 `#permBar` 提示条；`hr4_permooff` 只记「用户自己关掉了」，不记「已授权」。
+    ⚠️ `requireInteraction` **只给任务卡片**（一天 8 张，停住值得）；休息一天 36 张，常驻会堆满桌面。
+12. **柱状图的尺度 = `max(目标工时, 最高的一天)`**，不是「最高的一天」。
+    否则某天干了 16 小时，其余天全被压扁、12 小时目标线跑到图外，图就看不出「有没有过线」。
+    渲染有签名缓存（`_chartSig`），别每秒重画。
 
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 1s，jsdom 真跑页面脚本，91 条）
+# ① 行为断言（约 1s，jsdom 真跑页面脚本，117 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
-# ② 无障碍（约 40s，5 个真实状态）
+# ② 无障碍（约 40s，7 个真实状态）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/axe_audit.js public/index.html --gate
 ```
@@ -114,5 +121,6 @@ Chrome 有最小窗口宽度 504px，结果会得到「布局 504 / 截图 430�
 | `hr4_sess` | `[[起点, 终点|null, 心跳], …]` 计时会话 |
 | `hr4_cfg` | `{goalH, restOn, step, sec, sound}` |
 | `hr4_last_rest` | `'2026-10-15|600'` 最后一次休息 |
+| `hr4_permooff` | `1` = 用户把「开启桌面提醒」顶部提示条关掉了，不再弹 |
 
 导出口在设置里（JSON）。没有后端，数据只在本机。

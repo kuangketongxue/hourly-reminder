@@ -288,7 +288,12 @@ section('持久化');
 /* ══════════ 12. 界面文案不含已删除的旧层 ══════════ */
 section('删干净');
 (function () {
-  const body = doc.body.textContent;
+  /* 只看「用户能读到」的文本：把 <script> 摘掉再取 textContent。
+     不摘的话，更新记录里提到旧功能名（v3.37.0 那条）就会被误判成「界面还留着旧层」。 */
+  var clone = doc.body.cloneNode(true);
+  var ss = clone.querySelectorAll('script');
+  for (var i = 0; i < ss.length; i++) ss[i].parentNode.removeChild(ss[i]);
+  var body = clone.textContent;
   ['背诵卡片', '语文卷', '知识点文档', '默写', '英语听说', '单词突围'].forEach(function (w) {
     ok('界面上不再出现「' + w + '」', body.indexOf(w) < 0);
   });
@@ -311,6 +316,100 @@ section('休息日界面');
 section('收工');
 hr.setNow(THU(21, 30, 0)); hr.tick();
 eq('21:30 显示已收工', doc.getElementById('nowState').textContent, '已收工');
+
+/* ══════════ 15. 版本 / 14 天可视化 / 桌面提醒卡片 ══════════ */
+section('版本与可视化');
+eq('版本号 = 4.1.0', hr.CFG.version, '4.1.0');
+eq('页脚版本号跟着 CFG 走', doc.getElementById('verBtn').textContent, 'v' + hr.CFG.version);
+eq('更新记录条目数 ≥ 3', hr.LOG.length >= 3, true);
+
+(function () {
+  /* 造三天数据：昨天 12h（达标）、前天 6h、今天 3h */
+  hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = ''; hr.st.alertTask = null;
+  hr.st.sess = [
+    [D(10, 15, 9, 0, 0), D(10, 15, 12, 0, 0), 0],     // 今天（15 号）3h
+    [D(10, 14, 9, 0, 0), D(10, 14, 21, 0, 0), 0],     // 昨天 12h
+    [D(10, 13, 9, 0, 0), D(10, 13, 15, 0, 0), 0]      // 前天 6h
+  ];
+  hr.setNow(D(10, 15, 20, 0, 0));
+  hr.renderChart(hr.now());
+  eq('14 根柱子', doc.querySelectorAll('#chartBars .cday').length, 14);
+  eq('14 个日期标签', doc.querySelectorAll('#chartLabels span').length, 14);
+  eq('今天那根带 today 标记', doc.querySelectorAll('#chartBars .cday:last-child .cbar.today').length, 1);
+  eq('最后一格标签是「今」', doc.querySelectorAll('#chartLabels span')[13].textContent, '今');
+  ok('有 12h 目标虚线', !!doc.querySelector('#chartBars .chart-goal'));
+  eq('合计 = 3+12+6 = 21 小时', doc.getElementById('chartSum').textContent, '合计 21h 00m');
+  ok('提示行含达标天数 1', doc.getElementById('chartNote').textContent.indexOf('达标 1 天') >= 0,
+     doc.getElementById('chartNote').textContent);
+  ok('达标的柱子带 hit 类', doc.querySelectorAll('#chartBars .cbar.hit').length === 1,
+     String(doc.querySelectorAll('#chartBars .cbar.hit').length));
+  ok('没记录的日子是零柱', doc.querySelectorAll('#chartBars .cbar.zero').length === 11,
+     String(doc.querySelectorAll('#chartBars .cbar.zero').length));
+})();
+
+section('桌面提醒卡片');
+(function () {
+  /* jsdom 没有 Notification，这里按真实 API 形状装一个，抓实际弹了什么 */
+  const notes = [];
+  function mkDomWithNotif() {
+    const d = new JSDOM(HTML, {
+      url: 'https://hourly.test/', runScripts: 'dangerously',
+      beforeParse(win) {
+        win.setInterval = function () { return 0; };
+        win.setTimeout = function (fn) { if (typeof fn === 'function') fn(); return 0; };
+        win.confirm = function () { return true; };
+        function Fake(t, o) { notes.push({ title: t, body: o.body, tag: o.tag, sticky: o.requireInteraction }); this.close = function () {}; }
+        Fake.permission = 'granted';
+        Fake.requestPermission = function () { return Promise.resolve('granted'); };
+        win.Notification = Fake;
+      }
+    });
+    return d;
+  }
+  const d4 = mkDomWithNotif();
+  const h4 = d4.window.__hr4, doc4 = d4.window.document;
+  h4.st.done = {}; h4.st.fired = {}; h4.st.lastRest = '';
+  h4.setNow(THU(9, 0, 5));
+  h4.tick();
+  eq('到点弹了一张桌面卡片', notes.length >= 1, true);
+  ok('卡片标题带任务名', notes[0].title.indexOf('英语卷') >= 0, notes[0].title);
+  ok('卡片正文带今日进度', notes[0].body.indexOf('今日 0/8') >= 0, notes[0].body);
+  eq('任务卡片是常驻型（requireInteraction）', notes[0].sticky, true);
+  eq('已授权时顶部提示条隐藏', doc4.getElementById('permBar').hidden, true);
+  h4.closeAlert();
+
+  notes.length = 0;
+  h4.st.done['2026-10-15|en540'] = 1;
+  h4.st.lastRest = '';
+  h4.setNow(THU(9, 20, 2));
+  h4.tick();
+  ok('休息也弹桌面卡片', notes.some(n => n.tag === 'hr4-rest'));
+  const rest = notes.filter(n => n.tag === 'hr4-rest')[0];
+  ok('休息卡片带「第 N 档」', rest.body.indexOf('第 2 档') >= 0, rest.body);
+  ok('休息卡片带剩余档数', rest.body.indexOf('档到收工') >= 0, rest.body);
+  eq('休息卡片不常驻（一天 36 张，堆住会烦）', rest.sticky, false);
+  d4.window.close();
+})();
+
+section('未授权提示条');
+(function () {
+  /* 不注入 Notification ⇒ 等价于旧浏览器/未支持；再单独验「支持但未授权」 */
+  const d5 = new JSDOM(HTML, {
+    url: 'https://hourly.test/', runScripts: 'dangerously',
+    beforeParse(win) {
+      win.setInterval = function () { return 0; };
+      win.setTimeout = function (fn) { if (typeof fn === 'function') fn(); return 0; };
+      function Fake() { this.close = function () {}; }
+      Fake.permission = 'default';
+      Fake.requestPermission = function () { return Promise.resolve('granted'); };
+      win.Notification = Fake;
+    }
+  });
+  ok('未授权时顶部出现「开启桌面提醒」提示条', d5.window.document.getElementById('permBar').hidden === false);
+  d5.window.document.getElementById('permClose').click();
+  ok('点 × 后不再显示', d5.window.document.getElementById('permBar').hidden === true);
+  d5.window.close();
+})();
 
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');

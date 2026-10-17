@@ -70,6 +70,12 @@ const STATES = [
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
+  ['全部收起来：v4 用 hidden 属性，旧版的 .show 类清不掉它', `(function(){
+      ['sheet','alert','pill','mask'].forEach(function(i){
+        var e=document.getElementById(i); if(e) e.hidden = true;
+      });
+      return {ok:true, why:''};
+    })()`, false],
   ['到点弹窗', `(function(){
       var a=document.getElementById('alert');
       if(!a) return {ok:false,why:'no #alert'};
@@ -101,6 +107,17 @@ const STATES = [
       if(d.hidden) return {ok:false,why:'明细没展开'};
       var r=d.getBoundingClientRect();
       return {ok: r.width>100 && r.height>40, why:'rect='+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['更新记录展开', `(function(){
+      var s=document.getElementById('sheet'), l=document.getElementById('logList');
+      if(!s || !l) return {ok:false,why:'no #sheet / #logList'};
+      var v=document.getElementById('verBtn');
+      if(v) v.click();
+      if(s.hidden) return {ok:false,why:'sheet 没打开'};
+      if(l.hidden) return {ok:false,why:'更新记录没展开'};
+      var r=l.getBoundingClientRect();
+      return {ok: r.height>20 && l.querySelectorAll('.logrow').length>0,
+              why:'rect='+Math.round(r.width)+'x'+Math.round(r.height)+' rows='+l.querySelectorAll('.logrow').length};
     })()`, false],
 ];
 
