@@ -319,8 +319,13 @@ eq('21:30 显示已收工', doc.getElementById('nowState').textContent, '已收�
 
 /* ══════════ 15. 版本 / 14 天可视化 / 桌面提醒卡片 ══════════ */
 section('版本与可视化');
-eq('版本号 = 4.1.0', hr.CFG.version, '4.1.0');
+/* ⚠️ 不写死版本号（v4.1.1 起）：写死的期望值在每次发版都要改，而「改断言让它变绿」是最容易滑向假绿的一步。
+   这里改成**交叉对账**：版本号在页面里有四处真值（CFG / 页脚 / 设置里那一行 / LOG 首条），
+   期望值现场从 CFG 取，四处必须互相吻合 —— 只有一处对等于没对。 */
+ok('版本号形如 x.y.z', /^\d+\.\d+\.\d+$/.test(hr.CFG.version), '版本号=' + hr.CFG.version);
 eq('页脚版本号跟着 CFG 走', doc.getElementById('verBtn').textContent, 'v' + hr.CFG.version);
+eq('设置里「更新记录」那行跟着 CFG 走', doc.getElementById('logToggle').textContent, 'v' + hr.CFG.version + ' ›');
+eq('更新记录首条 = CFG 版本', hr.LOG[0].v, 'v' + hr.CFG.version);
 eq('更新记录条目数 ≥ 3', hr.LOG.length >= 3, true);
 
 (function () {
@@ -409,6 +414,86 @@ section('未授权提示条');
   d5.window.document.getElementById('permClose').click();
   ok('点 × 后不再显示', d5.window.document.getElementById('permBar').hidden === true);
   d5.window.close();
+})();
+
+/* ══════════ 17. v4.1.1 回归：层级 / 休息网格 / 数据消毒 ══════════
+   这四条对应 2026-10-17 全量扫描里抓到的真实缺陷，每条都能在没有修复的版本上翻红。 */
+section('层级与模态');
+(function () {
+  const z = id => parseInt(doc.defaultView.getComputedStyle(doc.getElementById(id)).zIndex, 10) || 0;
+  /* 唯一硬约束：遮罩 < 抽屉 < 浮条 < 提醒弹窗 < 轻提示。
+     v4.0.0 把弹窗放在 130、抽屉放在 150 ⇒ 抽屉开着到了 19:00，弹窗被整个盖住。 */
+  ok('遮罩 < 休息浮条', z('mask') < z('pill'), z('mask') + ' / ' + z('pill'));
+  ok('休息浮条 < 抽屉（浮条不该盖住用户主动打开的抽屉）', z('pill') < z('sheet'), z('pill') + ' / ' + z('sheet'));
+  ok('抽屉 < 提醒弹窗', z('sheet') < z('alert'), z('sheet') + ' / ' + z('alert'));
+  ok('提醒弹窗 < 轻提示', z('alert') < z('toast'), z('alert') + ' / ' + z('toast'));
+
+  hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
+  doc.getElementById('setBtn').click();
+  ok('设置抽屉打开', doc.getElementById('sheet').hidden === false);
+  hr.setNow(THU(11, 0, 3)); hr.tick();
+  ok('抽屉开着时到点：抽屉自动收起，不许盖住弹窗', doc.getElementById('sheet').hidden === true);
+  ok('抽屉开着时到点：弹窗可见', doc.getElementById('alert').hidden === false);
+  ok('遮罩仍在（弹窗需要它）', doc.getElementById('mask').hidden === false);
+  hr.closeAlert();
+  ok('关掉弹窗后恢复滚动', doc.body.classList.contains('lock') === false);
+
+  /* 打开抽屉 → 焦点进面板；关掉 → 焦点还给触发按钮（aria-modal 不能只是句声明） */
+  const btn = doc.getElementById('setBtn');
+  btn.click();
+  ok('打开抽屉后焦点在面板内', doc.getElementById('sheet').contains(doc.activeElement));
+  doc.getElementById('sheetClose').click();
+  ok('关掉抽屉后焦点回到触发按钮', doc.activeElement === btn);
+})();
+
+section('休息网格按 09:00 起算');
+(function () {
+  hr.st.cfg.step = 25;                     /* 720 除不尽 25：午夜对齐会整体偏 15 分钟 */
+  hr.st.lastRest = ''; hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
+  hr.setNow(THU(9, 50, 0)); hr.tick();
+  ok('step=25 · 09:50 落在 09:00 起的网格上，响', doc.getElementById('pill').hidden === false);
+  doc.getElementById('pillDone').click();
+  hr.st.lastRest = ''; hr.setNow(THU(9, 45, 0)); hr.tick();
+  ok('step=25 · 09:45 不在网格上，不响', doc.getElementById('pill').hidden === true);
+  eq('step=25 · 档数按 restFrom 起算 = 29', hr.restTotal(), 29);
+  hr.st.cfg.step = 20;
+  eq('step=20 · 档数仍是 36', hr.restTotal(), 36);
+})();
+
+section('工时数据消毒');
+(function () {
+  const d6 = new JSDOM(HTML, {
+    url: 'https://hourly.test/', runScripts: 'dangerously',
+    beforeParse(win) {
+      win.setInterval = function () { return 0; };
+      win.setTimeout = function (fn) { if (typeof fn === 'function') fn(); return 0; };
+      /* 三种坏数据：非数字时刻、终点早于起点、两条「未结束」 */
+      win.localStorage.setItem('hr4_sess', JSON.stringify([
+        ['x', null, 'y'],
+        [D(10, 15, 13, 0, 0), D(10, 15, 12, 0, 0), 0],
+        [D(10, 15, 9, 0, 0), null, D(10, 15, 9, 0, 0)],
+        [D(10, 15, 10, 0, 0), D(10, 15, 11, 0, 0), 0]
+      ]));
+    }
+  });
+  const w6 = d6.window, h6 = w6.__hr4;
+  h6.setNow(D(10, 15, 12, 0, 0));
+  eq('坏会话被丢掉，只剩两条合法会话', h6.st.sess.length, 2);
+  const sec = h6.todaySec();
+  ok('工时是有限数值，不是 NaN', isFinite(sec) && sec >= 0, 'sec=' + sec);
+  ok('未结束的那条不会把 9:00–12:00 之外的时间也算进去', sec <= 3 * 3600, 'sec=' + sec);
+  ok('界面不出现 NaN', w6.document.getElementById('workBig').textContent.indexOf('NaN') < 0);
+  d6.window.close();
+})();
+
+section('弹窗自动收起不受休息日影响');
+(function () {
+  hr.st.alertTask = { id: 'en1140', min: 1140, name: '眼保健操 一组', type: 'eye', hint: '' };
+  hr.st.alertAt = D(10, 16, 19, 0, 0);       /* 周五 19:00 打开 */
+  hr.st.done = {}; hr.st.fired = {};
+  hr.setNow(D(10, 17, 9, 30, 0));            /* 周六（休息日）9:30，早已超过 15 分钟 */
+  hr.tick();
+  ok('休息日也会把挂了很久的弹窗收掉', hr.st.alertTask === null);
 })();
 
 /* ── 结果 ───────────────────────────────────────────────── */
