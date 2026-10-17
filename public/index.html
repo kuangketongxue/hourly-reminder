@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="复习提醒">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjkiIGZpbGw9IiMxNDExMTAiIHN0cm9rZT0iI2M5YTIyNyIgc3Ryb2tlLXdpZHRoPSI1Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMyIgZmlsbD0iI2U4Yzk1ZiIvPjxsaW5lIHgxPSIzMiIgeTE9IjMyIiB4Mj0iMzIiIHkyPSIxNyIgc3Ryb2tlPSIjZjRlY2Q5IiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGxpbmUgeDE9IjMyIiB5MT0iMzIiIHgyPSI0NCIgeTI9IjM5IiBzdHJva2U9IiNmNGVjZDkiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=">
 <title>复习提醒 · 深夜自习室</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -48,10 +49,14 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 /* ============ 骨架 ============ */
 .wrap{max-width:520px;margin:0 auto;padding:16px 14px 0;display:flex;flex-direction:column;gap:12px}
 @media(min-width:860px){
+  /* dense：让「休息」卡回填到柱状图右边的空位，否则左栏在图表下面留一个 300px 的洞。
+     任务卡横跨两栏、内部再分两列 —— 8 行在 920px 宽里排成 4 行 2 列，页面总高少一屏。 */
   .wrap{max-width:920px;padding:26px 22px;
-    display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+    display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;grid-auto-flow:row dense}
   .hdr{grid-column:1/-1}
   .foot{grid-column:1/-1}
+  .tasks{grid-column:1/-1}
+  .tlist{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
 }
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
@@ -129,7 +134,11 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   display:flex;align-items:center;justify-content:center;font-size:12px;color:transparent}
 .trow.done .box{background:var(--green);border-color:var(--green);color:#08120a}
 .trow.done .tn{color:var(--muted-2)}
-.trow.off{opacity:.55}
+/* 休息日灰化用「换颜色」而不是父级 opacity：opacity 会把所有子元素一律压暗，
+   「过点未做」的琥珀 .tt 会掉到 2.7:1、标签文字掉到 2.3:1（v4.1.1 axe 在 430 视口实测）。
+   现在只把正文换成 --muted（6.9:1），时刻保持原色。 */
+.trow.off .tn{color:var(--muted)}
+.trow.off .box{border-color:rgba(244,236,217,.18)}
 .trow.past .tt{color:var(--amber)}
 
 /* ============ 休息 ============ */
@@ -137,8 +146,10 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .rest-big span{font-size:12px;color:var(--muted);margin-left:8px;font-family:var(--cjk)}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 4px 4px;
   font-size:11px;color:var(--muted-2);letter-spacing:.06em;flex-wrap:wrap}
+/* min-height 26px：页脚这两颗按钮原来只有 26x19，低于 WCAG 2.5.8 的 24x24 下限 */
 .link{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:11px;
-  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px}
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px;
+  display:inline-flex;align-items:center;min-height:26px}
 
 /* ============ 桌面提醒提示条 ============ */
 .permbar{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;
@@ -161,8 +172,6 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .cbar.hit{background:linear-gradient(180deg,#e8c95f,#b8901f)}
 .cbar.zero{background:rgba(244,236,217,.07)}
 .cbar.today{box-shadow:inset 0 0 0 1px rgba(232,201,95,.75)}
-.cval{position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:9px;
-  color:var(--brass-lt);font-family:var(--mono);white-space:nowrap}
 .chart-labels{display:flex;gap:3px;margin-top:5px}
 .chart-labels span{flex:1;text-align:center;font-size:9px;color:var(--muted-2);font-family:var(--mono)}
 .chart-labels span.today{color:var(--brass-lt)}
@@ -170,9 +179,14 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .logrow{display:flex;gap:10px;font-size:11.5px;color:var(--muted);padding:5px 0;line-height:1.6}
 .logrow b{color:var(--parch);font-weight:500;font-family:var(--mono);flex:0 0 46px}
 
-/* ============ 弹窗 / 浮条 / 设置 ============ */
+/* ============ 弹窗 / 浮条 / 设置 ============
+   🔴 层级顺序是唯一的一条硬约束（v4.1.1 修）：遮罩 120 < 休息浮条 130 < 抽屉 140 < 提醒弹窗 160 < 轻提示 170。
+   v4.0.0 把弹窗放在 130、抽屉放在 150，于是「设置抽屉开着时到了 19:00」这一档会被抽屉整个盖住：
+   弹窗 DOM 是打开的（alertTask 已置位、fired 已记账），人却看不见，并且堵住后面 15 分钟的所有提醒。
+   浮条排在抽屉**下面**：两者都贴底，浮条是自动出现的轻量条，不该盖住用户主动打开的抽屉。
+   改这一组数之前先想清楚：弹窗必须是除了 toast 之外最高的那一层。 */
 .mask{position:fixed;inset:0;background:rgba(6,5,4,.72);backdrop-filter:blur(3px);z-index:120}
-.alert{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:130;
+.alert{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:160;
   width:min(400px,calc(100vw - 36px));background:#181310;border:1px solid rgba(201,162,39,.34);
   border-radius:18px;padding:20px;box-shadow:0 30px 70px -30px #000}
 .alert h2{font-family:var(--display);font-size:20px;font-weight:500;letter-spacing:.04em}
@@ -182,7 +196,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .alert .acts .btn{margin-top:0;height:42px;font-size:14px}
 
 .pill{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:140;width:min(420px,calc(100vw - 28px));background:#1c1710;
+  z-index:130;width:min(420px,calc(100vw - 28px));background:#1c1710;
   border:1px solid rgba(201,162,39,.42);border-radius:15px;padding:13px 14px;
   display:flex;align-items:center;gap:12px;box-shadow:0 22px 48px -22px #000}
 .pill .pnum{font-family:var(--mono);font-size:24px;color:var(--brass-lt);min-width:38px;
@@ -194,9 +208,10 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .pill .pact button{height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--line);
   background:transparent;color:var(--parch);font-family:var(--cjk);font-size:12px;cursor:pointer}
 
-.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:150;
+.sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:140;
   width:min(520px,100vw);max-height:86vh;overflow:auto;background:#14110d;
-  border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:18px 18px 26px}
+  border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;
+  padding:18px 18px calc(26px + env(safe-area-inset-bottom))}
 .sheet h3{font-family:var(--display);font-size:17px;font-weight:500;letter-spacing:.08em}
 .sheet .sdesc{font-size:11.5px;color:var(--muted);margin:6px 0 12px;line-height:1.6}
 .sgrp{border-top:1px solid var(--line-2);padding:12px 0}
@@ -216,12 +231,13 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .sheet .btn{height:42px;font-size:14px}
 .small-note{font-size:11px;color:var(--muted-2);line-height:1.7;margin-top:10px}
 
-.toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,10px);z-index:160;
+.toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,10px);z-index:170;
   background:rgba(30,24,17,.96);border:1px solid var(--line);color:var(--parch);
   padding:9px 15px;border-radius:11px;font-size:12.5px;opacity:0;pointer-events:none;
   transition:opacity .22s,transform .22s;max-width:80vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none !important}
+body.lock{overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none !important}}
 </style>
 </head>
@@ -308,7 +324,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
       <span class="lbl" id="chartSum">—</span>
     </div>
     <div class="chart-bars" id="chartBars" role="img" aria-label="最近 14 天每天工作小时柱状图">
-      <div class="chart-goal" id="goalLine"></div>
+      <div class="chart-goal"></div>
     </div>
     <div class="chart-labels" id="chartLabels" aria-hidden="true"></div>
     <div class="sub" id="chartNote">—</div>
@@ -340,7 +356,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
     <span class="sep"></span>
     <span>数据只存在本机</span>
     <span class="sep"></span>
-    <button class="link" id="verBtn">v4.1.0</button>
+    <button class="link" id="verBtn">v4.1.1</button>
   </footer>
 </main>
 
@@ -366,7 +382,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   </div>
 </div>
 
-<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
   <h3 id="sheetTitle">设置</h3>
   <div class="sdesc">提醒只在页面打开时响起（可以挂在第二块屏或手机上常驻）。</div>
 
@@ -393,7 +409,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 
   <div class="sgrp">
     <div class="srow"><span class="sname">更新记录</span>
-      <button class="link" id="logToggle" aria-expanded="false" style="font-size:12px">v4.1.0 ›</button></div>
+      <button class="link" id="logToggle" aria-expanded="false" style="font-size:12px">v4.1.1 ›</button></div>
     <div class="loglist" id="logList" hidden></div>
   </div>
 
@@ -414,7 +430,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.1.0',
+  version: '4.1.1',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -518,6 +534,24 @@ var st = {
     sound:  c.sound === true
   };
 })();
+/* 会话消毒（v4.1.1）：起点必须是有意义的数字；终点必须 ≥ 起点；**只有最后一条**允许未结束。
+   为什么必须做：sumRange 把每条 null 结尾的会话都算「到现在」，一条坏数据就能让今日工时长出 8 小时；
+   而 "a" / NaN 这类脏值会让 hi>lo 恒假 → 整天显示 0h（两种症状都实测复现过）。 */
+(function(){
+  var arr = [], i, s, a, b;
+  for(i = 0; i < st.sess.length; i++){
+    s = st.sess[i];
+    if(!Array.isArray(s)) continue;
+    a = Number(s[0]);
+    if(!isFinite(a) || a <= 0) continue;
+    b = (s[1] === null || s[1] === undefined) ? null : Number(s[1]);
+    if(b !== null && (!isFinite(b) || b < a)) continue;      /* 终点早于起点：整条丢掉 */
+    arr.push([a, b, isFinite(Number(s[2])) ? Number(s[2]) : a]);
+  }
+  arr.sort(function(x, y){ return x[0] - y[0]; });
+  for(i = 0; i < arr.length - 1; i++) if(arr[i][1] === null) arr[i][1] = arr[i][0];
+  st.sess = arr;
+})();
 function saveDone(){ lsSet(K.done, st.done); }
 function saveFired(){ lsSet(K.fired, st.fired); }
 function saveCfg(){ lsSet(K.cfg, st.cfg); }
@@ -606,12 +640,14 @@ function tick(){
   }
 }
 function checkDue(t){
+  /* 🔴 弹窗长期不关会堵死后面所有提醒（v4.0.0 自查发现）：15 分钟自动收起，
+     让它变成一个「提醒过了」的事实记录，而不是一张挡住 11:00 / 12:00 的盖子。
+     ⚠️ 这一条必须在「休息日 return」**之前**（v4.1.1 修）：否则弹窗跨零点进了休息日就再也不会自动收起，
+        它会一直挂在屏幕上、并且 alertTask 非空挡住后面所有档。 */
+  if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
   if(isOffDay(t)) return;                            /* 休息日：全静默 */
 
   /* ① 任务：到点 + 补响窗口；已打勾 / 已提醒过的不再响 */
-  /* 🔴 弹窗长期不关会堵死后面所有提醒（v4.0.0 自查发现）：15 分钟自动收起，
-     让它变成一个「提醒过了」的事实记录，而不是一张挡住 11:00 / 12:00 的盖子。 */
-  if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
   if(!st.alertTask){
     var nm = dayMin(t), i, task;
     for(i = 0; i < TASKS.length; i++){
@@ -629,12 +665,14 @@ function checkDue(t){
     }
   }
 
-  /* ② 休息：墙钟对齐的 20 分钟网格（09:00 / 09:20 / … / 20:40） */
+  /* ② 休息：墙钟对齐的网格，**从 09:00 起算**（09:00 / 09:20 / … / 20:40）
+     ⚠️ 基线是 restFrom 不是午夜（v4.1.1 修）：step 取 25 / 35 / 40 / 50 / 55 时，
+        720 除不尽，`rn % step` 会让第一档落到 09:10 之类的位置，与「09:00 起每 N 分钟」的文案不符。 */
   if(!st.cfg.restOn) return;
   var rn = dayMin(t);
   if(rn < CFG.restFrom || rn >= CFG.restTo) return;   /* 窗口外：连「延后到点」也不补 */
   if(st.restSnoozeAt && t >= st.restSnoozeAt){ st.restSnoozeAt = 0; return fireRest(t); }
-  if(rn % st.cfg.step !== 0) return;
+  if((rn - CFG.restFrom) % st.cfg.step !== 0) return;
   if(st.lastRest === dayKey(t) + '|' + rn) return;
   if(st.alertTask){ st.pendingRestAt = t; return; }  /* 弹窗开着：等它关掉再提醒 */
   fireRest(t);
@@ -647,7 +685,11 @@ function fireTask(task, t){
   $('alertTitle').textContent = task.type === 'eye' ? '眼保健操时间' : '到点了';
   $('alertTime').textContent = mmLabel(task.min) + ' · ' + task.name;
   $('alertDesc').textContent = task.hint;
+  /* 抽屉开着时必须先把它收起来（v4.1.1）：否则任务弹窗被抽屉盖住 —— 人看不见，
+     但 fired 已经记账、alertTask 也已置位，这一档就真的丢了，还堵住后面 15 分钟。 */
+  if(!$('sheet').hidden) closeSheet(true);
   show('mask'); show('alert');
+  lockBody(true);
   try{ $('alertDone').focus(); }catch(e){}
   notify('到点了 · ' + task.name, task.hint + '（今日 ' + doneCount(t) + '/' + TOTAL + '）',
          'hr4-task-' + task.id, true);
@@ -657,6 +699,7 @@ function closeAlert(){
   st.alertTask = null;
   st.alertAt = 0;
   hide('alert'); hide('mask');
+  if($('sheet').hidden) lockBody(false);
   if(st.pendingRestAt && NOW() - st.pendingRestAt < 10*60000){
     var at = st.pendingRestAt; st.pendingRestAt = 0;
     fireRest(at);
@@ -702,7 +745,7 @@ function doneCount(t){
   for(i = 0; i < TASKS.length; i++) if(st.done[tkey(t, TASKS[i].id)]) n++;
   return n;
 }
-function restTotal(){ return Math.floor((CFG.restTo - CFG.restFrom) / st.cfg.step); }
+function restTotal(){ return Math.ceil((CFG.restTo - CFG.restFrom) / st.cfg.step); }
 function restIndex(t){ return Math.max(1, Math.floor((dayMin(t) - CFG.restFrom) / st.cfg.step) + 1); }
 function askNotif(){
   if(!haveNotif){ toast('这个浏览器不支持桌面通知'); return; }
@@ -747,6 +790,11 @@ function chime(){
     });
   }catch(e){}
 }
+/* AudioContext 在「没有用户手势」时是 suspended 的：第一次自动响会自动静音失败。
+   用户第一次碰屏幕/敲键盘时补一次 resume，后面那些档才真的有声音。 */
+document.addEventListener('pointerdown', function(){
+  if(actx && actx.state === 'suspended'){ try{ actx.resume(); }catch(e){} }
+}, true);
 var toastTimer = 0;
 function toast(msg){
   var el = $('toast');
@@ -756,6 +804,40 @@ function toast(msg){
 }
 function show(id){ $(id).hidden = false; }
 function hide(id){ $(id).hidden = true; }
+function lockBody(on){ document.body.classList.toggle('lock', !!on); }
+
+/* 抽屉的焦点与滚动锁（v4.1.1）。aria-modal="true" 只是一句声明：
+   真正当模态用还需要 ① 打开时把焦点搬进面板 ② Tab 不许跑到后面去 ③ 关掉后把焦点还给触发它的按钮。
+   之前三样都没有 —— 键盘用户打开设置后，Tab 的下一个落点还在抽屉背后的页面上。 */
+var sheetReturn = null;
+function openSheet(trigger){
+  show('mask'); show('sheet');
+  lockBody(true);
+  sheetReturn = trigger || null;
+  try{ $('sheet').focus(); }catch(e){}
+}
+function closeSheet(keepMask){
+  hide('sheet');
+  if(!keepMask) hide('mask');
+  if($('alert').hidden) lockBody(false);
+  if(sheetReturn){ try{ sheetReturn.focus(); }catch(e){} sheetReturn = null; }
+}
+/* 只在对话框内部循环 Tab：用可见元素的矩形判「这个控件真的存在」，
+   不要用 offsetParent —— fixed 定位的父级会让它恒为 null。 */
+function trapTab(e, root){
+  var nodes = root.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])');
+  var list = [], i, r;
+  for(i = 0; i < nodes.length; i++){
+    if(nodes[i].disabled) continue;
+    r = nodes[i].getBoundingClientRect();
+    if(r.width > 0 && r.height > 0) list.push(nodes[i]);
+  }
+  if(!list.length) return;
+  var first = list[0], last = list[list.length - 1], act = document.activeElement;
+  if(!root.contains(act)){ e.preventDefault(); first.focus(); return; }
+  if(e.shiftKey && act === first){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && act === last){ e.preventDefault(); first.focus(); }
+}
 
 /* ══════════════════════ 七、渲染 ══════════════════════ */
 function renderClock(t){
@@ -911,7 +993,7 @@ function renderRest(t){
   var nm = dayMin(t), nextMin = null;
   if(nm < CFG.restFrom) nextMin = CFG.restFrom;
   else if(nm < CFG.restTo){
-    nextMin = Math.ceil(nm / st.cfg.step) * st.cfg.step;
+    nextMin = CFG.restFrom + Math.ceil((nm - CFG.restFrom) / st.cfg.step) * st.cfg.step;
     if(nextMin === nm && st.lastRest === dayKey(t) + '|' + nm) nextMin = nm + st.cfg.step;
     if(nextMin >= CFG.restTo) nextMin = null;
   }
@@ -1030,6 +1112,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.1.1', d:'10-17', n:'修好提醒被设置面板盖住、休息节奏改 25/35 分钟时不对齐、工时数据异常时显示 0 或翻倍；桌面双栏补空位，键盘可正常操作设置' },
   { v:'v4.1.0', d:'10-17', n:'补回版本号、近 14 天工时柱状图、桌面提醒卡片（未授权时顶部提示，卡片带今日进度）' },
   { v:'v4.0.0', d:'10-17', n:'只保留核心功能：7 档英语卷 + 19 点眼操 + 20 分钟休息 + 12 小时工时计时器' },
   { v:'v3.37.0', d:'10-17', n:'旧版最后一版（12 个整点桶 + 账本 + 背诵卡片），已归档' }
@@ -1048,7 +1131,7 @@ $('logToggle').addEventListener('click', function(){
   if(open) renderLog();
 });
 $('verBtn').addEventListener('click', function(){
-  show('mask'); show('sheet'); syncSettings();
+  openSheet(this); syncSettings();
   $('logList').hidden = false;
   $('logToggle').setAttribute('aria-expanded', 'true');
   renderLog();
@@ -1059,15 +1142,20 @@ $('permClose').addEventListener('click', function(){
   syncPermBar();
 });
 
-$('setBtn').addEventListener('click', function(){ show('mask'); show('sheet'); syncSettings(); });
-$('sheetClose').addEventListener('click', function(){ hide('sheet'); hide('mask'); });
+$('setBtn').addEventListener('click', function(){ openSheet(this); syncSettings(); });
+$('sheetClose').addEventListener('click', function(){ closeSheet(); });
 $('mask').addEventListener('click', function(){
-  if(!$('sheet').hidden){ hide('sheet'); hide('mask'); }
+  if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
 });
 document.addEventListener('keydown', function(e){
+  if(e.key === 'Tab'){
+    if(!$('alert').hidden) return trapTab(e, $('alert'));
+    if(!$('sheet').hidden) return trapTab(e, $('sheet'));
+    return;
+  }
   if(e.key !== 'Escape') return;
-  if(!$('sheet').hidden){ hide('sheet'); hide('mask'); }
+  if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
 });
 
@@ -1117,13 +1205,16 @@ $('sClear').addEventListener('click', function(){
   for(k in st.fired){ if(k.indexOf(dk + '|') === 0) delete st.fired[k]; }
   st.sess = st.sess.filter(function(s){ return (s[1] === null ? NOW() : s[1]) < startOfDay(NOW()); });
   saveDone(); saveFired(); saveSess();
-  hide('sheet'); hide('mask');
+  closeSheet();
   renderTasks(NOW()); renderTimer();
   toast('今天的记录已清空');
 });
 
 document.addEventListener('visibilitychange', function(){
-  if(document.visibilityState === 'visible'){ normalizeSess(); tick(); }
+  if(document.visibilityState === 'visible'){
+    syncNotifUI();      /* 回到前台时补一次授权状态：用户可能刚在浏览器设置里放行 */
+    normalizeSess(); tick();
+  }
 });
 
 /* ══════════════════════ 九、表盘 ══════════════════════ */
