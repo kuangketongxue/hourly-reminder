@@ -1,0 +1,323 @@
+/* v4.0.0 门禁：行为断言（jsdom 真跑页面里的脚本）
+ *
+ * 为什么不用「看截图 / 看源码 grep」：v3.x 的教训是「断言全绿只等于现有断言覆盖的维度没问题」，
+ * 而逐字抄界面文案的断言会在界面撒谎时照样全绿。这里的期望值全部**现场从代码里的真源取**
+ * （CFG.enMin / CFG.eyeMin / CFG.offDays / CFG.restStep），不写第二份时刻表。
+ *
+ * 跑法：
+ *   NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
+ *     "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const HTML_PATH = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html');
+const HTML = fs.readFileSync(HTML_PATH, 'utf8');
+
+let pass = 0, fail = 0;
+const fails = [];
+function ok(name, cond, extra) {
+  if (cond) { pass++; process.stdout.write('.'); }
+  else { fail++; fails.push(name + (extra ? '  [' + extra + ']' : '')); process.stdout.write('F'); }
+}
+function eq(name, got, want) { ok(name, got === want, 'got=' + JSON.stringify(got) + ' want=' + JSON.stringify(want)); }
+function near(name, got, want, tol) { ok(name, Math.abs(got - want) <= (tol === undefined ? 1 : tol), 'got=' + got + ' want~' + want); }
+function section(t) { process.stdout.write('\n── ' + t + ' '); }
+
+/* ── 建一个装了假时钟的页面实例 ───────────────────────────────── */
+function mkDom(seed) {
+  const dom = new JSDOM(HTML, {
+    url: 'https://hourly.test/',
+    runScripts: 'dangerously',
+    pretendToBeVisual: false,
+    beforeParse(win) {
+      win.setInterval = function () { return 0; };   // 停掉每秒心跳，测试自己驱动 tick
+      win.setTimeout = function (fn) { if (typeof fn === 'function') fn(); return 0; };
+      win.confirm = function () { return true; };
+      if (seed) for (const k in seed) win.localStorage.setItem(k, seed[k]);
+    }
+  });
+  return dom;
+}
+const dom0 = mkDom();
+const win = dom0.window;
+const doc = win.document;
+const hr = win.__hr4;
+
+/* 2026-10-15 是周四（学习日），2026-10-17 是周六（休息日），2026-10-14 是周三（休息日） */
+const D = (m, d, H, M, S) => new Date(2026, m - 1, d, H, M, S || 0).getTime();
+const THU = (H, M, S) => D(10, 15, H, M, S);
+const SAT = (H, M, S) => D(10, 17, H, M, S);
+
+ok('页面注入了测试口 __hr4', !!hr);
+if (!hr) { console.log('\n页面没有 __hr4，后续断言无法进行'); process.exit(2); }
+
+/* ══════════ 1. 排程：只有 8 个任务，时刻与用户口径一致 ══════════ */
+section('排程');
+eq('任务总数 = 7 英语卷 + 1 眼操', hr.TOTAL, 8);
+eq('英语卷档数', hr.CFG.enMin.length, 7);
+eq('眼操档数', hr.CFG.eyeMin.length, 1);
+eq('英语卷时刻 = 9/11/12/13/14/16/17 点', hr.CFG.enMin.join(','), '540,660,720,780,840,960,1020');
+eq('眼操时刻 = 19 点', hr.CFG.eyeMin[0], 1140);
+eq('休息日 = 周三 / 周六', hr.CFG.offDays.join(','), '3,6');
+eq('带 type=eye 的任务恰好 1 个', hr.TASKS.filter(t => t.type === 'eye').length, 1);
+eq('带 type=en 的任务恰好 7 个', hr.TASKS.filter(t => t.type === 'en').length, 7);
+eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','), '540,660,720,780,840,960,1020,1140');
+eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, 8);
+eq('休息窗口 09:00–21:00', hr.CFG.restFrom + '-' + hr.CFG.restTo, '540-1260');
+eq('休息间隔 20 分钟', hr.CFG.restStep, 20);
+
+/* ══════════ 2. 休息日判定 ══════════ */
+section('休息日');
+ok('周六是休息日', hr.isOffDay(SAT(10, 0)));
+ok('周三是休息日', hr.isOffDay(D(10, 14, 10, 0)));
+ok('周四是学习日', !hr.isOffDay(THU(10, 0)));
+ok('周五是学习日', !hr.isOffDay(D(10, 16, 10, 0)));
+
+/* ══════════ 3. 到点触发 ══════════ */
+section('到点触发');
+hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = ''; hr.st.alertTask = null;
+hr.setNow(THU(8, 59, 30)); hr.tick();
+ok('08:59 还没到第一档，不弹窗', doc.getElementById('alert').hidden);
+
+hr.setNow(THU(9, 0, 5)); hr.tick();
+ok('09:00 弹出提醒', !doc.getElementById('alert').hidden);
+eq('弹窗文案指向 09:00 英语卷', doc.getElementById('alertTime').textContent.indexOf('09:00 · 英语卷') >= 0, true);
+eq('提醒标题', doc.getElementById('alertTitle').textContent, '到点了');
+ok('弹窗打开时遮罩同时出现', !doc.getElementById('mask').hidden);
+hr.closeAlert();
+ok('关闭后弹窗消失', doc.getElementById('alert').hidden);
+
+/* 每个英语卷时刻都能触发（清空 fired 后逐个验） */
+const fired = [];
+for (const m of hr.CFG.enMin) {
+  hr.st.fired = {}; hr.st.alertTask = null;
+  hr.setNow(D(10, 15, Math.floor(m / 60), m % 60, 3));
+  hr.tick();
+  fired.push(!doc.getElementById('alert').hidden);
+  hr.closeAlert();
+}
+eq('7 个英语卷时刻全部触发', fired.filter(Boolean).length, 7);
+hr.st.fired = {}; hr.st.alertTask = null;
+hr.setNow(THU(19, 0, 3)); hr.tick();
+ok('19:00 眼操触发', !doc.getElementById('alert').hidden);
+eq('眼操标题', doc.getElementById('alertTitle').textContent, '眼保健操时间');
+hr.closeAlert();
+
+/* ══════════ 4. 打勾后到点不再提醒 ══════════ */
+section('打勾');
+hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
+hr.setNow(THU(8, 50, 0)); hr.tick();
+const row0 = doc.querySelector('.trow[data-id="en540"]');
+ok('找到 09:00 那一行', !!row0);
+row0.click();
+eq('点击后今日进度变成 1 / 8', doc.getElementById('progLbl').textContent, '1 / 8');
+ok('行标记为已完成', row0.classList.contains('done'));
+hr.setNow(THU(9, 0, 5)); hr.tick();
+ok('已打勾的档到点不弹窗', doc.getElementById('alert').hidden);
+ok('打勾状态落盘', JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|en540'] === 1);
+
+/* ══════════ 5. 补响窗口 30 分钟 ══════════ */
+section('补响窗口');
+hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
+hr.setNow(THU(9, 25, 0)); hr.tick();
+ok('09:25 打开页面补响 09:00 那一档', !doc.getElementById('alert').hidden);
+hr.closeAlert();
+hr.st.fired = {}; hr.st.alertTask = null; hr.st.snooze = {};
+hr.setNow(THU(9, 31, 0)); hr.tick();
+ok('09:31 超出 30 分钟窗口，不补响', doc.getElementById('alert').hidden);
+
+/* ══════════ 6. 弹窗长期不关 → 15 分钟自动收起，不堵住后面的档 ══════════ */
+section('弹窗不堵路');
+hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.alertAt = 0; hr.st.lastRest = '';
+hr.setNow(THU(9, 0, 2)); hr.tick();
+ok('09:00 弹窗打开', !doc.getElementById('alert').hidden);
+hr.setNow(THU(10, 0, 3)); hr.tick();
+ok('一小时后自动收起（否则会挡住 10/11/12 点所有档）', doc.getElementById('alert').hidden);
+hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
+hr.setNow(THU(11, 0, 3)); hr.tick();
+eq('11:00 那一档照常提醒', doc.getElementById('alertTime').textContent.indexOf('11:00 · 英语卷') >= 0, true);
+hr.closeAlert();
+
+/* ══════════ 7. 休息网格 ══════════ */
+section('休息');
+hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = ''; hr.st.alertTask = null;
+/* 先把 09:00 那一档标记为已做，否则弹窗会挡住休息提醒（这是设计上的排队） */
+hr.st.done['2026-10-15|en540'] = 1;
+hr.setNow(THU(9, 0, 2)); hr.tick();
+ok('09:00 推休息', !doc.getElementById('pill').hidden);
+eq('休息倒计时从 20 开始', doc.getElementById('pillNum').textContent, '20');
+doc.getElementById('pillDone').click();
+ok('点「好了」收起浮条', doc.getElementById('pill').hidden);
+
+hr.setNow(THU(9, 0, 30)); hr.tick();
+ok('同一分钟内不重复推', doc.getElementById('pill').hidden);
+hr.setNow(THU(9, 20, 1)); hr.tick();
+ok('09:20 再推一次', !doc.getElementById('pill').hidden);
+doc.getElementById('pillDone').click();
+hr.setNow(THU(9, 40, 1)); hr.tick();
+ok('09:40 第三次', !doc.getElementById('pill').hidden);
+doc.getElementById('pillDone').click();
+
+hr.st.lastRest = '';
+hr.setNow(THU(8, 40, 1)); hr.tick();
+ok('08:40 不推（窗口外）', doc.getElementById('pill').hidden);
+hr.setNow(THU(21, 0, 1)); hr.tick();
+ok('21:00 不推（已收工）', doc.getElementById('pill').hidden);
+hr.setNow(THU(20, 40, 1)); hr.tick();
+ok('20:40 是当天最后一档', !doc.getElementById('pill').hidden);
+doc.getElementById('pillDone').click();
+
+/* 数一整天：09:00–20:40 每 20 分钟 = 36 档 */
+section('休息档数');
+(function () {
+  let n = 0;
+  for (let m = hr.CFG.restFrom; m < hr.CFG.restTo; m += hr.CFG.restStep) n++;
+  eq('一天 36 档休息', n, 36);
+})();
+
+/* 休息日：不推 */
+hr.st.lastRest = ''; hr.st.alertTask = null;
+hr.setNow(SAT(9, 0, 2)); hr.tick();
+ok('休息日 09:00 不推休息', doc.getElementById('pill').hidden);
+ok('休息日 09:00 不弹任务', doc.getElementById('alert').hidden);
+
+/* 任务弹窗开着时，休息排队而不是丢失 */
+hr.st.lastRest = ''; hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.pendingRestAt = 0;
+hr.setNow(THU(11, 0, 2)); hr.tick(); hr.tick();
+ok('11:00 任务弹窗打开', !doc.getElementById('alert').hidden);
+ok('此时休息被排队而非弹出', doc.getElementById('pill').hidden);
+hr.closeAlert();
+ok('关掉任务弹窗后补推休息', !doc.getElementById('pill').hidden);
+doc.getElementById('pillDone').click();
+
+/* ══════════ 7. 计时器：开始 / 暂停 / 继续累加 ══════════ */
+section('计时器');
+hr.st.sess = [];
+const T0 = THU(10, 0, 0);
+hr.setNow(T0);
+doc.getElementById('togBtn').click();                 // 开始
+near('开始后今日累计 0', hr.todaySec(), 0, 0.001);
+hr.setNow(T0 + 3600 * 1000); hr.tick();                // 1 小时
+near('1 小时后累计 3600 秒', hr.todaySec(), 3600, 0.001);
+eq('大数字显示 1h00m', doc.getElementById('workBig').textContent, '1h00m');
+doc.getElementById('togBtn').click();                 // 暂停
+eq('按钮文案变回「开始计时」', doc.getElementById('togBtn').textContent, '开始计时');
+hr.setNow(T0 + 7200 * 1000);                          // 又过了 1 小时，但已暂停
+near('暂停期间不累计', hr.todaySec(), 3600, 0.001);
+doc.getElementById('togBtn').click();                 // 继续
+hr.setNow(T0 + 9000 * 1000); hr.tick();               // 再 30 分钟
+near('继续后在原基础上累加 = 5400 秒', hr.todaySec(), 5400, 0.001);
+eq('会话数 = 2（暂停会切段）', hr.st.sess.length, 2);
+eq('第二段仍在跑', hr.st.sess[1][1], null);
+
+/* 12h 目标与百分比 */
+section('12 小时目标');
+eq('目标默认 12h', hr.st.cfg.goalH, 12);
+eq('5400 秒对应 13%', doc.getElementById('workPct').textContent, '13%');
+ok('进度条宽度 = 12.5%', doc.getElementById('workBar').style.width.indexOf('12.5') === 0, doc.getElementById('workBar').style.width);
+eq('剩余文案', doc.getElementById('workLeft').textContent, '还差 10h 30m');
+hr.st.sess = [[THU(9, 0, 0), THU(21, 0, 0), THU(21, 0, 0)]];
+hr.setNow(THU(21, 5, 0)); hr.tick();
+eq('满 12 小时 = 100%', doc.getElementById('workPct').textContent, '100%');
+eq('进度条封顶 100%', doc.getElementById('workBar').style.width, '100%');
+eq('超额文案', doc.getElementById('workLeft').textContent, '已超额 0m');
+
+/* ══════════ 8. 跨夜归属 ══════════ */
+section('跨夜');
+hr.st.sess = [[D(10, 15, 23, 0, 0), D(10, 16, 1, 0, 0), D(10, 16, 1, 0, 0)]];
+hr.setNow(D(10, 16, 12, 0, 0));
+near('16 号只算 00:00–01:00 的 1 小时', hr.todaySec(), 3600, 0.001);
+near('15 号算 23:00–24:00 的 1 小时', hr.sumRange(D(10, 15, 0, 0, 0), D(10, 16, 0, 0, 0)), 3600, 0.001);
+
+/* ══════════ 9. 关页面 / 休眠不虚增 ══════════ */
+section('心跳');
+(function () {
+  const start = THU(10, 0, 0), beat = THU(10, 20, 0);
+  const seed = { 'hr4_sess': JSON.stringify([[start, null, beat]]) };
+  const d2 = mkDom(seed);
+  d2.window.__hr4.setNow(THU(14, 0, 0));              // 4 小时后才重新打开
+  d2.window.__hr4.tick();
+  near('心跳后 3 小时 40 分的空档不计入', d2.window.__hr4.todaySec(), 1200, 2);
+  eq('重新打开后计时处于暂停态', d2.window.__hr4.st.sess[0][1] === null, false);
+  d2.window.close();
+})();
+
+/* ══════════ 10. 本周 / 本月聚合 ══════════ */
+section('本周 / 本月');
+(function () {
+  /* 2026-10-15 是周四：本周 = 10-12(一) ~ 10-18(日) */
+  const ws = hr.startOfWeek(THU(12, 0, 0));
+  eq('本周起点 = 10 月 12 日（周一）', new Date(ws).getDate(), 12);
+  eq('本周起点是周一', new Date(ws).getDay(), 1);
+  hr.st.sess = [
+    [D(10, 12, 9, 0, 0), D(10, 12, 12, 0, 0), D(10, 12, 12, 0, 0)],   // 周一 3h
+    [D(10, 13, 9, 0, 0), D(10, 13, 11, 0, 0), D(10, 13, 11, 0, 0)],   // 周二 2h
+    [D(10, 15, 9, 0, 0), D(10, 15, 15, 0, 0), D(10, 15, 15, 0, 0)],   // 周四 6h
+    [D(10, 10, 9, 0, 0), D(10, 10, 20, 0, 0), D(10, 10, 20, 0, 0)]    // 上周六 11h（不计入本周）
+  ];
+  hr.setNow(D(10, 16, 12, 0, 0)); hr.tick();
+  near('本周合计 = 3+2+6 = 11 小时', hr.sumRange(hr.startOfWeek(hr.now()), hr.now() + 1000), 39600, 2);
+  eq('本周行显示 11h00', doc.getElementById('weekVal').textContent, '11h00');
+  near('本月合计含上周六 = 22 小时', hr.sumRange(hr.startOfMonth(hr.now()), hr.now() + 1000), 79200, 2);
+  eq('本月行显示 22h00', doc.getElementById('monthVal').textContent, '22h00');
+  doc.getElementById('weekRow').click();
+  eq('展开本周后出现 7 行', doc.querySelectorAll('#weekDetail .drow').length, 7);
+  ok('本周里周一那行 = 3h 00m', doc.querySelectorAll('#weekDetail .dv')[0].textContent === '3h 00m');
+  ok('本周里周三那行 = —（没记录）', doc.querySelectorAll('#weekDetail .dv')[2].textContent === '—');
+  doc.getElementById('weekRow').click();
+  ok('再点一次收起', doc.getElementById('weekDetail').hidden);
+})();
+
+/* ══════════ 11. 持久化与跨天归零 ══════════ */
+section('持久化');
+(function () {
+  const doneSeed = { 'hr4_done': JSON.stringify({ '2026-10-15|en540': 1, '2026-10-15|eye1140': 1 }) };
+  const d3 = mkDom(doneSeed);
+  d3.window.__hr4.setNow(THU(20, 0, 0));
+  d3.window.__hr4.tick();
+  eq('重载后今天仍是 2 / 8', d3.window.document.getElementById('progLbl').textContent, '2 / 8');
+  d3.window.__hr4.setNow(D(10, 16, 8, 0, 0));          // 第二天
+  d3.window.__hr4.tick();
+  eq('第二天自动归零 0 / 8', d3.window.document.getElementById('progLbl').textContent, '0 / 8');
+  d3.window.close();
+})();
+
+/* ══════════ 12. 界面文案不含已删除的旧层 ══════════ */
+section('删干净');
+(function () {
+  const body = doc.body.textContent;
+  ['背诵卡片', '语文卷', '知识点文档', '默写', '英语听说', '单词突围'].forEach(function (w) {
+    ok('界面上不再出现「' + w + '」', body.indexOf(w) < 0);
+  });
+  eq('页面上只有 8 个任务行', doc.querySelectorAll('.trow').length, 8);
+})();
+
+/* ══════════ 13. 休息日整页状态 ══════════ */
+section('休息日界面');
+(function () {
+  hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = '';
+  hr.setNow(SAT(12, 0, 0)); hr.tick();
+  eq('此刻显示休息日', doc.getElementById('nowState').textContent, '休息日');
+  eq('休息卡显示今天不提醒', doc.getElementById('restNext').textContent, '今天不提醒');
+  eq('休息日进度 0 / 8', doc.getElementById('progLbl').textContent, '0 / 8');
+  doc.querySelector('.trow[data-id="en660"]').click();
+  eq('休息日打勾被拒绝，进度不变', doc.getElementById('progLbl').textContent, '0 / 8');
+})();
+
+/* ══════════ 14. 收工后状态 ══════════ */
+section('收工');
+hr.setNow(THU(21, 30, 0)); hr.tick();
+eq('21:30 显示已收工', doc.getElementById('nowState').textContent, '已收工');
+
+/* ── 结果 ───────────────────────────────────────────────── */
+console.log('\n');
+if (fail) {
+  console.log('失败 ' + fail + ' 条 / 共 ' + (pass + fail) + ' 条');
+  fails.forEach((f, i) => console.log('  ' + (i + 1) + '. ' + f));
+  process.exit(1);
+}
+console.log('全部通过：' + pass + ' 条断言');
+process.exit(0);

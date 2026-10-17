@@ -52,81 +52,58 @@ const RESET = `(function(){
 
 /* ⚠️ 每个 open 必须返回一个**纯 JSON 可序列化**对象（{ok, why}）——
    returnByValue 遇到 DOM 对象会回 undefined（v3.25.0 第一版踩过，5 个状态全 SKIP）。 */
+/* v4.0.0：状态表按新 DOM 重写。旧版的 #drawer / #report / #restcov / #restPill / #celebrate
+   已随「只保留核心功能」整体删除 —— 留着旧状态等于让审计对着不存在的元素 SKIP，
+   那会把「扫了 8 个状态」这句话变成假话。现在只扫页面上真实存在的 5 个层。
+   ⚠️ v4 用 hidden 属性控制显隐（旧版用 .show 类 + visibility 过渡），所以 open 必须真的
+      走应用自己的触发路径（click / fireTask / fireRest），手改样式会造出真实交互里不存在的组合。 */
 const STATES = [
   ['主页面', 'null', true],
   ['设置抽屉', `(function(){
-      var d=document.getElementById('drawer'); if(!d) return {ok:false,why:'no #drawer'};
-      var m=document.getElementById('mask');
-      if(m){m.classList.add('show'); m.setAttribute('aria-hidden','false');}
-      d.classList.add('show'); d.style.transform='none'; d.setAttribute('aria-hidden','false');
+      var b=document.getElementById('setBtn'); if(!b) return {ok:false,why:'no #setBtn'};
+      b.click();
+      var d=document.getElementById('sheet'), m=document.getElementById('mask');
+      if(!d || d.hidden) return {ok:false,why:'sheet 没打开'};
+      if(!m || m.hidden) return {ok:false,why:'mask 没同步'};
       var cs=getComputedStyle(d), r=d.getBoundingClientRect();
-      return {ok: cs.visibility==='visible' && r.width>200 && r.left < window.innerWidth-100,
-              why:'visibility='+cs.visibility+' w='+Math.round(r.width)};
+      return {ok: cs.visibility==='visible' && r.width>200 && r.height>200 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
   ['到点弹窗', `(function(){
-      var a=document.getElementById('alert'); if(!a) return {ok:false,why:'no #alert'};
-      var list=a.querySelector('#alertItems') || a.querySelector('.items') || a.querySelector('.abox');
-      if(list && !list.children.length){
-        list.innerHTML='<div class="aitem"><span class="aico">卷</span><span class="atx">英语卷*1类型 · 14:00</span></div>'+
-                       '<div class="aitem"><span class="aico">文</span><span class="atx">语文卷*1类型 · 19:00</span></div>';
-      }
-      a.classList.add('show'); a.setAttribute('aria-hidden','false');
-      var cs=getComputedStyle(a);
-      return {ok: cs.visibility==='visible', why:'visibility='+cs.visibility};
-    })()`, false],
-  ['今日结算战报', `(function(){
-      var r=document.getElementById('report'); if(!r) return {ok:false,why:'no #report'};
-      r.classList.add('show'); r.setAttribute('aria-hidden','false');
-      var cs=getComputedStyle(r);
-      return {ok: cs.visibility==='visible', why:'visibility='+cs.visibility};
-    })()`, false],
-  ['休息倒计时盖屏', `(function(){
-      var r=document.getElementById('restcov'); if(!r) return {ok:false,why:'no #restcov'};
-      r.classList.add('show'); r.setAttribute('aria-hidden','false');
-      var cs=getComputedStyle(r);
-      return {ok: cs.visibility==='visible', why:'visibility='+cs.visibility};
-    })()`, false],
-  /* v3.26.0新增：休息浮动倒计时条。
-     🔴 必须作为独立状态扫 —— 它是本轮新增的 DOM，只在「通知已授权」时出现，
-        前6 个状态都不会打开它 ⇒ 不补这个状态，它等于**完全没被 axe 验过**
-        （§3zj：「自研扫描器 0 问题」只等于你写脚本时想到的那几个维度没问题）。 */
-  ['休息浮动条', `(function(){
-      var p=document.getElementById('restPill'); if(!p) return {ok:false,why:'no #restPill'};
-      p.hidden=false; p.classList.add('show');
-      var cs=getComputedStyle(p), r=p.getBoundingClientRect();
-      /* ⚠️ 必须回传几何 —— §3zb：元素存在 ≠ 用户看得到。
-         position:fixed 右下角，要确认它真在视口内而不是被推到屏外。 */
-      return {ok: cs.visibility==='visible' && cs.pointerEvents!=='none' &&
-                    r.width>0 && r.height>0 &&
-                    r.right<=window.innerWidth+1 && r.bottom<=window.innerHeight+1,
-              why:'visibility='+cs.visibility+' pe='+cs.pointerEvents+
-                  ' rect='+Math.round(r.width)+'x'+Math.round(r.height)+
-                  '@'+Math.round(r.left)+','+Math.round(r.top)};
-    })()`, false],
-  /* v3.33.0 新增：完成一大类的恭喜卡片。
-     🔴 理由同 v3.26.0 的浮条 —— 它是本版新增的 DOM，而且**默认关闭**（`visibility:hidden`），
-        前 7 个状态都不会打开它 ⇒ 不补这个状态，这个新层等于**完全没被 axe 验过**。
-     顺手把文案填上，让对比度/可读名检查面对的是真实内容而不是空串。 */
-  ['完成恭喜卡片', `(function(){
-      var c=document.getElementById('celebrate'); if(!c) return {ok:false,why:'no #celebrate'};
-      var ti=document.getElementById('celTitle'), su=document.getElementById('celSub');
-      if(ti && !ti.textContent) ti.textContent='恭喜！英语卷 7 个题型全完成';
-      if(su && !su.textContent) su.textContent='一整张英语卷过完了';
-      c.classList.add('show'); c.setAttribute('aria-hidden','false');
-      var cs=getComputedStyle(c), r=c.getBoundingClientRect();
-      /* ⚠️ 必须回传几何：卡片刻意浮在 top:22%，要确认它真落在视口内。 */
-      return {ok: cs.visibility==='visible' && r.width>150 && r.height>80 &&
+      var a=document.getElementById('alert');
+      if(!a) return {ok:false,why:'no #alert'};
+      var h=window.__hr4;
+      if(!h) return {ok:false,why:'no __hr4'};
+      h.st.done={}; h.st.fired={}; h.st.alertTask=null;
+      h.fireTask(h.TASKS[0], h.now());
+      var cs=getComputedStyle(a), r=a.getBoundingClientRect();
+      return {ok: cs.visibility==='visible' && r.width>200 && r.height>120 &&
                     r.top>=0 && r.bottom<=window.innerHeight+1,
-              why:'visibility='+cs.visibility+' rect='+Math.round(r.width)+'x'+Math.round(r.height)+
-                  '@'+Math.round(r.left)+','+Math.round(r.top)};
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
-  ['展开全天', `(function(){
-      var bar=document.querySelector('.tlfoldbar'); if(!bar) return {ok:false,why:'no bar'};
-      if(!bar.hidden && bar.getAttribute('aria-expanded')!=='true') bar.click();
-      var tl=document.querySelector('.tl');
-      return {ok:true, why:'data-folded='+(tl?tl.getAttribute('data-folded'):'?')};
+  ['休息浮条', `(function(){
+      var p=document.getElementById('pill'), h=window.__hr4;
+      if(!p || !h) return {ok:false,why:'no #pill / __hr4'};
+      h.closeAlert();
+      h.fireRest(h.now());
+      if(p.hidden) return {ok:false,why:'pill 没打开'};
+      var cs=getComputedStyle(p), r=p.getBoundingClientRect();
+      /* 几何必须回传：fixed 定位的元素「存在」不等于「落在视口内」 */
+      return {ok: cs.visibility==='visible' && r.width>0 && r.height>0 &&
+                    r.right<=window.innerWidth+1 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' rect='+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['本周明细展开', `(function(){
+      var b=document.getElementById('weekRow'), d=document.getElementById('weekDetail');
+      if(!b || !d) return {ok:false,why:'no #weekRow'};
+      b.click();
+      if(d.hidden) return {ok:false,why:'明细没展开'};
+      var r=d.getBoundingClientRect();
+      return {ok: r.width>100 && r.height>40, why:'rect='+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
 ];
+
 
 /* 已知假阳性：axe 判 incomplete 但已人工定性的（v3.25.0 实测）。
    🔴 这不是「白名单」而是「已定性记录」—— 新增元素进这里必须写理由。 */
