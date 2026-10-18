@@ -21,10 +21,10 @@
   --line-2:rgba(244,236,217,.07);
   --parch:#f4ecd9;
   --muted:#a99d8b;          /* 卡片底上约 7:1，小字也达 AA */
-  --muted-2:#8e8272;
+  --muted-2:#948878;   /* v4.3.0：实测最紧的几处（分段条/图表日期/页脚）只有 4.68:1，
+                         往上提一档到 5.07:1，仍与 --muted 保持层级差 */
   --brass:#c9a227;
   --brass-lt:#e8c95f;
-  --violet:#8d7ad6;
   --green:#5f9e5a;
   --amber:#c48a3e;
   --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
@@ -49,13 +49,10 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 /* ============ 骨架 ============ */
 .wrap{max-width:520px;margin:0 auto;padding:16px 14px 0;display:flex;flex-direction:column;gap:12px}
 @media(min-width:860px){
-  /* dense：让「休息」卡回填到柱状图右边的空位，否则左栏在图表下面留一个 300px 的洞。
-     任务卡横跨两栏、内部再分两列 —— 8 行在 920px 宽里排成 4 行 2 列，页面总高少一屏。 */
-  .wrap{max-width:920px;padding:26px 22px;
-    display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;grid-auto-flow:row dense}
-  .hdr{grid-column:1/-1}
-  .foot{grid-column:1/-1}
-  .tasks{grid-column:1/-1}
+  /* v4.3.0：不再用「两列密集网格 + 各种 grid-column 补洞」那一套 ——
+     它把 5 张卡强行塞进两列，结果工时卡被拉高、右侧留 750px 空洞。
+     现在主列只有一条 920px 的纵向流，宽度差异交给卡内部处理（控制台 5:7、任务 1:1）。 */
+  .wrap{max-width:920px;padding:26px 22px}
   .tlist{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
 }
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;
@@ -84,17 +81,65 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .dot.amber{background:var(--amber)}
 .now-name{font-family:var(--display);font-size:19px;line-height:1.25;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.now-cd{font-family:var(--mono);font-size:30px;line-height:1.15;margin-top:6px;
+.now-cd{font-family:var(--mono);font-size:26px;line-height:1.15;margin-top:6px;
   font-variant-numeric:tabular-nums}
 .now-next{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5}
 
 /* ============ 工作时间 ============ */
-.big{font-family:var(--display);font-size:44px;line-height:1.05;margin:10px 0 2px;
-  font-variant-numeric:tabular-nums}
+/* v4.3.0：数字与百分比同一行（右对齐），把纵向的 7 段压成 4 段 */
+.wmain{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 0}
+.big{font-family:var(--display);font-size:46px;line-height:1.02;
+  font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.wpct{text-align:right;padding-bottom:5px;line-height:1.45}
+.wpct b{display:block;font-family:var(--mono);font-size:15px;font-weight:500;
+  color:var(--brass-lt);font-variant-numeric:tabular-nums}
+.wpct span{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .big small{font-size:16px;color:var(--muted);margin:0 3px 0 1px}
 .bar{height:8px;border-radius:99px;background:rgba(244,236,217,.10);overflow:hidden;margin:12px 0 7px}
 .bar i{display:block;height:100%;width:0;border-radius:99px;
   background:linear-gradient(90deg,#b8901f,var(--brass-lt));transition:width .5s ease}
+/* 计时中：绿色点轻微呼吸 = 「它真的在走」。暂停时静止，不是靠颜色撒谎。 */
+.wlive .dot{animation:breathe 2.4s ease-in-out infinite}
+.wlive .dot.off{animation:none}
+@keyframes breathe{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+/* ============ v4.3.0 控制台（两台仪表） ============ */
+.console{display:grid;gap:12px}
+@media(min-width:860px){
+  /* 5:7 而不是 1:1 —— 座钟只有表盘 + 4 行字，工时计有数字 + 条 + 分段 + 拨杆。
+     宽度按内容量分配，不是「等分好看」。 */
+  .console{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:stretch}
+}
+.wrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:9px;font-size:11.5px;color:var(--muted)}
+.wlive{display:flex;align-items:center;gap:6px;min-width:0}
+.seg{font-family:var(--mono);font-size:11.5px;color:var(--brass-lt);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg.paused{color:var(--muted-2)}
+/* 今日分段条：24 小时一条轴，色块就是实际在计时的区间。
+   断没断、虚没虚，一眼看得出来 —— 这是「补记」的取证依据，不是装饰。 */
+.daystrip{position:relative;height:16px;margin-top:10px;border-radius:5px;
+  background:rgba(244,236,217,.045);border:1px solid var(--line-2);overflow:hidden}
+.daystrip.empty{height:10px}   /* 没记录时它不是空槽，就是一条 24h 刻度线 */
+.daystrip i{position:absolute;top:3px;bottom:3px;min-width:2px;border-radius:2px;
+  background:linear-gradient(180deg,var(--brass-lt),#a8801c)}
+.daystrip .gapmark{position:absolute;top:0;bottom:0;width:1px;background:rgba(244,236,217,.10)}
+.wact{display:flex;gap:9px;margin-top:12px}
+.wact .btn{margin-top:0;flex:1}
+.adj{display:flex;gap:6px}
+/* 拨杆：不许做成主按钮的样子 —— 一天点两次的东西不该占据页面最重的视觉位置 */
+.adj button{width:52px;height:46px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card-2);color:var(--muted);font-family:var(--mono);font-size:12.5px;
+  letter-spacing:.02em;cursor:pointer;font-variant-numeric:tabular-nums;transition:.16s}
+.adj button:hover{border-color:rgba(232,201,95,.55);color:var(--brass-lt)}
+.adj button:active{transform:translateY(1px)}
+
+/* 座钟卡底部的「休息」一行（原独立卡片，两者都是「下一个时刻」） */
+.now-rest{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;
+  margin-top:10px;padding-top:9px;border-top:1px solid var(--line-2)}
+.nr-next{font-size:12px;color:var(--parch);font-variant-numeric:tabular-nums}
+.nr-next span{color:var(--muted);margin-left:5px;font-size:10.5px}
+.nr-note{font-size:10.5px;color:var(--muted-2)}
+
 .bar.thin{height:4px;margin:10px 0 12px}
 .sub{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .sub.live{margin-top:7px;color:var(--brass-lt)}
@@ -150,8 +195,6 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .btn.primary[aria-disabled="true"]{background:var(--card-2);color:var(--parch);border-color:var(--line);font-weight:400;box-shadow:none}
 
 /* ============ 休息 ============ */
-.rest-big{font-family:var(--display);font-size:24px;margin-top:9px;font-variant-numeric:tabular-nums}
-.rest-big span{font-size:12px;color:var(--muted);margin-left:8px;font-family:var(--cjk)}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 4px 4px;
   font-size:11px;color:var(--muted-2);letter-spacing:.06em;flex-wrap:wrap}
 /* min-height 26px：页脚这两颗按钮原来只有 26x19，低于 WCAG 2.5.8 的 24x24 下限 */
@@ -172,6 +215,9 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 
 /* ============ 近 14 天柱状图 ============ */
 .chart-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:86px;margin-top:14px}
+/* 空状态：14 根零柱在 86px 里是一片无信息的空洞 ⇒ 压到 40px，把版面还给下面的周/月 */
+.chart-bars.empty{height:40px}
+.chart-bars.empty .chart-goal{display:none}
 .chart-goal{position:absolute;left:0;right:0;border-top:1px dashed rgba(244,236,217,.20);pointer-events:none}
 .chart-goal span{position:absolute;right:0;top:-13px;font-size:9px;color:var(--muted-2);letter-spacing:.06em}
 .cday{position:relative;flex:1;height:100%;display:flex;align-items:flex-end}
@@ -183,6 +229,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .chart-labels{display:flex;gap:3px;margin-top:5px}
 .chart-labels span{flex:1;text-align:center;font-size:9px;color:var(--muted-2);font-family:var(--mono)}
 .chart-labels span.today{color:var(--brass-lt)}
+.log .rows{margin-top:10px}
 .loglist{margin-top:6px}
 .logrow{display:flex;gap:10px;font-size:11.5px;color:var(--muted);padding:5px 0;line-height:1.6}
 .logrow b{color:var(--parch);font-weight:500;font-family:var(--mono);flex:0 0 46px}
@@ -247,7 +294,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .toast.on{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none !important}
 body.lock{overflow:hidden}
-@media(prefers-reduced-motion:reduce){*{transition:none !important}}
+@media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
 <body>
@@ -270,6 +317,8 @@ body.lock{overflow:hidden}
     <button class="pb-x" id="permClose" aria-label="关掉这条提示">×</button>
   </div>
 
+  <!-- 控制台：左边座钟管「现在」，右边工时计管「今天做了多久」 -->
+  <div class="console">
   <!-- 此刻 -->
   <section class="card now" aria-labelledby="nowTitle">
     <div class="dial">
@@ -300,44 +349,38 @@ body.lock{overflow:hidden}
       <div class="now-name" id="nowName">—</div>
       <div class="now-cd" id="nowCd">--:--</div>
       <div class="now-next" id="nowNext">—</div>
+      <div class="now-rest">
+        <span class="lbl">休息</span>
+        <span class="nr-next" id="restNext">—</span>
+        <span class="nr-note" id="restNote">09:00 – 21:00</span>
+      </div>
     </div>
   </section>
 
-  <!-- 工作时长 -->
   <section class="card work" aria-labelledby="workTitle">
     <div class="row-between">
       <span class="lbl" id="workTitle">今天累计 · 工作时间</span>
       <span class="lbl" id="goalLbl">目标 12h</span>
     </div>
-    <div class="big" id="workBig">0<small>h</small>0<small>m</small></div>
+    <div class="wmain">
+      <div class="big" id="workBig">0<small>h</small>0<small>m</small></div>
+      <div class="wpct"><b id="workPct">0%</b><span id="workLeft">还差 12h00</span></div>
+    </div>
     <div class="bar"><i id="workBar"></i></div>
-    <div class="row-between sub"><span id="workPct">0%</span><span id="workLeft">还差 12h00</span></div>
-    <div class="sub live" id="workLive">已暂停</div>
-    <button class="btn primary" id="togBtn">开始计时</button>
-    <div class="rows">
-      <button class="row" id="weekRow" aria-expanded="false" aria-controls="weekDetail">
-        <span>本周</span><b id="weekVal">0h00</b><span class="chev" aria-hidden="true">›</span>
-      </button>
-      <div class="detail" id="weekDetail" hidden></div>
-      <button class="row" id="monthRow" aria-expanded="false" aria-controls="monthDetail">
-        <span>本月</span><b id="monthVal">0h00</b><span class="chev" aria-hidden="true">›</span>
-      </button>
-      <div class="detail" id="monthDetail" hidden></div>
+    <div class="wrow">
+      <span class="wlive"><i class="dot off" id="workDot"></i><span id="workLive">已暂停</span></span>
+      <span class="seg paused" id="segNow">本段 —</span>
+    </div>
+    <div class="daystrip" id="dayStrip" role="img" aria-label="今天的计时分段"></div>
+    <div class="wact">
+      <button class="btn primary" id="togBtn">开始计时</button>
+      <div class="adj">
+        <button id="adjMinus" aria-label="扣除 15 分钟">−15</button>
+        <button id="adjPlus" aria-label="补记 15 分钟">+15</button>
+      </div>
     </div>
   </section>
-
-  <!-- 近 14 天可视化 -->
-  <section class="card chart" aria-labelledby="chartTitle">
-    <div class="row-between">
-      <span class="lbl" id="chartTitle">最近 14 天 · 每天工时</span>
-      <span class="lbl" id="chartSum">—</span>
-    </div>
-    <div class="chart-bars" id="chartBars" role="img" aria-label="最近 14 天每天工作小时柱状图">
-      <div class="chart-goal"></div>
-    </div>
-    <div class="chart-labels" id="chartLabels" aria-hidden="true"></div>
-    <div class="sub" id="chartNote">—</div>
-  </section>
+  </div>
 
   <!-- 今日任务 -->
   <section class="card tasks" aria-labelledby="taskTitle">
@@ -349,16 +392,28 @@ body.lock{overflow:hidden}
     <div class="tlist" id="taskList"></div>
   </section>
 
-  <!-- 休息 -->
-  <section class="card rest" aria-labelledby="restTitle">
+  <!-- 记录：14 天柱状图 + 本周 / 本月（同一类信息，原来被拆在两张卡里） -->
+  <section class="card log" aria-labelledby="chartTitle">
     <div class="row-between">
-      <span class="lbl" id="restTitle">休息</span>
-      <span class="lbl" id="restCfg">每 20 分钟 · 20 秒</span>
+      <span class="lbl" id="chartTitle">最近 14 天 · 每天工时</span>
+      <span class="lbl" id="chartSum">—</span>
     </div>
-    <div class="rest-big" id="restNext">—</div>
-    <div class="sub" id="restNote">09:00 – 21:00</div>
+    <div class="chart-bars" id="chartBars" role="img" aria-label="最近 14 天每天工作小时柱状图">
+      <div class="chart-goal"></div>
+    </div>
+    <div class="chart-labels" id="chartLabels" aria-hidden="true"></div>
+    <div class="sub" id="chartNote">—</div>
+    <div class="rows">
+      <button class="row" id="weekRow" aria-expanded="false" aria-controls="weekDetail">
+        <span>本周</span><b id="weekVal">0h00</b><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="detail" id="weekDetail" hidden></div>
+      <button class="row" id="monthRow" aria-expanded="false" aria-controls="monthDetail">
+        <span>本月</span><b id="monthVal">0h00</b><span class="chev" aria-hidden="true">›</span>
+      </button>
+      <div class="detail" id="monthDetail" hidden></div>
+    </div>
   </section>
-
   <footer class="foot">
     <span id="notifHint">桌面通知未开启</span>
     <button class="link" id="notifBtn">开启</button>
@@ -439,7 +494,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.2.0',
+  version: '4.3.0',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -448,6 +503,7 @@ var CFG = {
   restFrom: 540, restTo: 1260, restStep: 20,      /* 09:00–21:00，每 20 分钟一档 */
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
+  adjMin: 15,              /* v4.3.0：±补记的步长（分钟） */
   /* v4.2.0：到点后必须真的去做满 doMin 分钟，才允许打勾
      （用户 2026-10-18：「应该给人10分钟去做然后才打勾做完了」）。
      判据 = 现在 − 该档时刻 >= doMin 分钟。 */
@@ -616,6 +672,129 @@ function sumRange(a, b){
   return total / 1000;
 }
 function todaySec(){ var a = startOfDay(NOW()); return sumRange(a, a + 86400000); }
+
+/* 秒 → 42:19 / 1:02:03（计时器语汇：短了就只显示分秒，别硬凑 00:42:19） */
+function fmtSpan(sec){
+  sec = Math.max(0, Math.floor(sec));
+  var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60;
+  return h ? (h + ':' + pad(m) + ':' + pad(x)) : (m + ':' + pad(x));
+}
+
+/* 🔴 相邻 / 重叠的片段必须先合并：sumRange 是**逐段求和**，两段重叠就会被重复计时。
+   目前只有 toggleTimer 写 sess（天然不重叠），但 v4.3.0 的「+15 分钟补记」会造出重叠段
+   ⇒ 每次补记/扣除写完都跑一遍 mergeSess，否则工时会被悄悄放大。 */
+function mergeSess(){
+  var arr = [], i;
+  for(i = 0; i < st.sess.length; i++){
+    var s0 = st.sess[i];
+    if(s0 && typeof s0[0] === 'number') arr.push(s0.slice(0, 3));
+  }
+  arr.sort(function(a, b){ return a[0] - b[0]; });
+  var out = [];
+  for(i = 0; i < arr.length; i++){
+    var cur = arr[i], prev = out[out.length - 1];
+    if(prev){
+      var pe = (prev[1] === null ? Infinity : prev[1]);
+      if(cur[0] <= pe){
+        if(cur[1] === null){ prev[1] = null; }
+        else if(prev[1] !== null){ prev[1] = Math.max(prev[1], cur[1]); }
+        prev[2] = Math.max(prev[2] || 0, cur[2] || 0);
+        continue;
+      }
+    }
+    out.push(cur);
+  }
+  st.sess = out;
+}
+
+function lastClosedSec(t){
+  for(var i = st.sess.length - 1; i >= 0; i--){
+    var s0 = st.sess[i];
+    if(s0 && s0[1] !== null){
+      return Math.max(0, (s0[1] - s0[0]) / 1000);
+    }
+  }
+  return 0;
+}
+
+/* [a,b] 里已经被 sess 覆盖的毫秒数 —— 补记前先算它，才能诚实地说「实际补进去多少」 */
+function coveredIn(a, b){
+  var cov = 0, i, t = NOW();
+  for(i = 0; i < st.sess.length; i++){
+    var s0 = st.sess[i];
+    if(!s0 || typeof s0[0] !== 'number') continue;
+    var e0 = (s0[1] === null ? t : s0[1]);
+    var lo = Math.max(a, s0[0]), hi = Math.min(b, e0);
+    if(hi > lo) cov += hi - lo;
+  }
+  return cov;
+}
+
+/* 补记 / 扣除今天的时间。delta 单位：秒（正=补记，负=扣除）。
+   忘开计时器 = 白干；忘关 = 虚增 —— 这是这个页面唯一能救回来的两个动作。
+   🔴 判据是「今天总时长的真实变化量」，不是「我传进去多少」：
+      正在计时的那 15 分钟本来就在记录里，再补一遍等于凭空加倍。
+      所以先算 coveredIn()，只报实际补进去的部分；一点空间都没有就明说。 */
+function addManualSec(delta){
+  if(!delta) return;
+  var t = NOW(), mins = Math.round(Math.abs(delta)/60);
+  var before = todaySec(), i, cut;
+
+  if(delta > 0){
+    var a = t - delta*1000;
+    if(coveredIn(a, t) >= delta*1000 - 1000){
+      toast('这 ' + mins + ' 分钟本来就在计时记录里了，不用补记');
+      return;
+    }
+    st.sess.push([a, t, t]);
+  }else{
+    cut = -delta*1000;
+    for(i = st.sess.length - 1; i >= 0 && cut > 0; i--){
+      var s0 = st.sess[i], e0 = (s0[1] === null ? t : s0[1]), dur = e0 - s0[0];
+      if(dur <= 0) continue;
+      var take = Math.min(cut, dur);
+      cut -= take;
+      if(s0[1] === null){ s0[0] = s0[0] + take; }
+      else { s0[1] = e0 - take; if(s0[1] <= s0[0]) st.sess.splice(i, 1); }
+    }
+  }
+
+  mergeSess(); saveSess(); _chartSig = '';
+  renderTimer(); renderChart(NOW());
+  var gain = Math.round(todaySec() - before);
+  if(delta > 0){
+    toast(gain < mins ? ('已补记 ' + gain + ' 分钟（其余 ' + (mins - gain) + ' 分钟已在记录里）')
+                      : ('已补记 ' + gain + ' 分钟'));
+  }else{
+    toast(gain < 0 ? ('已扣除 ' + (-gain) + ' 分钟') : '今天没有可扣的记录');
+  }
+}
+
+/* 今日分段条：24h 一条轴。断没断、有没有虚增，靠它取证而不是靠信任数字。 */
+function renderDayStrip(t){
+  var host = $('dayStrip');
+  if(!host) return;
+  var a = startOfDay(t), DAY = 86400000, html = '', i;
+  for(i = 3; i < 24; i += 3){
+    html += '<b class="gapmark" style="left:' + (i/24*100).toFixed(2) + '%"></b>';
+  }
+  for(i = 0; i < st.sess.length; i++){
+    var s0 = st.sess[i];
+    if(!s0 || typeof s0[0] !== 'number') continue;
+    var st0 = Math.max(s0[0], a), e0 = Math.min(s0[1] === null ? t : s0[1], a + DAY);
+    if(e0 <= st0) continue;
+    html += '<i style="left:' + ((st0 - a)/DAY*100).toFixed(3) + '%;width:' +
+            Math.max(0.18, (e0 - st0)/DAY*100).toFixed(3) + '%" title="' +
+            mmLabel(dayMin(st0)) + '–' + mmLabel(dayMin(e0)) + ' · ' +
+            fmtSpan((e0 - st0)/1000) + '"></i>';
+  }
+  host.innerHTML = html;
+  var n = host.querySelectorAll('i').length;
+  host.classList.toggle('empty', !n);
+  host.setAttribute('aria-label', n
+    ? ('今天的计时分段：' + n + ' 段，累计 ' + fmtSpan(todaySec()))
+    : '今天还没有计时记录');
+}
 function toggleTimer(){
   var t = NOW(), cur = openSess();
   if(cur){
@@ -967,7 +1146,7 @@ function byId(id){
   return null;
 }
 function renderTimer(){
-  var sec = todaySec(), goal = st.cfg.goalH*3600;
+  var sec = todaySec(), goal = st.cfg.goalH*3600, now = NOW();
   var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60);
   $('workBig').innerHTML = h + '<small>h</small>' + pad(m) + '<small>m</small>';
   $('goalLbl').textContent = '目标 ' + st.cfg.goalH + 'h';
@@ -977,13 +1156,26 @@ function renderTimer(){
   $('workLeft').textContent = sec >= goal ? ('已超额 ' + fmtHM(sec - goal)) : ('还差 ' + fmtHM(goal - sec));
   var run = openSess();
   if(run){
-    $('workLive').textContent = '计时中 · 本次 ' + fmtHM((NOW() - run[0])/1000);
+    /* 本段读数：只有日累计看不出「这一段多长了」，坐到一半根本不知道自己做了多久 */
+    $('workLive').textContent = '计时中';
+    $('workDot').className = 'dot';
+    $('segNow').textContent = '本段 ' + fmtSpan((now - run[0])/1000);
+    $('segNow').classList.remove('paused');
     $('togBtn').textContent = '暂停计时';
     $('togBtn').classList.add('running');
   }else{
     $('workLive').textContent = '已暂停';
+    $('workDot').className = 'dot off';
+    var lastSec = lastClosedSec(now);
+    $('segNow').textContent = lastSec > 0 ? ('上一段 ' + fmtSpan(lastSec)) : '本段 —';
+    $('segNow').classList.add('paused');
     $('togBtn').textContent = '开始计时';
     $('togBtn').classList.remove('running');
+  }
+  renderDayStrip(now);
+  /* 标签页标题：切到别的窗口/标签时，隔几秒瞄一眼就知道做了多久、还在不在跑 */
+  if(document.title !== (run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒'){
+    document.title = (run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒';
   }
   $('weekVal').textContent  = fmtShort(sumRange(startOfWeek(NOW()), NOW() + 1000));
   $('monthVal').textContent = fmtShort(sumRange(startOfMonth(NOW()), NOW() + 1000));
@@ -1030,7 +1222,6 @@ function renderMonth(){
   $('monthDetail').innerHTML = html;
 }
 function renderRest(t){
-  $('restCfg').textContent = '每 ' + st.cfg.step + ' 分钟 · ' + st.cfg.sec + ' 秒';
   if(isOffDay(t)){
     $('restNext').textContent = '今天不提醒';
     $('restNote').textContent = '休息日 · 全天静默';
@@ -1102,6 +1293,7 @@ function renderChart(t){
   }
   $('chartBars').innerHTML = bars;
   $('chartLabels').innerHTML = labels;
+  $('chartBars').classList.toggle('empty', sum <= 0);
   $('chartSum').textContent = '合计 ' + fmtHM(sum);
   $('chartNote').textContent = sum > 0
     ? ('今天 ' + fmtHM(vals[vals.length-1].v) + ' · 日均 ' + fmtHM(sum/14) + ' · 达标 ' + hit + ' 天')
@@ -1112,6 +1304,10 @@ function renderChart(t){
 
 /* ══════════════════════ 八、交互 ══════════════════════ */
 $('togBtn').addEventListener('click', toggleTimer);
+/* 🔴 用 CFG.adjMin，不是 st.cfg.adjMin —— 后者是「用户可改配置」的落盘对象，
+   没有 adjMin 这个键（默认值在 CFG 里）⇒ 取到 undefined，乘 60 变 NaN，补记静默失效。 */
+$('adjPlus').addEventListener('click', function(){ addManualSec(CFG.adjMin*60); });
+$('adjMinus').addEventListener('click', function(){ addManualSec(-CFG.adjMin*60); });
 
 $('taskList').addEventListener('click', function(e){
   var row = e.target.closest ? e.target.closest('.trow') : null;
@@ -1171,6 +1367,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.3.0', d:'10-18', n:'布局改成「座钟 + 工时计」双仪表控制台；计时器加本段读数、今日分段条、±15 分钟补记、标签页标题显示累计' },
   { v:'v4.2.0', d:'10-18', n:'到点后先去做满 10 分钟才允许打勾（弹窗与清单都拦）' },
   { v:'v4.1.1', d:'10-17', n:'修好提醒被设置面板盖住、休息节奏改 25/35 分钟时不对齐、工时数据异常时显示 0 或翻倍；桌面双栏补空位，键盘可正常操作设置' },
   { v:'v4.1.0', d:'10-17', n:'补回版本号、近 14 天工时柱状图、桌面提醒卡片（未授权时顶部提示，卡片带今日进度）' },
@@ -1346,7 +1543,9 @@ window.__hr4 = {
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
-  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs
+  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs,
+  mergeSess: mergeSess, addManualSec: addManualSec, fmtSpan: fmtSpan, coveredIn: coveredIn,
+  renderDayStrip: renderDayStrip, todaySec: todaySec, sumRange: sumRange
 };
 })();
 </script>
