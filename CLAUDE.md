@@ -21,6 +21,7 @@
 | `restFrom` / `restTo` | `540` / `1260` | 休息提醒窗口 09:00–21:00 |
 | `restStep` | `20` | 每 20 分钟一档（墙钟对齐，一天 36 档） |
 | `catchMin` | `30` | 错过提醒的补响窗口 |
+| `adjMin` | `15` | **补记步长**：`−15` / `+15` 按钮一次加减多少分钟（v4.3.0） |
 | `doMin` | `10` | **执行窗口**：到点后满 10 分钟才允许打勾（v4.2.0） |
 
 - 任务表 `TASKS` 由 `enMin` / `eyeMin` **派生**，分母 `TOTAL` 由 `TASKS.length` 派生。
@@ -38,7 +39,7 @@ public/index.html
 ├─ 四、计时器   会话数组 [起点, 终点|null, 心跳]
 ├─ 五、提醒引擎 tick() → checkDue()
 ├─ 六、通知     桌面卡片 / 提示音 / toast
-├─ 七、渲染     renderNow / renderTasks / renderTimer / renderRest / renderPill
+├─ 七、渲染     renderNow / renderTasks / renderTimer / renderDayStrip / renderRest / renderPill
 ├─ 八、交互     全部事件绑定
 ├─ 九、表盘     buildDial() 生成弧与刻度
 └─ 十、启动     normalize → prune → tick → setInterval
@@ -78,6 +79,15 @@ public/index.html
     「设置开着时到了 19:00」这一档被抽屉整个盖住 —— DOM 打开、`fired` 记账、人看不见，
     还堵住后面 15 分钟（`alertTask` 非空）。**弹窗必须是除 toast 外最高的一层**；
     `fireTask` 里那句 `if(!$('sheet').hidden) closeSheet(true)` 是同一件事的第二道保险，别删。
+17. **补记 / 扣除写完必须 `mergeSess()`**（v4.3.0）：`sumRange` 是**逐段求和**，
+   两段一重叠就会被重复计时 ⇒ 补记那 15 分钟凭空翻倍。
+   ⚠️ 报给用户的数字用「`todaySec()` 的真实变化量」，不是「我传进去多少」——
+   正在计时的那 15 分钟本来就在记录里，补一遍等于零收益，要说清楚而不是假装加上了。
+   ⚠️ `adjMin` 在 `CFG` 里，**不在** `st.cfg`（那是用户可改配置的落盘对象）。
+   写 `st.cfg.adjMin` 会拿到 `undefined` → `NaN` → 补记**静默失效**（本轮实撞，门禁抓到的）。
+18. **计时器有四个数字，别混用**：今日累计（`todaySec`）· 本段（`now - run[0]`）·
+   上一段（`lastClosedSec`）· 今日分段条（`st.sess` 逐段画在 24h 轴上）。
+   分段条不是装饰：补记到底加在哪、有没有断段，只有它能取证。
 14. **外部数据一律逐字段消毒**（会话数组尤其）：起点必须是有意义的数字、终点不得早于起点、
     **只有最后一条**会话允许未结束。少了这一步，一条坏数据就能让今日工时翻倍或恒显示 0h。
 15. **周期性判据一律相对起点算**（休息网格 = `(dayMin - restFrom) % step`），不要对午夜取模：
@@ -92,7 +102,7 @@ public/index.html
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 1s，jsdom 真跑页面脚本，151 条）
+# ① 行为断言（约 1s，jsdom 真跑页面脚本，182 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
