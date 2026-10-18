@@ -15,7 +15,9 @@ const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const HTTP_PORT = 9353;
 const CDP_PORT = 9354;
 
-const HTML = fs.readFileSync(process.argv[2], 'utf8');
+const TARGET = process.argv[2];
+const IS_URL = /^https?:/.test(TARGET);
+const HTML = IS_URL ? '' : fs.readFileSync(TARGET, 'utf8');
 const LABEL = process.argv[3] || 'A';
 
 function httpGet(port, pathname) {
@@ -30,11 +32,14 @@ function httpGet(port, pathname) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  const srv = http.createServer((req, res) => {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(HTML);
-  });
-  await new Promise(r => srv.listen(HTTP_PORT, '127.0.0.1', r));
+  let srv = null;
+  if (!IS_URL) {
+    srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(HTML);
+    });
+    await new Promise(r => srv.listen(HTTP_PORT, '127.0.0.1', r));
+  }
 
   const dir = path.join(os.tmpdir(), 'hrv460_' + Date.now());
   const chrome = spawn(CHROME, [
@@ -46,7 +51,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
   let cerr = '';
   chrome.stderr.on('data', d => { cerr += d; });
-  const shutdown = () => { try { chrome.kill(); } catch (e) {} try { srv.close(); } catch (e) {} };
+  const shutdown = () => { try { chrome.kill(); } catch (e) {} try { srv && srv.close(); } catch (e) {} };
   process.on('exit', shutdown);
 
   let ver = null;
@@ -74,7 +79,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const { result: { sessionId: S } } = await send('Target.attachToTarget', { targetId: pg.targetId, flatten: true });
   await send('Page.enable', {}, S);
   await send('Runtime.enable', {}, S);
-  await send('Page.navigate', { url: `http://127.0.0.1:${HTTP_PORT}/index.html` }, S);
+  await send('Page.navigate', { url: IS_URL ? TARGET : `http://127.0.0.1:${HTTP_PORT}/index.html` }, S);
   await sleep(4000);
 
   const ev = async expr => {
