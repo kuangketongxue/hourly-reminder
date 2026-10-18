@@ -373,7 +373,7 @@ body.lock{overflow:hidden}
     </div>
     <div class="daystrip" id="dayStrip" role="img" aria-label="今天的计时分段"></div>
     <div class="wact">
-      <button class="btn primary" id="togBtn">开始计时</button>
+      <button class="btn primary" id="togBtn" title="空格键 = 开始 / 暂停" aria-keyshortcuts="Space">开始计时</button>
       <div class="adj">
         <button id="adjMinus" aria-label="扣除 15 分钟">−15</button>
         <button id="adjPlus" aria-label="补记 15 分钟">+15</button>
@@ -494,7 +494,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.3.0',
+  version: '4.4.0',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -770,26 +770,61 @@ function addManualSec(delta){
   }
 }
 
-/* 今日分段条：24h 一条轴。断没断、有没有虚增，靠它取证而不是靠信任数字。 */
+/* 今日分段条：24h 一条轴。断没断、有没有虚增，靠它取证而不是靠信任数字。
+   v4.4.0：只有分段集合变化（开始 / 暂停 / 补记 / 跨天）才重建 DOM ——
+   进行中的那段每秒变宽，如果跟着每秒重建，悬停提示会被不断打断，
+   「取证」就名存实亡。结构不变时只更新进行中段的宽度与 title。 */
+var _stripSig = null, _stripHost = null, _stripN = 0;
 function renderDayStrip(t){
   var host = $('dayStrip');
   if(!host) return;
   var a = startOfDay(t), DAY = 86400000, html = '', i;
+  var sig = a + '|' + st.sess.map(function(s){
+    return (s && typeof s[0] === 'number') ? (s[0] + ':' + (s[1] === null ? 'n' : s[1])) : 'x';
+  }).join(',');
+  if(host === _stripHost && sig === _stripSig){
+    var run = openSess(), liveOk = true;
+    if(run){
+      var nodes = host.querySelectorAll('i'), k = -1;
+      for(i = 0; i < st.sess.length && liveOk; i++){
+        var q0 = st.sess[i];
+        if(!q0 || typeof q0[0] !== 'number') continue;
+        k++;
+        if(q0 === run){
+          /* 起点那一秒时长为 0，重建时不会渲染这个段 —— 节点缺失就回退重建 */
+          if(!nodes[k]){ liveOk = false; break; }
+          var ls = Math.max(q0[0], a), le = Math.min(t, a + DAY);
+          if(le > ls){
+            nodes[k].style.width = Math.max(0.18, (le - ls)/DAY*100).toFixed(3) + '%';
+            nodes[k].setAttribute('title', mmLabel(dayMin(ls)) + '–' + mmLabel(dayMin(le)) + ' · ' + fmtSpan((le - ls)/1000));
+          }
+        }
+      }
+    }
+    if(liveOk){
+      host.setAttribute('aria-label', _stripN
+        ? ('今天的计时分段：' + _stripN + ' 段，累计 ' + fmtSpan(todaySec()))
+        : '今天还没有计时记录');
+      return;
+    }
+  }
   for(i = 3; i < 24; i += 3){
     html += '<b class="gapmark" style="left:' + (i/24*100).toFixed(2) + '%"></b>';
   }
+  var n = 0;
   for(i = 0; i < st.sess.length; i++){
     var s0 = st.sess[i];
     if(!s0 || typeof s0[0] !== 'number') continue;
     var st0 = Math.max(s0[0], a), e0 = Math.min(s0[1] === null ? t : s0[1], a + DAY);
     if(e0 <= st0) continue;
+    n++;
     html += '<i style="left:' + ((st0 - a)/DAY*100).toFixed(3) + '%;width:' +
             Math.max(0.18, (e0 - st0)/DAY*100).toFixed(3) + '%" title="' +
             mmLabel(dayMin(st0)) + '–' + mmLabel(dayMin(e0)) + ' · ' +
             fmtSpan((e0 - st0)/1000) + '"></i>';
   }
   host.innerHTML = html;
-  var n = host.querySelectorAll('i').length;
+  _stripSig = sig; _stripHost = host; _stripN = n;
   host.classList.toggle('empty', !n);
   host.setAttribute('aria-label', n
     ? ('今天的计时分段：' + n + ' 段，累计 ' + fmtSpan(todaySec()))
@@ -1160,6 +1195,7 @@ function renderTimer(){
     $('workLive').textContent = '计时中';
     $('workDot').className = 'dot';
     $('segNow').textContent = '本段 ' + fmtSpan((now - run[0])/1000);
+    $('segNow').title = '本段自 ' + mmLabel(dayMin(run[0])) + ' 起';
     $('segNow').classList.remove('paused');
     $('togBtn').textContent = '暂停计时';
     $('togBtn').classList.add('running');
@@ -1168,6 +1204,7 @@ function renderTimer(){
     $('workDot').className = 'dot off';
     var lastSec = lastClosedSec(now);
     $('segNow').textContent = lastSec > 0 ? ('上一段 ' + fmtSpan(lastSec)) : '本段 —';
+    $('segNow').title = lastSec > 0 ? '上一段已结束' : '';
     $('segNow').classList.add('paused');
     $('togBtn').textContent = '开始计时';
     $('togBtn').classList.remove('running');
@@ -1367,6 +1404,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.4.0', d:'10-18', n:'计时器：空格键直接开始 / 暂停；分段条悬停提示不再被打断；本段读数悬停可见几点开始' },
   { v:'v4.3.0', d:'10-18', n:'布局改成「座钟 + 工时计」双仪表控制台；计时器加本段读数、今日分段条、±15 分钟补记、标签页标题显示累计' },
   { v:'v4.2.0', d:'10-18', n:'到点后先去做满 10 分钟才允许打勾（弹窗与清单都拦）' },
   { v:'v4.1.1', d:'10-17', n:'修好提醒被设置面板盖住、休息节奏改 25/35 分钟时不对齐、工时数据异常时显示 0 或翻倍；桌面双栏补空位，键盘可正常操作设置' },
@@ -1409,6 +1447,16 @@ document.addEventListener('keydown', function(e){
   if(e.key === 'Tab'){
     if(!$('alert').hidden) return trapTab(e, $('alert'));
     if(!$('sheet').hidden) return trapTab(e, $('sheet'));
+    return;
+  }
+  /* v4.4.0：空格 = 开始 / 暂停计时。让位规则：焦点在可交互元素上时交给原生行为
+     （空格 = 激活它，避免双触发）；弹窗 / 抽屉开着时不劫持；e.repeat 防长按连发。 */
+  if(e.code === 'Space' && !e.repeat){
+    if(!$('sheet').hidden || !$('alert').hidden) return;
+    var tn = e.target && e.target.tagName;
+    if(tn && /^(BUTTON|A|INPUT|TEXTAREA|SELECT|SUMMARY)$/.test(tn)) return;
+    e.preventDefault();
+    toggleTimer();
     return;
   }
   if(e.key !== 'Escape') return;
@@ -1532,7 +1580,7 @@ setInterval(tick, 1000);
 
 /* 测试口：只读判据 + 假时钟注入（生产页面无副作用） */
 window.__hr4 = {
-  CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st,
+  CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
   setNow: function(ts){ _fake = ts; },
   clearNow: function(){ _fake = null; },
   tick: tick, now: NOW,
