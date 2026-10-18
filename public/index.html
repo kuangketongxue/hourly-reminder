@@ -494,7 +494,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.5.0',
+  version: '4.6.0',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -863,7 +863,9 @@ function normalizeSess(){
 /* ══════════════════════ 五、提醒引擎 ══════════════════════
    一个 tick 每秒跑一次。判据全部用 dayMin（距午夜分钟），不用时间戳取模，
    否则跨午夜、跨时区会算错。页面被后台节流后靠 visibilitychange 补一次。 */
+var _lastTickAt = 0;
 function tick(){
+  _lastTickAt = Date.now();      /* v4.6.0：真实墙钟戳，Worker 补拍判活用 */
   var t = NOW();
   checkDue(t);
   renderClock(t);
@@ -1413,6 +1415,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.6.0', d:'10-18', n:'修好切走后提醒不弹：页面在后台被浏览器节流或冻结时，改由后台线程每秒拨一次表，到点的提醒不再等点回页面才补出' },
   { v:'v4.5.0', d:'10-18', n:'切走 / 锁屏不再吞东西：同一天的离开照算工时（回来会提示算了多久）；错过的休息档 30 分钟内回来会补一次；只有隔夜忘了关才停在上次心跳' },
   { v:'v4.4.0', d:'10-18', n:'计时器：空格键直接开始 / 暂停；分段条悬停提示不再被打断；本段读数悬停可见几点开始' },
   { v:'v4.3.0', d:'10-18', n:'布局改成「座钟 + 工时计」双仪表控制台；计时器加本段读数、今日分段条、±15 分钟补记、标签页标题显示累计' },
@@ -1613,6 +1616,20 @@ renderRest(NOW());
 renderChart(NOW());
 tick();
 setInterval(tick, 1000);
+
+/* v4.6.0：隐藏标签页保活。Chrome 对后台页面的主线程定时器分级节流（5 分钟后最快
+   一分钟一拍，睡眠 / 冻结的标签页甚至完全停摆），到点那一拍被跳过 ⇒ 提醒要等
+   点回页面才补出（v3.16.2 修过、v4.0 重写时丢掉的机制，本轮请回）。
+   Worker 的定时器不随页面隐藏被节流：每秒发一拍，主线程只在「自己的 1 秒拍缺了」
+   时用它驱动 tick；前台正常时 Worker 永远不插手。判活用真实间隔现算，不用粘性布尔。 */
+try{
+  var _hb = new Worker(URL.createObjectURL(new Blob(
+    ['setInterval(function(){postMessage(1)},1000);postMessage(1);'],
+    {type:'application/javascript'})));
+  _hb.onmessage = function(){
+    if(Date.now() - _lastTickAt > 3000) tick();
+  };
+}catch(e){ /* Worker 起不来（极端环境）：退化回纯 setInterval，行为同旧版 */ }
 
 /* 测试口：只读判据 + 假时钟注入（生产页面无副作用） */
 window.__hr4 = {
