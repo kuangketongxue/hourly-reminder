@@ -494,7 +494,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.4.0',
+  version: '4.5.0',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -654,8 +654,10 @@ function isFired(id, ts){ return !!st.fired[tkey(ts, id)]; }
    模型：一串会话 [起点, 终点|null, 心跳]。终点为 null = 正在计时。
    所有统计都是「会话区间 ∩ 查询区间」的求和 ⇒ 跨午夜、跨周、跨月自动正确，
    不需要每日结算任务，也不会因为漏跑一天而丢数。
-   ⚠️ 心跳是防「关掉页面忘了暂停」的唯一凭据：重新打开时若心跳已超过 2 分钟，
-      就认为计时在心跳那一刻停了，把中间的空档排除掉，绝不虚增。 */
+   ⚠️ 心跳 + normalizeSess 的分工（v4.5.0）：心跳只在页面活着时每 10 秒落一次盘；
+      页面回来（visibilitychange / 加载）时 normalizeSess 看空档——
+      同一天的空档照算（锁屏 / 休眠期间人往往真的在学），
+      跨天的空档（隔夜忘了关）停在最后心跳，防止整夜虚增。 */
 var HEARTBEAT_MS = 120000;
 function openSess(){
   var s = st.sess[st.sess.length-1];
@@ -844,15 +846,18 @@ function toggleTimer(){
 }
 function normalizeSess(){
   var s = openSess();
-  if(!s) return;
-  var beat = s[2] || s[0];
-  if(NOW() - beat > HEARTBEAT_MS){
-    s[1] = beat;                 /* 关页面 / 休眠：计时停在最后心跳，不虚增 */
-    saveSess();
-  }else{
-    s[2] = NOW();
-    saveSess();
+  if(!s) return 0;
+  var beat = s[2] || s[0], now = NOW(), gap = now - beat;
+  if(gap > HEARTBEAT_MS){
+    /* v4.5.0：空档不再一刀切砍掉。锁屏 / 休眠 / 切走期间人往往真的在学（尤其手机），
+       砍掉 = 白干（用户 2026-10-18：「点击计时就开始计时，而不是自动暂停」）。
+       同一天的空档照算，回来用 toast 说明；跨天（隔夜忘了关）才在最后心跳收口，防整夜虚增。
+       返回值：0 = 无事发生；>0 = 照算的空档毫秒；-1 = 跨天收口。 */
+    if(startOfDay(beat) !== startOfDay(now)){ s[1] = beat; saveSess(); return -1; }
+    return gap;
   }
+  s[2] = now; saveSess();
+  return 0;
 }
 
 /* ══════════════════════ 五、提醒引擎 ══════════════════════
@@ -870,7 +875,11 @@ function tick(){
   renderAlertGate(t);
   if(isRunning()){
     var s = openSess();
-    if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
+    if(startOfDay(s[2] || s[0]) !== startOfDay(t)){
+      if(normalizeSess() < 0) toast('隔夜计时已停在上次心跳');   /* 跨天收口 */
+      renderTimer();
+    }
+    else if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
   }
 }
 function checkDue(t){
@@ -1404,6 +1413,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.5.0', d:'10-18', n:'切走 / 锁屏不再吞东西：同一天的离开照算工时（回来会提示算了多久）；错过的休息档 30 分钟内回来会补一次；只有隔夜忘了关才停在上次心跳' },
   { v:'v4.4.0', d:'10-18', n:'计时器：空格键直接开始 / 暂停；分段条悬停提示不再被打断；本段读数悬停可见几点开始' },
   { v:'v4.3.0', d:'10-18', n:'布局改成「座钟 + 工时计」双仪表控制台；计时器加本段读数、今日分段条、±15 分钟补记、标签页标题显示累计' },
   { v:'v4.2.0', d:'10-18', n:'到点后先去做满 10 分钟才允许打勾（弹窗与清单都拦）' },
@@ -1515,10 +1525,36 @@ $('sClear').addEventListener('click', function(){
   toast('今天的记录已清空');
 });
 
+/* v4.5.0：错过的休息档补响。休息原来只在 tick 恰好落在档位那一分钟才响——
+   页面切走 / 锁屏 / 休眠，那一分钟一闪而过就永远错过（任务有 30 分钟补响，休息没有），
+   这就是「休息提醒有时有有时没有」的根源。回来时最近一个错过的档若还在窗口内，补一次；
+   已经响过的（lastRest 去重）不重复，弹窗开着交给 pendingRestAt 机制。 */
+function restCatchUp(t){
+  if(!st.cfg.restOn || isOffDay(t)) return;
+  var rn = dayMin(t);
+  if(rn < CFG.restFrom || rn >= CFG.restTo) return;
+  var missed = rn - ((rn - CFG.restFrom) % st.cfg.step);   /* 最近一个已到的档（分钟数） */
+  if(missed >= rn) return;                                  /* 本分钟就是档位：tick 自己会发 */
+  if(rn - missed > CFG.catchMin) return;                    /* 档位太老：过档不补 */
+  var key = dayKey(t) + '|' + missed;
+  if(st.lastRest === key) return;                           /* 这一档已经响过 */
+  if(st.alertTask) return;
+  if(!$('pill').hidden) return;
+  fireRest(startOfDay(t) + missed * 60000);
+}
+/* v4.5.0：回来时告诉用户空档怎么处理的——照算了多久、还是隔夜收口了。
+   「自动暂停」最坑的一点就是静默：人回来看到少了一大截，还以为点开始没用。 */
+function wakeCheck(){
+  var gap = normalizeSess();
+  if(gap > 0) toast('离开 ' + Math.max(1, Math.round(gap/60000)) + ' 分钟，已照算 · 多算了用 −15 扣');
+  else if(gap < 0) toast('隔夜未关，计时停在上次心跳');
+  restCatchUp(NOW());
+  return gap;
+}
 document.addEventListener('visibilitychange', function(){
   if(document.visibilityState === 'visible'){
     syncNotifUI();      /* 回到前台时补一次授权状态：用户可能刚在浏览器设置里放行 */
-    normalizeSess(); tick();
+    wakeCheck(); tick();
   }
 });
 
@@ -1564,7 +1600,7 @@ document.addEventListener('visibilitychange', function(){
 })();
 
 /* ══════════════════════ 十、启动 ══════════════════════ */
-normalizeSess();
+wakeCheck();
 prune();
 syncNotifUI();
 $('verBtn').textContent = 'v' + CFG.version;
@@ -1593,6 +1629,7 @@ window.__hr4 = {
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
   canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs,
   mergeSess: mergeSess, addManualSec: addManualSec, fmtSpan: fmtSpan, coveredIn: coveredIn,
+  normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   renderDayStrip: renderDayStrip, todaySec: todaySec, sumRange: sumRange
 };
 })();
