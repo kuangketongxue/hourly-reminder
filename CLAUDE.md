@@ -111,6 +111,10 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/axe_audit.js public/index.html --gate
 ```
 
+- 隐藏期保活（v4.6.0 Worker 补拍）jsdom 测不到，用 CDP 探针实测：
+  `NODE_PATH=... node tools/hidden_probe.js public/index.html B` —— 隐藏 90 秒，
+  判据：秒针持续更新（未修复版 80 秒完全冻结）+ 钉死休息档后浮条在隐藏态弹出。
+  ⚠️ 探针会在真实时钟下加载页面，若恰好落在任务补响窗口，弹窗占用会让休息档让位（正常纪律），换一分钟重跑。
 - `tools/check.js` 的期望值**现场从 `CFG` 取**，不写第二份时刻表；时刻表改了断言不用改。
   版本号同理：不写死字面量，改成 `CFG` / 页脚 / 设置里那一行 / `LOG` 首条**四处交叉对账**。
 - ⚠️ **axe 必须跑两档视口**（v4.1.1）：同一份 DOM 在 1280 宽下 axe 报「0 违规 / 87 incomplete」
