@@ -106,17 +106,44 @@ ok('19:00 眼操触发', !doc.getElementById('alert').hidden);
 eq('眼操标题', doc.getElementById('alertTitle').textContent, '眼保健操时间');
 hr.closeAlert();
 
-/* ══════════ 4. 打勾后到点不再提醒 ══════════ */
-section('打勾');
+/* ══════════ 4. 执行窗口：到点后满 doMin 分钟才允许打勾（v4.2.0） ══════════
+   用户 2026-10-18：「应该给人10分钟去做然后才打勾做完了」。
+   期望值全部从 `hr.CFG.doMin` 现场取，不写第二份「10」。 */
+section('执行窗口');
 hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
-hr.setNow(THU(8, 50, 0)); hr.tick();
 const row0 = doc.querySelector('.trow[data-id="en540"]');
-ok('找到 09:00 那一行', !!row0);
+const probe = hr.TASKS[0];                      /* 09:00 那一档 */
+ok('找到 09:00 那一行', !!row0 && probe.min === 540);
+eq('窗口长度 = doMin 分钟', hr.waitLeftSec(probe, THU(9, 0, 0)), hr.CFG.doMin * 60);
+
+/* ① 还没到点（08:50）：清单行拒绝打勾 */
+hr.setNow(THU(8, 50, 0)); hr.tick();
 row0.click();
-eq('点击后今日进度变成 1 / 8', doc.getElementById('progLbl').textContent, '1 / 8');
+eq('08:50 点 09:00 那一行被拒（仍 0 / 8）', doc.getElementById('progLbl').textContent, '0 / 8');
+ok('行进入 wait 态', row0.classList.contains('wait'));
+eq('行标了 aria-disabled（读屏能感知）', row0.getAttribute('aria-disabled'), 'true');
+
+/* ② 到点第 5 分钟：弹窗按钮也拒绝，且带倒计时 */
+hr.setNow(THU(9, 5, 0)); hr.tick();
+ok('09:05 到点弹窗已开', !doc.getElementById('alert').hidden);
+eq('弹窗按钮被标 aria-disabled', doc.getElementById('alertDone').getAttribute('aria-disabled'), 'true');
+ok('弹窗按钮文案带倒计时', doc.getElementById('alertDone').textContent.indexOf('还差') >= 0,
+   '文案=' + doc.getElementById('alertDone').textContent);
+ok('按钮仍可聚焦（不用 disabled 属性）', doc.activeElement === doc.getElementById('alertDone') ||
+   doc.activeElement === doc.body, 'focus=' + (doc.activeElement && doc.activeElement.id));
+doc.getElementById('alertDone').click();
+eq('09:05 点「做完了」无效（仍 0 / 8）', doc.getElementById('progLbl').textContent, '0 / 8');
+
+/* ③ 到点第 10 分钟：解锁 */
+hr.setNow(THU(9, 10, 0)); hr.tick();
+ok('09:10 判定为可完成', hr.canFinish(probe, THU(9, 10, 0)));
+eq('解锁后弹窗按钮恢复可点', doc.getElementById('alertDone').getAttribute('aria-disabled'), null);
+ok('解锁后行不再带 wait', !row0.classList.contains('wait'));
+doc.getElementById('alertDone').click();
+eq('09:10 点「做完了」→ 1 / 8', doc.getElementById('progLbl').textContent, '1 / 8');
 ok('行标记为已完成', row0.classList.contains('done'));
-hr.setNow(THU(9, 0, 5)); hr.tick();
-ok('已打勾的档到点不弹窗', doc.getElementById('alert').hidden);
+hr.setNow(THU(9, 15, 0)); hr.tick();
+ok('已打勾的档不再弹窗', doc.getElementById('alert').hidden);
 ok('打勾状态落盘', JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|en540'] === 1);
 
 /* ══════════ 5. 补响窗口 30 分钟 ══════════ */
@@ -274,12 +301,20 @@ section('本周 / 本月');
 /* ══════════ 11. 持久化与跨天归零 ══════════ */
 section('持久化');
 (function () {
-  const doneSeed = { 'hr4_done': JSON.stringify({ '2026-10-15|en540': 1, '2026-10-15|eye1140': 1 }) };
+  /* 🔴 2026-10-18 修：原来种子的 key 写死 `2026-10-15`，而页面加载时 `prune()` 用的是
+     **真实时钟**（cut = 今天 − 2 天）⇒ 跑到 10-18 之后这段必然假红（实测 10-18 报 0/8）。
+     这正是「读真实时钟的断言会随日历翻脸」那一族（§3b-2）。
+     现在种子与模拟时刻都按**真实今天**现算，断言自身不再依赖跑的是哪一天。 */
+  const _n = new Date();
+  const _dk = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' +
+              String(_n.getDate()).padStart(2, '0');
+  const _t20 = new Date(_n.getFullYear(), _n.getMonth(), _n.getDate(), 20, 0, 0).getTime();
+  const doneSeed = { 'hr4_done': JSON.stringify({ [_dk + '|en540']: 1, [_dk + '|eye1140']: 1 }) };
   const d3 = mkDom(doneSeed);
-  d3.window.__hr4.setNow(THU(20, 0, 0));
+  d3.window.__hr4.setNow(_t20);
   d3.window.__hr4.tick();
   eq('重载后今天仍是 2 / 8', d3.window.document.getElementById('progLbl').textContent, '2 / 8');
-  d3.window.__hr4.setNow(D(10, 16, 8, 0, 0));          // 第二天
+  d3.window.__hr4.setNow(_t20 + 86400000);             // 第二天
   d3.window.__hr4.tick();
   eq('第二天自动归零 0 / 8', d3.window.document.getElementById('progLbl').textContent, '0 / 8');
   d3.window.close();
@@ -374,6 +409,11 @@ section('桌面提醒卡片');
   const d4 = mkDomWithNotif();
   const h4 = d4.window.__hr4, doc4 = d4.window.document;
   h4.st.done = {}; h4.st.fired = {}; h4.st.lastRest = '';
+  /* 🔴 2026-10-18 修 flaky：页面**加载时**会按真实时钟跑一拍，若此刻恰好落在休息网格上
+     （09:00 起每 20 分钟的整分那一分钟），会先弹一张「休息」卡片 ⇒ notes[0] 不是任务卡，
+     下面三条断言集体假红（实测 10-40 那一分钟连红 3 条、过一分钟又全绿）。
+     ⇒ 断言只看「这一拍之后新弹的卡」，先把加载期产生的清掉。 */
+  notes.length = 0;
   h4.setNow(THU(9, 0, 5));
   h4.tick();
   eq('到点弹了一张桌面卡片', notes.length >= 1, true);
