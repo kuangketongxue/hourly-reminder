@@ -27,6 +27,20 @@ function near(name, got, want, tol) { ok(name, Math.abs(got - want) <= (tol === 
 function section(t) { process.stdout.write('\n── ' + t + ' '); }
 
 /* ── 建一个装了假时钟的页面实例 ───────────────────────────────── */
+/* 🔴 v4.6.0 补：页面加载按真实时钟跑一拍（启动 tick + wakeCheck/restCatchUp），
+   若套件恰好在某任务补响窗口（enMin 各档 +30 分钟）或休息补响窗口内启动，
+   加载期就会弹 alert / pill 并占用 fired / lastRest ⇒ 断言随墙钟翻脸
+   （2026-10-18 17:1x 实测：桌面提醒卡片段在未改动基线上也炸）。
+   ⇒ 实例建好先清加载期污染。只清墙钟会写的键；seed 依赖的 done / sess 不动。 */
+function cleanLoadState(dom) {
+  const h = dom.window.__hr4, dd = dom.window.document;
+  if (!h) return dom;
+  h.st.pendingRestAt = 0; h.st.restSnoozeAt = 0; h.st.pillEnd = 0;
+  h.st.fired = {}; h.st.lastRest = ''; h.st.alertTask = null;
+  h.closeAlert();
+  const pill = dd.getElementById('pill'); if (pill) pill.hidden = true;
+  return dom;
+}
 function mkDom(seed) {
   const dom = new JSDOM(HTML, {
     url: 'https://hourly.test/',
@@ -39,7 +53,7 @@ function mkDom(seed) {
       if (seed) for (const k in seed) win.localStorage.setItem(k, seed[k]);
     }
   });
-  return dom;
+  return cleanLoadState(dom);
 }
 const dom0 = mkDom();
 const win = dom0.window;
@@ -404,7 +418,7 @@ section('桌面提醒卡片');
         win.Notification = Fake;
       }
     });
-    return d;
+    return cleanLoadState(d);
   }
   const d4 = mkDomWithNotif();
   const h4 = d4.window.__hr4, doc4 = d4.window.document;
