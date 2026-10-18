@@ -21,6 +21,7 @@
 | `restFrom` / `restTo` | `540` / `1260` | 休息提醒窗口 09:00–21:00 |
 | `restStep` | `20` | 每 20 分钟一档（墙钟对齐，一天 36 档） |
 | `catchMin` | `30` | 错过提醒的补响窗口 |
+| `doMin` | `10` | **执行窗口**：到点后满 10 分钟才允许打勾（v4.2.0） |
 
 - 任务表 `TASKS` 由 `enMin` / `eyeMin` **派生**，分母 `TOTAL` 由 `TASKS.length` 派生。
   ⇒ 加一档任务只加一个时刻，不要在任何地方再写一遍「8 格」「7 个英语卷」。
@@ -81,11 +82,17 @@ public/index.html
     **只有最后一条**会话允许未结束。少了这一步，一条坏数据就能让今日工时翻倍或恒显示 0h。
 15. **周期性判据一律相对起点算**（休息网格 = `(dayMin - restFrom) % step`），不要对午夜取模：
     720 除不尽 25 / 35 / 40 / 50 / 55，午夜对齐会整体偏移十几分钟，档数也会少数一档。
+16. **打勾有 10 分钟执行窗口**（v4.2.0 · 用户 2026-10-18「应该给人10分钟去做然后才打勾做完了」）：
+   判据 `canFinish(task,t) = t >= 该档时刻 + CFG.doMin 分钟`。弹窗的「做完了」与清单行**两处都拦**
+   （只拦一处等于没拦）。
+   ⚠️ 弹窗按钮**不要用 `disabled` 属性**：`disabled` 的元素拿不到焦点，`fireTask` 里的 `focus()`
+   会静默失败、键盘与读屏用户被留在被盖住的页面上（v3.3.1 踩过同族）。用 `aria-disabled` + 处理器拦截。
+   ⚠️ 解锁后**不会自动打勾**，也不记 `fired` 之外的任何状态 —— 窗口纯粹是「读时钟」，不落盘。
 
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 1s，jsdom 真跑页面脚本，139 条）
+# ① 行为断言（约 1s，jsdom 真跑页面脚本，151 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
