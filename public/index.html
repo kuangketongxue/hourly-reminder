@@ -140,6 +140,14 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .trow.off .tn{color:var(--muted)}
 .trow.off .box{border-color:rgba(244,236,217,.18)}
 .trow.past .tt{color:var(--amber)}
+/* v4.2.0：执行窗口内（到点后前 10 分钟）不许打勾。只换边框线型与文字色，
+   不压 opacity —— v4.1.1 的教训是父级 opacity 会把对比度一起压没。 */
+.trow.wait{cursor:progress}
+.trow.wait .box{border-style:dashed;border-color:rgba(244,236,217,.22)}
+.trow.wait .tn{color:var(--muted)}
+/* 待解锁按钮降级成普通按钮外观（不压 opacity、不用浅字压金色底：那会掉到 1.5:1） */
+.btn[aria-disabled="true"]{cursor:progress}
+.btn.primary[aria-disabled="true"]{background:var(--card-2);color:var(--parch);border-color:var(--line);font-weight:400;box-shadow:none}
 
 /* ============ 休息 ============ */
 .rest-big{font-family:var(--display);font-size:24px;margin-top:9px;font-variant-numeric:tabular-nums}
@@ -193,7 +201,8 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .alert .atime{font-family:var(--mono);color:var(--brass-lt);font-size:12px;margin-top:6px}
 .alert p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.6}
 .alert .acts{display:flex;gap:9px;margin-top:18px}
-.alert .acts .btn{margin-top:0;height:42px;font-size:14px}
+.alert .acts .btn{margin-top:0;height:42px;font-size:14px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
 
 .pill{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
   z-index:130;width:min(420px,calc(100vw - 28px));background:#1c1710;
@@ -409,7 +418,7 @@ body.lock{overflow:hidden}
 
   <div class="sgrp">
     <div class="srow"><span class="sname">更新记录</span>
-      <button class="link" id="logToggle" aria-expanded="false" style="font-size:12px">v4.1.1 ›</button></div>
+      <button class="link" id="logToggle" aria-expanded="false" style="font-size:12px">更新记录 ›</button></div>
     <div class="loglist" id="logList" hidden></div>
   </div>
 
@@ -430,7 +439,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.1.1',
+  version: '4.2.0',
   winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
   winEnd: 21,
   enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
@@ -438,7 +447,11 @@ var CFG = {
   offDays: [3, 6],          /* 周三 / 周六 —— 休息日：不排任务、不推休息 */
   restFrom: 540, restTo: 1260, restStep: 20,      /* 09:00–21:00，每 20 分钟一档 */
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
-  snoozeMin: 5
+  snoozeMin: 5,
+  /* v4.2.0：到点后必须真的去做满 doMin 分钟，才允许打勾
+     （用户 2026-10-18：「应该给人10分钟去做然后才打勾做完了」）。
+     判据 = 现在 − 该档时刻 >= doMin 分钟。 */
+  doMin: 10
 };
 
 /* 任务表：时刻 + 类型。type 只决定颜色与文案，不参与判定。 */
@@ -474,6 +487,12 @@ function startOfWeek(ts){                            /* 周一为一周之始 */
 function startOfMonth(ts){ var d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
 function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
+
+/* ── v4.2.0 执行窗口：该档时刻 + doMin 分钟之前不许打勾 ── */
+function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
+function unlockTs(task, t){ return taskStartTs(task, t) + CFG.doMin*60000; }
+function waitLeftSec(task, t){ var x = unlockTs(task, t) - t; return x > 0 ? Math.ceil(x/1000) : 0; }
+function canFinish(task, t){ return waitLeftSec(task, t) <= 0; }
 /* 秒 → 「9h 17m」 */
 function fmtHM(sec){
   sec = Math.max(0, Math.floor(sec));
@@ -634,6 +653,7 @@ function tick(){
   renderRest(t);
   renderChart(t);
   renderPill();
+  renderAlertGate(t);
   if(isRunning()){
     var s = openSess();
     if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
@@ -677,6 +697,26 @@ function checkDue(t){
   if(st.alertTask){ st.pendingRestAt = t; return; }  /* 弹窗开着：等它关掉再提醒 */
   fireRest(t);
 }
+/* v4.2.0：弹窗里的「做完了」同样要等满 doMin 分钟。
+   ⚠️ 不用 disabled 属性：disabled 的按钮拿不到焦点，fireTask 里的 focus() 会静默失败，
+      键盘 / 读屏用户就被留在被盖住的页面上（v3.3.1 踩过同族）。
+      改用 aria-disabled + 处理器里拦截，焦点仍然在按钮上、倒计时可被读到。 */
+function renderAlertGate(t){
+  var task = st.alertTask, btn = $('alertDone');
+  if(!task){ return; }
+  var left = waitLeftSec(task, t);
+  if(left > 0){
+    btn.setAttribute('aria-disabled', 'true');
+    /* 按钮只有 ~114px 宽（400 弹窗 / 3 等分），所以只放倒计时本身；
+       完整语义交给 aria-label，读屏念的是「做完了（还要 9 分 41 秒才能点）」。 */
+    btn.textContent = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
+    btn.setAttribute('aria-label', '做完了（还要 ' + Math.floor(left/60) + ' 分 ' + (left%60) + ' 秒才能点）');
+  }else{
+    btn.removeAttribute('aria-disabled');
+    btn.removeAttribute('aria-label');
+    btn.textContent = '做完了';
+  }
+}
 function fireTask(task, t){
   st.alertTask = task;
   st.alertAt = NOW();
@@ -685,6 +725,7 @@ function fireTask(task, t){
   $('alertTitle').textContent = task.type === 'eye' ? '眼保健操时间' : '到点了';
   $('alertTime').textContent = mmLabel(task.min) + ' · ' + task.name;
   $('alertDesc').textContent = task.hint;
+  renderAlertGate(t);
   /* 抽屉开着时必须先把它收起来（v4.1.1）：否则任务弹窗被抽屉盖住 —— 人看不见，
      但 fired 已经记账、alertTask 也已置位，这一档就真的丢了，还堵住后面 15 分钟。 */
   if(!$('sheet').hidden) closeSheet(true);
@@ -906,6 +947,16 @@ function renderTasks(t){
     row.classList.toggle('done', d);
     row.classList.toggle('off', off);
     row.classList.toggle('past', !d && nm > task.min + CFG.catchMin);
+    /* v4.2.0：到点后的前 doMin 分钟内不许打勾 —— 先把事做完，再来勾 */
+    var wait = !d && !off && !canFinish(task, t);
+    row.classList.toggle('wait', wait);
+    if(wait){
+      row.setAttribute('aria-disabled', 'true');
+      row.setAttribute('title', '先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾');
+    }else{
+      row.removeAttribute('aria-disabled');
+      row.removeAttribute('title');
+    }
     row.setAttribute('aria-pressed', d ? 'true' : 'false');
   }
   $('progLbl').textContent = doneN + ' / ' + TOTAL;
@@ -1066,7 +1117,11 @@ $('taskList').addEventListener('click', function(e){
   var row = e.target.closest ? e.target.closest('.trow') : null;
   if(!row) return;
   if(isOffDay(NOW())){ toast('今天是休息日，不用打勾'); return; }
-  var id = row.getAttribute('data-id'), k = tkey(NOW(), id);
+  var id = row.getAttribute('data-id'), k = tkey(NOW(), id), _task = byId(id);
+  if(!st.done[k] && _task && !canFinish(_task, NOW())){
+    toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(_task, NOW())/60) + ' 分钟才能打勾');
+    return;
+  }
   if(st.done[k]) delete st.done[k]; else st.done[k] = 1;
   saveDone();
   renderTasks(NOW());
@@ -1075,6 +1130,10 @@ $('taskList').addEventListener('click', function(e){
 
 $('alertDone').addEventListener('click', function(){
   var task = st.alertTask;
+  if(task && !canFinish(task, NOW())){
+    toast('还要 ' + Math.ceil(waitLeftSec(task, NOW())/60) + ' 分钟 · 先把这件事做完');
+    return;
+  }
   if(task){ st.done[tkey(NOW(), task.id)] = 1; saveDone(); }
   closeAlert();
   renderTasks(NOW());
@@ -1112,6 +1171,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.2.0', d:'10-18', n:'到点后先去做满 10 分钟才允许打勾（弹窗与清单都拦）' },
   { v:'v4.1.1', d:'10-17', n:'修好提醒被设置面板盖住、休息节奏改 25/35 分钟时不对齐、工时数据异常时显示 0 或翻倍；桌面双栏补空位，键盘可正常操作设置' },
   { v:'v4.1.0', d:'10-17', n:'补回版本号、近 14 天工时柱状图、桌面提醒卡片（未授权时顶部提示，卡片带今日进度）' },
   { v:'v4.0.0', d:'10-17', n:'只保留核心功能：7 档英语卷 + 19 点眼操 + 20 分钟休息 + 12 小时工时计时器' },
@@ -1263,6 +1323,9 @@ normalizeSess();
 prune();
 syncNotifUI();
 $('verBtn').textContent = 'v' + CFG.version;
+/* v4.2.0：这里原来写死 'v4.1.1' —— 版本一改就撒谎（门禁抓到的第 6 条）。
+   现在和页脚同源，都由 CFG.version 派生。 */
+$('logToggle').textContent = 'v' + CFG.version + ' \u203a';
 renderTasks(NOW());
 renderTimer();
 renderRest(NOW());
@@ -1282,7 +1345,8 @@ window.__hr4 = {
   fmtHM: fmtHM, isDone: isDone, isOffDay: isOffDay,
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
-  restIndex: restIndex, restTotal: restTotal, LOG: LOG
+  restIndex: restIndex, restTotal: restTotal, LOG: LOG,
+  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs
 };
 })();
 </script>
