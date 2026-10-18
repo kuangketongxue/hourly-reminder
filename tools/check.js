@@ -536,6 +536,84 @@ section('弹窗自动收起不受休息日影响');
   ok('休息日也会把挂了很久的弹窗收掉', hr.st.alertTask === null);
 })();
 
+/* ══════════ 17. 工时计时器（v4.3.0）：本段 / 分段条 / 补记 / 标题 ══════════
+   期望值全部现场从页面常量和 st 取（sumRange 是真源），不写第二份工时表。 */
+section('计时器 v4.3.0');
+(function () {
+  const st = hr.st;
+  st.sess = []; st.done = {}; st.fired = {}; st.alertTask = null;
+  hr.closeAlert();
+  hr.setNow(THU(9, 0, 0)); hr.tick();
+
+  /* —— 空状态 —— */
+  eq('无记录：分段条 0 段', doc.querySelectorAll('#dayStrip i').length, 0);
+  eq('无记录：分段条 aria-label 说明白', doc.getElementById('dayStrip').getAttribute('aria-label'), '今天还没有计时记录');
+  eq('无记录：记录卡进入空状态（不占 86px 空柱区）', doc.getElementById('chartBars').classList.contains('empty'), true);
+  eq('无记录：本段无读数', doc.getElementById('segNow').textContent, '本段 —');
+
+  /* —— 开始计时 → 本段读数 —— */
+  doc.getElementById('togBtn').click();
+  hr.setNow(THU(9, 30, 0)); hr.tick();
+  eq('运行中：本段读数 = 30 分钟', doc.getElementById('segNow').textContent, '本段 30:00');
+  ok('运行中：本段读数不再是灰的', !doc.getElementById('segNow').classList.contains('paused'));
+  eq('运行中：绿点不带 off', doc.getElementById('workDot').classList.contains('off'), false);
+  eq('运行中：分段条 1 段', doc.querySelectorAll('#dayStrip i').length, 1);
+  eq('运行中：今日累计 = 半小时', Math.round(hr.todaySec()), 1800);
+  ok('标签页标题带累计与运行标记', doc.title.indexOf('\u25b6') === 0 && doc.title.indexOf('30:00') > 0, doc.title);
+
+  /* —— 暂停 → 上一段 —— */
+  doc.getElementById('togBtn').click();
+  hr.setNow(THU(9, 31, 0)); hr.tick();
+  eq('暂停后：显示上一段时长', doc.getElementById('segNow').textContent, '上一段 30:00');
+  ok('暂停后：本段读数变灰', doc.getElementById('segNow').classList.contains('paused'));
+  eq('暂停后：绿点带 off', doc.getElementById('workDot').classList.contains('off'), true);
+
+  /* —— 补记：只加「没被覆盖」的部分 —— */
+  st.sess = [];                                    /* 场景：忘开计时器，全天没记录 */
+  hr.setNow(THU(10, 0, 0)); hr.tick();
+  doc.getElementById('adjPlus').click();
+  eq('补记 +15：今日累计 = 15 分钟', Math.round(hr.todaySec()), 900);
+  eq('补记 +15：分段条多出 1 段', doc.querySelectorAll('#dayStrip i').length, 1);
+  eq('补记 +15：记录卡离开空状态', doc.getElementById('chartBars').classList.contains('empty'), false);
+
+  hr.setNow(THU(10, 20, 0)); hr.tick();            /* 往后走 20 分钟，窗口才不重叠 */
+  doc.getElementById('adjPlus').click();
+  eq('再补记 +15：累计 30 分钟', Math.round(hr.todaySec()), 1800);
+  eq('再补记 +15：分段条 2 段', doc.querySelectorAll('#dayStrip i').length, 2);
+
+  /* 🔴 同一时刻再补一次：这 15 分钟已经在记录里，不许把工时翻倍
+     （sumRange 是逐段求和，重叠段会重复计） */
+  hr.addManualSec(15 * 60);
+  eq('同一窗口重复补记不增加工时', Math.round(hr.todaySec()), 1800);
+  eq('重复补记也不会多出分段', doc.querySelectorAll('#dayStrip i').length, 2);
+
+  /* —— 扣除 —— */
+  doc.getElementById('adjMinus').click();
+  eq('扣除 −15：累计 15 分钟', Math.round(hr.todaySec()), 900);
+  hr.setNow(THU(9, 0, 0)); hr.tick();
+  doc.getElementById('adjMinus').click();
+  eq('空记录时扣除不会变成负数', Math.round(hr.todaySec()) >= 0, true);
+
+  /* —— mergeSess：重叠段合并后总量不翻倍 —— */
+  st.sess = [[THU(8, 0, 0), THU(9, 0, 0), THU(9, 0, 0)],
+             [THU(8, 30, 0), THU(9, 30, 0), THU(9, 30, 0)]];
+  hr.mergeSess();
+  eq('重叠的两段合并成一段', st.sess.length, 1);
+  eq('合并后长度 = 并集 90 分钟', Math.round((st.sess[0][1] - st.sess[0][0]) / 1000), 5400);
+  st.sess = [];
+
+  /* —— 布局：控制台把座钟和工时计放在一起 —— */
+  ok('console 包住 座钟卡', !!doc.querySelector('.console .now'), 'console>.now');
+  ok('console 包住 工时卡', !!doc.querySelector('.console .work'), 'console>.work');
+  ok('独立的休息卡已删除', doc.querySelectorAll('.card.rest').length === 0);
+  ok('独立的图表卡已删除（并入记录卡）', doc.querySelectorAll('.card.chart').length === 0);
+  ok('记录卡里有柱状图与周/月行',
+     !!doc.querySelector('.card.log #chartBars') && !!doc.querySelector('.card.log #weekRow') &&
+     !!doc.querySelector('.card.log #monthRow'));
+  ok('#restCfg 已随休息卡一起删掉（不再有第二份间隔文案）', !doc.getElementById('restCfg'));
+  ok('座钟卡里保留休息倒计时', !!doc.querySelector('.now #restNext'));
+})();
+
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
 if (fail) {
