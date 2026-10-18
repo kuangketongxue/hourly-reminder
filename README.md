@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v4.5.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v4.6.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
