@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="深夜自习室 · 核心提醒：非周三周六 09/11/12/13/14/16/17 点英语卷各一张，19 点眼保健操一组，09:00–21:00 每 20 分钟休息 20 秒，附今日工作时长累计（12 小时目标）与本周 / 本月统计。">
+<meta name="description" content="深夜自习室 · 核心提醒：英语卷、眼保健操、定时休息与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
 <meta name="theme-color" content="#0d0b08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -142,7 +142,6 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 
 .bar.thin{height:4px;margin:10px 0 12px}
 .sub{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sub.live{margin-top:7px;color:var(--brass-lt)}
 .btn{width:100%;height:46px;margin-top:14px;border-radius:12px;cursor:pointer;
   border:1px solid var(--line);background:var(--card-2);color:var(--parch);
   font-family:var(--cjk);font-size:15px;letter-spacing:.08em;transition:.16s}
@@ -352,7 +351,7 @@ body.lock{overflow:hidden}
       <div class="now-rest">
         <span class="lbl">休息</span>
         <span class="nr-next" id="restNext">—</span>
-        <span class="nr-note" id="restNote">09:00 – 21:00</span>
+        <span class="nr-note" id="restNote">—</span>
       </div>
     </div>
   </section>
@@ -360,11 +359,11 @@ body.lock{overflow:hidden}
   <section class="card work" aria-labelledby="workTitle">
     <div class="row-between">
       <span class="lbl" id="workTitle">今天累计 · 工作时间</span>
-      <span class="lbl" id="goalLbl">目标 12h</span>
+      <span class="lbl" id="goalLbl">目标 —</span>
     </div>
     <div class="wmain">
       <div class="big" id="workBig">0<small>h</small>0<small>m</small></div>
-      <div class="wpct"><b id="workPct">0%</b><span id="workLeft">还差 12h00</span></div>
+      <div class="wpct"><b id="workPct">0%</b><span id="workLeft">—</span></div>
     </div>
     <div class="bar"><i id="workBar"></i></div>
     <div class="wrow">
@@ -375,8 +374,8 @@ body.lock{overflow:hidden}
     <div class="wact">
       <button class="btn primary" id="togBtn" title="空格键 = 开始 / 暂停" aria-keyshortcuts="Space">开始计时</button>
       <div class="adj">
-        <button id="adjMinus" aria-label="扣除 15 分钟">−15</button>
-        <button id="adjPlus" aria-label="补记 15 分钟">+15</button>
+        <button id="adjMinus" aria-label="扣除">−</button>
+        <button id="adjPlus" aria-label="补记">+</button>
       </div>
     </div>
   </section>
@@ -386,7 +385,7 @@ body.lock{overflow:hidden}
   <section class="card tasks" aria-labelledby="taskTitle">
     <div class="row-between">
       <span class="lbl" id="taskTitle">今日任务</span>
-      <span class="lbl" id="progLbl">0 / 8</span>
+      <span class="lbl" id="progLbl">—</span>
     </div>
     <div class="bar thin"><i id="progBar"></i></div>
     <div class="tlist" id="taskList"></div>
@@ -420,7 +419,7 @@ body.lock{overflow:hidden}
     <span class="sep"></span>
     <span>数据只存在本机</span>
     <span class="sep"></span>
-    <button class="link" id="verBtn">v4.1.1</button>
+    <button class="link" id="verBtn">v—</button>
   </footer>
 </main>
 
@@ -431,7 +430,7 @@ body.lock{overflow:hidden}
   <div class="atime" id="alertTime">—</div>
   <p id="alertDesc">—</p>
   <div class="acts">
-    <button class="btn" id="alertLater">稍后 5 分钟</button>
+    <button class="btn" id="alertLater">稍后</button>
     <button class="btn" id="alertSkip">跳过</button>
     <button class="btn primary" id="alertDone">做完了</button>
   </div>
@@ -480,7 +479,7 @@ body.lock{overflow:hidden}
   <div class="sgrp">
     <button class="btn" id="sExport">导出全部数据（JSON）</button>
     <button class="btn" id="sClear" style="margin-top:9px">清空今天打勾与计时</button>
-    <div class="small-note">作息固定：非周三周六 09 / 11 / 12 / 13 / 14 / 16 / 17 点英语卷各一张，19 点眼保健操一组；休息 09:00–21:00 每 20 分钟一次。周三、周六为休息日，不提醒。</div>
+    <div class="small-note" id="schedNote">—</div>
   </div>
 
   <button class="btn" id="sheetClose" style="margin-top:6px">关闭</button>
@@ -494,11 +493,14 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.6.0',
-  winStart: 9,              /* 活跃窗口 [09:00, 21:00) */
+  version: '4.8.0',
+  /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
+     写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  enMin: [540, 660, 720, 780, 840, 960, 1020],   /* 09 / 11 / 12 / 13 / 14 / 16 / 17 */
-  eyeMin: [1140],                                 /* 19:00 眼保健操一组 */
+  enMin: [540, 660, 780, 900, 1020, 1050, 1140],   /* 09 / 11 / 13 / 15 / 17 / 17:30 / 19 */
+  eyeMin: [1140],                                 /* 19:00 眼保健操一组 —— 与 19 点英语卷同桶：
+                                                      checkDue 按 TASKS 顺序逐档弹，英语卷关掉后
+                                                      眼操在 30 分钟补响窗口内接着弹，不会丢档 */
   offDays: [3, 6],          /* 周三 / 周六 —— 休息日：不排任务、不推休息 */
   restFrom: 540, restTo: 1260, restStep: 20,      /* 09:00–21:00，每 20 分钟一档 */
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
@@ -543,6 +545,13 @@ function startOfWeek(ts){                            /* 周一为一周之始 */
 function startOfMonth(ts){ var d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
 function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
+/* 休息日的中文名一律从 CFG.offDays 派生：界面上任何一处写死「周三 / 周六」都是第二份真值 */
+var WK_NAME = ['周日','周一','周二','周三','周四','周五','周六'];
+function offDayNames(sep){
+  var out = [], i;
+  for(i = 0; i < CFG.offDays.length; i++) out.push(WK_NAME[CFG.offDays[i]]);
+  return out.join(sep === undefined ? ' / ' : sep);
+}
 
 /* ── v4.2.0 执行窗口：该档时刻 + doMin 分钟之前不许打勾 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
@@ -791,6 +800,11 @@ function renderDayStrip(t){
       for(i = 0; i < st.sess.length && liveOk; i++){
         var q0 = st.sess[i];
         if(!q0 || typeof q0[0] !== 'number') continue;
+        /* 与重建循环用同一判据：落在今天轴外的段既不渲染、也不占节点索引。
+           少了这一步，只要 sess 里有昨天及更早的会话，k 就会比节点数大，
+           快路径永远命中不到 ⇒ 每秒重建 DOM ⇒ v4.4.0 修好的「悬停提示不被打断」又失效。 */
+        var qa = Math.max(q0[0], a), qb = Math.min(q0[1] === null ? t : q0[1], a + DAY);
+        if(qb <= qa) continue;
         k++;
         if(q0 === run){
           /* 起点那一秒时长为 0，重建时不会渲染这个段 —— 节点缺失就回退重建 */
@@ -933,9 +947,13 @@ function renderAlertGate(t){
   if(left > 0){
     btn.setAttribute('aria-disabled', 'true');
     /* 按钮只有 ~114px 宽（400 弹窗 / 3 等分），所以只放倒计时本身；
-       完整语义交给 aria-label，读屏念的是「做完了（还要 9 分 41 秒才能点）」。 */
-    btn.textContent = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
-    btn.setAttribute('aria-label', '做完了（还要 ' + Math.floor(left/60) + ' 分 ' + (left%60) + ' 秒才能点）');
+       完整语义交给 aria-label，读屏念的是「做完了（还差 9:41）」。
+       ⚠️ aria-label 必须以可见文本为子串（WCAG 2.5.3 label in name）：
+       可见文本念出来时按钮必须能应声，否则语音控制用户对它说话没反应
+       （axe 门禁 label-content-name-mismatch 报的就是这个，v4.8.0 修）。 */
+    var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
+    btn.textContent = vis;
+    btn.setAttribute('aria-label', '做完了（' + vis + '）');
   }else{
     btn.removeAttribute('aria-disabled');
     btn.removeAttribute('aria-label');
@@ -1118,9 +1136,9 @@ function renderNow(t){
 
   var box;
   if(isOffDay(t)){
-    box = { state:'休息日', cls:'off', name:'今天不排任务', cd:'', next:'周三 / 周六 不提醒，包括休息和眼操' };
+    box = { state:'休息日', cls:'off', name:'今天不排任务', cd:'', next:offDayNames() + ' 不提醒，包括休息和眼操' };
   }else if(nm >= CFG.winEnd*60){
-    box = { state:'已收工', cls:'off', name:'明天 09:00 见', cd:'', next:'21:00 之后不再提醒' };
+    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(CFG.restFrom) + ' 见', cd:'', next:mmLabel(CFG.winEnd*60) + ' 之后不再提醒' };
   }else{
     var started = [], nextTask = null;
     for(i = 0; i < TASKS.length; i++){
@@ -1415,6 +1433,8 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.8.0', d:'10-22', n:'英语卷改成 09 / 11 / 13 / 15 / 17 / 17:30 / 19 点共 7 档（19 点与眼保健操同桶，先弹卷、关掉后弹眼操）；修好「做完了」按钮在倒计时期间读屏念不全（可见文字「还差 9:41」不在按钮名字里，语音控制点不动它）；页面简介不再把作息抄死，改为跟着配置走' },
+  { v:'v4.7.0', d:'10-21', n:'修好「分段条每秒重画」——只要用过超过一天，悬停提示就一直被打断；界面上写死的时刻与分钟数（±15 补记、稍后 5 分钟、整段作息说明、收工与休息日说明）全部改成从作息配置现场生成' },
   { v:'v4.6.0', d:'10-18', n:'修好切走后提醒不弹：页面在后台被浏览器节流或冻结时，改由后台线程每秒拨一次表，到点的提醒不再等点回页面才补出' },
   { v:'v4.5.0', d:'10-18', n:'切走 / 锁屏不再吞东西：同一天的离开照算工时（回来会提示算了多久）；错过的休息档 30 分钟内回来会补一次；只有隔夜忘了关才停在上次心跳' },
   { v:'v4.4.0', d:'10-18', n:'计时器：空格键直接开始 / 暂停；分段条悬停提示不再被打断；本段读数悬停可见几点开始' },
@@ -1549,7 +1569,7 @@ function restCatchUp(t){
    「自动暂停」最坑的一点就是静默：人回来看到少了一大截，还以为点开始没用。 */
 function wakeCheck(){
   var gap = normalizeSess();
-  if(gap > 0) toast('离开 ' + Math.max(1, Math.round(gap/60000)) + ' 分钟，已照算 · 多算了用 −15 扣');
+  if(gap > 0) toast('离开 ' + Math.max(1, Math.round(gap/60000)) + ' 分钟，已照算 · 多算了用 −' + CFG.adjMin + ' 扣');
   else if(gap < 0) toast('隔夜未关，计时停在上次心跳');
   restCatchUp(NOW());
   return gap;
@@ -1607,6 +1627,33 @@ wakeCheck();
 prune();
 syncNotifUI();
 $('verBtn').textContent = 'v' + CFG.version;
+/* v4.7.0：下面这几处原来把「15 分钟 / 5 分钟 / 09 11 12… 点」抄死在 HTML 里 ——
+   CFG 一改，界面照旧念旧数字（本仓错过四次的同一类坑）。现在全部现场派生。
+   ⚠️ 抽成函数而不是一次性 IIFE：这样「改配置 → 界面跟着变」是可重放、可断言的
+   （写死的文案过不了这条：改 CFG 之后它不会动）。 */
+function syncDerived(){
+  $('adjMinus').textContent = '−' + CFG.adjMin;
+  $('adjMinus').setAttribute('aria-label', '扣除 ' + CFG.adjMin + ' 分钟');
+  $('adjPlus').textContent = '+' + CFG.adjMin;
+  $('adjPlus').setAttribute('aria-label', '补记 ' + CFG.adjMin + ' 分钟');
+  $('alertLater').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
+  var el = $('schedNote');
+  if(el){
+    var ens = CFG.enMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
+    var eyes = CFG.eyeMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
+    var eyesTxt = eyes ? ('，' + eyes + ' 点眼保健操一组') : '';
+    var sched = '作息固定：非' + offDayNames('') + ' ' + ens + ' 点英语卷各一张' + eyesTxt +
+      '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + CFG.restStep +
+      ' 分钟一次。' + offDayNames('、') + '为休息日，不提醒。';
+    el.textContent = sched;
+    /* v4.8.0：<meta name="description"> 原来把同一份时刻抄死在 <head> 里，
+       CFG 一改它就变成一句假话（分享卡片 / 搜索引擎读的就是它）。
+       与 schedNote 同源派生；HTML 里只放中性占位。 */
+    var md = document.querySelector('meta[name="description"]');
+    if(md) md.setAttribute('content', '深夜自习室 · ' + sched);
+  }
+}
+syncDerived();
 /* v4.2.0：这里原来写死 'v4.1.1' —— 版本一改就撒谎（门禁抓到的第 6 条）。
    现在和页脚同源，都由 CFG.version 派生。 */
 $('logToggle').textContent = 'v' + CFG.version + ' \u203a';
@@ -1647,6 +1694,7 @@ window.__hr4 = {
   canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs,
   mergeSess: mergeSess, addManualSec: addManualSec, fmtSpan: fmtSpan, coveredIn: coveredIn,
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
+  syncDerived: syncDerived, offDayNames: offDayNames,
   renderDayStrip: renderDayStrip, todaySec: todaySec, sumRange: sumRange
 };
 })();
