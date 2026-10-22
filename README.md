@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v4.7.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v4.9.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -41,8 +41,8 @@ No framework, no build step, no external requests — it runs offline.
 
 | Item | Value | Notes |
 |---|---|---|
-| English paper ×1 | **09 / 11 / 13 / 15 / 17 / 17:30 / 19** (7 slots) | Modal + desktop card + checkbox |
-| Eye exercises | **19:00** (1 slot, same bucket as the 19:00 paper: paper first, eye exercises right after it closes) | Same, green |
+| English paper | **09 (3 types in one sitting) / 11 / 13 / 15 / 17** (5 slots) | The 09:00 slot expands into 3 checkboxes (type 1/2/3), each ticked on its own row · modal + desktop card + tick |
+| Eye exercises | **19:00** (1 slot, on its own) | Same, green |
 | Break reminder | **every 20 min, 09:00–21:00**, 20 s each | Bottom pill with countdown · “done” / “+5 min” |
 | Rest days | **Wednesday / Saturday** | Fully silent: no tasks, no eye exercises, no breaks |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model |
@@ -50,7 +50,7 @@ No framework, no build step, no external requests — it runs offline.
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
-- **Today's tasks**: 8 rows, tap to tick; slots you missed turn amber.
+- **Today's tasks**: one row per checkbox — tap to tick; slots you missed turn amber.
 - **Last 14 days** bar chart: dashed target line, bars above it turn gold, today is outlined.
 - Tap the version in the footer to open the changelog.
 
@@ -100,7 +100,7 @@ time with the page closed or the machine asleep is never counted, so the total c
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 139 checks, ~1 s)
+# Behaviour assertions (jsdom runs the real page script, 219 checks, ~1 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 7 states, ~80 s)
