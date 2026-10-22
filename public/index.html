@@ -493,14 +493,17 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.8.0',
+  version: '4.9.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  enMin: [540, 660, 780, 900, 1020, 1050, 1140],   /* 09 / 11 / 13 / 15 / 17 / 17:30 / 19 */
-  eyeMin: [1140],                                 /* 19:00 眼保健操一组 —— 与 19 点英语卷同桶：
-                                                      checkDue 按 TASKS 顺序逐档弹，英语卷关掉后
-                                                      眼操在 30 分钟补响窗口内接着弹，不会丢档 */
+  enMin: [540, 660, 780, 900, 1020],   /* 09 / 11 / 13 / 15 / 17（v4.9.0 撤销 17:30 / 19 点两档） */
+  /* v4.9.0（用户 2026-10-22）：「一次性做 N 个类型」的档 —— 清单里展开成 N 个复选框，各勾各的。
+     键与 enMin 同一口径（dayMin）；没列出的档都是 1 个类型（一张卷一个勾）。
+     对外是一个「组」（gid 相同）：到点只弹一次窗，「做完了」= 整组打勾。 */
+  enTypes: { 540: 3 },
+  eyeMin: [1140],                                 /* 19:00 眼保健操一组。v4.9.0 起 19 点不排英语卷，眼操独档；
+                                                      若将来又与别档同刻，checkDue 仍按 TASKS 顺序逐档弹、不丢档 */
   offDays: [3, 6],          /* 周三 / 周六 —— 休息日：不排任务、不推休息 */
   restFrom: 540, restTo: 1260, restStep: 20,      /* 09:00–21:00，每 20 分钟一档 */
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
@@ -512,22 +515,45 @@ var CFG = {
   doMin: 10
 };
 
-/* 任务表：时刻 + 类型。type 只决定颜色与文案，不参与判定。 */
+/* 任务表：时刻 + 类型。type 只决定颜色与文案，不参与判定。
+   v4.9.0：enTypes 列出的档展开成 N 个任务 —— 同一分钟、id 带序号（清单里一行一勾），
+   但对外是一个「组」（gid 相同）：弹窗 / 此刻 / 通知都显示组名，到点只弹一次。 */
+var EN_TYPE_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八'];
 var TASKS = (function(){
-  var out = [], i;
+  var out = [], i, k, n, m;
   for(i = 0; i < CFG.enMin.length; i++){
-    out.push({ id:'en' + CFG.enMin[i], type:'en', min:CFG.enMin[i],
-      name:'英语卷*1类型', tag:'卷', hint:'过一遍英语卷：先说出关键词，再翻面对答案。' });
+    m = CFG.enMin[i];
+    n = (CFG.enTypes && CFG.enTypes[m]) || 1;
+    for(k = 1; k <= n; k++){
+      out.push({ id:'en' + m + (n > 1 ? '-' + k : ''), gid:'en' + m, type:'en', min:m, n:n,
+        name: n > 1 ? ('英语卷 类型' + (EN_TYPE_NUM[k] || k)) : '英语卷*1类型',
+        gname: n > 1 ? ('英语卷*' + n + '类型') : '英语卷*1类型',
+        tag:'卷', hint:'过一遍英语卷：先说出关键词，再翻面对答案。' });
+    }
   }
   for(i = 0; i < CFG.eyeMin.length; i++){
-    out.push({ id:'eye' + CFG.eyeMin[i], type:'eye', min:CFG.eyeMin[i],
-      name:'眼保健操 一组', tag:'眼', hint:'闭目 · 转睛 · 远眺，让眼睛离开屏幕。' });
+    out.push({ id:'eye' + CFG.eyeMin[i], gid:'eye' + CFG.eyeMin[i], type:'eye',
+      min:CFG.eyeMin[i], n:1, name:'眼保健操 一组', gname:'眼保健操 一组', tag:'眼',
+      hint:'闭目 · 转睛 · 远眺，让眼睛离开屏幕。' });
   }
-  out.sort(function(a,b){ return a.min - b.min; });
+  out.sort(function(a,b){ return a.min - b.min; });   /* 稳定排序：同分钟保持类型序号 */
   return out;
 })();
-var TOTAL = TASKS.length;          /* 分母唯一来源 */
+var TOTAL = TASKS.length;          /* 分母唯一来源 = 复选框总数 */
 var TYPE_COLOR = { en:'#8d7ad6', eye:'#5f9e5a' };
+/* 同组任务索引：gid → [task,…]（多类型档一行一勾、但弹窗只弹一次） */
+var GROUPS = (function(){
+  var o = {};
+  TASKS.forEach(function(t){ (o[t.gid] = o[t.gid] || []).push(t); });
+  return o;
+})();
+function groupOf(task){ return GROUPS[task.gid] || [task]; }
+/* 整组做完 = 每个复选框都勾上（单类型档就等价于 isDone） */
+function groupDone(task, t){
+  var g = groupOf(task), i;
+  for(i = 0; i < g.length; i++) if(!isDone(g[i].id, t)) return false;
+  return true;
+}
 
 /* ══════════════════════ 二、基础工具 ══════════════════════ */
 var _fake = null;                                   /* 测试注入的假时钟 */
@@ -906,19 +932,19 @@ function checkDue(t){
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
   if(isOffDay(t)) return;                            /* 休息日：全静默 */
 
-  /* ① 任务：到点 + 补响窗口；已打勾 / 已提醒过的不再响 */
+  /* ① 任务：到点 + 补响窗口；整组做完 / 已提醒过（组级）的不再响 */
   if(!st.alertTask){
     var nm = dayMin(t), i, task;
     for(i = 0; i < TASKS.length; i++){
       task = TASKS[i];
-      if(isDone(task.id, t) || isFired(task.id, t)) continue;
+      if(groupDone(task, t) || isFired(task.gid, t)) continue;
       if(nm >= task.min && nm < task.min + CFG.catchMin) return fireTask(task, t);
     }
-    /* 稍后提醒到点的 */
+    /* 稍后提醒到点的（键 = gid：一档只排一个稍后） */
     for(i = 0; i < TASKS.length; i++){
       task = TASKS[i];
-      if(st.snooze[task.id] && t >= st.snooze[task.id] && !isDone(task.id, t)){
-        delete st.snooze[task.id];
+      if(st.snooze[task.gid] && t >= st.snooze[task.gid] && !groupDone(task, t)){
+        delete st.snooze[task.gid];
         return fireTask(task, t);
       }
     }
@@ -963,11 +989,12 @@ function renderAlertGate(t){
 function fireTask(task, t){
   st.alertTask = task;
   st.alertAt = NOW();
-  st.fired[tkey(t, task.id)] = 1;
+  st.fired[tkey(t, task.gid)] = 1;   /* v4.9.0：组级去重 —— 多类型档到点只弹一次 */
   saveFired();
   $('alertTitle').textContent = task.type === 'eye' ? '眼保健操时间' : '到点了';
-  $('alertTime').textContent = mmLabel(task.min) + ' · ' + task.name;
-  $('alertDesc').textContent = task.hint;
+  $('alertTime').textContent = mmLabel(task.min) + ' · ' + task.gname;
+  $('alertDesc').textContent = task.hint +
+    (task.n > 1 ? (task.n + ' 个类型一口气做完，下面清单里各勾各的。') : '');
   renderAlertGate(t);
   /* 抽屉开着时必须先把它收起来（v4.1.1）：否则任务弹窗被抽屉盖住 —— 人看不见，
      但 fired 已经记账、alertTask 也已置位，这一档就真的丢了，还堵住后面 15 分钟。 */
@@ -975,7 +1002,7 @@ function fireTask(task, t){
   show('mask'); show('alert');
   lockBody(true);
   try{ $('alertDone').focus(); }catch(e){}
-  notify('到点了 · ' + task.name, task.hint + '（今日 ' + doneCount(t) + '/' + TOTAL + '）',
+  notify('到点了 · ' + task.gname, task.hint + '（今日 ' + doneCount(t) + '/' + TOTAL + '）',
          'hr4-task-' + task.id, true);
   if(st.cfg.sound) chime();
 }
@@ -1148,13 +1175,15 @@ function renderNow(t){
     var cur = started.length ? started[started.length-1] : null;
     var target = nextTask ? nextTask.min : CFG.winEnd*60;
     var left = target*60 - (d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds());
-    var nextLbl = nextTask ? (mmLabel(nextTask.min) + ' · ' + nextTask.name) : (mmLabel(CFG.winEnd*60) + ' 收工');
+    /* v4.9.0：多类型档在「此刻」里按组显示（组名 + 整组状态）——
+       否则 09:30 会念出「正在做 · 英语卷 类型三」，而用户做的是一整组 3 个类型。 */
+    var nextLbl = nextTask ? (mmLabel(nextTask.min) + ' · ' + nextTask.gname) : (mmLabel(CFG.winEnd*60) + ' 收工');
     if(!cur){
       box = { state:'还没开工', cls:'amber', name:'第一档 ' + mmLabel(TASKS[0].min), cd:fmtHMS(left), next:'下一档 ' + nextLbl };
-    }else if(isDone(cur.id, t)){
-      box = { state:'已完成', cls:'off', name:cur.name, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
+    }else if(groupDone(cur, t)){
+      box = { state:'已完成', cls:'off', name:cur.gname, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
     }else{
-      box = { state:'正在做', cls:'', name:cur.name, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
+      box = { state:'正在做', cls:'', name:cur.gname, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
     }
   }
   $('nowState').textContent = box.state;
@@ -1396,14 +1425,20 @@ $('alertDone').addEventListener('click', function(){
     toast('还要 ' + Math.ceil(waitLeftSec(task, NOW())/60) + ' 分钟 · 先把这件事做完');
     return;
   }
-  if(task){ st.done[tkey(NOW(), task.id)] = 1; saveDone(); }
+  if(task){
+    /* v4.9.0：多类型档「做完了」= 整组打勾（3 个类型是一口气做完的）；
+       只做了一部分的话，回清单把多勾的取消掉即可（行可反复点）。 */
+    var g = groupOf(task), i;
+    for(i = 0; i < g.length; i++) st.done[tkey(NOW(), g[i].id)] = 1;
+    saveDone();
+  }
   closeAlert();
   renderTasks(NOW());
-  if(task) toast('已记下 · ' + task.name);
+  if(task) toast('已记下 · ' + task.gname);
 });
 $('alertLater').addEventListener('click', function(){
   var task = st.alertTask;
-  if(task) st.snooze[task.id] = NOW() + CFG.snoozeMin*60000;
+  if(task) st.snooze[task.gid] = NOW() + CFG.snoozeMin*60000;
   closeAlert();
   toast(CFG.snoozeMin + ' 分钟后再提醒');
 });
@@ -1433,6 +1468,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v4.9.0', d:'10-22', n:'09 点英语卷改成一次性做 3 个类型：清单里 3 个复选框各勾各的，到点只弹一次、弹窗「做完了」整组打勾；撤销 17:30 / 19 点两档英语卷（19 点只剩眼保健操独档）' },
   { v:'v4.8.0', d:'10-22', n:'英语卷改成 09 / 11 / 13 / 15 / 17 / 17:30 / 19 点共 7 档（19 点与眼保健操同桶，先弹卷、关掉后弹眼操）；修好「做完了」按钮在倒计时期间读屏念不全（可见文字「还差 9:41」不在按钮名字里，语音控制点不动它）；页面简介不再把作息抄死，改为跟着配置走' },
   { v:'v4.7.0', d:'10-21', n:'修好「分段条每秒重画」——只要用过超过一天，悬停提示就一直被打断；界面上写死的时刻与分钟数（±15 补记、稍后 5 分钟、整段作息说明、收工与休息日说明）全部改成从作息配置现场生成' },
   { v:'v4.6.0', d:'10-18', n:'修好切走后提醒不弹：页面在后台被浏览器节流或冻结时，改由后台线程每秒拨一次表，到点的提醒不再等点回页面才补出' },
@@ -1591,8 +1627,10 @@ document.addEventListener('visibilitychange', function(){
            ' A' + r + ' ' + r + ' 0 ' + ((d2 - d1) > 180 ? 1 : 0) + ' 1 ' + e[0].toFixed(2) + ' ' + e[1].toFixed(2);
   }
   var i, el;
-  /* 每个任务画一段 55 分钟的弧：一眼看出哪些钟点有事、属于哪一类 */
+  /* 每个任务画一段 55 分钟的弧：一眼看出哪些钟点有事、属于哪一类。
+     v4.9.0：同一分钟多个类型（多类型档）只画一段 —— 弧的语义是「这个钟点有事」。 */
   for(i = 0; i < TASKS.length; i++){
+    if(i && TASKS[i].min === TASKS[i-1].min) continue;
     el = document.createElementNS(NS, 'path');
     el.setAttribute('d', arcPath(56, (TASKS[i].min/60 % 12)*30, ((TASKS[i].min + 55)/60 % 12)*30));
     el.setAttribute('stroke', TYPE_COLOR[TASKS[i].type]);
@@ -1642,7 +1680,15 @@ function syncDerived(){
     var ens = CFG.enMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
     var eyes = CFG.eyeMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
     var eyesTxt = eyes ? ('，' + eyes + ' 点眼保健操一组') : '';
-    var sched = '作息固定：非' + offDayNames('') + ' ' + ens + ' 点英语卷各一张' + eyesTxt +
+    /* v4.9.0：多类型档必须在句子里说清楚 —— 否则「各一张」会暗示 09 点也只有一张卷，
+       那正是本仓错过四次的「第二份真值 / 文案撒谎」的同族。 */
+    var multi = [];
+    CFG.enMin.forEach(function(m){
+      var n = (CFG.enTypes && CFG.enTypes[m]) || 1;
+      if(n > 1) multi.push(mmLabel(m).replace(/:00$/, '') + ' 点 ' + n + ' 个类型');
+    });
+    var sched = '作息固定：非' + offDayNames('') + ' ' + ens + ' 点英语卷' +
+      (multi.length ? ('（' + multi.join('，') + '，一口气做完，各勾各的）') : '各一张') + eyesTxt +
       '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + CFG.restStep +
       ' 分钟一次。' + offDayNames('、') + '为休息日，不提醒。';
     el.textContent = sched;
@@ -1695,6 +1741,7 @@ window.__hr4 = {
   mergeSess: mergeSess, addManualSec: addManualSec, fmtSpan: fmtSpan, coveredIn: coveredIn,
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   syncDerived: syncDerived, offDayNames: offDayNames,
+  groupOf: groupOf, groupDone: groupDone,
   renderDayStrip: renderDayStrip, todaySec: todaySec, sumRange: sumRange
 };
 })();
