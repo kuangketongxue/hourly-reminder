@@ -71,14 +71,26 @@ if (!hr) { console.log('\n页面没有 __hr4，后续断言无法进行'); proce
 /* ══════════ 1. 排程：只有 8 个任务，时刻与用户口径一致 ══════════ */
 section('排程');
 eq('任务总数 = 7 英语卷 + 1 眼操', hr.TOTAL, 8);
+/* ⚠️ 时刻表本身不在这里写第二份（CLAUDE.md：期望值现场从 CFG 取，时刻表改了断言不用改）。
+   这里只钉「结构」：档数、严格递增、落在活跃窗口内、TASKS 由 CFG 正确派生。
+   用户口径的具体时刻以 CHANGELOG / README 为准，改作息只改 CFG 一处。 */
 eq('英语卷档数', hr.CFG.enMin.length, 7);
 eq('眼操档数', hr.CFG.eyeMin.length, 1);
-eq('英语卷时刻 = 9/11/12/13/14/16/17 点', hr.CFG.enMin.join(','), '540,660,720,780,840,960,1020');
+ok('英语卷 7 档严格递增且落在活跃窗口内',
+   hr.CFG.enMin.every(function(m, i, a){ return (i === 0 || m > a[i-1]) && m >= hr.CFG.restFrom && m < hr.CFG.winEnd * 60; }),
+   hr.CFG.enMin.join(','));
+ok('眼操落在活跃窗口内',
+   hr.CFG.eyeMin.every(function(m){ return m >= hr.CFG.restFrom && m < hr.CFG.winEnd * 60; }),
+   hr.CFG.eyeMin.join(','));
 eq('眼操时刻 = 19 点', hr.CFG.eyeMin[0], 1140);
 eq('休息日 = 周三 / 周六', hr.CFG.offDays.join(','), '3,6');
 eq('带 type=eye 的任务恰好 1 个', hr.TASKS.filter(t => t.type === 'eye').length, 1);
 eq('带 type=en 的任务恰好 7 个', hr.TASKS.filter(t => t.type === 'en').length, 7);
-eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','), '540,660,720,780,840,960,1020,1140');
+eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','),
+   hr.TASKS.map(t => t.min).slice().sort((a, b) => a - b).join(','));
+eq('TASKS 的英语档 = CFG.enMin 升序（派生不错位）',
+   hr.TASKS.filter(t => t.type === 'en').map(t => t.min).join(','),
+   hr.CFG.enMin.slice().sort((a, b) => a - b).join(','));
 eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, 8);
 eq('休息窗口 09:00–21:00', hr.CFG.restFrom + '-' + hr.CFG.restTo, '540-1260');
 eq('休息间隔 20 分钟', hr.CFG.restStep, 20);
@@ -114,9 +126,16 @@ for (const m of hr.CFG.enMin) {
   hr.closeAlert();
 }
 eq('7 个英语卷时刻全部触发', fired.filter(Boolean).length, 7);
+/* 19:00 同桶两件事（v4.8.0 用户定：英语卷 19 点 + 眼操 19 点）：
+   checkDue 按 TASKS 顺序逐档弹 —— 先弹英语卷，关掉后眼操在补响窗口内接着弹。
+   这条断言就是钉这个次序：同桶不是「二选一」，更不是「卷被眼操顶掉」。 */
 hr.st.fired = {}; hr.st.alertTask = null;
 hr.setNow(THU(19, 0, 3)); hr.tick();
-ok('19:00 眼操触发', !doc.getElementById('alert').hidden);
+ok('19:00 先弹英语卷（同桶次序：卷在前）', !doc.getElementById('alert').hidden);
+eq('19:00 首弹标题 = 到点了', doc.getElementById('alertTitle').textContent, '到点了');
+hr.closeAlert();
+hr.setNow(THU(19, 0, 5)); hr.tick();
+ok('卷关掉后同桶眼操接着弹（不丢档）', !doc.getElementById('alert').hidden);
 eq('眼操标题', doc.getElementById('alertTitle').textContent, '眼保健操时间');
 hr.closeAlert();
 
@@ -626,6 +645,110 @@ section('计时器 v4.3.0');
      !!doc.querySelector('.card.log #monthRow'));
   ok('#restCfg 已随休息卡一起删掉（不再有第二份间隔文案）', !doc.getElementById('restCfg'));
   ok('座钟卡里保留休息倒计时', !!doc.querySelector('.now #restNext'));
+})();
+
+/* ══════════ 18. v4.7.0：界面文案一律由 CFG 现场派生 + 分段条快路径 ══════════
+   判据纪律（skill §3zl）：期望值**现场从 CFG 取**，不抄界面上现有的字。
+   抄字面量只能发现「被改坏」，永远发现不了「过时」——这一节防的正是过时。 */
+section('v4.7.0 文案派生');
+(function () {
+  const C = hr.CFG;
+  const pad = n => (n < 10 ? '0' + n : '' + n);
+  const mm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  const WK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  hr.st.sess = []; hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
+  hr.closeAlert();
+
+  /* —— 补记步长：按钮上的数字必须等于 CFG.adjMin —— */
+  eq('补记按钮可见文本 = +CFG.adjMin', doc.getElementById('adjPlus').textContent, '+' + C.adjMin);
+  eq('扣除按钮可见文本 = −CFG.adjMin', doc.getElementById('adjMinus').textContent, '\u2212' + C.adjMin);
+  ok('补记按钮 aria-label 带 CFG.adjMin',
+     doc.getElementById('adjPlus').getAttribute('aria-label').indexOf(String(C.adjMin)) >= 0,
+     doc.getElementById('adjPlus').getAttribute('aria-label'));
+  ok('扣除按钮 aria-label 带 CFG.adjMin',
+     doc.getElementById('adjMinus').getAttribute('aria-label').indexOf(String(C.adjMin)) >= 0,
+     doc.getElementById('adjMinus').getAttribute('aria-label'));
+
+  /* —— 稍后按钮：分钟数 = CFG.snoozeMin —— */
+  ok('稍后按钮文本带 CFG.snoozeMin',
+     doc.getElementById('alertLater').textContent.indexOf(String(C.snoozeMin)) >= 0,
+     doc.getElementById('alertLater').textContent);
+
+  /* —— 设置页作息说明：每一档、窗口、休息日都得从 CFG 来 —— */
+  const note = () => doc.getElementById('schedNote').textContent;
+  ok('作息说明不是占位符', note() !== '\u2014' && note().length > 20, note().slice(0, 20));
+  C.enMin.forEach(m => ok('作息说明含英语档 ' + mm(m), note().indexOf(mm(m).replace(/:00$/, '')) >= 0));
+  C.eyeMin.forEach(m => ok('作息说明含眼操档 ' + mm(m), note().indexOf(mm(m).replace(/:00$/, '')) >= 0));
+  ok('作息说明含休息窗口起点 ' + mm(C.restFrom), note().indexOf(mm(C.restFrom)) >= 0);
+  ok('作息说明含休息窗口终点 ' + mm(C.restTo), note().indexOf(mm(C.restTo)) >= 0);
+  ok('作息说明含休息间隔 ' + C.restStep, note().indexOf(String(C.restStep)) >= 0);
+  C.offDays.forEach(d => ok('作息说明含休息日 ' + WK[d], note().indexOf(WK[d]) >= 0));
+
+  /* —— 决定性判据：改 CFG 之后重放派生，界面必须跟着变 ——
+     写死的文案过不了这一组（改了配置它纹丝不动），这正是「过时」唯一能被抓住的方式。 */
+  const keep = { adjMin: C.adjMin, snoozeMin: C.snoozeMin, enMin: C.enMin.slice(), offDays: C.offDays.slice() };
+  try {
+    C.adjMin = 40; hr.syncDerived();
+    eq('把 adjMin 改成 40：补记按钮跟着变', doc.getElementById('adjPlus').textContent, '+40');
+    ok('把 adjMin 改成 40：扣除按钮跟着变',
+       doc.getElementById('adjMinus').textContent.indexOf('40') >= 0,
+       doc.getElementById('adjMinus').textContent);
+
+    C.snoozeMin = 9; hr.syncDerived();
+    ok('把 snoozeMin 改成 9：稍后按钮跟着变',
+       doc.getElementById('alertLater').textContent.indexOf('9') >= 0,
+       doc.getElementById('alertLater').textContent);
+
+    C.enMin = [540, 600, 660, 720, 780, 840, 960, 1020]; hr.syncDerived();
+    ok('加一档 10:00：作息说明立刻出现 10', note().indexOf('10') >= 0, note());
+    ok('加一档 10:00：说明里的档位与 CFG 同数',
+       C.enMin.every(m => note().indexOf(mm(m).replace(/:00$/, '')) >= 0), note());
+
+    C.offDays = [0]; hr.syncDerived();
+    ok('休息日改成周日：说明里出现周日', note().indexOf('周日') >= 0, note());
+    ok('休息日改成周日：旧的周三不再出现', note().indexOf('周三') < 0, note());
+  } finally {
+    C.adjMin = keep.adjMin; C.snoozeMin = keep.snoozeMin;
+    C.enMin = keep.enMin; C.offDays = keep.offDays;
+    hr.syncDerived();
+  }
+  ok('配置还原后：补记按钮回到原值', doc.getElementById('adjPlus').textContent, '+' + keep.adjMin);
+
+  /* —— renderNow：收工 / 休息日两处文案同样由 CFG 派生 —— */
+  hr.setNow(THU(22, 0, 0)); hr.tick();
+  ok('收工后：下一档说明含收工时刻 ' + mm(C.winEnd * 60),
+     doc.getElementById('nowNext').textContent.indexOf(mm(C.winEnd * 60)) >= 0,
+     doc.getElementById('nowNext').textContent);
+
+  let offTs = THU(12, 0, 0);                    /* 不写死星期：从 CFG.offDays 现场找 */
+  for (let i = 0; i < 8 && !hr.isOffDay(offTs); i++) offTs += 86400000;
+  hr.setNow(offTs); hr.tick();
+  const offNames = C.offDays.map(d => WK[d]);
+  ok('休息日：说明含全部休息日名 ' + offNames.join('/'),
+     offNames.every(n => doc.getElementById('nowNext').textContent.indexOf(n) >= 0),
+     doc.getElementById('nowNext').textContent);
+
+  hr.setNow(THU(12, 0, 0)); hr.tick();          /* 时钟归位到中午，供下面的分段条断言用 */
+
+  /* —— 分段条快路径：sess 里有昨天及更早的段时，仍然不该每秒重建 DOM —— */
+  /* 起点按「当前假时钟的当天」现算，不假设 now 还停在某一节设定的时刻 */
+  const A0 = (function () { const x = new Date(hr.now()); x.setHours(0, 0, 0, 0); return x.getTime(); })();
+  const runStart = A0 + 9 * 3600000;
+  hr.st.sess = [[A0 - 20 * 3600000, A0 - 18 * 3600000, A0 - 18 * 3600000],
+                [runStart, null, runStart]];
+  hr.renderDayStrip(hr.now());
+  const n1 = doc.querySelectorAll('#dayStrip i');
+  eq('分段条只画落在今天轴上的段（昨天的段不占节点）', n1.length, 1);
+  ok('分段条渲染出节点（快路径断言的前置条件）', !!n1[0],
+     'nodes=' + n1.length + ' now=' + new Date(hr.now()).toString());
+  if (!n1[0]) { hr.st.sess = []; return; }
+  const ref = n1[0], w0 = ref.style.width;
+  hr.setNow(hr.now() + 60000);
+  hr.renderDayStrip(hr.now());
+  const n2 = doc.querySelectorAll('#dayStrip i');
+  ok('有历史会话时快路径仍命中（同一个节点，不是重建）', n2[0] === ref, 'rebuilt');
+  ok('快路径只更新宽度（段在长）', n2[0].style.width !== w0, w0 + ' -> ' + n2[0].style.width);
+  hr.st.sess = [];
 })();
 
 /* ── 结果 ───────────────────────────────────────────────── */
