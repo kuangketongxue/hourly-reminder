@@ -68,15 +68,28 @@ const SAT = (H, M, S) => D(10, 17, H, M, S);
 ok('页面注入了测试口 __hr4', !!hr);
 if (!hr) { console.log('\n页面没有 __hr4，后续断言无法进行'); process.exit(2); }
 
-/* ══════════ 1. 排程：只有 8 个任务，时刻与用户口径一致 ══════════ */
+/* ══════════ 1. 排程：英语卷 5 档（09 点一档 3 个类型）+ 1 档眼操 ══════════ */
 section('排程');
-eq('任务总数 = 7 英语卷 + 1 眼操', hr.TOTAL, 8);
 /* ⚠️ 时刻表本身不在这里写第二份（CLAUDE.md：期望值现场从 CFG 取，时刻表改了断言不用改）。
-   这里只钉「结构」：档数、严格递增、落在活跃窗口内、TASKS 由 CFG 正确派生。
-   用户口径的具体时刻以 CHANGELOG / README 为准，改作息只改 CFG 一处。 */
-eq('英语卷档数', hr.CFG.enMin.length, 7);
+   这里只钉「结构」：档数、类型数、严格递增、落在活跃窗口内、TASKS 由 CFG 正确派生。
+   用户口径的具体时刻以 CHANGELOG / README 为准，改作息只改 CFG 一处。
+   v4.9.0：多类型档（enTypes）—— 清单里一行一勾（id 带序号）、对外一组一弹（gid 相同）。 */
+const EN_TYPES = hr.CFG.enMin.map(m => (hr.CFG.enTypes && hr.CFG.enTypes[m]) || 1);
+const EN_TASK_N = EN_TYPES.reduce((a, b) => a + b, 0);
+const N540 = (hr.CFG.enTypes && hr.CFG.enTypes[540]) || 1;
+const EN_MIN_EXP = [];
+hr.CFG.enMin.forEach((m, i) => { for (let k = 0; k < EN_TYPES[i]; k++) EN_MIN_EXP.push(m); });
+eq('英语卷档数', hr.CFG.enMin.length, 5);
 eq('眼操档数', hr.CFG.eyeMin.length, 1);
-ok('英语卷 7 档严格递增且落在活跃窗口内',
+eq('09 点那一档 = 3 个类型', N540, 3);
+eq('英语任务数 = 各档类型数之和', hr.TASKS.filter(t => t.type === 'en').length, EN_TASK_N);
+eq('任务总数 = 英语任务 + 眼操任务', hr.TOTAL, EN_TASK_N + hr.TASKS.filter(t => t.type === 'eye').length);
+eq('09 点一档展开成 N 个任务（id 带序号；N=1 时不带）',
+   hr.TASKS.filter(t => t.type === 'en' && t.min === 540).map(t => t.id).join(','),
+   N540 === 1 ? 'en540' : Array.from({ length: N540 }, (_, k) => 'en540-' + (k + 1)).join(','));
+eq('09 点一档的 N 个任务同一组（gid 相同，弹窗只弹一次）',
+   new Set(hr.TASKS.filter(t => t.type === 'en' && t.min === 540).map(t => t.gid)).size, 1);
+ok('英语卷各档严格递增且落在活跃窗口内',
    hr.CFG.enMin.every(function(m, i, a){ return (i === 0 || m > a[i-1]) && m >= hr.CFG.restFrom && m < hr.CFG.winEnd * 60; }),
    hr.CFG.enMin.join(','));
 ok('眼操落在活跃窗口内',
@@ -85,13 +98,12 @@ ok('眼操落在活跃窗口内',
 eq('眼操时刻 = 19 点', hr.CFG.eyeMin[0], 1140);
 eq('休息日 = 周三 / 周六', hr.CFG.offDays.join(','), '3,6');
 eq('带 type=eye 的任务恰好 1 个', hr.TASKS.filter(t => t.type === 'eye').length, 1);
-eq('带 type=en 的任务恰好 7 个', hr.TASKS.filter(t => t.type === 'en').length, 7);
+eq('带 type=en 的任务数 = 各档类型数之和', hr.TASKS.filter(t => t.type === 'en').length, EN_TASK_N);
 eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','),
    hr.TASKS.map(t => t.min).slice().sort((a, b) => a - b).join(','));
-eq('TASKS 的英语档 = CFG.enMin 升序（派生不错位）',
-   hr.TASKS.filter(t => t.type === 'en').map(t => t.min).join(','),
-   hr.CFG.enMin.slice().sort((a, b) => a - b).join(','));
-eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, 8);
+eq('TASKS 的英语档 = enMin 按类型数展开（派生不错位）',
+   hr.TASKS.filter(t => t.type === 'en').map(t => t.min).join(','), EN_MIN_EXP.join(','));
+eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, hr.TOTAL);
 eq('休息窗口 09:00–21:00', hr.CFG.restFrom + '-' + hr.CFG.restTo, '540-1260');
 eq('休息间隔 20 分钟', hr.CFG.restStep, 20);
 
@@ -125,18 +137,56 @@ for (const m of hr.CFG.enMin) {
   fired.push(!doc.getElementById('alert').hidden);
   hr.closeAlert();
 }
-eq('7 个英语卷时刻全部触发', fired.filter(Boolean).length, 7);
-/* 19:00 同桶两件事（v4.8.0 用户定：英语卷 19 点 + 眼操 19 点）：
-   checkDue 按 TASKS 顺序逐档弹 —— 先弹英语卷，关掉后眼操在补响窗口内接着弹。
-   这条断言就是钉这个次序：同桶不是「二选一」，更不是「卷被眼操顶掉」。 */
-hr.st.fired = {}; hr.st.alertTask = null;
+eq('每个英语卷时刻都能触发（清 fired 后逐个验）', fired.filter(Boolean).length, hr.CFG.enMin.length);
+/* v4.9.0：09:00 一档 3 个类型 = 一个组。组级去重（fired 键 = gid）：到点只弹一次、
+   弹窗显示组名；关掉后不会拿「类型二 / 三」再弹一遍 —— 多类型档是一次性做完的一组，
+   不需要 v4.8.0 那种「同刻连弹」（那套机制留给跨类同桶，代码里仍在）。 */
+hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null; hr.st.snooze = {};
+hr.setNow(THU(9, 0, 3)); hr.tick();
+ok('09:00 只弹一次（组级 fired）', !doc.getElementById('alert').hidden);
+eq('弹窗显示组名（由 enTypes 派生）', doc.getElementById('alertTime').textContent,
+   '09:00 · 英语卷*' + N540 + '类型');
+ok('弹窗描述说明几个类型一口气做完',
+   doc.getElementById('alertDesc').textContent.indexOf(N540 + ' 个类型') >= 0,
+   doc.getElementById('alertDesc').textContent);
+hr.closeAlert();
+hr.setNow(THU(9, 0, 5)); hr.tick();
+ok('关掉后同组不重弹', doc.getElementById('alert').hidden);
+
+/* 「做完了」= 整组打勾（执行窗口仍然拦，与 §4 同判据） */
+hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
+hr.setNow(THU(9, 5, 0)); hr.tick();
+ok('09:05 弹窗打开', !doc.getElementById('alert').hidden);
+hr.setNow(THU(9, 10, 0)); hr.tick();
+doc.getElementById('alertDone').click();
+eq('09:10 点「做完了」→ 整组打勾', doc.getElementById('progLbl').textContent, N540 + ' / ' + hr.TOTAL);
+ok('整组每个类型都落盘', hr.TASKS.filter(t => t.type === 'en' && t.min === 540).every(function(t){
+  return JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|' + t.id] === 1;
+}));
+hr.setNow(THU(9, 15, 0)); hr.tick();
+ok('整组做完后不再弹窗', doc.getElementById('alert').hidden);
+
+/* 清单里一行一勾：只勾一个 ≠ 整组做完，各勾各的 */
+hr.st.fired = { '2026-10-15|en540': 1 }; hr.st.done = {}; hr.st.alertTask = null;
+hr.setNow(THU(9, 10, 0)); hr.tick();
+ok('组已提醒过：不再弹窗', doc.getElementById('alert').hidden);
+doc.querySelector('.trow[data-id="en540-1"]').click();
+eq('只勾类型一 → 1 / 总数', doc.getElementById('progLbl').textContent, '1 / ' + hr.TOTAL);
+ok('组未做完（还差两个）', !hr.groupDone(hr.TASKS[0], THU(9, 10, 0)));
+doc.querySelector('.trow[data-id="en540-2"]').click();
+doc.querySelector('.trow[data-id="en540-3"]').click();
+eq('3 个都勾上 → 3 / 总数', doc.getElementById('progLbl').textContent, N540 + ' / ' + hr.TOTAL);
+ok('组做完', hr.groupDone(hr.TASKS[0], THU(9, 10, 0)));
+
+/* 19:00 只剩眼保健操独档（v4.9.0 撤销 19 点英语卷） */
+hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
+hr.st.lastRest = '2026-10-15|1140';   /* 19:00 那一拍休息已响过，别混进来干扰 */
 hr.setNow(THU(19, 0, 3)); hr.tick();
-ok('19:00 先弹英语卷（同桶次序：卷在前）', !doc.getElementById('alert').hidden);
-eq('19:00 首弹标题 = 到点了', doc.getElementById('alertTitle').textContent, '到点了');
+ok('19:00 弹眼保健操', !doc.getElementById('alert').hidden);
+eq('19:00 标题 = 眼保健操时间', doc.getElementById('alertTitle').textContent, '眼保健操时间');
 hr.closeAlert();
 hr.setNow(THU(19, 0, 5)); hr.tick();
-ok('卷关掉后同桶眼操接着弹（不丢档）', !doc.getElementById('alert').hidden);
-eq('眼操标题', doc.getElementById('alertTitle').textContent, '眼保健操时间');
+ok('19:00 关掉后没有第二件同刻的事', doc.getElementById('alert').hidden);
 hr.closeAlert();
 
 /* ══════════ 4. 执行窗口：到点后满 doMin 分钟才允许打勾（v4.2.0） ══════════
@@ -144,7 +194,7 @@ hr.closeAlert();
    期望值全部从 `hr.CFG.doMin` 现场取，不写第二份「10」。 */
 section('执行窗口');
 hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
-const row0 = doc.querySelector('.trow[data-id="en540"]');
+const row0 = doc.querySelector('.trow[data-id="en540-1"]');
 const probe = hr.TASKS[0];                      /* 09:00 那一档 */
 ok('找到 09:00 那一行', !!row0 && probe.min === 540);
 eq('窗口长度 = doMin 分钟', hr.waitLeftSec(probe, THU(9, 0, 0)), hr.CFG.doMin * 60);
@@ -152,7 +202,7 @@ eq('窗口长度 = doMin 分钟', hr.waitLeftSec(probe, THU(9, 0, 0)), hr.CFG.do
 /* ① 还没到点（08:50）：清单行拒绝打勾 */
 hr.setNow(THU(8, 50, 0)); hr.tick();
 row0.click();
-eq('08:50 点 09:00 那一行被拒（仍 0 / 8）', doc.getElementById('progLbl').textContent, '0 / 8');
+eq('08:50 点 09:00 那一行被拒（仍 0）', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
 ok('行进入 wait 态', row0.classList.contains('wait'));
 eq('行标了 aria-disabled（读屏能感知）', row0.getAttribute('aria-disabled'), 'true');
 
@@ -165,7 +215,7 @@ ok('弹窗按钮文案带倒计时', doc.getElementById('alertDone').textContent
 ok('按钮仍可聚焦（不用 disabled 属性）', doc.activeElement === doc.getElementById('alertDone') ||
    doc.activeElement === doc.body, 'focus=' + (doc.activeElement && doc.activeElement.id));
 doc.getElementById('alertDone').click();
-eq('09:05 点「做完了」无效（仍 0 / 8）', doc.getElementById('progLbl').textContent, '0 / 8');
+eq('09:05 点「做完了」无效（仍 0）', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
 
 /* ③ 到点第 10 分钟：解锁 */
 hr.setNow(THU(9, 10, 0)); hr.tick();
@@ -173,11 +223,13 @@ ok('09:10 判定为可完成', hr.canFinish(probe, THU(9, 10, 0)));
 eq('解锁后弹窗按钮恢复可点', doc.getElementById('alertDone').getAttribute('aria-disabled'), null);
 ok('解锁后行不再带 wait', !row0.classList.contains('wait'));
 doc.getElementById('alertDone').click();
-eq('09:10 点「做完了」→ 1 / 8', doc.getElementById('progLbl').textContent, '1 / 8');
+eq('09:10 点「做完了」→ 整组 3 个勾（多类型档）', doc.getElementById('progLbl').textContent, N540 + ' / ' + hr.TOTAL);
 ok('行标记为已完成', row0.classList.contains('done'));
 hr.setNow(THU(9, 15, 0)); hr.tick();
 ok('已打勾的档不再弹窗', doc.getElementById('alert').hidden);
-ok('打勾状态落盘', JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|en540'] === 1);
+ok('打勾状态落盘（整组每个类型一个键）', hr.TASKS.filter(t => t.type === 'en' && t.min === 540).every(function(t){
+  return JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|' + t.id] === 1;
+}));
 
 /* ══════════ 5. 补响窗口 30 分钟 ══════════ */
 section('补响窗口');
@@ -204,8 +256,9 @@ hr.closeAlert();
 /* ══════════ 7. 休息网格 ══════════ */
 section('休息');
 hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = ''; hr.st.alertTask = null;
-/* 先把 09:00 那一档标记为已做，否则弹窗会挡住休息提醒（这是设计上的排队） */
-hr.st.done['2026-10-15|en540'] = 1;
+/* 先把 09:00 那一档标记为已做，否则弹窗会挡住休息提醒（这是设计上的排队）。
+   v4.9.0：多类型档要每个类型都勾上，整组才算做完。 */
+hr.st.done['2026-10-15|en540-1'] = 1; hr.st.done['2026-10-15|en540-2'] = 1; hr.st.done['2026-10-15|en540-3'] = 1;
 hr.setNow(THU(9, 0, 2)); hr.tick();
 ok('09:00 推休息', !doc.getElementById('pill').hidden);
 eq('休息倒计时从 20 开始', doc.getElementById('pillNum').textContent, '20');
@@ -342,14 +395,14 @@ section('持久化');
   const _dk = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' +
               String(_n.getDate()).padStart(2, '0');
   const _t20 = new Date(_n.getFullYear(), _n.getMonth(), _n.getDate(), 20, 0, 0).getTime();
-  const doneSeed = { 'hr4_done': JSON.stringify({ [_dk + '|en540']: 1, [_dk + '|eye1140']: 1 }) };
+  const doneSeed = { 'hr4_done': JSON.stringify({ [_dk + '|en540-1']: 1, [_dk + '|eye1140']: 1 }) };
   const d3 = mkDom(doneSeed);
   d3.window.__hr4.setNow(_t20);
   d3.window.__hr4.tick();
-  eq('重载后今天仍是 2 / 8', d3.window.document.getElementById('progLbl').textContent, '2 / 8');
+  eq('重载后今天仍是 2 / 总数', d3.window.document.getElementById('progLbl').textContent, '2 / ' + d3.window.__hr4.TOTAL);
   d3.window.__hr4.setNow(_t20 + 86400000);             // 第二天
   d3.window.__hr4.tick();
-  eq('第二天自动归零 0 / 8', d3.window.document.getElementById('progLbl').textContent, '0 / 8');
+  eq('第二天自动归零 0 / 总数', d3.window.document.getElementById('progLbl').textContent, '0 / ' + d3.window.__hr4.TOTAL);
   d3.window.close();
 })();
 
@@ -365,7 +418,7 @@ section('删干净');
   ['背诵卡片', '语文卷', '知识点文档', '默写', '英语听说', '单词突围'].forEach(function (w) {
     ok('界面上不再出现「' + w + '」', body.indexOf(w) < 0);
   });
-  eq('页面上只有 8 个任务行', doc.querySelectorAll('.trow').length, 8);
+  eq('页面上任务行数 = 复选框总数', doc.querySelectorAll('.trow').length, hr.TOTAL);
 })();
 
 /* ══════════ 13. 休息日整页状态 ══════════ */
@@ -375,9 +428,9 @@ section('休息日界面');
   hr.setNow(SAT(12, 0, 0)); hr.tick();
   eq('此刻显示休息日', doc.getElementById('nowState').textContent, '休息日');
   eq('休息卡显示今天不提醒', doc.getElementById('restNext').textContent, '今天不提醒');
-  eq('休息日进度 0 / 8', doc.getElementById('progLbl').textContent, '0 / 8');
+  eq('休息日进度 0 / 总数', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
   doc.querySelector('.trow[data-id="en660"]').click();
-  eq('休息日打勾被拒绝，进度不变', doc.getElementById('progLbl').textContent, '0 / 8');
+  eq('休息日打勾被拒绝，进度不变', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
 })();
 
 /* ══════════ 14. 收工后状态 ══════════ */
@@ -451,13 +504,13 @@ section('桌面提醒卡片');
   h4.tick();
   eq('到点弹了一张桌面卡片', notes.length >= 1, true);
   ok('卡片标题带任务名', notes[0].title.indexOf('英语卷') >= 0, notes[0].title);
-  ok('卡片正文带今日进度', notes[0].body.indexOf('今日 0/8') >= 0, notes[0].body);
+  ok('卡片正文带今日进度', notes[0].body.indexOf('今日 0/' + h4.TOTAL) >= 0, notes[0].body);
   eq('任务卡片是常驻型（requireInteraction）', notes[0].sticky, true);
   eq('已授权时顶部提示条隐藏', doc4.getElementById('permBar').hidden, true);
   h4.closeAlert();
 
   notes.length = 0;
-  h4.st.done['2026-10-15|en540'] = 1;
+  h4.st.done['2026-10-15|en540-1'] = 1; h4.st.done['2026-10-15|en540-2'] = 1; h4.st.done['2026-10-15|en540-3'] = 1;
   h4.st.lastRest = '';
   h4.setNow(THU(9, 20, 2));
   h4.tick();
@@ -561,7 +614,7 @@ section('工时数据消毒');
 
 section('弹窗自动收起不受休息日影响');
 (function () {
-  hr.st.alertTask = { id: 'en1140', min: 1140, name: '眼保健操 一组', type: 'eye', hint: '' };
+  hr.st.alertTask = { id: 'eye1140', gid: 'eye1140', min: 1140, name: '眼保健操 一组', type: 'eye', hint: '' };
   hr.st.alertAt = D(10, 16, 19, 0, 0);       /* 周五 19:00 打开 */
   hr.st.done = {}; hr.st.fired = {};
   hr.setNow(D(10, 17, 9, 30, 0));            /* 周六（休息日）9:30，早已超过 15 分钟 */
