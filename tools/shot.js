@@ -1,0 +1,163 @@
+/* tools/shot.js —— 截图探针（CDP，无 puppeteer 依赖）
+   用法：node tools/shot.js <url> <out.png> [宽] [高] [dpr] [场景]
+   场景：empty（默认，清空数据）| live（注入计时会话 + 打勾）| sheet | alert | pill
+   为什么不用 chrome --headless --screenshot：本机 DPI 125%、最小窗口 504px，
+   那条路会得到「布局 504 / 截图 430」的半张图（CLAUDE.md §6 的教训）。CDP 的
+   Emulation.setDeviceMetricsOverride 才是真的改视口。 */
+const { spawn } = require('child_process');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const WebSocket = require('ws');
+
+const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const ROOT = path.resolve(__dirname, '..', 'public');
+const PORT = 9500 + Math.floor(Math.random() * 300);
+const CDP_PORT = PORT + 400;
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png',
+  '.css': 'text/css', '.js': 'application/javascript', '.webm': 'audio/webm', '.m4a': 'audio/mp4',
+  '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
+
+function serve() {
+  return new Promise(res => {
+    const s = http.createServer((req, rq) => {
+      let p = decodeURIComponent(req.url.split('?')[0]);
+      if (p === '/') p = '/index.html';
+      const f = path.join(ROOT, p);
+      if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rq.writeHead(404); return rq.end('nf'); }
+      rq.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(rq);
+    });
+    s.listen(PORT, '127.0.0.1', () => res(s));
+  });
+}
+
+function getJSON(p) {
+  return new Promise((res, rej) => {
+    http.get({ host: '127.0.0.1', port: CDP_PORT, path: p }, r => {
+      let d = ''; r.on('data', c => d += c);
+      r.on('end', () => { try { res(JSON.parse(d)); } catch (e) { rej(e); } });
+    }).on('error', rej);
+  });
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const url = process.argv[2];
+  const out = process.argv[3];
+  const W = Number(process.argv[4] || 430);
+  const H = Number(process.argv[5] || 932);
+  const DPR = Number(process.argv[6] || 2);
+  const scene = process.argv[7] || 'empty';
+
+  const srv = await serve();
+  const profile = path.join(process.env.TEMP || '/tmp', 'hr_shot_' + Date.now());
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
+    '--remote-debugging-port=' + CDP_PORT, '--user-data-dir=' + profile,
+    '--allow-file-access-from-files', 'about:blank'
+  ], { stdio: 'ignore' });
+
+  let targets = null;
+  for (let i = 0; i < 60; i++) {
+    try { targets = await getJSON('/json/list'); if (targets.length) break; } catch (e) { }
+    await sleep(250);
+  }
+  if (!targets) { console.error('chrome 没起来'); process.exit(1); }
+  const page = targets.find(t => t.type === 'page') || targets[0];
+  const ws = new WebSocket(page.webSocketDebuggerUrl, { perMessageDeflate: false });
+
+  let id = 0; const pend = new Map();
+  const send = (method, params) => new Promise((res, rej) => {
+    const i = ++id; pend.set(i, { res, rej });
+    ws.send(JSON.stringify({ id: i, method, params: params || {} }));
+  });
+  ws.on('message', m => {
+    const d = JSON.parse(m);
+    if (d.id && pend.has(d.id)) {
+      const p = pend.get(d.id); pend.delete(d.id);
+      if (d.error) p.rej(new Error(d.error.message)); else p.res(d.result);
+    }
+  });
+  await new Promise(r => ws.on('open', r));
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: W, height: H, deviceScaleFactor: DPR, mobile: W < 700
+  });
+
+  const target = url || ('http://127.0.0.1:' + PORT + '/');
+  await send('Page.navigate', { url: target });
+  await sleep(1600);
+
+  const SEED = {
+    empty: `localStorage.clear(); location.reload();`,
+    /* 学习日（周四 15:26）的真实形状：五段计时、最后一段在跑、09 点那组 3 个类型已勾 2 个 */
+    live: `(function(){
+      var FAKE = new Date(2026,9,29,15,26,0).getTime();
+      var d = new Date(FAKE); d.setHours(0,0,0,0); var t0 = d.getTime();
+      var segs = [];
+      function seg(a,b){ segs.push([t0+a*60000, b===null?null:t0+b*60000, b===null?FAKE:t0+b*60000]); }
+      seg(9*60+4, 9*60+52); seg(10*60+6, 10*60+58); seg(11*60+12, 12*60+3);
+      seg(13*60+8, 13*60+55); segs.push([t0+(14*60+2)*60000, null, Date.now()]);
+      localStorage.setItem('hr4_sess', JSON.stringify(segs));
+      var dk = '2026-10-29', done = {};
+      done[dk+'|en540-1']=1; done[dk+'|en540-2']=1; done[dk+'|en660']=1; done[dk+'|en780']=1;
+      localStorage.setItem('hr4_done', JSON.stringify(done));
+      localStorage.setItem('hr4_cfg', JSON.stringify({goalH:12,restOn:true,step:20,sec:20,sound:true}));
+      location.reload();
+    })()`,
+    /* 固定成学习日 15:26。⚠️ 必须在页面内部的 st 上重建会话：
+       走 localStorage 播种再 reload 的话，加载时那一拍 normalizeSess 会按**真实时钟**
+       处理这条「未来」的会话，把心跳判成跨夜并收口 —— 截图里就会出现「已暂停 1297 分钟」。 */
+    livefix: `(function(){
+      var FAKE = new Date(2026,9,29,15,26,0).getTime();
+      var h = window.__hr4; if(!h) return 'no';
+      var d = new Date(FAKE); d.setHours(0,0,0,0); var t0 = d.getTime();
+      var dk = '2026-10-29';
+      function seg(a,b){ return [t0+a*60000, b===null?null:t0+b*60000, b===null?FAKE:t0+b*60000]; }
+      h.setNow(FAKE);
+      h.st.sess = [seg(544,592), seg(606,658), seg(672,723), seg(788,835), seg(842,null)];
+      h.st.done = {}; ['en540-1','en540-2','en660','en780'].forEach(function(id){ h.st.done[dk+'|'+id]=1; });
+      h.TASKS.forEach(function(t){ h.st.fired[dk+'|'+t.gid] = 1; });
+      h.st.lastRest = dk + '|' + (15*60+20);
+      h.closeAlert(); h.tick();
+      return 'ok';
+    })()`,
+    sheet: `document.getElementById('setBtn').click();`,
+    alert: `window.__hr4.fireTask(window.__hr4.TASKS[1], window.__hr4.now());`,
+    pill: `window.__hr4.fireRest(window.__hr4.now());`,
+    seg: `window.__hr4.openSegSheet(document.getElementById('dayStrip'));`,
+    week: `document.getElementById('weekRow').click(); document.getElementById('monthRow').click();`
+  };
+
+  if (scene !== 'raw') {
+    /* 顺序：先播种（live 会 reload）→ 再把假时钟和数据打进页面内部 →
+       最后才摆出要拍的那个状态。状态必须最后做，否则被 livefix 里的 closeAlert() 清掉。 */
+    if (scene !== 'empty') {
+      await send('Runtime.evaluate', { expression: SEED.live });
+      /* 种子里的 location.reload() 是异步的：等太短会在**旧文档**上执行下一步，
+         然后 reload 把一切清掉 —— 表现就是「假时钟没生效、数据却进来了」。 */
+      await sleep(2800);
+      await send('Runtime.evaluate', { expression: SEED.livefix });
+      await sleep(700);
+    } else {
+      await send('Runtime.evaluate', { expression: SEED.empty });
+      await sleep(2800);
+    }
+    if (scene !== 'live' && scene !== 'empty') {
+      await send('Runtime.evaluate', { expression: SEED[scene] || '1' });
+      await sleep(800);
+    }
+  }
+  await sleep(500);
+
+  const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  fs.writeFileSync(out, Buffer.from(shot.data, 'base64'));
+  console.log('wrote ' + out);
+
+  ws.close(); chrome.kill(); srv.close();
+  setTimeout(() => process.exit(0), 300);
+})().catch(e => { console.error(e); process.exit(1); });
