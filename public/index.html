@@ -5,308 +5,480 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="深夜自习室 · 核心提醒：英语卷、眼保健操、定时休息与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
-<meta name="theme-color" content="#0d0b08">
+<meta name="theme-color" content="#0a0705">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="复习提醒">
-<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjkiIGZpbGw9IiMxNDExMTAiIHN0cm9rZT0iI2M5YTIyNyIgc3Ryb2tlLXdpZHRoPSI1Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMyIgZmlsbD0iI2U4Yzk1ZiIvPjxsaW5lIHgxPSIzMiIgeTE9IjMyIiB4Mj0iMzIiIHkyPSIxNyIgc3Ryb2tlPSIjZjRlY2Q5IiBzdHJva2Utd2lkdGg9IjMuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGxpbmUgeDE9IjMyIiB5MT0iMzIiIHgyPSI0NCIgeTI9IjM5IiBzdHJva2U9IiNmNGVjZDkiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=">
+<meta name="apple-mobile-web-app-title" content="自习室">
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjkiIGZpbGw9IiMxMzBmMGEiIHN0cm9rZT0iI2M2YTE1YiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzZhMTViIiBzdHJva2Utd2lkdGg9Ii42IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyLjYiIGZpbGw9IiNlOWQzYTAiLz48bGluZSB4MT0iMzIiIHkxPSIzMiIgeDI9IjMyIiB5Mj0iMTYuNSIgc3Ryb2tlPSIjZjFlOGQ2IiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGxpbmUgeDE9IjMyIiB5MT0iMzIiIHgyPSI0MyIgeTI9IjM4LjYiIHN0cm9rZT0iI2YxZThkNiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==">
 <title>复习提醒 · 深夜自习室</title>
 <style>
+/* ═══════════════════════════════════════════════════════════════════════════
+   深夜自习室 v5.0.0 —— 视觉层
+   设计口径：一件「摆在桌上的黄铜仪器」，不是一块仪表盘。
+   · 只用三种材质色：墨（近黑的暖灰）· 羊皮纸（字）· 黄铜（强调）。
+     英语卷 / 眼操各有自己的色，但都压到 60% 明度以下，不许抢黄铜的位。
+   · 所有的「线」都是 hairline（1px 且 ≤ 12% 白），靠明度差分层，不靠阴影堆叠。
+   · 数字全部 tabular + lining：读数跳动时不许抖宽度，这是仪器感的第一条。
+   · 圆角 20px / 内边距 18px：比仪表盘松，比卡片模板紧。
+   ═══════════════════════════════════════════════════════════════════════════ */
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
-  --ink:#0d0b08;
-  --card:rgba(26,21,15,.82);
-  --card-2:rgba(38,31,22,.72);
-  --line:rgba(244,236,217,.13);
-  --line-2:rgba(244,236,217,.07);
-  --parch:#f4ecd9;
-  --muted:#a99d8b;          /* 卡片底上约 7:1，小字也达 AA */
-  --muted-2:#948878;   /* v4.3.0：实测最紧的几处（分段条/图表日期/页脚）只有 4.68:1，
-                         往上提一档到 5.07:1，仍与 --muted 保持层级差 */
-  --brass:#c9a227;
-  --brass-lt:#e8c95f;
-  --green:#5f9e5a;
-  --amber:#c48a3e;
-  --display:Georgia,"Songti SC","PingFang SC","Microsoft YaHei","SimSun",serif;
-  --cjk:"Songti SC","PingFang SC","Microsoft YaHei","STSong","SimSun",serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+  /* —— 材质 —— */
+  --ink:#0a0705;
+  --ink-2:#0f0b07;
+  --card-top:rgba(32,25,18,.72);
+  --card-bot:rgba(18,14,10,.82);
+  --card-solid:#16110c;
+  --line:rgba(238,226,203,.105);
+  --line-2:rgba(238,226,203,.055);
+  /* —— 字 —— */
+  --parch:#f1e8d6;
+  --muted:#a99d88;        /* 卡片底上 6.4:1 */
+  --muted-2:#918674;      /* 卡片底上 4.9:1，最小的那几处也不低于 AA */
+  /* —— 金属 —— */
+  --brass:#c6a15b;
+  --brass-lt:#e9d3a0;
+  --brass-dk:#7d5f24;
+  /* —— 分类色（压过明度，不抢黄铜）—— */
+  --wine:#b0736a;
+  --jade:#87a184;
+  --steel:#7d93a8;        /* 蓝钢秒针：钟表上唯一一处冷色，只给秒 */
+  --amber:#c08a52;
+  /* —— 字体 —— */
+  --display:"Palatino Linotype","Iowan Old Style",Palatino,"Book Antiqua",Constantia,Georgia,
+            "Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC","SimSun",serif;
+  --cjk:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  --num:"Palatino Linotype",Palatino,Constantia,"Iowan Old Style",Georgia,
+        "Songti SC","STSong",serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Courier New",monospace;
 }
 html,body{min-height:100%}
 body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-  padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 18px)}
+  padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px)}
+/* 所有读数：等宽数字 + 直立体，跳秒时宽度不变 */
+.tnum,#workBig,#nowCd,#segNow,.seg,#wpct b,.big,.dv,.dv b,.tt,#pillNum,#chartSum,
+#goalLbl,#progLbl,.wpct b,.hdr .date{font-variant-numeric:tabular-nums lining-nums;
+  font-feature-settings:"tnum" 1,"lnum" 1}
 
-/* ============ 背景 ============ */
-.scene{position:fixed;inset:0;z-index:-1;
-  background:radial-gradient(90% 70% at 50% 4%,#1d2a22 0%,transparent 62%),
-             linear-gradient(180deg,#171310 0%,#100c08 55%,#0a0806 100%)}
-.scene::before{content:"";position:absolute;inset:-3%;
-  background:url("背景图片.jpg") center/cover no-repeat;
-  filter:blur(3px) saturate(.9) brightness(.5) contrast(1.05);transform:scale(1.06)}
-.scene::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(16,12,8,.42) 0%,rgba(13,11,8,.66) 55%,rgba(9,7,5,.86) 100%)}
+/* ════════════ 场景：一张被压到几乎看不见的桌面照片 + 颗粒 ════════════ */
+.scene{position:fixed;inset:0;z-index:-1;overflow:hidden;
+  background:
+    radial-gradient(110% 70% at 76% -8%, rgba(126,90,42,.30), transparent 58%),
+    radial-gradient(80% 55% at 6% 4%, rgba(38,48,40,.22), transparent 62%),
+    linear-gradient(180deg,#100c08 0%,#0b0805 58%,#070504 100%)}
+.scene .ph{position:absolute;inset:-5%;
+  background:url("背景图片.jpg") center 34%/cover no-repeat;
+  filter:blur(6px) saturate(.92) brightness(.62) contrast(1.06);transform:scale(1.08);opacity:1}
+/* 纱：上部留一点光（黄铜灯的余光），下部压死 —— 卡片区要能读，页头可以呼吸 */
+.scene .veil{position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(10,8,6,.34) 0%,rgba(9,7,5,.62) 42%,rgba(7,5,4,.86) 100%)}
+/* 颗粒：高级感的来源之一是「没有一处是纯平滑的」。feTurbulence 一张图，约 0.3KB */
+.scene .grain{position:absolute;inset:0;opacity:.20;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='.55'/></svg>")}
 
-/* ============ 骨架 ============ */
-.wrap{max-width:520px;margin:0 auto;padding:16px 14px 0;display:flex;flex-direction:column;gap:12px}
-@media(min-width:860px){
-  /* v4.3.0：不再用「两列密集网格 + 各种 grid-column 补洞」那一套 ——
-     它把 5 张卡强行塞进两列，结果工时卡被拉高、右侧留 750px 空洞。
-     现在主列只有一条 920px 的纵向流，宽度差异交给卡内部处理（控制台 5:7、任务 1:1）。 */
-  .wrap{max-width:920px;padding:26px 22px}
-  .tlist{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+/* ════════════ 骨架 ════════════ */
+.wrap{max-width:560px;margin:0 auto;padding:18px 15px 0;
+  display:flex;flex-direction:column;gap:13px}
+.card{position:relative;border-radius:20px;padding:17px 17px 16px;
+  background:linear-gradient(180deg,var(--card-top),var(--card-bot));
+  border:1px solid var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,246,228,.045),0 26px 60px -46px #000,0 2px 8px -6px rgba(0,0,0,.8);
+  backdrop-filter:blur(20px) saturate(1.06);-webkit-backdrop-filter:blur(20px) saturate(1.06)}
+/* 卡片顶部一道极淡的金色天光：让每张卡都有「同一光源」的暗示 */
+.card::before{content:"";position:absolute;left:0;right:0;top:0;height:140px;border-radius:20px 20px 0 0;
+  background:radial-gradient(120% 100% at 50% 0%,rgba(233,211,160,.055),transparent 62%);
+  pointer-events:none}
+@media(min-width:880px){
+  .wrap{max-width:1010px;padding:26px 24px 0;gap:16px;
+    display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .hdr,.permbar,.console,.foot{grid-column:1/-1}
+  .console{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:stretch}
 }
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  box-shadow:0 12px 34px -22px rgba(0,0,0,.9)}
-.lbl{font-size:11px;letter-spacing:.14em;color:var(--muted);font-family:var(--cjk)}
+
+/* 小标 / 眉标 */
+.eb{font-size:10px;line-height:1;letter-spacing:.22em;color:var(--muted-2);
+  text-transform:uppercase;font-family:var(--cjk)}
+.eb .cjk{font-family:var(--cjk);letter-spacing:.16em}
+/* 眉标里的**数值**不参与大写：text-transform 是给标签用的，套到 "3h18" 上会变成 "3H18" */
+.eb.tnum{text-transform:none;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.eb.tnum .cjk{letter-spacing:.16em}
 .row-between{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.rule{height:1px;background:var(--line-2);border:0}
 
-/* ============ 页头 ============ */
-.hdr{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
-.hdr-l{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);letter-spacing:.08em}
-.brand{color:var(--brass-lt);letter-spacing:.18em;font-size:12px}
-.sep{width:1px;height:11px;background:var(--line)}
-.icon-btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);
-  background:var(--card-2);color:var(--parch);font-size:15px;line-height:1;cursor:pointer}
-.icon-btn:hover{border-color:rgba(244,236,217,.26)}
+/* ════════════ 页头 ════════════ */
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 3px 0}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:30px;height:30px;flex:0 0 30px;display:block;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,.55));transition:.2s}
+.mark:hover{filter:drop-shadow(0 1px 7px rgba(233,211,160,.45))}
+.brand-tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.brand-tx b{font-family:var(--display);font-size:15.5px;font-weight:400;letter-spacing:.18em;
+  color:var(--brass-lt);white-space:nowrap}
+.brand-tx span{font-size:9.5px;letter-spacing:.16em;color:var(--muted-2);white-space:nowrap}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.hdr .date{font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.icon-btn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(38,30,21,.7),rgba(22,17,12,.7));color:var(--muted);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.18s}
+.icon-btn:hover{color:var(--brass-lt);border-color:rgba(198,161,91,.42)}
+.icon-btn svg{width:15px;height:15px}
 
-/* ============ 此刻 ============ */
-.now{display:flex;gap:14px;align-items:center}
-.dial{flex:0 0 128px;width:128px;height:128px}
-.dial svg{width:100%;height:100%;display:block}
-.now-txt{min-width:0;flex:1}
-.now-state{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--parch);margin:6px 0 2px}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;flex:0 0 7px}
-.dot.off{background:var(--muted-2)}
-.dot.amber{background:var(--amber)}
-.now-name{font-family:var(--display);font-size:19px;line-height:1.25;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.now-cd{font-family:var(--mono);font-size:26px;line-height:1.15;margin-top:6px;
-  font-variant-numeric:tabular-nums}
-.now-next{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5}
-
-/* ============ 工作时间 ============ */
-/* v4.3.0：数字与百分比同一行（右对齐），把纵向的 7 段压成 4 段 */
-.wmain{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 0}
-.big{font-family:var(--display);font-size:46px;line-height:1.02;
-  font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.wpct{text-align:right;padding-bottom:5px;line-height:1.45}
-.wpct b{display:block;font-family:var(--mono);font-size:15px;font-weight:500;
-  color:var(--brass-lt);font-variant-numeric:tabular-nums}
-.wpct span{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.big small{font-size:16px;color:var(--muted);margin:0 3px 0 1px}
-.bar{height:8px;border-radius:99px;background:rgba(244,236,217,.10);overflow:hidden;margin:12px 0 7px}
-.bar i{display:block;height:100%;width:0;border-radius:99px;
-  background:linear-gradient(90deg,#b8901f,var(--brass-lt));transition:width .5s ease}
-/* 计时中：绿色点轻微呼吸 = 「它真的在走」。暂停时静止，不是靠颜色撒谎。 */
-.wlive .dot{animation:breathe 2.4s ease-in-out infinite}
-.wlive .dot.off{animation:none}
-@keyframes breathe{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
-/* ============ v4.3.0 控制台（两台仪表） ============ */
-.console{display:grid;gap:12px}
-@media(min-width:860px){
-  /* 5:7 而不是 1:1 —— 座钟只有表盘 + 4 行字，工时计有数字 + 条 + 分段 + 拨杆。
-     宽度按内容量分配，不是「等分好看」。 */
-  .console{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:stretch}
-}
-.wrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin-top:9px;font-size:11.5px;color:var(--muted)}
-.wlive{display:flex;align-items:center;gap:6px;min-width:0}
-.seg{font-family:var(--mono);font-size:11.5px;color:var(--brass-lt);
-  font-variant-numeric:tabular-nums;white-space:nowrap}
-.seg.paused{color:var(--muted-2)}
-/* 今日分段条：24 小时一条轴，色块就是实际在计时的区间。
-   断没断、虚没虚，一眼看得出来 —— 这是「补记」的取证依据，不是装饰。 */
-.daystrip{position:relative;height:16px;margin-top:10px;border-radius:5px;
-  background:rgba(244,236,217,.045);border:1px solid var(--line-2);overflow:hidden}
-.daystrip.empty{height:10px}   /* 没记录时它不是空槽，就是一条 24h 刻度线 */
-.daystrip i{position:absolute;top:3px;bottom:3px;min-width:2px;border-radius:2px;
-  background:linear-gradient(180deg,var(--brass-lt),#a8801c)}
-.daystrip .gapmark{position:absolute;top:0;bottom:0;width:1px;background:rgba(244,236,217,.10)}
-.wact{display:flex;gap:9px;margin-top:12px}
-.wact .btn{margin-top:0;flex:1}
-.adj{display:flex;gap:6px}
-/* 拨杆：不许做成主按钮的样子 —— 一天点两次的东西不该占据页面最重的视觉位置 */
-.adj button{width:52px;height:46px;border-radius:12px;border:1px solid var(--line);
-  background:var(--card-2);color:var(--muted);font-family:var(--mono);font-size:12.5px;
-  letter-spacing:.02em;cursor:pointer;font-variant-numeric:tabular-nums;transition:.16s}
-.adj button:hover{border-color:rgba(232,201,95,.55);color:var(--brass-lt)}
-.adj button:active{transform:translateY(1px)}
-
-/* 座钟卡底部的「休息」一行（原独立卡片，两者都是「下一个时刻」） */
-.now-rest{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;
-  margin-top:10px;padding-top:9px;border-top:1px solid var(--line-2)}
-.nr-next{font-size:12px;color:var(--parch);font-variant-numeric:tabular-nums}
-.nr-next span{color:var(--muted);margin-left:5px;font-size:10.5px}
-.nr-note{font-size:10.5px;color:var(--muted-2)}
-
-.bar.thin{height:4px;margin:10px 0 12px}
-.sub{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.btn{width:100%;height:46px;margin-top:14px;border-radius:12px;cursor:pointer;
-  border:1px solid var(--line);background:var(--card-2);color:var(--parch);
-  font-family:var(--cjk);font-size:15px;letter-spacing:.08em;transition:.16s}
-.btn.primary{background:linear-gradient(180deg,#e8c95f,#c9a227);color:#241a04;border-color:transparent;font-weight:600}
-.btn.primary:active{transform:translateY(1px)}
-.btn.running{background:transparent;color:var(--brass-lt);border-color:rgba(201,162,39,.55)}
-.rows{margin-top:14px;border-top:1px solid var(--line-2)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
-  padding:13px 2px;background:none;border:0;border-bottom:1px solid var(--line-2);
-  color:var(--parch);font-family:var(--cjk);font-size:13px;cursor:pointer}
-.row:last-child{border-bottom:0}
-.row b{font-family:var(--mono);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
-.chev{color:var(--muted-2);font-size:15px;transition:transform .2s;display:inline-block}
-.row[aria-expanded="true"] .chev{transform:rotate(90deg)}
-.detail{padding:2px 2px 10px}
-.drow{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);padding:3px 0}
-.drow .dn{width:34px;flex:0 0 34px}
-.drow .dbar{flex:1;height:4px;border-radius:99px;background:rgba(244,236,217,.05);overflow:hidden}
-.drow .dbar i{display:block;height:100%;background:rgba(201,162,39,.55);border-radius:99px}
-.drow .dv{width:54px;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
-.drow.today .dn,.drow.today .dv{color:var(--brass-lt)}
-
-/* ============ 任务清单 ============ */
-.tlist{margin-top:4px}
-.trow{display:flex;align-items:center;gap:11px;width:100%;padding:11px 2px;
-  background:none;border:0;border-bottom:1px solid var(--line-2);color:var(--parch);
-  font-family:var(--cjk);font-size:13.5px;text-align:left;cursor:pointer}
-.trow:last-child{border-bottom:0}
-.trow .tt{font-family:var(--mono);font-size:12.5px;color:var(--muted);width:46px;flex:0 0 46px;
-  font-variant-numeric:tabular-nums}
-.trow .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trow .tag{font-size:10.5px;color:var(--muted-2);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
-.trow .box{width:21px;height:21px;flex:0 0 21px;border-radius:7px;border:1.5px solid rgba(244,236,217,.30);
-  display:flex;align-items:center;justify-content:center;font-size:12px;color:transparent}
-.trow.done .box{background:var(--green);border-color:var(--green);color:#08120a}
-.trow.done .tn{color:var(--muted-2)}
-/* 休息日灰化用「换颜色」而不是父级 opacity：opacity 会把所有子元素一律压暗，
-   「过点未做」的琥珀 .tt 会掉到 2.7:1、标签文字掉到 2.3:1（v4.1.1 axe 在 430 视口实测）。
-   现在只把正文换成 --muted（6.9:1），时刻保持原色。 */
-.trow.off .tn{color:var(--muted)}
-.trow.off .box{border-color:rgba(244,236,217,.18)}
-.trow.past .tt{color:var(--amber)}
-/* v4.2.0：执行窗口内（到点后前 10 分钟）不许打勾。只换边框线型与文字色，
-   不压 opacity —— v4.1.1 的教训是父级 opacity 会把对比度一起压没。 */
-.trow.wait{cursor:progress}
-.trow.wait .box{border-style:dashed;border-color:rgba(244,236,217,.22)}
-.trow.wait .tn{color:var(--muted)}
-/* 待解锁按钮降级成普通按钮外观（不压 opacity、不用浅字压金色底：那会掉到 1.5:1） */
-.btn[aria-disabled="true"]{cursor:progress}
-.btn.primary[aria-disabled="true"]{background:var(--card-2);color:var(--parch);border-color:var(--line);font-weight:400;box-shadow:none}
-
-/* ============ 休息 ============ */
-.foot{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 4px 4px;
-  font-size:11px;color:var(--muted-2);letter-spacing:.06em;flex-wrap:wrap}
-/* min-height 26px：页脚这两颗按钮原来只有 26x19，低于 WCAG 2.5.8 的 24x24 下限 */
-.link{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:11px;
-  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px;
-  display:inline-flex;align-items:center;min-height:26px}
-
-/* ============ 桌面提醒提示条 ============ */
-.permbar{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;
-  background:rgba(196,138,62,.16);border:1px solid rgba(196,138,62,.44);font-size:12px}
-@media(min-width:860px){.permbar{grid-column:1/-1}}
-.permbar .pb-tx{flex:1;line-height:1.5;color:#f2e6d0}
-.pb-btn{height:28px;padding:0 11px;border-radius:8px;border:1px solid rgba(201,162,39,.60);
-  background:rgba(201,162,39,.22);color:var(--brass-lt);font-family:var(--cjk);font-size:12px;
-  cursor:pointer;white-space:nowrap}
-.pb-x{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:16px;
+/* ════════════ 未授权提示条 ════════════ */
+.permbar{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(192,138,82,.15),rgba(192,138,82,.08));
+  border:1px solid rgba(192,138,82,.34);font-size:11.5px}
+.permbar .pb-tx{flex:1;line-height:1.5;color:#f0e3cc}
+.pb-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid rgba(198,161,91,.5);
+  background:rgba(198,161,91,.16);color:var(--brass-lt);font-family:var(--cjk);font-size:11.5px;
+  letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+.pb-x{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:15px;
   cursor:pointer;line-height:1;flex:0 0 26px}
 
-/* ============ 近 14 天柱状图 ============ */
-.chart-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:86px;margin-top:14px}
-/* 空状态：14 根零柱在 86px 里是一片无信息的空洞 ⇒ 压到 40px，把版面还给下面的周/月 */
-.chart-bars.empty{height:40px}
-.chart-bars.empty .chart-goal{display:none}
-.chart-goal{position:absolute;left:0;right:0;border-top:1px dashed rgba(244,236,217,.20);pointer-events:none}
-.chart-goal span{position:absolute;right:0;top:-13px;font-size:9px;color:var(--muted-2);letter-spacing:.06em}
-.cday{position:relative;flex:1;height:100%;display:flex;align-items:flex-end}
-.cbar{width:100%;border-radius:3px 3px 0 0;background:rgba(201,162,39,.30);
-  transition:height .4s ease}
-.cbar.hit{background:linear-gradient(180deg,#e8c95f,#b8901f)}
-.cbar.zero{background:rgba(244,236,217,.07)}
-.cbar.today{box-shadow:inset 0 0 0 1px rgba(232,201,95,.75)}
-.chart-labels{display:flex;gap:3px;margin-top:5px}
-.chart-labels span{flex:1;text-align:center;font-size:9px;color:var(--muted-2);font-family:var(--mono)}
-.chart-labels span.today{color:var(--brass-lt)}
-.log .rows{margin-top:10px}
-.loglist{margin-top:6px}
-.logrow{display:flex;gap:10px;font-size:11.5px;color:var(--muted);padding:5px 0;line-height:1.6}
-.logrow b{color:var(--parch);font-weight:500;font-family:var(--mono);flex:0 0 46px}
+/* ════════════ 此刻（座钟卡） ════════════ */
+.now{display:flex;gap:15px;align-items:center}
+.dial{flex:0 0 132px;width:132px;height:132px;position:relative}
+.dial svg{width:100%;height:100%;display:block;overflow:visible}
+.dial::after{content:"";position:absolute;inset:-6px;border-radius:50%;
+  background:radial-gradient(circle,rgba(233,211,160,.10),transparent 68%);pointer-events:none}
+.now-txt{min-width:0;flex:1;display:flex;flex-direction:column;gap:0}
+.now-state{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);
+  margin:8px 0 5px;letter-spacing:.06em}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--brass-lt);display:inline-block;
+  flex:0 0 6px;transition:.3s}
+.dot.off{background:var(--muted-2)}
+.dot.amber{background:var(--amber)}
+.dot.live{animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+.now-name{font-family:var(--display);font-size:19px;line-height:1.3;letter-spacing:.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now-cd{font-family:var(--num);font-size:30px;line-height:1.1;margin-top:7px;letter-spacing:.01em}
+.now-next{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now-rest{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;
+  margin-top:11px;padding-top:10px;border-top:1px solid var(--line-2)}
+.nr-next{font-size:11.5px;color:var(--parch);font-variant-numeric:tabular-nums}
+.nr-next span{color:var(--muted-2);margin-left:5px;font-size:10px}
+.nr-note{font-size:9.5px;color:var(--muted-2);letter-spacing:.04em}
 
-/* ============ 弹窗 / 浮条 / 设置 ============
-   🔴 层级顺序是唯一的一条硬约束（v4.1.1 修）：遮罩 120 < 休息浮条 130 < 抽屉 140 < 提醒弹窗 160 < 轻提示 170。
-   v4.0.0 把弹窗放在 130、抽屉放在 150，于是「设置抽屉开着时到了 19:00」这一档会被抽屉整个盖住：
-   弹窗 DOM 是打开的（alertTask 已置位、fired 已记账），人却看不见，并且堵住后面 15 分钟的所有提醒。
-   浮条排在抽屉**下面**：两者都贴底，浮条是自动出现的轻量条，不该盖住用户主动打开的抽屉。
-   改这一组数之前先想清楚：弹窗必须是除了 toast 之外最高的那一层。 */
-.mask{position:fixed;inset:0;background:rgba(6,5,4,.72);backdrop-filter:blur(3px);z-index:120}
+/* ════════════ 工时卡 ════════════ */
+.work{display:flex;flex-direction:column}
+.wmain{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:11px}
+.big{font-family:var(--num);font-size:50px;line-height:.98;letter-spacing:-.015em;
+  transition:color .5s,text-shadow .5s}
+/* 达标：读数换成黄铜色并微微发光 —— 一天只有一次的「到达」瞬间，不是撒花 */
+.big.goal{color:var(--brass-lt);text-shadow:0 0 26px rgba(233,211,160,.42)}
+.big small{font-family:var(--num);font-size:15px;color:var(--muted);margin:0 4px 0 2px;
+  letter-spacing:.02em;vertical-align:baseline}
+.wpct{text-align:right;padding-bottom:6px;line-height:1.4}
+.wpct b{display:block;font-family:var(--num);font-size:16px;font-weight:400;
+  color:var(--brass-lt);letter-spacing:.02em}
+.wpct span{font-size:10px;color:var(--muted);letter-spacing:.04em}
+/* 量尺：12 段刻度 + 一根「针」，不是一根糖果条 */
+.bar{position:relative;height:6px;border-radius:99px;margin:13px 0 0;
+  background:rgba(238,226,203,.075);box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;
+  background:linear-gradient(90deg,#8a6a28,var(--brass),var(--brass-lt));
+  box-shadow:0 0 12px -2px rgba(233,211,160,.55);transition:width .45s cubic-bezier(.2,.7,.2,1)}
+.bar::after{content:"";position:absolute;inset:0;border-radius:99px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),
+    rgba(10,7,5,.5) calc(100%/12 - 1px) calc(100%/12))}
+.wrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:9px;font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+.wlive{display:flex;align-items:center;gap:6px;min-width:0}
+.seg{font-family:var(--mono);font-size:10.5px;color:var(--brass-lt);letter-spacing:0;white-space:nowrap}
+.seg.paused{color:var(--muted-2)}
+/* 今日分段条：24 小时一条轴，色块 = 真的在计时的区间。可点开逐段明细（v5.0.0） */
+.daystrip{position:relative;display:block;width:100%;height:18px;margin-top:11px;padding:0;
+  border-radius:6px;border:1px solid var(--line-2);cursor:pointer;
+  background:rgba(238,226,203,.035);overflow:hidden;
+  transition:border-color .18s}
+.daystrip:hover{border-color:rgba(198,161,91,.35)}
+.daystrip.empty{height:12px}
+.daystrip i{position:absolute;top:3px;bottom:3px;min-width:2px;border-radius:2px;
+  background:linear-gradient(180deg,var(--brass-lt),#9a7626)}
+.daystrip.empty i{top:1px;bottom:1px}
+.daystrip .gapmark{position:absolute;top:0;bottom:0;width:1px;background:rgba(238,226,203,.07)}
+.daystrip .nowmark{position:absolute;top:-1px;bottom:-1px;width:1px;
+  background:rgba(233,211,160,.55);box-shadow:0 0 6px rgba(233,211,160,.5)}
+/* 「现在」那根针：只改 CSS 变量，不重建 DOM（重建会把 hover 提示打断） */
+.daystrip::after{content:"";position:absolute;left:var(--now,0%);top:0;bottom:0;width:1px;
+  background:rgba(233,211,160,.5);box-shadow:0 0 7px rgba(233,211,160,.55);
+  pointer-events:none;transition:left 1s linear}
+.wact{display:flex;gap:8px;margin-top:12px}
+.wact .btn{flex:1;margin-top:0}
+.adj{display:flex;gap:6px}
+/* 拨杆：一天点两次的东西，权重必须低于主按钮 */
+.adj button{width:46px;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(34,27,19,.6);color:var(--muted);font-family:var(--mono);font-size:11.5px;
+  cursor:pointer;font-variant-numeric:tabular-nums;transition:.16s;letter-spacing:0}
+.adj button:hover{border-color:rgba(198,161,91,.45);color:var(--brass-lt)}
+.adj button:active{transform:translateY(1px)}
+
+/* ════════════ 按钮 ════════════ */
+.btn{width:100%;height:44px;border-radius:12px;cursor:pointer;position:relative;overflow:hidden;
+  border:1px solid var(--line);background:rgba(38,30,21,.6);color:var(--parch);
+  font-family:var(--cjk);font-size:14px;letter-spacing:.1em;transition:.16s}
+.btn:hover{border-color:rgba(198,161,91,.38);color:var(--brass-lt)}
+.btn.primary{border-color:rgba(233,211,160,.28);color:#231806;font-weight:600;letter-spacing:.12em;
+  background:linear-gradient(180deg,#f0dca8 0%,#d8b872 42%,#bd9648 100%);
+  box-shadow:inset 0 1px 0 rgba(255,250,235,.6),0 10px 24px -14px rgba(198,161,91,.7)}
+.btn.primary:hover{color:#231806;filter:brightness(1.04)}
+.btn.primary:active{transform:translateY(1px)}
+.btn.running{background:rgba(26,20,14,.5);color:var(--brass-lt);
+  border-color:rgba(198,161,91,.5);box-shadow:none;font-weight:400}
+.btn.running:hover{background:rgba(198,161,91,.10)}
+.btn[aria-disabled="true"]{cursor:progress}
+.btn.primary[aria-disabled="true"]{background:rgba(34,27,19,.6);color:var(--parch);
+  border-color:var(--line);font-weight:400;box-shadow:none;filter:none}
+
+/* ════════════ 任务清单 ════════════ */
+.tasks .row-between{margin-bottom:2px}
+.pips{display:flex;gap:3px;margin-top:11px}
+.pips i{flex:1;height:3px;border-radius:99px;background:rgba(238,226,203,.11);transition:.3s}
+.pips i.on{background:linear-gradient(90deg,var(--brass),var(--brass-lt))}
+.tlist{margin-top:9px}
+.trow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;
+  background:none;border:0;border-bottom:1px solid var(--line-2);color:var(--parch);
+  font-family:var(--cjk);font-size:13px;text-align:left;cursor:pointer;transition:.16s}
+.trow:last-child{border-bottom:0}
+.trow:hover{background:rgba(238,226,203,.022)}
+.trow .tt{font-family:var(--mono);font-size:11.5px;color:var(--muted);width:42px;flex:0 0 42px;
+  letter-spacing:.01em}
+/* 多类型档（同分钟 N 行）：时刻只落在第一行，续行留空位（不是 display:none，
+   否则后面的列会左移，复选框就对不齐了） */
+.trow.t-cont .tt{visibility:hidden}
+.trow .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .tag{font-size:9.5px;color:var(--muted-2);border:1px solid var(--line);border-radius:5px;
+  padding:1px 5px;letter-spacing:.08em;flex:0 0 auto}
+.trow .box{width:19px;height:19px;flex:0 0 19px;border-radius:6px;border:1px solid rgba(238,226,203,.26);
+  display:flex;align-items:center;justify-content:center;font-size:10px;color:transparent;
+  transition:.18s}
+.trow:hover .box{border-color:rgba(238,226,203,.42)}
+.trow.done .box{background:linear-gradient(180deg,var(--brass-lt),var(--brass-dk));
+  border-color:transparent;color:#1d1403}
+.trow.done .tn{color:var(--muted-2);text-decoration:line-through;text-decoration-color:rgba(145,134,116,.6)}
+.trow.done .tt{color:var(--muted-2)}
+.trow .wait{display:none;font-size:9.5px;color:var(--muted-2);letter-spacing:.04em;
+  font-variant-numeric:tabular-nums}
+.trow.past .tt{color:var(--amber)}
+/* 执行窗口内：虚线框 + 灰字。不用父级 opacity（会一起压掉对比度） */
+.trow.wait{cursor:progress}
+.trow.wait .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
+.trow.wait .wait{display:block}
+.trow.wait .tag{display:none}
+.trow.off .tn{color:var(--muted)}
+.trow.off .box{border-color:rgba(238,226,203,.14)}
+.restday{padding:6px 0 2px}
+.restday .rd-t{font-family:var(--display);font-size:17px;letter-spacing:.02em}
+.restday .rd-s{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.65}
+.restday .rd-b{margin-top:11px}
+.rd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.rd-chips span{font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--muted);
+  border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-variant-numeric:tabular-nums}
+.rd-chips span.eye{color:var(--jade);border-color:rgba(135,161,132,.28)}
+.lnk{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:11px;
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 0;
+  display:inline-flex;align-items:center;min-height:26px;letter-spacing:.04em}
+
+/* ════════════ 记录 / 图表 ════════════ */
+.chart-wrap{position:relative;margin-top:13px;padding-top:4px;padding-left:26px}
+.chart-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:94px}
+.chart-bars.empty{height:44px}
+.chart-bars.empty .chart-goal,
+.chart-bars.empty .grid{display:none}
+.grid{position:absolute;left:0;right:0;border-top:1px solid rgba(238,226,203,.06);pointer-events:none}
+.grid span{position:absolute;left:-26px;top:-6px;width:21px;text-align:right;font-size:8.5px;
+  color:var(--muted-2);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.chart-goal{position:absolute;left:0;right:0;border-top:1px dashed rgba(198,161,91,.42);pointer-events:none}
+/* 目标标签放在线的**下方**、贴着左端：原来放在线上方（top:-13px），
+   line 到 100% 时标签整个跑到绘图区外，正好压住卡片标题（v5.0.0 修） */
+.chart-goal span{position:absolute;left:-26px;top:-6px;width:21px;text-align:right;font-size:8.5px;
+  color:var(--brass);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.cday{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
+.cbar{position:relative;width:100%;border-radius:2px 2px 0 0;background:rgba(198,161,91,.34);
+  transition:height .45s ease}
+.cbar.hit{background:linear-gradient(180deg,var(--brass-lt),#9d7728)}
+/* 零柱留 2px 基线：14 天里有一天没记录，图形还在，只是那根很矮 ——
+   高度 0 会让整张图看起来「坏了」，而且数不出画了几天 */
+.cbar.zero{background:rgba(238,226,203,.10);border-radius:1px;min-height:2px}
+/* 今天是「顶上一道亮线」，不是整圈描边 —— 描边在深色底上读起来像一个空的选择框 */
+.cbar.today::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;height:2px;
+  background:var(--brass-lt);border-radius:2px;box-shadow:0 0 6px rgba(233,211,160,.5)}
+.chart-labels{display:flex;gap:3px;margin-top:6px;margin-left:26px}
+.chart-labels span{flex:1;text-align:center;font-size:8.5px;color:var(--muted-2);
+  font-family:var(--mono);letter-spacing:0}
+.chart-labels span.today{color:var(--brass-lt)}
+.sub{font-size:10.5px;color:var(--muted);margin-top:9px;letter-spacing:.04em;
+  font-variant-numeric:tabular-nums}
+/* 四个数：今天 / 日均 / 达标 / 最长。柱状图回答「有没有塌」，这一行回答「塌了多少」 */
+.stats{display:flex;margin-top:13px;border-top:1px solid var(--line-2);
+  border-bottom:1px solid var(--line-2)}
+.stats div{flex:1;padding:11px 0 10px;text-align:center;position:relative}
+.stats div+div::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;
+  background:var(--line-2)}
+.stats b{display:block;font-family:var(--num);font-size:17px;font-weight:400;
+  color:var(--parch);font-variant-numeric:tabular-nums lining-nums;letter-spacing:.01em}
+.stats b.gold{color:var(--brass-lt)}
+.stats span{display:block;font-size:9px;color:var(--muted-2);margin-top:5px;letter-spacing:.1em}
+.rows{margin-top:10px;border-top:1px solid var(--line-2)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  padding:11px 2px;background:none;border:0;border-bottom:1px solid var(--line-2);
+  color:var(--parch);font-family:var(--cjk);font-size:12.5px;cursor:pointer;letter-spacing:.04em}
+.row:last-child{border-bottom:0}
+.row b{font-family:var(--num);font-size:14.5px;font-weight:400;font-variant-numeric:tabular-nums;
+  color:var(--brass-lt)}
+.chev{color:var(--muted-2);font-size:13px;transition:transform .2s;display:inline-block}
+.row[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.detail{padding:2px 2px 8px}
+.drow{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted);padding:3px 0}
+.drow .dn{width:34px;flex:0 0 34px;font-variant-numeric:tabular-nums}
+.drow .dbar{flex:1;height:3px;border-radius:99px;background:rgba(238,226,203,.06);overflow:hidden}
+.drow .dbar i{display:block;height:100%;background:rgba(198,161,91,.5);border-radius:99px}
+.drow .dv{width:52px;text-align:right;font-family:var(--mono);font-size:10px}
+.drow.today .dn,.drow.today .dv{color:var(--brass-lt)}
+
+/* ════════════ 页脚 ════════════ */
+.foot{display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 4px 2px;
+  font-size:10px;color:var(--muted-2);letter-spacing:.08em;flex-wrap:wrap}
+.sep{width:1px;height:9px;background:var(--line);display:inline-block}
+.link{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:10px;
+  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px;
+  display:inline-flex;align-items:center;min-height:26px;letter-spacing:.06em}
+
+/* ════════════ 遮罩 / 弹窗 / 浮条 / 抽屉 ════════════
+   🔴 层级是唯一硬约束：遮罩 120 < 浮条 130 < 抽屉 140 < 弹窗 160 < 轻提示 170。
+   弹窗必须是除 toast 外最高的一层（v4.1.1 用一次真实事故换来）。 */
+.mask{position:fixed;inset:0;background:rgba(5,4,3,.74);backdrop-filter:blur(4px);z-index:120}
 .alert{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:160;
-  width:min(400px,calc(100vw - 36px));background:#181310;border:1px solid rgba(201,162,39,.34);
-  border-radius:18px;padding:20px;box-shadow:0 30px 70px -30px #000}
-.alert h2{font-family:var(--display);font-size:20px;font-weight:500;letter-spacing:.04em}
-.alert .atime{font-family:var(--mono);color:var(--brass-lt);font-size:12px;margin-top:6px}
-.alert p{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.6}
-.alert .acts{display:flex;gap:9px;margin-top:18px}
-.alert .acts .btn{margin-top:0;height:42px;font-size:14px;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis}
+  width:min(396px,calc(100vw - 34px));background:linear-gradient(180deg,#221a12,#14100b);
+  border:1px solid rgba(198,161,91,.34);border-radius:22px;padding:22px 21px 18px;
+  box-shadow:0 40px 90px -40px #000,inset 0 1px 0 rgba(255,246,228,.07)}
+.alert::before{content:"";position:absolute;left:0;right:0;top:0;height:110px;border-radius:22px 22px 0 0;
+  background:radial-gradient(120% 100% at 50% 0%,rgba(233,211,160,.10),transparent 65%);pointer-events:none}
+.alert h2{font-family:var(--display);font-size:23px;font-weight:400;letter-spacing:.06em;
+  margin-top:9px;color:var(--parch)}
+.alert .atime{font-family:var(--mono);color:var(--brass);font-size:10.5px;letter-spacing:.1em;
+  font-variant-numeric:tabular-nums}
+.alert p{font-size:12px;color:var(--muted);margin-top:11px;line-height:1.72}
+.alert .acts{display:flex;flex-direction:column;gap:7px;margin-top:19px}
+.alert .acts .minor{display:flex;gap:7px}
+.alert .acts .btn{height:42px;font-size:13.5px;white-space:nowrap}
+.alert .acts .minor .btn{flex:1;height:38px;font-size:12.5px;letter-spacing:.06em;
+  color:var(--muted);background:transparent}
+.alert .acts .minor .btn:hover{color:var(--brass-lt)}
 
 .pill{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:130;width:min(420px,calc(100vw - 28px));background:#1c1710;
-  border:1px solid rgba(201,162,39,.42);border-radius:15px;padding:13px 14px;
-  display:flex;align-items:center;gap:12px;box-shadow:0 22px 48px -22px #000}
-.pill .pnum{font-family:var(--mono);font-size:24px;color:var(--brass-lt);min-width:38px;
-  font-variant-numeric:tabular-nums}
+  z-index:130;width:min(420px,calc(100vw - 26px));
+  background:linear-gradient(180deg,#251c13,#171209);
+  border:1px solid rgba(198,161,91,.42);border-radius:18px;padding:12px 13px;
+  display:flex;align-items:center;gap:12px;
+  box-shadow:0 28px 60px -26px #000,inset 0 1px 0 rgba(255,246,228,.07)}
+.pring{position:relative;width:44px;height:44px;flex:0 0 44px}
+.pring svg{width:44px;height:44px;transform:rotate(-90deg)}
+.pring .pnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--num);font-size:16px;color:var(--brass-lt);font-variant-numeric:tabular-nums}
 .pill .ptxt{flex:1;min-width:0}
-.pill .ptxt b{font-size:13.5px;font-weight:500;display:block}
-.pill .ptxt span{font-size:11px;color:var(--muted)}
+.pill .ptxt b{font-size:12.5px;font-weight:500;display:block;letter-spacing:.06em}
+.pill .ptxt span{font-size:10px;color:var(--muted);letter-spacing:.04em}
 .pill .pact{display:flex;gap:6px}
 .pill .pact button{height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--line);
-  background:transparent;color:var(--parch);font-family:var(--cjk);font-size:12px;cursor:pointer}
+  background:transparent;color:var(--parch);font-family:var(--cjk);font-size:11.5px;cursor:pointer;
+  letter-spacing:.04em}
+.pill .pact button:last-child{border-color:rgba(198,161,91,.45);color:var(--brass-lt)}
 
 .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:140;
-  width:min(520px,100vw);max-height:86vh;overflow:auto;background:#14110d;
-  border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;
-  padding:18px 18px calc(26px + env(safe-area-inset-bottom))}
-.sheet h3{font-family:var(--display);font-size:17px;font-weight:500;letter-spacing:.08em}
-.sheet .sdesc{font-size:11.5px;color:var(--muted);margin:6px 0 12px;line-height:1.6}
-.sgrp{border-top:1px solid var(--line-2);padding:12px 0}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px}
+  width:min(520px,100vw);max-height:88vh;overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(180deg,#191309,#110d08);
+  border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;
+  padding:16px 18px calc(22px + env(safe-area-inset-bottom));
+  box-shadow:0 -30px 70px -30px #000}
+.sheet::before{content:"";position:sticky;top:0;display:block;height:0}
+.sheet h3{font-family:var(--display);font-size:16px;font-weight:400;letter-spacing:.14em;
+  color:var(--brass-lt)}
+.sheet .sdesc{font-size:11px;color:var(--muted-2);margin:8px 0 4px;line-height:1.7}
+.sgrp{border-top:1px solid var(--line-2);padding:13px 0 4px;margin-top:6px}
+.sgrp>.eb{margin-bottom:9px;color:var(--muted-2)}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;
+  font-size:12.5px;letter-spacing:.03em}
 .srow .sname{color:var(--parch)}
-.srow .sval{color:var(--muted);font-size:12px}
-.stepper{display:flex;align-items:center;gap:10px}
-.stepper button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
-  background:var(--card-2);color:var(--parch);font-size:15px;line-height:1;cursor:pointer}
-.stepper b{font-family:var(--mono);font-size:14px;min-width:56px;text-align:center;font-weight:500}
-.sw{width:46px;height:26px;border-radius:99px;border:1px solid var(--line);background:rgba(244,236,217,.10);
-  position:relative;cursor:pointer;transition:.16s}
-.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
-  background:var(--muted);transition:.16s}
-.sw[aria-checked="true"]{background:rgba(201,162,39,.30);border-color:rgba(201,162,39,.6)}
-.sw[aria-checked="true"]::after{left:22px;background:var(--brass-lt)}
-.sheet .btn{height:42px;font-size:14px}
-.small-note{font-size:11px;color:var(--muted-2);line-height:1.7;margin-top:10px}
+.srow .sval{color:var(--muted);font-size:11.5px}
+.stepper{display:flex;align-items:center;gap:9px}
+.stepper button{width:29px;height:29px;border-radius:50%;border:1px solid var(--line);
+  background:rgba(38,30,21,.6);color:var(--parch);font-size:14px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:.16s}
+.stepper button:hover{border-color:rgba(198,161,91,.45);color:var(--brass-lt)}
+.stepper b{font-family:var(--num);font-size:13px;min-width:58px;text-align:center;font-weight:400;
+  font-variant-numeric:tabular-nums}
+.sw{width:44px;height:25px;border-radius:99px;border:1px solid var(--line);
+  background:rgba(238,226,203,.08);position:relative;cursor:pointer;transition:.18s;flex:0 0 44px}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;
+  background:var(--muted);transition:.18s}
+.sw[aria-checked="true"]{background:rgba(198,161,91,.28);border-color:rgba(198,161,91,.55)}
+.sw[aria-checked="true"]::after{left:21px;background:var(--brass-lt);
+  box-shadow:0 0 8px rgba(233,211,160,.6)}
+.sheet .btn{height:40px;font-size:12.5px;letter-spacing:.06em}
+.btn.ghost{background:transparent}
+.small-note{font-size:10px;color:var(--muted-2);line-height:1.75;margin-top:9px;letter-spacing:.02em}
+.loglist{margin-top:4px}
+.logrow{display:flex;gap:9px;font-size:10.5px;color:var(--muted);padding:6px 0;line-height:1.65;
+  border-bottom:1px solid var(--line-2)}
+.logrow:last-child{border-bottom:0}
+.logrow b{color:var(--brass-lt);font-weight:400;font-family:var(--mono);flex:0 0 48px;font-size:10px}
 
-.toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,10px);z-index:170;
-  background:rgba(30,24,17,.96);border:1px solid var(--line);color:var(--parch);
-  padding:9px 15px;border-radius:11px;font-size:12.5px;opacity:0;pointer-events:none;
-  transition:opacity .22s,transform .22s;max-width:80vw;text-align:center}
+/* 分段明细（v5.0.0）：分段条在手机上只有 hover 提示 ⇒ 触摸设备根本拿不到。
+   这张表是「忘关计时 / 补记加错了」唯一的修正入口。 */
+.segrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2);
+  font-size:11.5px;color:var(--muted)}
+.segrow:last-child{border-bottom:0}
+.segrow .st{font-family:var(--mono);font-size:10.5px;flex:0 0 96px;color:var(--parch);
+  font-variant-numeric:tabular-nums}
+.segrow .sd{font-family:var(--mono);font-size:10.5px;flex:0 0 54px;text-align:right;
+  color:var(--brass-lt);font-variant-numeric:tabular-nums}
+.segrow .sl{flex:1;min-width:0;font-size:10px;letter-spacing:.04em}
+.segrow .sdel{border:1px solid var(--line);background:none;color:var(--muted-2);border-radius:7px;
+  height:26px;padding:0 8px;font-size:10.5px;cursor:pointer;font-family:var(--cjk)}
+.segrow .sdel:hover{color:#e8b3a6;border-color:rgba(232,179,166,.4)}
+.segrow.live .st{color:var(--brass-lt)}
+
+.toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);z-index:170;
+  background:rgba(28,22,16,.97);border:1px solid rgba(198,161,91,.28);color:var(--parch);
+  padding:9px 15px;border-radius:11px;font-size:11.5px;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .22s;max-width:82vw;text-align:center;letter-spacing:.03em;
+  box-shadow:0 18px 40px -20px #000}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none !important}
 body.lock{overflow:hidden}
+:focus-visible{outline:2px solid var(--brass-lt);outline-offset:2px;border-radius:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
+@media(max-width:360px){
+  .big{font-size:42px}
+  .dial{flex:0 0 108px;width:108px;height:108px}
+  .now-name{font-size:17px}
+}
 </style>
 </head>
 <body>
-<div class="scene" aria-hidden="true"></div>
+<div class="scene" aria-hidden="true"><div class="ph"></div><div class="veil"></div><div class="grain"></div></div>
 
 <main class="wrap">
   <header class="hdr">
-    <div class="hdr-l">
-      <span class="brand">深夜自习室</span>
-      <span class="sep"></span>
-      <span id="dayLabel">—</span>
+    <div class="brand">
+      <!-- 品牌标 = 生成的黄铜印玺（logo.png，128px 带真 alpha）。
+           favicon 仍用内联 SVG：16px 下矢量比位图锐，而且不额外发请求。 -->
+      <img class="mark" src="logo.png" alt="" width="30" height="30">
+      <div class="brand-tx"><b>深夜自习室</b><span>自修课表 · 每小时一档</span></div>
     </div>
-    <button class="icon-btn" id="setBtn" aria-label="设置" aria-haspopup="dialog">≡</button>
+    <div class="hdr-r">
+      <span class="date" id="dayLabel">—</span>
+      <button class="icon-btn" id="setBtn" aria-label="设置" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0"/>
+          <circle cx="16" cy="7" r="1.9"/><circle cx="10" cy="12" r="1.9"/><circle cx="18" cy="17" r="1.9"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <!-- 桌面提醒卡片未开启时的提示条：页面内提示只在你盯着这一页时有用 -->
@@ -318,90 +490,106 @@ body.lock{overflow:hidden}
 
   <!-- 控制台：左边座钟管「现在」，右边工时计管「今天做了多久」 -->
   <div class="console">
-  <!-- 此刻 -->
-  <section class="card now" aria-labelledby="nowTitle">
-    <div class="dial">
-      <svg id="dial" viewBox="0 0 160 160" role="img" aria-label="作息表盘：标出今天每个要做事的钟点">
-        <defs>
-          <radialGradient id="faceG" cx="50%" cy="42%" r="70%">
-            <stop offset="0%" stop-color="#241d14"/><stop offset="100%" stop-color="#120e09"/>
-          </radialGradient>
-          <linearGradient id="bezG" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#e0c268"/><stop offset="45%" stop-color="#8d6f1c"/>
-            <stop offset="70%" stop-color="#e8c95f"/><stop offset="100%" stop-color="#6d5514"/>
-          </linearGradient>
-        </defs>
-        <circle cx="80" cy="80" r="72" fill="url(#faceG)" stroke="url(#bezG)" stroke-width="3"/>
-        <circle cx="80" cy="80" r="72" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="1"/>
-        <g id="dialArcs"></g>
-        <g id="dialTicks"></g>
-        <g id="dialNums" font-family="Georgia,serif" font-size="9" fill="#a99d8b" text-anchor="middle"></g>
-        <line id="hHand" x1="80" y1="80" x2="80" y2="46" stroke="#f4ecd9" stroke-width="3.2" stroke-linecap="round"/>
-        <line id="mHand" x1="80" y1="80" x2="80" y2="30" stroke="#f4ecd9" stroke-width="1.9" stroke-linecap="round"/>
-        <line id="sHand" x1="80" y1="86" x2="80" y2="24" stroke="#b03a2b" stroke-width=".9" stroke-linecap="round"/>
-        <circle cx="80" cy="80" r="3.4" fill="#e8c95f"/>
-      </svg>
-    </div>
-    <div class="now-txt">
-      <div class="lbl" id="nowTitle">此刻</div>
-      <div class="now-state"><i class="dot" id="nowDot"></i><span id="nowState">正在做</span></div>
-      <div class="now-name" id="nowName">—</div>
-      <div class="now-cd" id="nowCd">--:--</div>
-      <div class="now-next" id="nowNext">—</div>
-      <div class="now-rest">
-        <span class="lbl">休息</span>
-        <span class="nr-next" id="restNext">—</span>
-        <span class="nr-note" id="restNote">—</span>
+    <section class="card now" aria-labelledby="nowTitle">
+      <div class="dial">
+        <svg id="dial" viewBox="0 0 160 160" role="img" aria-label="作息表盘：标出今天每个要做事的钟点">
+          <defs>
+            <radialGradient id="faceG" cx="46%" cy="34%" r="72%">
+              <stop offset="0%" stop-color="#2b2218"/><stop offset="58%" stop-color="#1a1410"/>
+              <stop offset="100%" stop-color="#100c08"/>
+            </radialGradient>
+            <linearGradient id="bezG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#e6cf9a"/><stop offset="26%" stop-color="#8a6c2c"/>
+              <stop offset="52%" stop-color="#d9bd7f"/><stop offset="74%" stop-color="#7a5c22"/>
+              <stop offset="100%" stop-color="#cfae6d"/></linearGradient>
+            <radialGradient id="glassG" cx="50%" cy="12%" r="60%">
+              <stop offset="0%" stop-color="rgba(255,248,230,.10)"/>
+              <stop offset="100%" stop-color="rgba(255,248,230,0)"/>
+            </radialGradient>
+          </defs>
+          <circle cx="80" cy="80" r="73" fill="url(#faceG)" stroke="url(#bezG)" stroke-width="2.4"/>
+          <circle cx="80" cy="80" r="70.2" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="1"/>
+          <circle cx="80" cy="80" r="66" fill="url(#glassG)"/>
+          <circle id="dialDay" cx="80" cy="80" r="63.4" fill="none" stroke="rgba(233,211,160,.16)"
+            stroke-width="1" stroke-linecap="round" transform="rotate(270 80 80)"
+            stroke-dasharray="398.3" stroke-dashoffset="398.3"/>
+          <g id="dialArcs"></g>
+          <g id="dialTicks"></g>
+          <g id="dialNums" font-family="Palatino Linotype,Georgia,serif" font-size="8.4" fill="#a99d88" text-anchor="middle"></g>
+          <line id="hHand" x1="80" y1="80" x2="80" y2="48" stroke="#f1e8d6" stroke-width="2.6" stroke-linecap="round"/>
+          <line id="mHand" x1="80" y1="80" x2="80" y2="31" stroke="#f1e8d6" stroke-width="1.7" stroke-linecap="round"/>
+          <line id="sHand" x1="80" y1="90" x2="80" y2="25" stroke="#7d93a8" stroke-width=".8" stroke-linecap="round"/>
+          <circle cx="80" cy="80" r="2.6" fill="#e9d3a0"/>
+          <circle cx="80" cy="80" r="1" fill="#1a1410"/>
+        </svg>
       </div>
-    </div>
-  </section>
+      <div class="now-txt">
+        <div class="eb" id="nowTitle">此刻 <span class="cjk">NOW</span></div>
+        <div class="now-state"><i class="dot" id="nowDot"></i><span id="nowState">正在做</span></div>
+        <div class="now-name" id="nowName">—</div>
+        <div class="now-cd" id="nowCd">--:--</div>
+        <div class="now-next" id="nowNext">—</div>
+        <div class="now-rest">
+          <span class="eb" style="letter-spacing:.16em">休息</span>
+          <span class="nr-next" id="restNext">—</span>
+          <span class="nr-note" id="restNote">—</span>
+        </div>
+      </div>
+    </section>
 
-  <section class="card work" aria-labelledby="workTitle">
-    <div class="row-between">
-      <span class="lbl" id="workTitle">今天累计 · 工作时间</span>
-      <span class="lbl" id="goalLbl">目标 —</span>
-    </div>
-    <div class="wmain">
-      <div class="big" id="workBig">0<small>h</small>0<small>m</small></div>
-      <div class="wpct"><b id="workPct">0%</b><span id="workLeft">—</span></div>
-    </div>
-    <div class="bar"><i id="workBar"></i></div>
-    <div class="wrow">
-      <span class="wlive"><i class="dot off" id="workDot"></i><span id="workLive">已暂停</span></span>
-      <span class="seg paused" id="segNow">本段 —</span>
-    </div>
-    <div class="daystrip" id="dayStrip" role="img" aria-label="今天的计时分段"></div>
-    <div class="wact">
-      <button class="btn primary" id="togBtn" title="空格键 = 开始 / 暂停" aria-keyshortcuts="Space">开始计时</button>
-      <div class="adj">
-        <button id="adjMinus" aria-label="扣除">−</button>
-        <button id="adjPlus" aria-label="补记">+</button>
+    <section class="card work" aria-labelledby="workTitle">
+      <div class="row-between">
+        <span class="eb" id="workTitle">今日工时 <span class="cjk">TODAY</span></span>
+        <span class="eb tnum" id="goalLbl">目标 —</span>
       </div>
-    </div>
-  </section>
+      <div class="wmain">
+        <div class="big" id="workBig">0<small>h</small>0<small>m</small></div>
+        <div class="wpct"><b id="workPct">0%</b><span id="workLeft">—</span></div>
+      </div>
+      <div class="bar"><i id="workBar"></i></div>
+      <div class="wrow">
+        <span class="wlive"><i class="dot off" id="workDot"></i><span id="workLive">已暂停</span></span>
+        <span><span class="seg paused" id="segNow">本段 —</span><span class="seg paused" id="segFrom"></span></span>
+      </div>
+      <button class="daystrip" id="dayStrip" type="button" aria-label="今天的计时分段"></button>
+      <div class="wact">
+        <button class="btn primary" id="togBtn" title="空格键 = 开始 / 暂停" aria-keyshortcuts="Space">开始计时</button>
+        <div class="adj">
+          <button id="adjMinus" aria-label="扣除 15 分钟">−15</button>
+          <button id="adjPlus" aria-label="补记 15 分钟">+15</button>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- 今日任务 -->
   <section class="card tasks" aria-labelledby="taskTitle">
     <div class="row-between">
-      <span class="lbl" id="taskTitle">今日任务</span>
-      <span class="lbl" id="progLbl">—</span>
+      <span class="eb" id="taskTitle">今日任务 <span class="cjk">TASKS</span></span>
+      <span class="eb tnum" id="progLbl">—</span>
     </div>
-    <div class="bar thin"><i id="progBar"></i></div>
+    <div class="pips" id="progBar" aria-hidden="true"></div>
     <div class="tlist" id="taskList"></div>
+    <div class="restday" id="restDay" hidden>
+      <div class="rd-t">今日休馆</div>
+      <div class="rd-s" id="restDayNote">—</div>
+      <div class="rd-chips" id="restChips" aria-hidden="true"></div>
+      <button class="lnk" id="restDayToggle" aria-expanded="false" aria-controls="taskList">查看今日作息</button>
+    </div>
   </section>
 
-  <!-- 记录：14 天柱状图 + 本周 / 本月（同一类信息，原来被拆在两张卡里） -->
+  <!-- 记录：14 天柱状图 + 本周 / 本月 -->
   <section class="card log" aria-labelledby="chartTitle">
     <div class="row-between">
-      <span class="lbl" id="chartTitle">最近 14 天 · 每天工时</span>
-      <span class="lbl" id="chartSum">—</span>
+      <span class="eb" id="chartTitle">最近 14 天 <span class="cjk">HISTORY</span></span>
+      <span class="eb tnum" id="chartSum">—</span>
     </div>
-    <div class="chart-bars" id="chartBars" role="img" aria-label="最近 14 天每天工作小时柱状图">
-      <div class="chart-goal"></div>
+    <div class="chart-wrap">
+      <div class="chart-bars" id="chartBars" role="img" aria-label="最近 14 天每天工作小时柱状图"></div>
+      <div class="chart-labels" id="chartLabels" aria-hidden="true"></div>
     </div>
-    <div class="chart-labels" id="chartLabels" aria-hidden="true"></div>
     <div class="sub" id="chartNote">—</div>
+    <div class="stats" id="logStats"></div>
     <div class="rows">
       <button class="row" id="weekRow" aria-expanded="false" aria-controls="weekDetail">
         <span>本周</span><b id="weekVal">0h00</b><span class="chev" aria-hidden="true">›</span>
@@ -413,6 +601,7 @@ body.lock{overflow:hidden}
       <div class="detail" id="monthDetail" hidden></div>
     </div>
   </section>
+
   <footer class="foot">
     <span id="notifHint">桌面通知未开启</span>
     <button class="link" id="notifBtn">开启</button>
@@ -426,18 +615,30 @@ body.lock{overflow:hidden}
 <div class="mask" id="mask" hidden></div>
 
 <div class="alert" id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle" aria-describedby="alertDesc" hidden>
-  <h2 id="alertTitle">到点了</h2>
   <div class="atime" id="alertTime">—</div>
+  <h2 id="alertTitle">到点了</h2>
   <p id="alertDesc">—</p>
   <div class="acts">
-    <button class="btn" id="alertLater">稍后</button>
-    <button class="btn" id="alertSkip">跳过</button>
     <button class="btn primary" id="alertDone">做完了</button>
+    <div style="text-align:center">
+      <button class="lnk" id="alertTimer" hidden>顺便开始计时</button>
+    </div>
+    <div class="minor">
+      <button class="btn" id="alertLater">稍后 5 分钟</button>
+      <button class="btn" id="alertSkip">跳过</button>
+    </div>
   </div>
 </div>
 
 <div class="pill" id="pill" role="group" aria-label="休息提醒" hidden>
-  <div class="pnum" id="pillNum">20</div>
+  <div class="pring">
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(238,226,203,.13)" stroke-width="2"/>
+      <circle id="pillArc" cx="22" cy="22" r="19" fill="none" stroke="#e9d3a0" stroke-width="2"
+        stroke-linecap="round" stroke-dasharray="119.4" stroke-dashoffset="0"/>
+    </svg>
+    <div class="pnum" id="pillNum">20</div>
+  </div>
   <div class="ptxt"><b>休息一下</b><span>站起来 · 看远处 · 喝水</span></div>
   <div class="pact">
     <button id="pillLater">延后</button>
@@ -450,39 +651,59 @@ body.lock{overflow:hidden}
   <div class="sdesc">提醒只在页面打开时响起（可以挂在第二块屏或手机上常驻）。</div>
 
   <div class="sgrp">
+    <div class="eb">提醒 <span class="cjk">REMINDERS</span></div>
     <div class="srow"><span class="sname">桌面通知</span><span class="sval" id="sNotif">未开启</span></div>
+    <div class="sdesc" id="sNotifNote">—</div>
     <button class="btn" id="sNotifBtn">开启桌面通知</button>
+    <button class="btn ghost" id="sNotifTest" style="margin-top:7px">试一下（响一声 + 弹一张卡片）</button>
   </div>
 
   <div class="sgrp">
+    <div class="eb">休息 <span class="cjk">REST</span></div>
     <div class="srow"><span class="sname">休息提醒</span>
       <button class="sw" id="sRest" role="switch" aria-checked="true" aria-label="休息提醒开关"></button></div>
     <div class="srow"><span class="sname">提醒间隔</span>
       <div class="stepper"><button id="stepDown" aria-label="减少间隔">−</button><b id="stepVal">20 分钟</b><button id="stepUp" aria-label="增加间隔">+</button></div></div>
     <div class="srow"><span class="sname">每次休息</span>
       <div class="stepper"><button id="secDown" aria-label="减少休息秒数">−</button><b id="secVal">20 秒</b><button id="secUp" aria-label="增加休息秒数">+</button></div></div>
-    <div class="srow"><span class="sname">提示音</span>
-      <button class="sw" id="sSound" role="switch" aria-checked="false" aria-label="提示音开关"></button></div>
   </div>
 
   <div class="sgrp">
-    <div class="srow"><span class="sname">每日目标</span>
+    <div class="eb">声音 <span class="cjk">SOUND</span></div>
+    <div class="srow"><span class="sname">提示音</span>
+      <button class="sw" id="sSound" role="switch" aria-checked="false" aria-label="提示音开关"></button></div>
+    <button class="btn ghost" id="sSoundTest" style="margin-top:7px">试听 · 一遍到点的钟声</button>
+    <div class="small-note">到点是先高后低的两声钟（2.9 秒），休息是单声水晶铃（1.5 秒）。声音由页面现场合成，不下载任何音频文件。</div>
+  </div>
+
+  <div class="sgrp">
+    <div class="eb">目标 <span class="cjk">GOAL</span></div>
+    <div class="srow"><span class="sname">每日工时</span>
       <div class="stepper"><button id="goalDown" aria-label="减少目标小时">−</button><b id="goalVal">12h</b><button id="goalUp" aria-label="增加目标小时">+</button></div></div>
   </div>
 
   <div class="sgrp">
-    <div class="srow"><span class="sname">更新记录</span>
-      <button class="link" id="logToggle" aria-expanded="false" style="font-size:12px">更新记录 ›</button></div>
-    <div class="loglist" id="logList" hidden></div>
-  </div>
-
-  <div class="sgrp">
+    <div class="eb">数据 <span class="cjk">DATA</span></div>
     <button class="btn" id="sExport">导出全部数据（JSON）</button>
-    <button class="btn" id="sClear" style="margin-top:9px">清空今天打勾与计时</button>
+    <button class="btn ghost" id="sClear" style="margin-top:7px">清空今天打勾与计时</button>
     <div class="small-note" id="schedNote">—</div>
   </div>
 
-  <button class="btn" id="sheetClose" style="margin-top:6px">关闭</button>
+  <div class="sgrp">
+    <div class="srow"><span class="sname">更新记录</span>
+      <button class="link" id="logToggle" aria-expanded="false" style="font-size:11px">更新记录 ›</button></div>
+    <div class="loglist" id="logList" hidden></div>
+  </div>
+
+  <button class="btn" id="sheetClose" style="margin-top:12px">关闭</button>
+</div>
+
+<div class="sheet" id="segSheet" role="dialog" aria-modal="true" aria-labelledby="segTitle" tabindex="-1" hidden>
+  <h3 id="segTitle">今日计时明细</h3>
+  <div class="sdesc">分段条上的每一块都在这儿。哪一段是忘了关计时器留下的，可以在这一行直接删掉。</div>
+  <div id="segList"></div>
+  <div class="small-note" id="segNote">—</div>
+  <button class="btn" id="segClose" style="margin-top:12px">关闭</button>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -493,30 +714,30 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '4.9.0',
+  version: '5.0.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  enMin: [540, 660, 780, 900, 1020],   /* 09 / 11 / 13 / 15 / 17（v4.9.0 撤销 17:30 / 19 点两档） */
-  /* v4.9.0（用户 2026-10-22）：「一次性做 N 个类型」的档 —— 清单里展开成 N 个复选框，各勾各的。
+  enMin: [540, 660, 780, 900, 1020],   /* 09 / 11 / 13 / 15 / 17 */
+  /* v4.9.0：「一次性做 N 个类型」的档 —— 清单里展开成 N 个复选框，各勾各的。
      键与 enMin 同一口径（dayMin）；没列出的档都是 1 个类型（一张卷一个勾）。
      对外是一个「组」（gid 相同）：到点只弹一次窗，「做完了」= 整组打勾。 */
   enTypes: { 540: 3 },
-  eyeMin: [1140],                                 /* 19:00 眼保健操一组。v4.9.0 起 19 点不排英语卷，眼操独档；
-                                                      若将来又与别档同刻，checkDue 仍按 TASKS 顺序逐档弹、不丢档 */
+  eyeMin: [1140],                                 /* 19:00 眼保健操一组 */
   offDays: [3, 6],          /* 周三 / 周六 —— 休息日：不排任务、不推休息 */
   restFrom: 540, restTo: 1260, restStep: 20,      /* 09:00–21:00，每 20 分钟一档 */
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
-  adjMin: 15,              /* v4.3.0：±补记的步长（分钟） */
-  /* v4.2.0：到点后必须真的去做满 doMin 分钟，才允许打勾
-     （用户 2026-10-18：「应该给人10分钟去做然后才打勾做完了」）。
-     判据 = 现在 − 该档时刻 >= doMin 分钟。 */
-  doMin: 10
+  adjMin: 15,              /* ±补记的步长（分钟） */
+  doMin: 10,               /* 到点后必须真的去做满这么多分钟才允许打勾 */
+  /* v4.7.0：到点后没人处理时的重复提醒。只响一声的提醒，戴着耳机 / 在别的窗口 /
+     刚去接杯水，任何一条都会让它静默错过 —— 而错过一档，一天的计划就塌一格。 */
+  nagMs: 90000,
+  nagMax: 3
 };
 
 /* 任务表：时刻 + 类型。type 只决定颜色与文案，不参与判定。
-   v4.9.0：enTypes 列出的档展开成 N 个任务 —— 同一分钟、id 带序号（清单里一行一勾），
+   enTypes 列出的档展开成 N 个任务 —— 同一分钟、id 带序号（清单里一行一勾），
    但对外是一个「组」（gid 相同）：弹窗 / 此刻 / 通知都显示组名，到点只弹一次。 */
 var EN_TYPE_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八'];
 var TASKS = (function(){
@@ -540,15 +761,13 @@ var TASKS = (function(){
   return out;
 })();
 var TOTAL = TASKS.length;          /* 分母唯一来源 = 复选框总数 */
-var TYPE_COLOR = { en:'#8d7ad6', eye:'#5f9e5a' };
-/* 同组任务索引：gid → [task,…]（多类型档一行一勾、但弹窗只弹一次） */
+var TYPE_COLOR = { en:'#8f5f57', eye:'#7d9479' };   /* 酒红 / 苔绿：都压到低明度，不抢黄铜 */
 var GROUPS = (function(){
   var o = {};
   TASKS.forEach(function(t){ (o[t.gid] = o[t.gid] || []).push(t); });
   return o;
 })();
 function groupOf(task){ return GROUPS[task.gid] || [task]; }
-/* 整组做完 = 每个复选框都勾上（单类型档就等价于 isDone） */
 function groupDone(task, t){
   var g = groupOf(task), i;
   for(i = 0; i < g.length; i++) if(!isDone(g[i].id, t)) return false;
@@ -571,15 +790,26 @@ function startOfWeek(ts){                            /* 周一为一周之始 */
 function startOfMonth(ts){ var d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
 function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
-/* 休息日的中文名一律从 CFG.offDays 派生：界面上任何一处写死「周三 / 周六」都是第二份真值 */
 var WK_NAME = ['周日','周一','周二','周三','周四','周五','周六'];
 function offDayNames(sep){
   var out = [], i;
   for(i = 0; i < CFG.offDays.length; i++) out.push(WK_NAME[CFG.offDays[i]]);
   return out.join(sep === undefined ? ' / ' : sep);
 }
+/* 下一个开馆日：休息日空状态要说清「什么时候再开始」，否则只是一句「今天没事」 */
+function nextOpenDay(t){
+  var d = new Date(t), i;
+  for(i = 1; i <= 7; i++){
+    d = new Date(startOfDay(t) + i*86400000);
+    if(CFG.offDays.indexOf(d.getDay()) < 0){
+      return { days:i, label:(i === 1 ? '明天' : '周' + '日一二三四五六'[d.getDay()]),
+               md:(d.getMonth()+1) + '月' + d.getDate() + '日' };
+    }
+  }
+  return null;
+}
 
-/* ── v4.2.0 执行窗口：该档时刻 + doMin 分钟之前不许打勾 ── */
+/* ── 执行窗口：该档时刻 + doMin 分钟之前不许打勾 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
 function unlockTs(task, t){ return taskStartTs(task, t) + CFG.doMin*60000; }
 function waitLeftSec(task, t){ var x = unlockTs(task, t) - t; return x > 0 ? Math.ceil(x/1000) : 0; }
@@ -598,11 +828,20 @@ function fmtShort(sec){                              /* 本周/本月行用「42
   sec = Math.max(0, Math.floor(sec));
   return Math.floor(sec/3600) + 'h' + pad(Math.floor(sec%3600/60));
 }
+/* 秒 → 42:19 / 1:02:03（计时器语汇：短了就只显示分秒，别硬凑 00:42:19） */
+function fmtSpan(sec){
+  sec = Math.max(0, Math.floor(sec));
+  var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60;
+  return h ? (h + ':' + pad(m) + ':' + pad(x)) : (m + ':' + pad(x));
+}
 function $(id){ return document.getElementById(id); }
 
 /* ══════════════════════ 三、持久化 ══════════════════════
-   键名全部 hr4_ 前缀：老版本（rr_*）的数据结构已不同，绝不复用以免错位命中。 */
-var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg', lastRest:'hr4_last_rest' };
+   键名全部 hr4_ 前缀：老版本（rr_*）的数据结构已不同，绝不复用以免错位命中。
+   v5.0.0 新增 hr5_goal（达标纪念，一天只庆祝一次）—— 用新前缀是为了让
+   「清空数据」这类旧入口不会误伤，也不需要给旧结构写迁移。 */
+var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
+          lastRest:'hr4_last_rest', goal:'hr5_goal' };
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -627,8 +866,11 @@ var st = {
   restSnoozeAt: 0,
   alertTask: null,
   alertAt: 0,
+  nagAt: 0,
+  nagN: 0,
   pillEnd: 0,
-  pendingRestAt: 0
+  pendingRestAt: 0,
+  restListOpen: false     /* 休息日「查看今日作息」的展开状态（不落盘） */
 };
 /* 配置兜底：外部可能导入过坏数据，逐字段消毒 */
 (function(){
@@ -644,9 +886,9 @@ var st = {
     sound:  c.sound === true
   };
 })();
-/* 会话消毒（v4.1.1）：起点必须是有意义的数字；终点必须 ≥ 起点；**只有最后一条**允许未结束。
+/* 会话消毒：起点必须是有意义的数字；终点必须 ≥ 起点；**只有最后一条**允许未结束。
    为什么必须做：sumRange 把每条 null 结尾的会话都算「到现在」，一条坏数据就能让今日工时长出 8 小时；
-   而 "a" / NaN 这类脏值会让 hi>lo 恒假 → 整天显示 0h（两种症状都实测复现过）。 */
+   而 "a" / NaN 这类脏值会让 hi>lo 恒假 → 整天显示 0h。 */
 (function(){
   var arr = [], i, s, a, b;
   for(i = 0; i < st.sess.length; i++){
@@ -667,7 +909,7 @@ function saveFired(){ lsSet(K.fired, st.fired); }
 function saveCfg(){ lsSet(K.cfg, st.cfg); }
 function saveSess(){ lsSet(K.sess, st.sess); }
 /* 修剪：done/fired 只留最近 3 天；计时会话留 400 天。防 localStorage 无限膨胀。 */
-function keyTs(k){                                   /* 'YYYY-MM-DD|id' → 毫秒 */
+function keyTs(k){
   var d = k.split('|')[0].split('-');
   return new Date(+d[0], +d[1]-1, +d[2]).getTime();
 }
@@ -687,9 +929,8 @@ function isFired(id, ts){ return !!st.fired[tkey(ts, id)]; }
 
 /* ══════════════════════ 四、计时器 ══════════════════════
    模型：一串会话 [起点, 终点|null, 心跳]。终点为 null = 正在计时。
-   所有统计都是「会话区间 ∩ 查询区间」的求和 ⇒ 跨午夜、跨周、跨月自动正确，
-   不需要每日结算任务，也不会因为漏跑一天而丢数。
-   ⚠️ 心跳 + normalizeSess 的分工（v4.5.0）：心跳只在页面活着时每 10 秒落一次盘；
+   所有统计都是「会话区间 ∩ 查询区间」的求和 ⇒ 跨午夜、跨周、跨月自动正确。
+   ⚠️ 心跳 + normalizeSess 的分工：心跳只在页面活着时每 10 秒落一次盘；
       页面回来（visibilitychange / 加载）时 normalizeSess 看空档——
       同一天的空档照算（锁屏 / 休眠期间人往往真的在学），
       跨天的空档（隔夜忘了关）停在最后心跳，防止整夜虚增。 */
@@ -710,16 +951,8 @@ function sumRange(a, b){
 }
 function todaySec(){ var a = startOfDay(NOW()); return sumRange(a, a + 86400000); }
 
-/* 秒 → 42:19 / 1:02:03（计时器语汇：短了就只显示分秒，别硬凑 00:42:19） */
-function fmtSpan(sec){
-  sec = Math.max(0, Math.floor(sec));
-  var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60;
-  return h ? (h + ':' + pad(m) + ':' + pad(x)) : (m + ':' + pad(x));
-}
-
 /* 🔴 相邻 / 重叠的片段必须先合并：sumRange 是**逐段求和**，两段重叠就会被重复计时。
-   目前只有 toggleTimer 写 sess（天然不重叠），但 v4.3.0 的「+15 分钟补记」会造出重叠段
-   ⇒ 每次补记/扣除写完都跑一遍 mergeSess，否则工时会被悄悄放大。 */
+   「+15 分钟补记」会造出重叠段 ⇒ 每次补记/扣除写完都跑一遍 mergeSess。 */
 function mergeSess(){
   var arr = [], i;
   for(i = 0; i < st.sess.length; i++){
@@ -743,7 +976,6 @@ function mergeSess(){
   }
   st.sess = out;
 }
-
 function lastClosedSec(t){
   for(var i = st.sess.length - 1; i >= 0; i--){
     var s0 = st.sess[i];
@@ -753,7 +985,6 @@ function lastClosedSec(t){
   }
   return 0;
 }
-
 /* [a,b] 里已经被 sess 覆盖的毫秒数 —— 补记前先算它，才能诚实地说「实际补进去多少」 */
 function coveredIn(a, b){
   var cov = 0, i, t = NOW();
@@ -766,12 +997,10 @@ function coveredIn(a, b){
   }
   return cov;
 }
-
 /* 补记 / 扣除今天的时间。delta 单位：秒（正=补记，负=扣除）。
    忘开计时器 = 白干；忘关 = 虚增 —— 这是这个页面唯一能救回来的两个动作。
    🔴 判据是「今天总时长的真实变化量」，不是「我传进去多少」：
-      正在计时的那 15 分钟本来就在记录里，再补一遍等于凭空加倍。
-      所以先算 coveredIn()，只报实际补进去的部分；一点空间都没有就明说。 */
+      正在计时的那 15 分钟本来就在记录里，再补一遍等于凭空加倍。 */
 function addManualSec(delta){
   if(!delta) return;
   var t = NOW(), mins = Math.round(Math.abs(delta)/60);
@@ -798,6 +1027,7 @@ function addManualSec(delta){
 
   mergeSess(); saveSess(); _chartSig = '';
   renderTimer(); renderChart(NOW());
+  if(!$('segSheet').hidden) renderSegList();
   var gain = Math.round(todaySec() - before);
   if(delta > 0){
     toast(gain < mins ? ('已补记 ' + gain + ' 分钟（其余 ' + (mins - gain) + ' 分钟已在记录里）')
@@ -808,14 +1038,15 @@ function addManualSec(delta){
 }
 
 /* 今日分段条：24h 一条轴。断没断、有没有虚增，靠它取证而不是靠信任数字。
-   v4.4.0：只有分段集合变化（开始 / 暂停 / 补记 / 跨天）才重建 DOM ——
-   进行中的那段每秒变宽，如果跟着每秒重建，悬停提示会被不断打断，
-   「取证」就名存实亡。结构不变时只更新进行中段的宽度与 title。 */
+   只有分段集合变化才重建 DOM —— 进行中的那段每秒变宽，跟着每秒重建会把
+   悬停提示打断；结构不变时只更新宽度与 title，并把「现在」那根针用 CSS 变量挪过去。
+   v5.0.0：整条变成按钮，点开逐段明细（手机上 hover 根本不存在）。 */
 var _stripSig = null, _stripHost = null, _stripN = 0;
 function renderDayStrip(t){
   var host = $('dayStrip');
   if(!host) return;
   var a = startOfDay(t), DAY = 86400000, html = '', i;
+  host.style.setProperty('--now', ((t - a)/DAY*100).toFixed(3) + '%');
   var sig = a + '|' + st.sess.map(function(s){
     return (s && typeof s[0] === 'number') ? (s[0] + ':' + (s[1] === null ? 'n' : s[1])) : 'x';
   }).join(',');
@@ -826,14 +1057,10 @@ function renderDayStrip(t){
       for(i = 0; i < st.sess.length && liveOk; i++){
         var q0 = st.sess[i];
         if(!q0 || typeof q0[0] !== 'number') continue;
-        /* 与重建循环用同一判据：落在今天轴外的段既不渲染、也不占节点索引。
-           少了这一步，只要 sess 里有昨天及更早的会话，k 就会比节点数大，
-           快路径永远命中不到 ⇒ 每秒重建 DOM ⇒ v4.4.0 修好的「悬停提示不被打断」又失效。 */
         var qa = Math.max(q0[0], a), qb = Math.min(q0[1] === null ? t : q0[1], a + DAY);
         if(qb <= qa) continue;
         k++;
         if(q0 === run){
-          /* 起点那一秒时长为 0，重建时不会渲染这个段 —— 节点缺失就回退重建 */
           if(!nodes[k]){ liveOk = false; break; }
           var ls = Math.max(q0[0], a), le = Math.min(t, a + DAY);
           if(le > ls){
@@ -845,7 +1072,7 @@ function renderDayStrip(t){
     }
     if(liveOk){
       host.setAttribute('aria-label', _stripN
-        ? ('今天的计时分段：' + _stripN + ' 段，累计 ' + fmtSpan(todaySec()))
+        ? ('今天的计时分段：' + _stripN + ' 段，累计 ' + fmtSpan(todaySec()) + '，点开看明细')
         : '今天还没有计时记录');
       return;
     }
@@ -869,7 +1096,7 @@ function renderDayStrip(t){
   _stripSig = sig; _stripHost = host; _stripN = n;
   host.classList.toggle('empty', !n);
   host.setAttribute('aria-label', n
-    ? ('今天的计时分段：' + n + ' 段，累计 ' + fmtSpan(todaySec()))
+    ? ('今天的计时分段：' + n + ' 段，累计 ' + fmtSpan(todaySec()) + '，点开看明细')
     : '今天还没有计时记录');
 }
 function toggleTimer(){
@@ -883,17 +1110,22 @@ function toggleTimer(){
     saveSess(); renderTimer();
     toast('开始计时');
   }
+  if(!$('segSheet').hidden) renderSegList();
 }
 function normalizeSess(){
   var s = openSess();
   if(!s) return 0;
   var beat = s[2] || s[0], now = NOW(), gap = now - beat;
+  /* 🔴 时钟被往回调（换时区 / 手动改系统时间 / 夏令时）时 gap 是负的。
+     不拦的话下面这条分支会用「未来的心跳」去收口，造出 s[1] < s[0] 的负长度会话：
+     今日工时归零、分段条多出一段 0 宽、补记去重也跟着错（v5.0.0 截图时撞到）。
+     往回调时唯一安全的动作是「把心跳对齐到现在」，既不延长也不截断。 */
+  if(gap < 0){ s[2] = now; saveSess(); return 0; }
   if(gap > HEARTBEAT_MS){
-    /* v4.5.0：空档不再一刀切砍掉。锁屏 / 休眠 / 切走期间人往往真的在学（尤其手机），
-       砍掉 = 白干（用户 2026-10-18：「点击计时就开始计时，而不是自动暂停」）。
-       同一天的空档照算，回来用 toast 说明；跨天（隔夜忘了关）才在最后心跳收口，防整夜虚增。
-       返回值：0 = 无事发生；>0 = 照算的空档毫秒；-1 = 跨天收口。 */
-    if(startOfDay(beat) !== startOfDay(now)){ s[1] = beat; saveSess(); return -1; }
+    /* 空档不再一刀切砍掉。锁屏 / 休眠 / 切走期间人往往真的在学（尤其手机），
+       砍掉 = 白干。同一天的空档照算，回来用 toast 说明；跨天（隔夜忘了关）
+       才在最后心跳收口，防整夜虚增。 */
+    if(startOfDay(beat) !== startOfDay(now)){ s[1] = Math.max(s[0], beat); saveSess(); return -1; }
     return gap;
   }
   s[2] = now; saveSess();
@@ -902,12 +1134,13 @@ function normalizeSess(){
 
 /* ══════════════════════ 五、提醒引擎 ══════════════════════
    一个 tick 每秒跑一次。判据全部用 dayMin（距午夜分钟），不用时间戳取模，
-   否则跨午夜、跨时区会算错。页面被后台节流后靠 visibilitychange 补一次。 */
+   否则跨午夜、跨时区会算错。页面被后台节流后靠 visibilitychange / Worker 补一次。 */
 var _lastTickAt = 0;
 function tick(){
-  _lastTickAt = Date.now();      /* v4.6.0：真实墙钟戳，Worker 补拍判活用 */
+  _lastTickAt = Date.now();      /* 真实墙钟戳，Worker 补拍判活用 */
   var t = NOW();
   checkDue(t);
+  nagCheck(t);
   renderClock(t);
   renderNow(t);
   renderTimer();
@@ -925,10 +1158,8 @@ function tick(){
   }
 }
 function checkDue(t){
-  /* 🔴 弹窗长期不关会堵死后面所有提醒（v4.0.0 自查发现）：15 分钟自动收起，
-     让它变成一个「提醒过了」的事实记录，而不是一张挡住 11:00 / 12:00 的盖子。
-     ⚠️ 这一条必须在「休息日 return」**之前**（v4.1.1 修）：否则弹窗跨零点进了休息日就再也不会自动收起，
-        它会一直挂在屏幕上、并且 alertTask 非空挡住后面所有档。 */
+  /* 🔴 弹窗长期不关会堵死后面所有提醒：15 分钟自动收起。
+     ⚠️ 这一条必须在「休息日 return」**之前**，否则弹窗跨零点进了休息日就再也不会自动收起。 */
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
   if(isOffDay(t)) return;                            /* 休息日：全静默 */
 
@@ -950,9 +1181,8 @@ function checkDue(t){
     }
   }
 
-  /* ② 休息：墙钟对齐的网格，**从 09:00 起算**（09:00 / 09:20 / … / 20:40）
-     ⚠️ 基线是 restFrom 不是午夜（v4.1.1 修）：step 取 25 / 35 / 40 / 50 / 55 时，
-        720 除不尽，`rn % step` 会让第一档落到 09:10 之类的位置，与「09:00 起每 N 分钟」的文案不符。 */
+  /* ② 休息：墙钟对齐的网格，**从 restFrom 起算**。
+     ⚠️ 基线不是午夜：step 取 25 / 35 / 40 时，720 除不尽，取模会让第一档漂到 09:10。 */
   if(!st.cfg.restOn) return;
   var rn = dayMin(t);
   if(rn < CFG.restFrom || rn >= CFG.restTo) return;   /* 窗口外：连「延后到点」也不补 */
@@ -962,21 +1192,42 @@ function checkDue(t){
   if(st.alertTask){ st.pendingRestAt = t; return; }  /* 弹窗开着：等它关掉再提醒 */
   fireRest(t);
 }
-/* v4.2.0：弹窗里的「做完了」同样要等满 doMin 分钟。
-   ⚠️ 不用 disabled 属性：disabled 的按钮拿不到焦点，fireTask 里的 focus() 会静默失败，
-      键盘 / 读屏用户就被留在被盖住的页面上（v3.3.1 踩过同族）。
-      改用 aria-disabled + 处理器里拦截，焦点仍然在按钮上、倒计时可被读到。 */
+/* 重复提醒（v4.7.0）。判据用真实墙钟差，不用定时器：后台节流时定时器会漂，
+   而 tick 由 Worker 心跳兜住。弹窗 15 分钟自动收起是另一条独立规则，两者不冲突。 */
+function nagCheck(t){
+  if(!st.alertTask) return;
+  if(!st.alertAt) return;
+  if(st.nagN >= CFG.nagMax) return;
+  if(!st.nagAt) st.nagAt = st.alertAt;
+  if(t - st.nagAt < CFG.nagMs) return;
+  st.nagAt = t;
+  st.nagN++;
+  alertPing(st.alertTask, st.nagN);
+}
+/* 「再响一次」= 卡片 + 声音 + 震动，三条同时上：任何一条被系统静音，还有另外两条。 */
+function alertPing(task, n){
+  notify('还在等 · ' + task.gname,
+         '第 ' + n + ' 次提醒（今日 ' + doneCount(NOW()) + '/' + TOTAL + '）',
+         'hr4-nag-' + task.gid, true);
+  if(st.cfg.sound) chime('task');
+  vibrate();
+}
+function vibrate(pat){
+  try{ if(navigator.vibrate) navigator.vibrate(pat || [150, 90, 150]); }catch(e){}
+}
+/* 弹窗里的「做完了」同样要等满 doMin 分钟。
+   ⚠️ 不用 disabled 属性：disabled 的按钮拿不到焦点，focus() 会静默失败，
+      键盘 / 读屏用户就被留在被盖住的页面上。用 aria-disabled + 处理器拦截。 */
 function renderAlertGate(t){
   var task = st.alertTask, btn = $('alertDone');
+  var timerBtn = $('alertTimer');
   if(!task){ return; }
+  if(timerBtn) timerBtn.hidden = isRunning();
   var left = waitLeftSec(task, t);
   if(left > 0){
     btn.setAttribute('aria-disabled', 'true');
-    /* 按钮只有 ~114px 宽（400 弹窗 / 3 等分），所以只放倒计时本身；
-       完整语义交给 aria-label，读屏念的是「做完了（还差 9:41）」。
-       ⚠️ aria-label 必须以可见文本为子串（WCAG 2.5.3 label in name）：
-       可见文本念出来时按钮必须能应声，否则语音控制用户对它说话没反应
-       （axe 门禁 label-content-name-mismatch 报的就是这个，v4.8.0 修）。 */
+    /* 按钮只有 ~114px 宽，所以只放倒计时本身；完整语义交给 aria-label。
+       ⚠️ aria-label 必须以可见文本为子串（WCAG 2.5.3 label in name）。 */
     var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
     btn.textContent = vis;
     btn.setAttribute('aria-label', '做完了（' + vis + '）');
@@ -989,28 +1240,34 @@ function renderAlertGate(t){
 function fireTask(task, t){
   st.alertTask = task;
   st.alertAt = NOW();
-  st.fired[tkey(t, task.gid)] = 1;   /* v4.9.0：组级去重 —— 多类型档到点只弹一次 */
+  st.nagAt = NOW(); st.nagN = 0;
+  st.fired[tkey(t, task.gid)] = 1;   /* 组级去重 —— 多类型档到点只弹一次 */
   saveFired();
   $('alertTitle').textContent = task.type === 'eye' ? '眼保健操时间' : '到点了';
   $('alertTime').textContent = mmLabel(task.min) + ' · ' + task.gname;
   $('alertDesc').textContent = task.hint +
     (task.n > 1 ? (task.n + ' 个类型一口气做完，下面清单里各勾各的。') : '');
   renderAlertGate(t);
-  /* 抽屉开着时必须先把它收起来（v4.1.1）：否则任务弹窗被抽屉盖住 —— 人看不见，
-     但 fired 已经记账、alertTask 也已置位，这一档就真的丢了，还堵住后面 15 分钟。 */
+  /* 抽屉开着时必须先把它收起来：否则任务弹窗被抽屉盖住 —— 人看不见，
+     但 fired 已经记账、alertTask 也已置位，这一档就真的丢了。 */
   if(!$('sheet').hidden) closeSheet(true);
+  if(!$('segSheet').hidden) closeSegSheet(true);
   show('mask'); show('alert');
   lockBody(true);
   try{ $('alertDone').focus(); }catch(e){}
   notify('到点了 · ' + task.gname, task.hint + '（今日 ' + doneCount(t) + '/' + TOTAL + '）',
-         'hr4-task-' + task.id, true);
-  if(st.cfg.sound) chime();
+         'hr4-task-' + task.gid, true);
+  if(st.cfg.sound) chime('task');
+  vibrate();
+  renderTimer();
 }
 function closeAlert(){
   st.alertTask = null;
   st.alertAt = 0;
+  st.nagAt = 0; st.nagN = 0;
   hide('alert'); hide('mask');
-  if($('sheet').hidden) lockBody(false);
+  if($('sheet').hidden && $('segSheet').hidden) lockBody(false);
+  renderTimer();
   if(st.pendingRestAt && NOW() - st.pendingRestAt < 10*60000){
     var at = st.pendingRestAt; st.pendingRestAt = 0;
     fireRest(at);
@@ -1025,23 +1282,39 @@ function fireRest(t){
   notify('休息 ' + st.cfg.sec + ' 秒',
          '今天第 ' + restIndex(t) + ' 档 · 还有 ' + Math.max(0, restTotal() - restIndex(t)) + ' 档到收工',
          'hr4-rest');
-  if(st.cfg.sound) chime();
+  if(st.cfg.sound) chime('rest');
+  vibrate();
 }
 
-/* ══════════════════════ 六、通知 / 声音 / 提示 ══════════════════════ */
+/* ══════════════════════ 六、通知 / 声音 / 轻提示 ══════════════════════ */
 var haveNotif = (typeof Notification !== 'undefined');
 /* 通知卡片图标：内联 SVG（data URL），不引外部资源，离线可用。
    ⚠️ 只放 ASCII —— btoa 遇到中文会抛 InvalidCharacterError。 */
-var ICON = 'data:image/svg+xml;base64,' + btoa(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#141110" stroke="#c9a227" stroke-width="5"/><circle cx="32" cy="32" r="3" fill="#e8c95f"/><line x1="32" y1="32" x2="32" y2="17" stroke="#f4ecd9" stroke-width="3.4" stroke-linecap="round"/><line x1="32" y1="32" x2="44" y2="39" stroke="#f4ecd9" stroke-width="2.2" stroke-linecap="round"/></svg>');
+/* 通知卡片图标 = 同一张品牌 logo（logo.webp）。⚠️ 相对路径：同源即可，
+   别拼成绝对 URL —— 换域名 / 本地 file:// 打开时绝对路径会变成裂图。
+   ⚠️ 必须用 PNG（真 alpha）：Chrome 的 `canvas.toDataURL('image/webp', q<1)` 输出的是
+   **不带 alpha** 的有损 webp（透明区变白底），在页头会变成一个白色方块 —— 本轮实撞。 */
+var ICON = 'logo.png';
 function notifGranted(){ return haveNotif && Notification.permission === 'granted'; }
-/* 桌面提醒卡片。sticky=true 时用 requireInteraction 让卡片停在桌面直到被点掉
-   —— 任务一天只有 8 张，值得停住；休息一天 36 张，停住会堆成一片，所以不 sticky。 */
+/* 权限的人话解释。「被拒绝」是唯一一种**用户自己改不回来**的状态（必须去站点设置），
+   不写清恢复路径，就等于永久失去桌面提醒还不知道为什么。 */
+function notifPermText(){
+  var p = haveNotif ? Notification.permission : 'unsupported';
+  if(p === 'granted') return '已开启 · 切到别的窗口也会弹卡片';
+  if(p === 'denied')  return '被浏览器拒绝了 · 点地址栏左侧的锁图标 → 通知 → 允许，再刷新这一页';
+  if(p === 'unsupported') return '这个浏览器不支持桌面通知 · 只能靠页面里的提示';
+  return '未开启 · 页面在后台时收不到卡片';
+}
+/* 桌面提醒卡片。sticky=true 用 requireInteraction 让卡片停在桌面直到被点掉
+   —— 任务一天只有 8 张，值得停住；休息一天 36 张，停住会堆成一片。
+   silent 跟随「提示音」开关：声音开着时让系统也响一声（页面被静音的兜底）。
+   返回值：'ok' / 'noperm' / 'error' —— 必须返回，否则「试一下」没法告诉用户成没成。 */
+var _notifErr = '';
 function notify(title, body, tag, sticky){
-  if(!notifGranted()) return;
+  if(!notifGranted()) return 'noperm';
   try{
     var n = new Notification(title, {
-      body: body, tag: tag, icon: ICON, lang: 'zh-CN', silent: true,
+      body: body, tag: tag, icon: ICON, lang: 'zh-CN', silent: !st.cfg.sound,
       requireInteraction: !!sticky
     });
     n.onclick = function(){
@@ -1049,8 +1322,13 @@ function notify(title, body, tag, sticky){
       try{ n.close(); }catch(e){}
     };
     setTimeout(function(){ try{ n.close(); }catch(e){} }, sticky ? 30000 : 9000);
-  }catch(e){}                                        /* 移动端浏览器常抛，忽略即可 */
+    return 'ok';
+  }catch(e){
+    _notifErr = (e && e.message) ? String(e.message) : 'error';
+    return 'error';
+  }
 }
+function notifErr(){ return _notifErr; }
 function doneCount(t){
   var n = 0, i;
   for(i = 0; i < TASKS.length; i++) if(st.done[tkey(t, TASKS[i].id)]) n++;
@@ -1060,68 +1338,216 @@ function restTotal(){ return Math.ceil((CFG.restTo - CFG.restFrom) / st.cfg.step
 function restIndex(t){ return Math.max(1, Math.floor((dayMin(t) - CFG.restFrom) / st.cfg.step) + 1); }
 function askNotif(){
   if(!haveNotif){ toast('这个浏览器不支持桌面通知'); return; }
+  /* 被拒绝之后 requestPermission 不会再弹窗（浏览器强制），唯一出路是站点设置。
+     以前这里直接调下去 ⇒ 点了没反应，用户以为按钮坏了。 */
+  if(Notification.permission === 'denied'){
+    toast('已被浏览器拒绝 · 需要去地址栏的锁图标里放行');
+    syncNotifUI();
+    return;
+  }
   try{
     var r = Notification.requestPermission(function(){ syncNotifUI(); });
     if(r && r.then) r.then(function(p){ syncNotifUI(); toast(p === 'granted' ? '桌面通知已开启' : '没有授权，只能靠页面里的提示'); });
   }catch(e){ syncNotifUI(); }
 }
+/* 让用户当场验证「提醒真的能到」。授权成功不等于系统没把卡片吞掉
+   （专注助手 / 勿扰 / 通知被关），只有亲眼看到才算数。 */
+function testNotif(){
+  var r = notify('试一下 · 这就是到点的样子',
+                 '看到这张卡片就说明桌面提醒是通的（' + mmLabel(dayMin(NOW())) + '）',
+                 'hr4-test', true);
+  if(st.cfg.sound) chime('task');
+  vibrate();
+  var msg = r === 'ok'
+    ? '已发出 · 看一眼桌面右下角'
+    : r === 'noperm'
+      ? (haveNotif ? '还没授权 · 先点上面的「开启桌面通知」' : '这个浏览器不支持桌面通知')
+      : ('发不出去 · ' + (_notifErr || '浏览器拒绝了这次通知'));
+  if($('sNotifNote')) $('sNotifNote').textContent = msg;
+  toast(msg);
+  return msg;
+}
+/* 权限变化实时监听：用户按提示去浏览器设置里放行后回到页面，提示条应当自己消失。 */
+function watchPerm(){
+  try{
+    if(!navigator.permissions || !navigator.permissions.query) return;
+    navigator.permissions.query({ name:'notifications' }).then(function(p){
+      p.onchange = function(){ syncNotifUI(); };
+    })['catch'](function(){});
+  }catch(e){}
+}
 function syncNotifUI(){
   var on = notifGranted();
   var perm = haveNotif ? Notification.permission : 'unsupported';
-  $('sNotif').textContent = on ? '已开启' : (perm === 'denied' ? '已被浏览器拒绝' : (perm === 'unsupported' ? '浏览器不支持' : '未开启'));
-  $('sNotifBtn').textContent = on ? '已开启' : '开启桌面通知';
-  $('notifHint').textContent = on ? '桌面通知已开启' : '桌面通知未开启';
-  $('notifBtn').textContent = '开启';
+  $('sNotif').textContent = on ? '已开启' : (perm === 'denied' ? '被浏览器拒绝' : (perm === 'unsupported' ? '浏览器不支持' : '未开启'));
+  $('sNotifBtn').textContent = on ? '已开启' : (perm === 'denied' ? '怎么恢复' : '开启桌面通知');
+  $('notifHint').textContent = on ? '桌面通知已开启' : (perm === 'denied' ? '桌面通知被拒绝' : '桌面通知未开启');
+  $('notifBtn').textContent = on ? '已开启' : (perm === 'denied' ? '怎么恢复' : '开启');
   $('notifBtn').hidden = !!on;
+  if($('sNotifNote')) $('sNotifNote').textContent = notifPermText();
+  if($('sNotifTest')) $('sNotifTest').hidden = (perm === 'unsupported');
   syncPermBar();
 }
-/* 未授权时的顶部提示条。为什么需要：页面内的弹窗只在你盯着这一页时看得见，
+/* 未授权时的顶部提示条。页面内的弹窗只在你盯着这一页时看得见，
    切到别的窗口就等于没有提醒 —— 这张卡片是这个应用能不能「真的叫醒你」的分界线。
+   ⚠️ 被拒绝时也要显示（原来直接隐藏 ⇒ 用户永久失去桌面提醒且毫不知情）。
    ⚠️ 用户主动关掉后不再弹（hr4_permooff），但设置里仍可开启。 */
 function syncPermBar(){
   var bar = $('permBar');
   if(!bar) return;
   var perm = haveNotif ? Notification.permission : 'unsupported';
   var off = lsGet('hr4_permooff', 0) === 1;
-  bar.hidden = notifGranted() || off || perm === 'denied' || perm === 'unsupported';
+  var denied = (perm === 'denied');
+  bar.hidden = notifGranted() || off || perm === 'unsupported';
+  var tx = bar.querySelector('.pb-tx'), btn = $('permBtn');
+  if(tx) tx.textContent = denied
+    ? '桌面提醒被浏览器拒绝了 · 切到别的窗口就收不到'
+    : '桌面提醒卡片未开启 · 切到别的窗口就收不到';
+  if(btn) btn.textContent = denied ? '怎么恢复' : '开启';
 }
-var actx = null;
-function chime(){
+
+/* ──────────── 提示音：现场合成的一口钟（零字节，不下载音频） ────────────
+   为什么合成而不是采样：单文件离线页面塞一个 3 秒 WAV 就是 260KB，还得先有编码器。
+   而钟声的关键不是音色库，是**分音的频率比 + 各自的衰减**：
+   · 青铜碗的分音是非谐的（1 : 2 : 2.76 : 4.16 : 5.43），纯正弦等比叠加听起来像电子门铃；
+   · 高次分音衰减更快（能量往高频跑、高频先死），这是「金属味」；
+   · 每个分音拆成相差 0.25% 的一对 → 拍频，余音会「呼吸」，这是合成钟最容易漏的一步。
+   到点 = 先高后低两声钟（纯四度下行，庄重不刺耳）；休息 = 单声水晶铃（亮、短、轻）。 */
+var AC = null, BELL = {}, BELL_SPEC = {
+  task: { tail: 2.9, mix: 0.34, strikes: [
+    { at: 0.00, f0: 523.25, amp: 1.00, parts: [[0.5,.16,3.2],[1,.92,2.1],[2,.44,1.35],[2.76,.22,.95],[4.16,.13,.55],[5.43,.07,.35]] },
+    { at: 0.62, f0: 392.00, amp: 0.78, parts: [[0.5,.20,3.6],[1,.95,2.5],[2,.40,1.5],[2.76,.20,1.0],[4.16,.11,.6],[5.43,.06,.38]] }
+  ]},
+  rest: { tail: 1.5, mix: 0.26, strikes: [
+    { at: 0.00, f0: 1318.51, amp: 1.00, parts: [[1,.90,.85],[2.01,.34,.45],[3.02,.16,.28],[4.05,.08,.18],[5.12,.04,.12]] }
+  ]}
+};
+function renderVoice(spec, sr){
+  var n = Math.ceil(spec.tail * sr), out = new Float32Array(n), si, pi, d, i;
+  for(si = 0; si < spec.strikes.length; si++){
+    var stk = spec.strikes[si], off = Math.floor(stk.at * sr);
+    for(pi = 0; pi < stk.parts.length; pi++){
+      var ratio = stk.parts[pi][0], amp = stk.parts[pi][1], tau = stk.parts[pi][2];
+      var w = 2 * Math.PI * stk.f0 * ratio / sr;
+      for(d = -1; d <= 1; d += 2){
+        var wd = w * (1 + d * 0.00125);
+        var env = amp * stk.amp * 0.5, decay = Math.exp(-1 / (tau * sr));
+        for(i = 0; i < n - off; i++){
+          var atk = (i / sr) < 0.004 ? (i / sr) / 0.004 : 1;
+          out[off + i] += env * atk * Math.sin(wd * i);
+          if(env < 1e-5) break;
+          env *= decay;
+        }
+      }
+    }
+    /* 击槌瞬态：6ms 低通噪声，只给「敲上去」的那一下 */
+    var hit = Math.floor(0.006 * sr), lp = 0;
+    for(i = 0; i < hit && off + i < n; i++){
+      lp += ((Math.random() * 2 - 1) - lp) * 0.35;
+      out[off + i] += lp * 0.30 * (1 - i / hit);
+    }
+  }
+  return out;
+}
+/* Schroeder 小厅：4 梳状 + 2 全通。O(n)，比卷积便宜三个数量级，尾音够用。 */
+function reverb(input, sr, mix){
+  var cd = [1116, 1188, 1277, 1356].map(function(d){ return Math.floor(d * sr / 44100); });
+  var ad = [556, 441].map(function(d){ return Math.floor(d * sr / 44100); });
+  var combs = cd.map(function(d){ return { d:d, buf:new Float32Array(d), i:0, lp:0 }; });
+  var aps = ad.map(function(d){ return { d:d, buf:new Float32Array(d), i:0 }; });
+  var out = new Float32Array(input.length), fb = 0.80, damp = 0.32, n, k, c, a, x, acc, y, v;
+  for(n = 0; n < input.length; n++){
+    x = input[n]; acc = 0;
+    for(k = 0; k < combs.length; k++){
+      c = combs[k]; y = c.buf[c.i];
+      c.lp = y * (1 - damp) + c.lp * damp;
+      c.buf[c.i] = x + c.lp * fb;
+      c.i = (c.i + 1) % c.d;
+      acc += y;
+    }
+    acc *= 0.25;
+    for(k = 0; k < aps.length; k++){
+      a = aps[k]; y = a.buf[a.i];
+      v = acc + y * -0.5;
+      a.buf[a.i] = v;
+      a.i = (a.i + 1) % a.d;
+      acc = y + v * 0.5;
+    }
+    out[n] = input[n] * (1 - mix) + acc * mix;
+  }
+  return out;
+}
+function buildBell(kind, sr){
+  var spec = BELL_SPEC[kind] || BELL_SPEC.task;
+  var buf = reverb(renderVoice(spec, sr), sr, spec.mix);
+  var fade = Math.floor(0.08 * sr), i, peak = 0;
+  for(i = 0; i < fade; i++) buf[buf.length - 1 - i] *= i / fade;
+  for(i = 0; i < buf.length; i++) if(Math.abs(buf[i]) > peak) peak = Math.abs(buf[i]);
+  if(peak > 0){ var g = 0.82 / peak; for(i = 0; i < buf.length; i++) buf[i] *= g; }
+  return buf;
+}
+function audioCtx(){
+  if(AC) return AC;
   try{
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if(actx.state === 'suspended') actx.resume();
-    [880, 1174.7, 1567.9].forEach(function(f, i){
-      var o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'sine'; o.frequency.value = f;
-      var at = actx.currentTime + i*0.16;
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(0.10, at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
-      o.connect(g); g.connect(actx.destination); o.start(at); o.stop(at + 0.45);
-    });
+    var C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return null;
+    AC = new C();
+  }catch(e){ AC = null; }
+  return AC;
+}
+/* 预热：第一次响之前就把两条音轨算好（约 20ms），
+   否则「到点的那一秒」会同时算声音 + 渲染 + 弹窗，拖出一帧卡顿。 */
+function warmAudio(){
+  var ctx = audioCtx();
+  if(!ctx) return;
+  for(var k = 0; k < 2; k++) ensureBell(k ? 'rest' : 'task', ctx);
+}
+function ensureBell(kind, ctx){
+  if(BELL[kind]) return BELL[kind];
+  var data = buildBell(kind, 22050);
+  var b = ctx.createBuffer(1, data.length, 22050);
+  try{ b.getChannelData(0).set(data); }catch(e){ return null; }
+  BELL[kind] = b;
+  return b;
+}
+function chime(kind){
+  try{
+    var ctx = audioCtx();
+    if(!ctx) return;
+    if(ctx.state === 'suspended'){ try{ ctx.resume(); }catch(e){} }
+    var buf = ensureBell(kind === 'rest' ? 'rest' : 'task', ctx);
+    if(!buf) return;
+    var s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf;
+    g.gain.value = 0.9;
+    s.connect(g); g.connect(ctx.destination);
+    s.start();
   }catch(e){}
 }
-/* AudioContext 在「没有用户手势」时是 suspended 的：第一次自动响会自动静音失败。
-   用户第一次碰屏幕/敲键盘时补一次 resume，后面那些档才真的有声音。 */
+/* AudioContext 在没有用户手势时是 suspended 的：第一次自动响会静默失败。
+   用户第一次碰屏幕/敲键盘时补一次 resume，并顺手预热两条音轨。 */
 document.addEventListener('pointerdown', function(){
-  if(actx && actx.state === 'suspended'){ try{ actx.resume(); }catch(e){} }
+  var ctx = audioCtx();
+  if(ctx && ctx.state === 'suspended'){ try{ ctx.resume(); }catch(e){} }
+  if(ctx && !BELL.task) setTimeout(warmAudio, 60);
 }, true);
+
 var toastTimer = 0;
 function toast(msg){
   var el = $('toast');
   el.textContent = msg; el.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2400);
+  toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2600);
 }
 function show(id){ $(id).hidden = false; }
 function hide(id){ $(id).hidden = true; }
 function lockBody(on){ document.body.classList.toggle('lock', !!on); }
 
-/* 抽屉的焦点与滚动锁（v4.1.1）。aria-modal="true" 只是一句声明：
-   真正当模态用还需要 ① 打开时把焦点搬进面板 ② Tab 不许跑到后面去 ③ 关掉后把焦点还给触发它的按钮。
-   之前三样都没有 —— 键盘用户打开设置后，Tab 的下一个落点还在抽屉背后的页面上。 */
+/* 抽屉的焦点与滚动锁。aria-modal="true" 只是一句声明：
+   真正当模态用还需要 ① 打开时把焦点搬进面板 ② Tab 不许跑到后面去 ③ 关掉后把焦点还回去。 */
 var sheetReturn = null;
 function openSheet(trigger){
+  if(!$('segSheet').hidden) closeSegSheet(true);
   show('mask'); show('sheet');
   lockBody(true);
   sheetReturn = trigger || null;
@@ -1130,7 +1556,7 @@ function openSheet(trigger){
 function closeSheet(keepMask){
   hide('sheet');
   if(!keepMask) hide('mask');
-  if($('alert').hidden) lockBody(false);
+  if($('alert').hidden && $('segSheet').hidden) lockBody(false);
   if(sheetReturn){ try{ sheetReturn.focus(); }catch(e){} sheetReturn = null; }
 }
 /* 只在对话框内部循环 Tab：用可见元素的矩形判「这个控件真的存在」，
@@ -1150,12 +1576,84 @@ function trapTab(e, root){
   else if(!e.shiftKey && act === last){ e.preventDefault(); first.focus(); }
 }
 
-/* ══════════════════════ 七、渲染 ══════════════════════ */
+/* ══════════════════════ 七、分段明细（v5.0.0） ══════════════════════
+   分段条原来只靠 title 提示每段几点到几点 —— 那是桌面鼠标才有的交互。
+   手机上没有 hover ⇒ 分段条退化成一根彩色条，用户没法核对「这一段是不是忘了关」。
+   这张表是唯一能逐段核对 / 删除的入口，删掉一段等于把那段时间退回。 */
+var segReturn = null;
+function openSegSheet(trigger){
+  if(!$('sheet').hidden) closeSheet(true);
+  show('mask'); show('segSheet');
+  lockBody(true);
+  segReturn = trigger || null;
+  renderSegList();
+  try{ $('segSheet').focus(); }catch(e){}
+}
+function closeSegSheet(keepMask){
+  hide('segSheet');
+  if(!keepMask) hide('mask');
+  if($('alert').hidden && $('sheet').hidden) lockBody(false);
+  if(segReturn){ try{ segReturn.focus(); }catch(e){} segReturn = null; }
+}
+function todaySessions(){
+  var a = startOfDay(NOW()), b = a + 86400000, out = [], i;
+  for(i = 0; i < st.sess.length; i++){
+    var s = st.sess[i];
+    if(!s || typeof s[0] !== 'number') continue;
+    var lo = Math.max(a, s[0]), hi = Math.min(s[1] === null ? NOW() : s[1], b);
+    if(hi <= lo) continue;
+    out.push({ idx:i, lo:lo, hi:hi, live:(s[1] === null) });
+  }
+  return out;
+}
+function renderSegList(){
+  var list = todaySessions(), html = '', i;
+  if(!list.length){
+    $('segList').innerHTML = '<div class="small-note" style="margin:4px 0 10px">今天还没有计时记录。点「开始计时」就会长出第一段。</div>';
+  }else{
+    for(i = 0; i < list.length; i++){
+      var r = list[i];
+      html += '<div class="segrow' + (r.live ? ' live' : '') + '">' +
+        '<span class="st">' + mmLabel(dayMin(r.lo)) + '–' + (r.live ? '现在' : mmLabel(dayMin(r.hi))) + '</span>' +
+        '<span class="sl">' + (r.live ? '进行中' : '已结束') + '</span>' +
+        '<span class="sd">' + fmtHM((r.hi - r.lo)/1000) + '</span>' +
+        '<button class="sdel" data-idx="' + r.idx + '">删掉</button>' +
+      '</div>';
+    }
+  }
+  $('segList').innerHTML = html;
+  var total = todaySec();
+  $('segNote').textContent = list.length
+    ? ('今天 ' + list.length + ' 段，合计 ' + fmtSpan(total) + '。删掉一段 = 这段时间不计入今天（不可撤销）。')
+    : '分段条不是装饰：补记到底加在哪、有没有断段，只有它能取证。';
+}
+function deleteSeg(idx){
+  var s = st.sess[idx];
+  if(!s) return;
+  var t = NOW(), dur = ((s[1] === null ? t : s[1]) - s[0]) / 1000;
+  if(!window.confirm('删掉这一段（' + fmtSpan(dur) + '）？这段时间会从今天的工时里扣掉，不可撤销。')) return;
+  st.sess.splice(idx, 1);
+  saveSess(); _chartSig = '';
+  renderSegList(); renderTimer(); renderChart(NOW());
+  toast('已删掉一段 · ' + fmtSpan(dur));
+}
+
+/* ══════════════════════ 八、渲染 ══════════════════════ */
 function renderClock(t){
   var d = new Date(t);
   $('sHand').setAttribute('transform', 'rotate(' + (d.getSeconds()*6) + ' 80 80)');
   $('mHand').setAttribute('transform', 'rotate(' + (d.getMinutes()*6 + d.getSeconds()*0.1) + ' 80 80)');
   $('hHand').setAttribute('transform', 'rotate(' + ((d.getHours()%12)*30 + d.getMinutes()*0.5) + ' 80 80)');
+  /* 白天进度环：从 09:00 起算，走完一圈正好收工。装饰性的「今天过了多少」，
+     但它是唯一能把「还剩多久」变成形状的东西，所以每 10 秒更新一次就够。 */
+  var pct = (dayMin(t) - CFG.restFrom) / (CFG.restTo - CFG.restFrom);
+  pct = Math.max(0, Math.min(1, pct));
+  var C = 2 * Math.PI * 63.4;
+  var el = $('dialDay');
+  if(el){
+    el.setAttribute('stroke-dasharray', C.toFixed(1));
+    el.setAttribute('stroke-dashoffset', (C * (1 - pct)).toFixed(1));
+  }
 }
 function renderNow(t){
   var nm = dayMin(t), d = new Date(t), i;
@@ -1163,9 +1661,11 @@ function renderNow(t){
 
   var box;
   if(isOffDay(t)){
-    box = { state:'休息日', cls:'off', name:'今天不排任务', cd:'', next:offDayNames() + ' 不提醒，包括休息和眼操' };
+    box = { state:'休息日', cls:'off', name:'今天不排任务', cd:'',
+            next:offDayNames() + ' 不提醒，包括休息和眼操' };
   }else if(nm >= CFG.winEnd*60){
-    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(CFG.restFrom) + ' 见', cd:'', next:mmLabel(CFG.winEnd*60) + ' 之后不再提醒' };
+    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(CFG.restFrom) + ' 见', cd:'',
+            next:mmLabel(CFG.winEnd*60) + ' 之后不再提醒' };
   }else{
     var started = [], nextTask = null;
     for(i = 0; i < TASKS.length; i++){
@@ -1175,8 +1675,6 @@ function renderNow(t){
     var cur = started.length ? started[started.length-1] : null;
     var target = nextTask ? nextTask.min : CFG.winEnd*60;
     var left = target*60 - (d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds());
-    /* v4.9.0：多类型档在「此刻」里按组显示（组名 + 整组状态）——
-       否则 09:30 会念出「正在做 · 英语卷 类型三」，而用户做的是一整组 3 个类型。 */
     var nextLbl = nextTask ? (mmLabel(nextTask.min) + ' · ' + nextTask.gname) : (mmLabel(CFG.winEnd*60) + ' 收工');
     if(!cur){
       box = { state:'还没开工', cls:'amber', name:'第一档 ' + mmLabel(TASKS[0].min), cd:fmtHMS(left), next:'下一档 ' + nextLbl };
@@ -1187,31 +1685,39 @@ function renderNow(t){
     }
   }
   $('nowState').textContent = box.state;
-  $('nowDot').className = 'dot ' + box.cls;
+  $('nowDot').className = 'dot ' + box.cls + (isRunning() && !isOffDay(t) ? ' live' : '');
   $('nowName').textContent = box.name;
   $('nowCd').textContent = box.cd;
   $('nowCd').style.display = box.cd ? '' : 'none';
   $('nowNext').textContent = box.next;
 
+  paintDial(t);
   renderTasks(t);
 }
 function renderTasks(t){
   var host = $('taskList');
   if(!host._built){
     var html = '', i;
+    var prevMin = -1;
     for(i = 0; i < TASKS.length; i++){
-      html += '<button class="trow" data-id="' + TASKS[i].id + '" type="button">' +
+      var cont = (TASKS[i].min === prevMin);
+      prevMin = TASKS[i].min;
+      html += '<button class="trow' + (cont ? ' t-cont' : '') + '" data-id="' + TASKS[i].id + '" type="button">' +
                 '<span class="tt">' + mmLabel(TASKS[i].min) + '</span>' +
                 '<span class="tn">' + TASKS[i].name + '</span>' +
+                '<span class="wait"></span>' +
                 '<span class="tag">' + TASKS[i].tag + '</span>' +
                 '<span class="box" aria-hidden="true">✓</span>' +
               '</button>';
     }
     host.innerHTML = html;
     host._built = 1;
+    var pips = $('progBar'), ph = '';
+    for(i = 0; i < TOTAL; i++) ph += '<i></i>';
+    pips.innerHTML = ph;
   }
   var off = isOffDay(t), nm = dayMin(t), doneN = 0;
-  var rows = host.querySelectorAll('.trow');
+  var rows = host.querySelectorAll('.trow'), pips = $('progBar').children;
   for(var j = 0; j < rows.length; j++){
     var row = rows[j], task = byId(row.getAttribute('data-id'));
     var d = !!st.done[tkey(t, task.id)];
@@ -1219,25 +1725,52 @@ function renderTasks(t){
     row.classList.toggle('done', d);
     row.classList.toggle('off', off);
     row.classList.toggle('past', !d && nm > task.min + CFG.catchMin);
-    /* v4.2.0：到点后的前 doMin 分钟内不许打勾 —— 先把事做完，再来勾 */
     var wait = !d && !off && !canFinish(task, t);
     row.classList.toggle('wait', wait);
+    var wl = row.querySelector('.wait');
+    if(wl) wl.textContent = wait ? (nm < task.min ? '未到点'
+      : ('还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟')) : '';
     if(wait){
       row.setAttribute('aria-disabled', 'true');
-      row.setAttribute('title', '先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾');
+      row.setAttribute('title', nm < task.min
+        ? (mmLabel(task.min) + ' 到点后才能打勾')
+        : ('先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾'));
     }else{
       row.removeAttribute('aria-disabled');
       row.removeAttribute('title');
     }
     row.setAttribute('aria-pressed', d ? 'true' : 'false');
+    if(pips[j]) pips[j].classList.toggle('on', d);
   }
   $('progLbl').textContent = doneN + ' / ' + TOTAL;
-  $('progBar').style.width = (TOTAL ? (doneN / TOTAL * 100) : 0) + '%';
+
+  /* 休息日：整张清单收起来，换成一句说明 —— 8 个未打勾的格子摆在「休息日」下面，
+     读起来像「你还有 8 件事没做」，那是错的。要看作息仍然点得开。 */
+  $('restDay').hidden = !off;
+  $('taskList').hidden = off && !st.restListOpen;
+  if(off){
+    var nd = nextOpenDay(t);
+    $('restDayNote').textContent = nd
+      ? (offDayNames('、') + '不排任务、不推休息。' + nd.label + '（' + nd.md + '）' + mmLabel(CFG.restFrom) + ' 开馆。')
+      : (offDayNames('、') + '不排任务、不推休息。');
+    var chips = '', seen = {};
+    for(var q = 0; q < TASKS.length; q++){
+      var tk = TASKS[q];
+      if(seen[tk.gid]) continue;
+      seen[tk.gid] = 1;
+      chips += '<span' + (tk.type === 'eye' ? ' class="eye"' : '') + '>' + mmLabel(tk.min) +
+        (tk.n > 1 ? ' ×' + tk.n : '') + '</span>';
+    }
+    if($('restChips')) $('restChips').innerHTML = chips;
+    $('restDayToggle').textContent = st.restListOpen ? '收起今日作息' : '查看今日作息';
+    $('restDayToggle').setAttribute('aria-expanded', st.restListOpen ? 'true' : 'false');
+  }
 }
 function byId(id){
   for(var i = 0; i < TASKS.length; i++) if(TASKS[i].id === id) return TASKS[i];
   return null;
 }
+var _goalCelebrated = null;
 function renderTimer(){
   var sec = todaySec(), goal = st.cfg.goalH*3600, now = NOW();
   var h = Math.floor(sec/3600), m = Math.floor(sec%3600/60);
@@ -1249,33 +1782,63 @@ function renderTimer(){
   $('workLeft').textContent = sec >= goal ? ('已超额 ' + fmtHM(sec - goal)) : ('还差 ' + fmtHM(goal - sec));
   var run = openSess();
   if(run){
-    /* 本段读数：只有日累计看不出「这一段多长了」，坐到一半根本不知道自己做了多久 */
     $('workLive').textContent = '计时中';
-    $('workDot').className = 'dot';
+    $('workDot').className = 'dot live';
     $('segNow').textContent = '本段 ' + fmtSpan((now - run[0])/1000);
     $('segNow').title = '本段自 ' + mmLabel(dayMin(run[0])) + ' 起';
     $('segNow').classList.remove('paused');
+    $('segFrom').textContent = ' · ' + mmLabel(dayMin(run[0])) + ' 起';
+    $('segFrom').classList.remove('paused');
     $('togBtn').textContent = '暂停计时';
     $('togBtn').classList.add('running');
   }else{
     $('workLive').textContent = '已暂停';
     $('workDot').className = 'dot off';
-    var lastSec = lastClosedSec(now);
+    var lastSec = lastClosedSec(now), since = lastPauseAt(now);
     $('segNow').textContent = lastSec > 0 ? ('上一段 ' + fmtSpan(lastSec)) : '本段 —';
     $('segNow').title = lastSec > 0 ? '上一段已结束' : '';
     $('segNow').classList.add('paused');
+    /* 暂停久了要说话：「以为在计时」是这类工具最贵的误会 —— 一小时白干。
+       只在活跃窗口内、且今天已经计过时才提示，避免一打开页面就挨训。 */
+    var quiet = since && since > 15*60000 && sec > 0 && dayMin(now) >= CFG.restFrom && dayMin(now) < CFG.restTo && !isOffDay(now);
+    $('segFrom').textContent = quiet ? (' · 已暂停 ' + Math.floor(since/60000) + ' 分钟') : '';
+    $('segFrom').classList.toggle('paused', true);
     $('togBtn').textContent = '开始计时';
     $('togBtn').classList.remove('running');
   }
   renderDayStrip(now);
-  /* 标签页标题：切到别的窗口/标签时，隔几秒瞄一眼就知道做了多久、还在不在跑 */
-  if(document.title !== (run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒'){
-    document.title = (run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒';
+  /* 达标：数字换成黄铜色（每帧都该是），但庆祝只发生一次 —— 不是撒花，
+     是让「12 小时」有一个到达的瞬间。刷新页面不该再庆祝一遍。 */
+  var reached = goal > 0 && sec >= goal;
+  $('workBig').classList.toggle('goal', reached);
+  if(reached){
+    var dk = dayKey(now);
+    if(_goalCelebrated !== dk){
+      _goalCelebrated = dk;
+      if(lsGet(K.goal, '') !== dk){
+        lsSet(K.goal, dk);
+        toast(st.cfg.goalH + ' 小时达成 · 今天的目标走完了');
+        if(st.cfg.sound) chime('rest');
+      }
+    }
   }
+  /* 标签页标题：切到别的窗口/标签时，隔几秒瞄一眼就知道做了多久、还在不在跑；
+     弹窗开着时它必须先变成到点提示 —— 标题栏是切走后唯一还在视野里的信号。 */
+  var title = st.alertTask
+    ? ('到点了 · ' + st.alertTask.gname)
+    : ((run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒');
+  if(document.title !== title) document.title = title;
   $('weekVal').textContent  = fmtShort(sumRange(startOfWeek(NOW()), NOW() + 1000));
   $('monthVal').textContent = fmtShort(sumRange(startOfMonth(NOW()), NOW() + 1000));
   if(!$('weekDetail').hidden)  renderWeek();
   if(!$('monthDetail').hidden) renderMonth();
+}
+function lastPauseAt(now){
+  for(var i = st.sess.length - 1; i >= 0; i--){
+    var s0 = st.sess[i];
+    if(s0 && s0[1] !== null) return Math.max(0, now - s0[1]);
+  }
+  return 0;
 }
 function renderWeek(){
   var t = NOW(), ws = startOfWeek(t), names = ['一','二','三','四','五','六','日'];
@@ -1318,13 +1881,14 @@ function renderMonth(){
 }
 function renderRest(t){
   if(isOffDay(t)){
+    var nd = nextOpenDay(t);
     $('restNext').textContent = '今天不提醒';
-    $('restNote').textContent = '休息日 · 全天静默';
+    $('restNote').textContent = nd ? (nd.label + ' ' + mmLabel(CFG.restFrom) + ' 开馆') : '休息日 · 全天静默';
     return;
   }
   if(!st.cfg.restOn){
     $('restNext').textContent = '已关闭';
-    $('restNote').textContent = '在设置里可以重新打开';
+    $('restNote').textContent = '设置里可以重开';
     return;
   }
   var nm = dayMin(t), nextMin = null;
@@ -1336,13 +1900,13 @@ function renderRest(t){
   }
   if(nextMin === null){
     $('restNext').textContent = '已收工';
-    $('restNote').textContent = mmLabel(CFG.restTo) + ' 之后不再提醒，明天 ' + mmLabel(CFG.restFrom) + ' 继续';
+    $('restNote').textContent = mmLabel(CFG.restTo) + ' 后不再提醒，明天 ' + mmLabel(CFG.restFrom) + ' 继续';
     return;
   }
   var leftMin = nextMin - nm;
   $('restNext').innerHTML = (leftMin === 0 ? '就是现在' : '下次 ' + mmLabel(nextMin)) +
     '<span>' + (leftMin === 0 ? '' : '还有 ' + leftMin + ' 分钟') + '</span>';
-  $('restNote').textContent = mmLabel(CFG.restFrom) + ' – ' + mmLabel(CFG.restTo) + ' · 每 ' + st.cfg.step + ' 分钟一次';
+  $('restNote').textContent = mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' · 每 ' + st.cfg.step + ' 分钟';
 }
 function renderPill(){
   if(!st.pillEnd) return;
@@ -1353,12 +1917,18 @@ function renderPill(){
     return;
   }
   $('pillNum').textContent = left;
+  var arc = $('pillArc');
+  if(arc){
+    var total = Math.max(1, st.cfg.sec), C = 2 * Math.PI * 19;
+    arc.setAttribute('stroke-dashoffset', (C * (1 - left / total)).toFixed(1));
+  }
 }
 
-/* ══════════════════════ 七之二、近 14 天可视化 ══════════════════════
-   为什么是柱状图而不是折线/环形：要回答的问题只有一个——「这十几天有没有塌下来」。
-   柱高 = 当天工时 / 尺度（尺度 = max(目标, 最高的一天)），虚线是 12 小时目标线，
-   所以「过线没过线」是直接看出来的，不需要读数字。 */
+/* ══════════════════════ 九、近 14 天可视化 ══════════════════════
+   要回答的问题只有一个——「这十几天有没有塌下来」。柱高 = 当天工时 / 尺度
+   （尺度 = max(目标, 最高的一天)），虚线是目标线，所以「过线没过线」直接看出来。
+   v5.0.0：补了 0 / 50% 两条水平参考线；目标标签挪到线的**下方**，否则目标线到顶时
+   标签会跑出绘图区、正好压住卡片标题（线上 4.9.0 的真实缺陷）。 */
 var _chartSig = '';
 function renderChart(t){
   var goal = st.cfg.goalH*3600, today = startOfDay(t);
@@ -1374,7 +1944,13 @@ function renderChart(t){
     if(v > max) max = v;
   }
   var goalPct = max > 0 ? (goal / max * 100) : 0;
-  var bars = '<div class="chart-goal" style="bottom:' + goalPct.toFixed(2) + '%"><span>' + st.cfg.goalH + 'h</span></div>';
+  var bars = '';
+  /* 两条参考线：50% 与 25%（用小时数标，读的人不用换算） */
+  [0.5, 0.25].forEach(function(f){
+    bars += '<div class="grid" style="bottom:' + (f*100).toFixed(0) + '%"><span>' +
+            (max*f/3600).toFixed(f === 0.25 ? 0 : 0) + 'h</span></div>';
+  });
+  bars += '<div class="chart-goal" style="bottom:' + goalPct.toFixed(2) + '%"><span>' + st.cfg.goalH + 'h</span></div>';
   var labels = '';
   for(i = 0; i < vals.length; i++){
     var v = vals[i].v, pct = max > 0 ? (v / max * 100) : 0;
@@ -1395,14 +1971,57 @@ function renderChart(t){
     : '还没有记录 · 点上面「开始计时」，这里就长柱子了';
   $('chartBars').setAttribute('aria-label',
     '最近 14 天每天工时柱状图，合计 ' + fmtHM(sum) + '，达标 ' + hit + ' 天，目标 ' + st.cfg.goalH + ' 小时');
+  /* 四格：今天 / 日均 / 达标 / 最长。柱状图回答「有没有塌下来」，这一行回答「塌了多少」 */
+  var longest = 0, k;
+  for(k = 0; k < vals.length; k++) if(vals[k].v > longest) longest = vals[k].v;
+  if($('logStats')){
+    $('logStats').innerHTML =
+      '<div><b' + (vals[vals.length-1].v >= goal && goal > 0 ? ' class="gold"' : '') + '>' +
+        fmtShort(vals[vals.length-1].v) + '</b><span>今天</span></div>' +
+      '<div><b>' + fmtShort(sum/14) + '</b><span>日均</span></div>' +
+      '<div><b>' + hit + '</b><span>达标天数</span></div>' +
+      '<div><b>' + fmtShort(longest) + '</b><span>最长一天</span></div>';
+  }
 }
 
-/* ══════════════════════ 八、交互 ══════════════════════ */
+/* ══════════════════════ 十、交互 ══════════════════════ */
 $('togBtn').addEventListener('click', toggleTimer);
 /* 🔴 用 CFG.adjMin，不是 st.cfg.adjMin —— 后者是「用户可改配置」的落盘对象，
-   没有 adjMin 这个键（默认值在 CFG 里）⇒ 取到 undefined，乘 60 变 NaN，补记静默失效。 */
-$('adjPlus').addEventListener('click', function(){ addManualSec(CFG.adjMin*60); });
-$('adjMinus').addEventListener('click', function(){ addManualSec(-CFG.adjMin*60); });
+   没有 adjMin 这个键 ⇒ 取到 undefined，乘 60 变 NaN，补记静默失效。
+   ⚠️ 这两个按钮的点击处理**只**挂在下面的 bindAdjHold 里。曾经这里另挂了一个
+      click 监听，于是长按绑定的 click 与它叠加 ⇒ 点一次扣两次（门禁抓到：−15 变 −30）。 */
+/* 长按连续补记 / 扣除：一天要修 40 分钟的时候，点 3 次不如按住。
+   用 pointerdown 起头 + pointerup 收尾；键盘触发的 click（detail=0）照常走一次。
+   ⚠️ 必须用 armed 标记吃掉 pointerdown 之后紧跟的那次 click，否则一次按住会双倍。 */
+(function bindAdjHold(){
+  [['adjPlus', 1], ['adjMinus', -1]].forEach(function(pair){
+    var btn = $(pair[0]), t1 = 0, t2 = 0, n = 0, armed = false, sign = pair[1];
+    function step(){ addManualSec(sign * CFG.adjMin * 60); }
+    function stop(){ clearTimeout(t1); clearInterval(t2); t1 = t2 = 0; }
+    btn.addEventListener('pointerdown', function(e){
+      if(e.pointerType === 'mouse' && e.button !== 0) return;
+      armed = true; n = 0; step();
+      t1 = setTimeout(function(){
+        t2 = setInterval(function(){ if(++n > 12){ stop(); return; } step(); }, 240);
+      }, 480);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(ev){
+      btn.addEventListener(ev, function(){ armed = false; stop(); });
+    });
+    btn.addEventListener('click', function(e){
+      if(armed && e.detail !== 0){ armed = false; return; }   /* pointerdown 已经加过一次 */
+      step();
+    });
+  });
+})();
+
+$('dayStrip').addEventListener('click', function(){ openSegSheet(this); });
+$('segClose').addEventListener('click', function(){ closeSegSheet(); });
+$('segList').addEventListener('click', function(e){
+  var b = e.target.closest ? e.target.closest('.sdel') : null;
+  if(!b) return;
+  deleteSeg(parseInt(b.getAttribute('data-idx'), 10));
+});
 
 $('taskList').addEventListener('click', function(e){
   var row = e.target.closest ? e.target.closest('.trow') : null;
@@ -1418,6 +2037,10 @@ $('taskList').addEventListener('click', function(e){
   renderTasks(NOW());
   if(st.done[k]) toast('已记下 · ' + byId(id).name);
 });
+$('restDayToggle').addEventListener('click', function(){
+  st.restListOpen = !st.restListOpen;
+  renderTasks(NOW());
+});
 
 $('alertDone').addEventListener('click', function(){
   var task = st.alertTask;
@@ -1426,7 +2049,7 @@ $('alertDone').addEventListener('click', function(){
     return;
   }
   if(task){
-    /* v4.9.0：多类型档「做完了」= 整组打勾（3 个类型是一口气做完的）；
+    /* 多类型档「做完了」= 整组打勾（3 个类型是一口气做完的）；
        只做了一部分的话，回清单把多勾的取消掉即可（行可反复点）。 */
     var g = groupOf(task), i;
     for(i = 0; i < g.length; i++) st.done[tkey(NOW(), g[i].id)] = 1;
@@ -1445,6 +2068,12 @@ $('alertLater').addEventListener('click', function(){
 $('alertSkip').addEventListener('click', function(){
   closeAlert();
   toast('已跳过这一档');
+});
+/* 到点才发现「计时没开」是常见的：与其关掉弹窗再去点开始，不如就地补一次。 */
+$('alertTimer').addEventListener('click', function(){
+  if(!isRunning()) toggleTimer();
+  renderAlertGate(NOW());
+  toast('已开始计时');
 });
 $('pillDone').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
@@ -1468,17 +2097,18 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v4.9.0', d:'10-22', n:'09 点英语卷改成一次性做 3 个类型：清单里 3 个复选框各勾各的，到点只弹一次、弹窗「做完了」整组打勾；撤销 17:30 / 19 点两档英语卷（19 点只剩眼保健操独档）' },
-  { v:'v4.8.0', d:'10-22', n:'英语卷改成 09 / 11 / 13 / 15 / 17 / 17:30 / 19 点共 7 档（19 点与眼保健操同桶，先弹卷、关掉后弹眼操）；修好「做完了」按钮在倒计时期间读屏念不全（可见文字「还差 9:41」不在按钮名字里，语音控制点不动它）；页面简介不再把作息抄死，改为跟着配置走' },
-  { v:'v4.7.0', d:'10-21', n:'修好「分段条每秒重画」——只要用过超过一天，悬停提示就一直被打断；界面上写死的时刻与分钟数（±15 补记、稍后 5 分钟、整段作息说明、收工与休息日说明）全部改成从作息配置现场生成' },
-  { v:'v4.6.0', d:'10-18', n:'修好切走后提醒不弹：页面在后台被浏览器节流或冻结时，改由后台线程每秒拨一次表，到点的提醒不再等点回页面才补出' },
-  { v:'v4.5.0', d:'10-18', n:'切走 / 锁屏不再吞东西：同一天的离开照算工时（回来会提示算了多久）；错过的休息档 30 分钟内回来会补一次；只有隔夜忘了关才停在上次心跳' },
-  { v:'v4.4.0', d:'10-18', n:'计时器：空格键直接开始 / 暂停；分段条悬停提示不再被打断；本段读数悬停可见几点开始' },
+  { v:'v5.0.0', d:'10-28', n:'整页重做视觉：黄铜仪表的配色与字阶、新背景图、颗粒质感；提示音改成现场合成的钟声（到点两声、休息一声）；分段条可点开逐段明细并删掉误记的一段；到点弹窗里可以直接开始计时；长按 ± 连续补记；休息日整张清单收起，改成「今日休馆」' },
+  { v:'v4.9.0', d:'10-22', n:'09 点英语卷改成一次性做 3 个类型：清单里 3 个复选框各勾各的，到点只弹一次、弹窗「做完了」整组打勾；撤销 17:30 / 19 点两档英语卷' },
+  { v:'v4.8.0', d:'10-22', n:'英语卷改成 7 档（19 点与眼保健操同桶）；修好「做完了」按钮在倒计时期间读屏念不全；页面简介改为跟着配置走' },
+  { v:'v4.7.0', d:'10-21', n:'修好分段条每秒重画；界面上写死的时刻与分钟数全部改成从作息配置现场生成；提醒强度：到点无人处理时每 90 秒补一次（最多 3 次），设置里可以「试一下」，被浏览器拒绝时给出恢复路径' },
+  { v:'v4.6.0', d:'10-18', n:'修好切走后提醒不弹：页面在后台被节流时，改由后台线程每秒拨一次表' },
+  { v:'v4.5.0', d:'10-18', n:'切走 / 锁屏不再吞东西：同一天的离开照算工时；错过的休息档 30 分钟内回来会补一次' },
+  { v:'v4.4.0', d:'10-18', n:'计时器：空格键直接开始 / 暂停；分段条悬停提示不再被打断' },
   { v:'v4.3.0', d:'10-18', n:'布局改成「座钟 + 工时计」双仪表控制台；计时器加本段读数、今日分段条、±15 分钟补记、标签页标题显示累计' },
   { v:'v4.2.0', d:'10-18', n:'到点后先去做满 10 分钟才允许打勾（弹窗与清单都拦）' },
-  { v:'v4.1.1', d:'10-17', n:'修好提醒被设置面板盖住、休息节奏改 25/35 分钟时不对齐、工时数据异常时显示 0 或翻倍；桌面双栏补空位，键盘可正常操作设置' },
-  { v:'v4.1.0', d:'10-17', n:'补回版本号、近 14 天工时柱状图、桌面提醒卡片（未授权时顶部提示，卡片带今日进度）' },
-  { v:'v4.0.0', d:'10-17', n:'只保留核心功能：7 档英语卷 + 19 点眼操 + 20 分钟休息 + 12 小时工时计时器' },
+  { v:'v4.1.1', d:'10-17', n:'修好提醒被设置面板盖住、工时数据异常时显示 0 或翻倍；键盘可正常操作设置' },
+  { v:'v4.1.0', d:'10-17', n:'补回版本号、近 14 天工时柱状图、桌面提醒卡片' },
+  { v:'v4.0.0', d:'10-17', n:'只保留核心功能：英语卷 + 眼操 + 休息 + 工时计时器' },
   { v:'v3.37.0', d:'10-17', n:'旧版最后一版（12 个整点桶 + 账本 + 背诵卡片），已归档' }
 ];
 function renderLog(){
@@ -1500,7 +2130,14 @@ $('verBtn').addEventListener('click', function(){
   $('logToggle').setAttribute('aria-expanded', 'true');
   renderLog();
 });
-$('permBtn').addEventListener('click', askNotif);
+$('permBtn').addEventListener('click', function(){
+  /* 被拒绝时不能再去申请（浏览器强制不再弹），只能把恢复路径摆出来 */
+  if(haveNotif && Notification.permission === 'denied'){
+    openSheet(this); syncSettings();
+    return;
+  }
+  askNotif();
+});
 $('permClose').addEventListener('click', function(){
   lsSet('hr4_permooff', 1);
   syncPermBar();
@@ -1509,19 +2146,21 @@ $('permClose').addEventListener('click', function(){
 $('setBtn').addEventListener('click', function(){ openSheet(this); syncSettings(); });
 $('sheetClose').addEventListener('click', function(){ closeSheet(); });
 $('mask').addEventListener('click', function(){
-  if(!$('sheet').hidden){ closeSheet(); }
+  if(!$('segSheet').hidden){ closeSegSheet(); }
+  else if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
 });
 document.addEventListener('keydown', function(e){
   if(e.key === 'Tab'){
     if(!$('alert').hidden) return trapTab(e, $('alert'));
+    if(!$('segSheet').hidden) return trapTab(e, $('segSheet'));
     if(!$('sheet').hidden) return trapTab(e, $('sheet'));
     return;
   }
-  /* v4.4.0：空格 = 开始 / 暂停计时。让位规则：焦点在可交互元素上时交给原生行为
+  /* 空格 = 开始 / 暂停计时。让位规则：焦点在可交互元素上时交给原生行为
      （空格 = 激活它，避免双触发）；弹窗 / 抽屉开着时不劫持；e.repeat 防长按连发。 */
   if(e.code === 'Space' && !e.repeat){
-    if(!$('sheet').hidden || !$('alert').hidden) return;
+    if(!$('sheet').hidden || !$('alert').hidden || !$('segSheet').hidden) return;
     var tn = e.target && e.target.tagName;
     if(tn && /^(BUTTON|A|INPUT|TEXTAREA|SELECT|SUMMARY)$/.test(tn)) return;
     e.preventDefault();
@@ -1529,12 +2168,21 @@ document.addEventListener('keydown', function(e){
     return;
   }
   if(e.key !== 'Escape') return;
-  if(!$('sheet').hidden){ closeSheet(); }
+  if(!$('segSheet').hidden){ closeSegSheet(); }
+  else if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
 });
 
 $('notifBtn').addEventListener('click', askNotif);
-$('sNotifBtn').addEventListener('click', askNotif);
+$('sNotifBtn').addEventListener('click', function(){
+  if(haveNotif && Notification.permission === 'denied'){ toast('已被拒绝 · 按下面的说明在浏览器里放行'); return; }
+  askNotif();
+});
+$('sNotifTest').addEventListener('click', testNotif);
+$('sSoundTest').addEventListener('click', function(){
+  chime('task');
+  toast('这就是到点的钟声');
+});
 
 function syncSettings(){
   syncNotifUI();
@@ -1549,11 +2197,12 @@ $('sRest').addEventListener('click', function(){
 });
 $('sSound').addEventListener('click', function(){
   st.cfg.sound = !st.cfg.sound; saveCfg(); syncSettings();
-  if(st.cfg.sound) chime();
+  if(st.cfg.sound) chime('rest');
 });
 function bump(key, delta, lo, hi){
   st.cfg[key] = clampInt(st.cfg[key] + delta, lo, hi, st.cfg[key]);
-  saveCfg(); syncSettings(); renderRest(NOW()); renderTimer();
+  saveCfg(); syncSettings(); renderRest(NOW()); renderTimer(); _chartSig = '';
+  renderChart(NOW());
 }
 $('stepDown').addEventListener('click', function(){ bump('step', -5, 5, 60); });
 $('stepUp').addEventListener('click',   function(){ bump('step', +5, 5, 60); });
@@ -1584,10 +2233,9 @@ $('sClear').addEventListener('click', function(){
   toast('今天的记录已清空');
 });
 
-/* v4.5.0：错过的休息档补响。休息原来只在 tick 恰好落在档位那一分钟才响——
+/* 错过的休息档补响：休息原来只在 tick 恰好落在档位那一分钟才响——
    页面切走 / 锁屏 / 休眠，那一分钟一闪而过就永远错过（任务有 30 分钟补响，休息没有），
-   这就是「休息提醒有时有有时没有」的根源。回来时最近一个错过的档若还在窗口内，补一次；
-   已经响过的（lastRest 去重）不重复，弹窗开着交给 pendingRestAt 机制。 */
+   这就是「休息提醒有时有有时没有」的根源。 */
 function restCatchUp(t){
   if(!st.cfg.restOn || isOffDay(t)) return;
   var rn = dayMin(t);
@@ -1601,8 +2249,8 @@ function restCatchUp(t){
   if(!$('pill').hidden) return;
   fireRest(startOfDay(t) + missed * 60000);
 }
-/* v4.5.0：回来时告诉用户空档怎么处理的——照算了多久、还是隔夜收口了。
-   「自动暂停」最坑的一点就是静默：人回来看到少了一大截，还以为点开始没用。 */
+/* 回来时告诉用户空档怎么处理的——照算了多久、还是隔夜收口了。
+   静默是「自动暂停」最坑的一点：人回来看到少了一大截，还以为点开始没用。 */
 function wakeCheck(){
   var gap = normalizeSess();
   if(gap > 0) toast('离开 ' + Math.max(1, Math.round(gap/60000)) + ' 分钟，已照算 · 多算了用 −' + CFG.adjMin + ' 扣');
@@ -1617,7 +2265,22 @@ document.addEventListener('visibilitychange', function(){
   }
 });
 
-/* ══════════════════════ 九、表盘 ══════════════════════ */
+/* ══════════════════════ 十一、表盘 ══════════════════════ */
+var DIAL_ARCS = {};
+/* 弧的明度就是状态：已完成 → 很淡，已过点 → 半亮，未到 → 满亮。
+   表盘因此不只是装饰，它和清单回答同一个问题：「今天还剩几件事」。 */
+function paintDial(t){
+  var nm = dayMin(t), off = isOffDay(t), gid, g, v;
+  for(gid in DIAL_ARCS){
+    if(!DIAL_ARCS.hasOwnProperty(gid)) continue;
+    g = GROUPS[gid] && GROUPS[gid][0];
+    if(!g) continue;
+    v = off ? '.30'
+      : groupDone(g, t) ? '.24'
+      : (nm > g.min + CFG.catchMin ? '.45' : '.92');
+    if(DIAL_ARCS[gid].getAttribute('opacity') !== v) DIAL_ARCS[gid].setAttribute('opacity', v);
+  }
+}
 (function buildDial(){
   var NS = 'http://www.w3.org/2000/svg', arcs = $('dialArcs'), ticks = $('dialTicks'), nums = $('dialNums');
   function px(r, deg){ var a = (deg - 90) * Math.PI/180; return [80 + r*Math.cos(a), 80 + r*Math.sin(a)]; }
@@ -1628,31 +2291,34 @@ document.addEventListener('visibilitychange', function(){
   }
   var i, el;
   /* 每个任务画一段 55 分钟的弧：一眼看出哪些钟点有事、属于哪一类。
-     v4.9.0：同一分钟多个类型（多类型档）只画一段 —— 弧的语义是「这个钟点有事」。 */
+     同一分钟多个类型（多类型档）只画一段 —— 弧的语义是「这个钟点有事」。 */
   for(i = 0; i < TASKS.length; i++){
     if(i && TASKS[i].min === TASKS[i-1].min) continue;
     el = document.createElementNS(NS, 'path');
-    el.setAttribute('d', arcPath(56, (TASKS[i].min/60 % 12)*30, ((TASKS[i].min + 55)/60 % 12)*30));
+    /* 弧长 40 分钟而不是 55：55 分钟时相邻两档只隔 5 分钟，"一档一段"糊成一条彩虹，
+       看不出「这里有几件事」；40 分钟留出 20 分钟的视觉间隔，档位才数得清。 */
+    el.setAttribute('d', arcPath(57, (TASKS[i].min/60 % 12)*30, ((TASKS[i].min + 40)/60 % 12)*30));
     el.setAttribute('stroke', TYPE_COLOR[TASKS[i].type]);
-    el.setAttribute('stroke-width', '7');
+    el.setAttribute('stroke-width', '5.2');
+    DIAL_ARCS[TASKS[i].gid] = el;
     el.setAttribute('stroke-linecap', 'round');
     el.setAttribute('fill', 'none');
-    el.setAttribute('opacity', '.9');
+    el.setAttribute('opacity', '.92');
     arcs.appendChild(el);
   }
-  /* 12 个刻度，3/6/9/12 加长 */
-  for(i = 0; i < 12; i++){
-    var deg = i*30, len = (i % 3 === 0) ? 7 : 4;
-    var p1 = px(70, deg), p2 = px(70 - len, deg);
+  /* 60 格分刻：整点长、平常短 —— 石英表的分刻是这种仪器感的来源 */
+  for(i = 0; i < 60; i++){
+    var deg = i*6, len = (i % 5 === 0) ? 5.4 : 2.6;
+    var p1 = px(69, deg), p2 = px(69 - len, deg);
     el = document.createElementNS(NS, 'line');
     el.setAttribute('x1', p1[0].toFixed(2)); el.setAttribute('y1', p1[1].toFixed(2));
     el.setAttribute('x2', p2[0].toFixed(2)); el.setAttribute('y2', p2[1].toFixed(2));
-    el.setAttribute('stroke', 'rgba(244,236,217,.42)');
-    el.setAttribute('stroke-width', (i % 3 === 0) ? '1.6' : '1');
+    el.setAttribute('stroke', (i % 5 === 0) ? 'rgba(238,226,203,.34)' : 'rgba(238,226,203,.14)');
+    el.setAttribute('stroke-width', (i % 5 === 0) ? '1.2' : '.7');
     ticks.appendChild(el);
   }
   [[12,'12'],[3,'3'],[6,'6'],[9,'9']].forEach(function(pair){
-    var p = px(43, pair[0]*30);
+    var p = px(47, pair[0]*30);
     el = document.createElementNS(NS, 'text');
     el.setAttribute('x', p[0].toFixed(1)); el.setAttribute('y', (p[1] + 3).toFixed(1));
     el.textContent = pair[1];
@@ -1660,15 +2326,15 @@ document.addEventListener('visibilitychange', function(){
   });
 })();
 
-/* ══════════════════════ 十、启动 ══════════════════════ */
+/* ══════════════════════ 十二、启动 ══════════════════════ */
 wakeCheck();
 prune();
 syncNotifUI();
+watchPerm();
 $('verBtn').textContent = 'v' + CFG.version;
-/* v4.7.0：下面这几处原来把「15 分钟 / 5 分钟 / 09 11 12… 点」抄死在 HTML 里 ——
-   CFG 一改，界面照旧念旧数字（本仓错过四次的同一类坑）。现在全部现场派生。
-   ⚠️ 抽成函数而不是一次性 IIFE：这样「改配置 → 界面跟着变」是可重放、可断言的
-   （写死的文案过不了这条：改 CFG 之后它不会动）。 */
+/* 文案里的时刻 / 分钟数一律现场派生：CFG 一改，界面必须跟着变。
+   写死第二份真值是这个仓库历史上错过四次的同一类坑。
+   ⚠️ 抽成函数而不是一次性 IIFE：这样「改配置 → 界面跟着变」是可重放、可断言的。 */
 function syncDerived(){
   $('adjMinus').textContent = '−' + CFG.adjMin;
   $('adjMinus').setAttribute('aria-label', '扣除 ' + CFG.adjMin + ' 分钟');
@@ -1680,8 +2346,6 @@ function syncDerived(){
     var ens = CFG.enMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
     var eyes = CFG.eyeMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
     var eyesTxt = eyes ? ('，' + eyes + ' 点眼保健操一组') : '';
-    /* v4.9.0：多类型档必须在句子里说清楚 —— 否则「各一张」会暗示 09 点也只有一张卷，
-       那正是本仓错过四次的「第二份真值 / 文案撒谎」的同族。 */
     var multi = [];
     CFG.enMin.forEach(function(m){
       var n = (CFG.enTypes && CFG.enTypes[m]) || 1;
@@ -1692,16 +2356,13 @@ function syncDerived(){
       '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + CFG.restStep +
       ' 分钟一次。' + offDayNames('、') + '为休息日，不提醒。';
     el.textContent = sched;
-    /* v4.8.0：<meta name="description"> 原来把同一份时刻抄死在 <head> 里，
-       CFG 一改它就变成一句假话（分享卡片 / 搜索引擎读的就是它）。
-       与 schedNote 同源派生；HTML 里只放中性占位。 */
+    /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里，
+       CFG 一改它就变成一句假话（分享卡片 / 搜索引擎读的就是它）。 */
     var md = document.querySelector('meta[name="description"]');
     if(md) md.setAttribute('content', '深夜自习室 · ' + sched);
   }
 }
 syncDerived();
-/* v4.2.0：这里原来写死 'v4.1.1' —— 版本一改就撒谎（门禁抓到的第 6 条）。
-   现在和页脚同源，都由 CFG.version 派生。 */
 $('logToggle').textContent = 'v' + CFG.version + ' \u203a';
 renderTasks(NOW());
 renderTimer();
@@ -1710,11 +2371,10 @@ renderChart(NOW());
 tick();
 setInterval(tick, 1000);
 
-/* v4.6.0：隐藏标签页保活。Chrome 对后台页面的主线程定时器分级节流（5 分钟后最快
-   一分钟一拍，睡眠 / 冻结的标签页甚至完全停摆），到点那一拍被跳过 ⇒ 提醒要等
-   点回页面才补出（v3.16.2 修过、v4.0 重写时丢掉的机制，本轮请回）。
-   Worker 的定时器不随页面隐藏被节流：每秒发一拍，主线程只在「自己的 1 秒拍缺了」
-   时用它驱动 tick；前台正常时 Worker 永远不插手。判活用真实间隔现算，不用粘性布尔。 */
+/* 隐藏标签页保活。Chrome 对后台页面的主线程定时器分级节流（5 分钟后最快一分钟一拍，
+   睡眠 / 冻结的标签页甚至完全停摆），到点那一拍被跳过 ⇒ 提醒要等点回页面才补出。
+   Worker 的定时器不随页面隐藏被节流：每秒发一拍，主线程只在「自己的 1 秒拍缺了」时
+   用它驱动 tick；前台正常时 Worker 永远不插手。 */
 try{
   var _hb = new Worker(URL.createObjectURL(new Blob(
     ['setInterval(function(){postMessage(1)},1000);postMessage(1);'],
@@ -1729,20 +2389,22 @@ window.__hr4 = {
   CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
   setNow: function(ts){ _fake = ts; },
   clearNow: function(){ _fake = null; },
-  tick: tick, now: NOW,
-  todaySec: todaySec, sumRange: sumRange,
-  toggleTimer: toggleTimer,
-  startOfWeek: startOfWeek, startOfMonth: startOfMonth,
-  fmtHM: fmtHM, isDone: isDone, isOffDay: isOffDay,
+  tick: tick, now: NOW, todaySec: todaySec, sumRange: sumRange,
+  toggleTimer: toggleTimer, startOfWeek: startOfWeek, startOfMonth: startOfMonth,
+  fmtHM: fmtHM, fmtSpan: fmtSpan, isDone: isDone, isOffDay: isOffDay,
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
   canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs,
-  mergeSess: mergeSess, addManualSec: addManualSec, fmtSpan: fmtSpan, coveredIn: coveredIn,
+  mergeSess: mergeSess, addManualSec: addManualSec, coveredIn: coveredIn,
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
-  syncDerived: syncDerived, offDayNames: offDayNames,
-  groupOf: groupOf, groupDone: groupDone,
-  renderDayStrip: renderDayStrip, todaySec: todaySec, sumRange: sumRange
+  syncDerived: syncDerived, offDayNames: offDayNames, nextOpenDay: nextOpenDay,
+  groupOf: groupOf, groupDone: groupDone, renderDayStrip: renderDayStrip,
+  nagCheck: nagCheck, alertPing: alertPing, vibrate: vibrate,
+  testNotif: testNotif, notifErr: notifErr, notifPermText: notifPermText,
+  chime: chime, buildBell: buildBell, renderVoice: renderVoice,
+  openSegSheet: openSegSheet, closeSegSheet: closeSegSheet, deleteSeg: deleteSeg,
+  todaySessions: todaySessions, renderSegList: renderSegList
 };
 })();
 </script>
