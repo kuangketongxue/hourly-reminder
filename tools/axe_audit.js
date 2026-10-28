@@ -71,7 +71,7 @@ const STATES = [
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
   ['全部收起来：v4 用 hidden 属性，旧版的 .show 类清不掉它', `(function(){
-      ['sheet','alert','pill','mask'].forEach(function(i){
+      ['sheet','segSheet','alert','pill','mask'].forEach(function(i){
         var e=document.getElementById(i); if(e) e.hidden = true;
       });
       return {ok:true, why:''};
@@ -107,6 +107,17 @@ const STATES = [
       if(d.hidden) return {ok:false,why:'明细没展开'};
       var r=d.getBoundingClientRect();
       return {ok: r.width>100 && r.height>40, why:'rect='+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['分段明细（v5.0.0）', `(function(){
+      var h=window.__hr4, b=document.getElementById('dayStrip');
+      if(!h || !b) return {ok:false,why:'no __hr4 / #dayStrip'};
+      h.openSegSheet(b);
+      var d=document.getElementById('segSheet');
+      if(!d || d.hidden) return {ok:false,why:'segSheet 没打开'};
+      var cs=getComputedStyle(d), r=d.getBoundingClientRect();
+      return {ok: cs.visibility==='visible' && r.width>200 && r.height>120 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
   ['更新记录展开', `(function(){
       var s=document.getElementById('sheet'), l=document.getElementById('logList');
