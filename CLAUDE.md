@@ -176,6 +176,33 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
 - 本轮要部署的产物：`public/index.html`（约 122KB）+ `public/logo.png`（20KB，新增）。
   **`public/背景图片.jpg` 与线上逐字节一致，不需要上传**（已从线上取回并核对）。
 
+### 6b. 本地 `~/_hr_tmp` 是**镜像**，不是工作分支（2026-10-29 定版）
+
+发布走 Contents API ⇒ 远端每 PUT 一次就多一批 commit。**本地 `main` 只要落过 commit，
+就必然与远端分叉**（2026-10-29 实测：本地 15 ↔ 远端 116，`git pull --ff-only` 直接
+`Not possible to fast-forward`，只能改用 `git archive origin/main` 另取干净树干活）。定版：
+
+- **本地 `main` 只跟随远端，永不落 commit。** 机械闸门 = `tools/git-hooks/pre-commit`
+  （在 main 上 commit 直接拒绝；出口 `HOURY_ALLOW_LOCAL_COMMIT=1`，或 `git switch -c wip/xxx` 走分支）。
+  每个克隆要开一次：`git config core.hooksPath tools/git-hooks` —— ⚠️ 这条**不在版本控制里**，
+  `_hr_tmp` 整目录丢失重建后必须重做。
+- **动手前先拉平并取证**：
+  ```bash
+  cd /c/Users/kuang/_hr_tmp
+  git fetch origin main && git checkout -- . && git merge --ff-only origin/main
+  git rev-list --count origin/main..main    # 必须是 0，不是 0 就说明有本地 commit 要处理
+  ```
+  用 `merge --ff-only` 而不是 `reset --hard`：万一真绕过硬落过 commit，它**报错**而不是悄悄抹掉。
+- **重建克隆别 `--depth 1`**：shallow 克隆的历史搬不进新仓库
+  （`git fetch <它> refs/remotes/origin/main:refs/heads/main` 报
+  `shallow roots are not allowed to be updated`），要 `git archive` 之外还得先 `git fetch --unshallow`。
+  `cd /c/Users/kuang && git clone https://kuangketongxue:<PAT>@github.com/kuangketongxue/hourly-reminder.git _hr_tmp`
+  ⚠️ 本机跑 git / gh **不要剥代理**（`env -u http_proxy` 在这台机器上全断，见 skill §0 的更正）。
+- v3.31.0~v4.9.0 那 15 个**只存在于本地**的 commit 已归档，不是被丢掉了：
+  分支 `local-history-v4.9.0` + tag `archive-local-v4.9.0-9dc100f`（在 `_hr_tmp/.git` 里），
+  仓库外另有自包含备份 `C:/Users/kuang/_hr_wip_backup_20261029/hr-local-history-v4.9.0-full.bundle`
+  （`git bundle verify` 通过）与 15 个 `patches/*.patch`。
+
 ## 7. 数据
 
 | 键 | 内容 |
