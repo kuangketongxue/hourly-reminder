@@ -43,7 +43,7 @@ No framework, no build step, no external requests — it runs offline.
 |---|---|---|
 | English paper | **09 (three types in one sitting) / 13 / 15 / 17 / 19** (5 slots · 8 checkboxes) | Modal + desktop card + checkbox |
 | Eye exercises | **20:00** (1 slot) | Same, green |
-| Break reminder | **every 20 min, 09:00–21:00**, 20 s each | Bottom pill with countdown · “done” / “+5 min” |
+| Break reminder | **every 20 min, 09:00–21:00**, 20 s each | Bottom pill with countdown · “done” / “+5 min”. When a break slot lands on the same minute as a task slot, **the break fires first** and the task alert follows once the break is over (every task slot sits on the 20-min grid, so each one is preceded by a break). |
 | Rest days | **Wednesday / Saturday** | Fully silent: no tasks, no eye exercises, no breaks |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model |
 | Catch-up window | 30 min | Opening the page late still fires the slot you just missed |
