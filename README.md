@@ -79,7 +79,7 @@ cd hourly-reminder
 - **Break reminder** — master switch, interval (5–60 min, 5-minute steps), break length (10–60 s);
 - **Sound** — a three-note chime synthesised with Web Audio (no audio files);
 - **Daily target** — 1–20 hours;
-- **Export all data (JSON)** and **clear today's ticks and timer**.
+- **Clear today's ticks and timer** (the JSON export is gone as of v5.2.0 — nobody used it).
 
 ## Data
 
