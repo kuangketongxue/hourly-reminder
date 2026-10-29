@@ -193,12 +193,17 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   git rev-list --count origin/main..main    # 必须是 0，不是 0 就说明有本地 commit 要处理
   ```
   用 `merge --ff-only` 而不是 `reset --hard`：万一真绕过硬落过 commit，它**报错**而不是悄悄抹掉。
+  ⚠️ **`git fetch` 走 `github.com`，比 `api.github.com` 容易断得多**（2026-10-29 实测同一分钟内
+  `gh api` 全通、`git fetch` 443 超时 21s）。而 `ahead/behind` 是按本地
+  `refs/remotes/origin/main` 算的 —— **fetch 没成功时它俩恒为 0，那是 stale，不是对齐的证据**。
+  要取证先核远端 HEAD：`gh api repos/kuangketongxue/hourly-reminder/commits/main --jq .sha`
+  对 `git rev-parse origin/main`；不一致就重试 fetch。别把「拉平失败」当成「协议坏了」。
 - **重建克隆别 `--depth 1`**：shallow 克隆的历史搬不进新仓库
   （`git fetch <它> refs/remotes/origin/main:refs/heads/main` 报
   `shallow roots are not allowed to be updated`），要 `git archive` 之外还得先 `git fetch --unshallow`。
   `cd /c/Users/kuang && git clone https://kuangketongxue:<PAT>@github.com/kuangketongxue/hourly-reminder.git _hr_tmp`
   ⚠️ 本机跑 git / gh **不要剥代理**（`env -u http_proxy` 在这台机器上全断，见 skill §0 的更正）。
-- v3.31.0~v4.9.0 那 15 个**只存在于本地**的 commit 已归档，不是被丢掉了：
+- v3.28.0~v4.9.0 那 15 个**只存在于本地**的 commit 已归档，不是被丢掉了：
   分支 `local-history-v4.9.0` + tag `archive-local-v4.9.0-9dc100f`（在 `_hr_tmp/.git` 里），
   仓库外另有自包含备份 `C:/Users/kuang/_hr_wip_backup_20261029/hr-local-history-v4.9.0-full.bundle`
   （`git bundle verify` 通过）与 15 个 `patches/*.patch`。
