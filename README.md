@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.1.0 (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.4.1 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -88,22 +88,24 @@ cd hourly-reminder
 | `hr4_done` | `{'2026-10-15|en540': 1}` ticks |
 | `hr4_fired` | Same shape, slots already announced (dedupe) |
 | `hr4_sess` | `[[start, end|null, heartbeat], …]` timing sessions |
-| `hr4_cfg` | `{goalH, restOn, step, sec, sound}` |
+| `hr4_cfg` | `{goalH, winEndH, restOn, step, sec, sound}` |
 | `hr4_last_rest` | `'2026-10-15|600'` last break |
 | `hr4_permooff` | `1` = the user dismissed the “enable notifications” banner |
 
 Timing uses a **session-interval model**: every statistic is Σ(session ∩ range), so crossing midnight,
-a week or a month is automatically correct. While running, a heartbeat is persisted every 10 s;
-on reopen, if the heartbeat is older than 2 minutes the session is cut at the heartbeat —
-time with the page closed or the machine asleep is never counted, so the total can't inflate.
+a week or a month is automatically correct. While running, a heartbeat is persisted every 10 s.
+On reopen, if the heartbeat is older than 2 minutes the gap is attributed to a day:
+**a gap within the same day still counts** (screen lock / sleep / switching away usually means the user
+really kept studying — dropping it would throw the work away; a toast explains it on return), and
+**only an overnight gap** is cut at the last heartbeat, which is what prevents a whole night of phantom time.
 
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 139 checks, ~1 s)
+# Behaviour assertions (jsdom runs the real page script, 296 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
-# Accessibility (axe-core, 2 viewports × 7 states, ~80 s)
+# Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
 NODE_PATH=<your node_modules> node tools/axe_audit.js public/index.html --gate
 ```
 
