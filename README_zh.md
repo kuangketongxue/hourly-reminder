@@ -30,7 +30,7 @@
 
 | 状态 | 说明 |
 |---|---|
-| 当前版本 | v5.1.0（见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
+| 当前版本 | v5.4.1（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
 | 开源协议 | MIT |
 | 部署方式 | Cloudflare Pages（GitHub Actions 自动部署） |
 | 数据 | 只存在本机 `localStorage`，没有后端 |
@@ -87,21 +87,22 @@ cd hourly-reminder
 | `hr4_done` | `{'2026-10-15|en540': 1}` 打勾 |
 | `hr4_fired` | 同上结构，已提醒过的档（防重复响） |
 | `hr4_sess` | `[[起点, 终点|null, 心跳], …]` 计时会话 |
-| `hr4_cfg` | `{goalH, restOn, step, sec, sound}` |
+| `hr4_cfg` | `{goalH, winEndH, restOn, step, sec, sound}` |
 | `hr4_last_rest` | `'2026-10-15|600'` 最后一次休息 |
 | `hr4_permooff` | `1` = 用户把「开启桌面提醒」提示条关掉了 |
 
 计时是**会话区间模型**：所有统计 = Σ(会话 ∩ 查询区间)，所以跨午夜、跨周、跨月自动正确。
-运行中每 10 秒落一次心跳，重新打开时若心跳已超过 2 分钟，就把终点截在心跳那一刻 ——
-关页面 / 休眠那一段不算工时，绝不虚增。
+运行中每 10 秒落一次心跳。重新打开时若心跳已超过 2 分钟，看这段空档落在哪一天：
+**同一天内照算**（锁屏 / 休眠 / 切走那会儿人往往真的在学，砍掉等于白干，回来会用一条提示说明），
+**只有跨天的空档**才把终点截在最后心跳 —— 防的是隔夜忘了关、虚增一整夜。
 
 ## 开发
 
 ```bash
-# 行为断言（jsdom 真跑页面脚本，139 条，约 1s）
+# 行为断言（jsdom 真跑页面脚本，296 条，约 2s）
 NODE_PATH=<你的 node_modules> node tools/check.js
 
-# 无障碍（axe-core，两档视口 × 7 个状态，约 80s）
+# 无障碍（axe-core，两档视口 × 9 个状态，约 110s）
 NODE_PATH=<你的 node_modules> node tools/axe_audit.js public/index.html --gate
 ```
 
