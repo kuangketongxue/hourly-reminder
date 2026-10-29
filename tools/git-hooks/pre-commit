@@ -1,0 +1,25 @@
+#!/bin/sh
+# 防复发闸门：本仓的发布通道是 `gh api` Contents 逐文件 PUT，**git push 常年不通**（本机无 VPN）。
+# 于是任何在本地 main 上落的 commit 都推不上去，而远端每 PUT 一次就多一批 commit
+# ⇒ 两条历史必然分叉（2026-10-29 实测：本地 15 ↔ 远端 116，`git pull --ff-only` 直接 abort）。
+# 所以本地 main 只当**镜像**，不许有 commit。改动一律 PUT 上去，再用 §6 的同步命令拉平。
+#
+# 放行出口（自己判断后再用）：
+#   HOURY_ALLOW_LOCAL_COMMIT=1 git commit ...        # 明确知道自己在干什么
+#   git switch -c wip/xxx                            # 想本地留历史就走分支，别占 main
+# 若哪天 git push 通了：git config --unset core.hooksPath 即可撤掉本闸门。
+set -u
+[ "${HOURY_ALLOW_LOCAL_COMMIT:-}" = "1" ] && exit 0
+branch=$(git symbolic-ref --quiet --short HEAD || echo '')
+if [ "$branch" = "main" ]; then
+  cat >&2 <<'MSG'
+✗ 拒绝在 main 上 commit（hourly-reminder 的发布走 gh Contents API，本地 commit 推不上去 ⇒ 必然分叉）
+
+  要发版：  python 生成 payload → gh api -X PUT --input payload.json repos/<repo>/contents/<path>
+  要拉平：  git fetch origin main && git checkout -- . && git merge --ff-only origin/main
+  要留历史：git switch -c wip/<主题>            （分支上的 commit 不受本闸门约束）
+  确认要绕过：HOURY_ALLOW_LOCAL_COMMIT=1 git commit ...
+MSG
+  exit 1
+fi
+exit 0
