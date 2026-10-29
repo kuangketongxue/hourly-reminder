@@ -67,8 +67,13 @@ plain = [(s, b) for s, b in rules if not s.startswith("@")]
 out["at_rules"] = [s.split("\n")[0][:40] for s, _ in at_rules]
 
 # ---------------- 1. CSS 变量：定义 vs 使用 ----------------
+# 🔴 只看 <style> 会漏掉两类真源：JS 里 style.setProperty('--x', v) 也是**定义**，
+#    JS 拼出来的内联 style="…var(--x)" 也是**使用**。v5.4.1 实测：分段条那根
+#    「现在」指针 --now 由 renderDayStrip 逐秒赋值，只扫 CSS 就把它报成「未定义变量」。
 defined = set(re.findall(r"(--[a-z0-9-]+)\s*:", CSS))
+defined |= set(re.findall(r"setProperty\(\s*['\"](--[a-z0-9-]+)", js))
 used = set(re.findall(r"var\((--[a-z0-9-]+)", CSS))
+used |= set(re.findall(r"var\((--[a-z0-9-]+)", js))
 out["var_defined"] = len(defined)
 out["var_unused"] = sorted(defined - used)
 out["var_undefined"] = sorted(used - defined)
