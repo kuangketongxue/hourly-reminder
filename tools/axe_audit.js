@@ -43,9 +43,22 @@ const RESET = `(function(){
   var s=document.createElement('style');
   s.textContent='*{transition:none!important}.card>*{animation:none!important;opacity:1!important}';
   document.head.appendChild(s);
-  ['alert','restcov','report','mask','permbar'].forEach(function(i){
-    var e=document.getElementById(i); if(e) e.classList.remove('show');
+  /* 🔴 v5.4.1 重写：原来这条只 remove('show')，那是 v3 的显隐方式 —— v4 起 overlay 用
+     hidden 属性控制，于是它谁也没关掉，而且加载那一拍按**真实时钟**弹出来的提醒
+     会一路漏进后面每个状态（实测：20:0x 跑套件时「主页面」「设置抽屉」两个状态
+     各自继承到 #alertDone 的倒计时标签，报出 2 条 serious 违规；换成别的分钟就 0 条
+     ⇒ 门禁结论取决于跑批时刻，等于没有门禁）。
+     现在按 v5 的真实机制清：假时钟归零、逐层 hidden、清掉加载期写进去的占用位、解锁滚动。 */
+  var h = window.__hr4;
+  if (h) {
+    if (h.clearNow) h.clearNow();
+    h.st.alertTask = null; h.st.alertAt = 0; h.st.nagAt = 0; h.st.nagN = 0;
+    h.st.pillEnd = 0; h.st.pendingRestAt = 0; h.st.restSnoozeAt = 0;
+  }
+  ['alert','mask','pill','sheet','segSheet','toast'].forEach(function(i){
+    var e = document.getElementById(i); if (e) e.hidden = true;
   });
+  document.body.classList.remove('lock');
   document.body.classList.remove('is-rest','is-off');
   return 1;
 })()`;
@@ -70,11 +83,15 @@ const STATES = [
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
-  ['全部收起来：v4 用 hidden 属性，旧版的 .show 类清不掉它', `(function(){
-      ['sheet','segSheet','alert','pill','mask'].forEach(function(i){
+  ['全部收起来（五层浮层都不在）', `(function(){
+      var ids = ['sheet','segSheet','alert','pill','mask'];
+      ids.forEach(function(i){
         var e=document.getElementById(i); if(e) e.hidden = true;
       });
-      return {ok:true, why:''};
+      /* 🔴 原来这条只 remove('show')（v3 的显隐方式），既关不掉东西也永远返回 ok:true，
+         于是「扫了 8 个状态」里有一条其实什么都没测。现在真的回查一遍。 */
+      var left = ids.filter(function(i){ var e=document.getElementById(i); return e && !e.hidden; });
+      return {ok: left.length === 0, why: left.length ? ('收不起来: ' + left.join(',')) : '五层 hidden 全绿'};
     })()`, false],
   ['到点弹窗', `(function(){
       var a=document.getElementById('alert');
@@ -87,6 +104,22 @@ const STATES = [
       return {ok: cs.visibility==='visible' && r.width>200 && r.height>120 &&
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['到点弹窗 · 执行窗口未解锁', `(function(){
+      /* 倒计时那一格的按钮文案与 aria-label 都换了，是另一个真实状态。
+         v5.4.1 之前的覆盖全靠运气：只有真实时钟正好落在某个档 +doMin 分钟之内，
+         这一格才会被扫到；其余时刻跑 16 个状态都看不见它。现在假时钟钉死。 */
+      var a=document.getElementById('alert'), b=document.getElementById('alertDone'), h=window.__hr4;
+      if(!a || !b || !h) return {ok:false,why:'no #alert / #alertDone / __hr4'};
+      var t0=h.TASKS[0]; if(!t0) return {ok:false,why:'no TASKS'};
+      var day=new Date(); day.setHours(0,0,0,0);
+      var t=day.getTime() + t0.min*60000 + 4*60000;      // 到点 +4 分钟 < CFG.doMin
+      h.setNow(t); h.st.done={}; h.st.fired={}; h.st.alertTask=null;
+      h.fireTask(t0, t);
+      var cs=getComputedStyle(a), r=b.getBoundingClientRect();
+      var locked = b.textContent.indexOf('还差') === 0;
+      return {ok: cs.visibility==='visible' && locked && r.width>200,
+              why:'label=' + JSON.stringify(b.getAttribute('aria-label')) + ' vis=' + JSON.stringify(b.textContent)};
     })()`, false],
   ['休息浮条', `(function(){
       var p=document.getElementById('pill'), h=window.__hr4;
@@ -133,11 +166,18 @@ const STATES = [
 ];
 
 
-/* 已知假阳性：axe 判 incomplete 但已人工定性的（v3.25.0 实测）。
-   🔴 这不是「白名单」而是「已定性记录」—— 新增元素进这里必须写理由。 */
+/* 已知假阳性：axe 判 incomplete 但已人工定性的。
+   🔴 这不是「白名单」而是「已定性记录」—— 新增元素进这里必须写理由。
+   🔴 理由里点名的类名/元素必须当场还在，否则这条记录就变成了「替一个已经不存在的东西背书」：
+      v5.4.1 全量扫描时两条理由全部失效（`.sbtn` 与 `h1 background-clip:text` 在产物里 0 次出现），
+      而界面照样 0 违规 —— 定性结论要重新核，不能继承。 */
 const KNOWN_FALSE_POSITIVE = {
-  'color-contrast': '渐变文字(h1 background-clip:text)与半透明叠加(eyebrow/chip) —— axe 读不到合成色；真值见 §3c-0 像素采样（h1 7.90:1 · eyebrow 6.96:1 · chip 7.45:1）',
-  'label-content-name-mismatch': '.sbtn 等图标按钮 aria-label 带时刻、可见文字只有图标 —— axe 判 incomplete 属合理设计（无可见文字标签，aria-label 是唯一可访问名）',
+  'color-contrast': '卡片底是 backdrop-filter:blur(20px) 压在 JPEG 背景上（index.html .card / .mask），'
+    + 'axe 读不出合成后的底色 ⇒ 只能判 incomplete。真值由像素采样给：'
+    + 'tools/audit_v4.js 在 430 与 1280 各测一轮，14 组前景/背景对比度 4.73–16.5:1（门槛 4.5）',
+  'label-content-name-mismatch': '只有纯符号按钮：#permClose「×」#stepDown/#secDown「−」#stepUp「+」。'
+    + '可见内容是标点符号而不是文字标签，aria-label 是唯一可访问名，2.5.3 判不了 ⇒ incomplete 合理；'
+    + '带文字的按钮另有规则（#alertDone 的 aria-label 必须以可见倒计时为子串，见该处注释）',
 };
 
 async function main() {
