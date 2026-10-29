@@ -64,6 +64,9 @@ const hr = win.__hr4;
 const D = (m, d, H, M, S) => new Date(2026, m - 1, d, H, M, S || 0).getTime();
 const THU = (H, M, S) => D(10, 15, H, M, S);
 const SAT = (H, M, S) => D(10, 17, H, M, S);
+/* 断言里的时刻一律从 CFG / TASKS 派生（CLAUDE.md 不变量 9：不许写第二份作息表）。 */
+const HHMM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const AT = (m, S) => D(10, 15, Math.floor(m / 60), m % 60, S);
 
 ok('页面注入了测试口 __hr4', !!hr);
 if (!hr) { console.log('\n页面没有 __hr4，后续断言无法进行'); process.exit(2); }
@@ -127,8 +130,9 @@ for (const m of hr.CFG.enMin) {
 eq('每个英语卷档全部触发', fired.filter(Boolean).length, hr.CFG.enMin.length);
 eq('组数与档数一致', GIDS.length, hr.CFG.enMin.length);
 hr.st.fired = {}; hr.st.alertTask = null;
-hr.setNow(THU(19, 0, 3)); hr.tick();
-ok('19:00 眼操触发', !doc.getElementById('alert').hidden);
+const EYE_M = hr.CFG.eyeMin[0];
+hr.setNow(AT(EYE_M, 3)); hr.tick();
+ok(HHMM(EYE_M) + ' 眼操触发', !doc.getElementById('alert').hidden);
 eq('眼操标题', doc.getElementById('alertTitle').textContent, '眼保健操时间');
 hr.closeAlert();
 
@@ -192,10 +196,11 @@ hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.alertAt = 0; hr
 hr.setNow(THU(9, 0, 2)); hr.tick();
 ok('09:00 弹窗打开', !doc.getElementById('alert').hidden);
 hr.setNow(THU(10, 0, 3)); hr.tick();
-ok('一小时后自动收起（否则会挡住 10/11/12 点所有档）', doc.getElementById('alert').hidden);
+ok('一小时后自动收起（否则会挡住后面所有档）', doc.getElementById('alert').hidden);
 hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
-hr.setNow(THU(11, 0, 3)); hr.tick();
-eq('11:00 那一档照常提醒', doc.getElementById('alertTime').textContent.indexOf('11:00 · 英语卷') >= 0, true);
+const EN2 = hr.CFG.enMin[1];                   /* 09 点之后的第一档，时刻随 CFG 走 */
+hr.setNow(AT(EN2, 3)); hr.tick();
+eq(HHMM(EN2) + ' 那一档照常提醒', doc.getElementById('alertTime').textContent.indexOf(HHMM(EN2) + ' · 英语卷') >= 0, true);
 hr.closeAlert();
 
 /* ══════════ 7. 休息网格 ══════════ */
@@ -243,8 +248,8 @@ ok('休息日 09:00 不弹任务', doc.getElementById('alert').hidden);
 
 /* 任务弹窗开着时，休息排队而不是丢失 */
 hr.st.lastRest = ''; hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.pendingRestAt = 0;
-hr.setNow(THU(11, 0, 2)); hr.tick(); hr.tick();
-ok('11:00 任务弹窗打开', !doc.getElementById('alert').hidden);
+hr.setNow(AT(EN2, 2)); hr.tick(); hr.tick();
+ok(HHMM(EN2) + ' 任务弹窗打开', !doc.getElementById('alert').hidden);
 ok('此时休息被排队而非弹出', doc.getElementById('pill').hidden);
 hr.closeAlert();
 ok('关掉任务弹窗后补推休息', !doc.getElementById('pill').hidden);
@@ -373,7 +378,7 @@ section('休息日界面');
   eq('此刻显示休息日', doc.getElementById('nowState').textContent, '休息日');
   eq('休息卡显示今天不提醒', doc.getElementById('restNext').textContent, '今天不提醒');
   eq('休息日进度 0 / ' + hr.TOTAL, doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
-  doc.querySelector('.trow[data-id="en660"]').click();
+  doc.querySelector('.trow[data-id="' + hr.TASKS.find(t => t.n === 1).id + '"]').click();
   eq('休息日打勾被拒绝，进度不变', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
 })();
 
@@ -501,7 +506,7 @@ section('层级与模态');
   hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
   doc.getElementById('setBtn').click();
   ok('设置抽屉打开', doc.getElementById('sheet').hidden === false);
-  hr.setNow(THU(11, 0, 3)); hr.tick();
+  hr.setNow(AT(EN2, 3)); hr.tick();
   ok('抽屉开着时到点：抽屉自动收起，不许盖住弹窗', doc.getElementById('sheet').hidden === true);
   ok('抽屉开着时到点：弹窗可见', doc.getElementById('alert').hidden === false);
   ok('遮罩仍在（弹窗需要它）', doc.getElementById('mask').hidden === false);
@@ -558,8 +563,9 @@ section('工时数据消毒');
 
 section('弹窗自动收起不受休息日影响');
 (function () {
-  hr.st.alertTask = { id: 'en1140', min: 1140, name: '眼保健操 一组', type: 'eye', hint: '' };
-  hr.st.alertAt = D(10, 16, 19, 0, 0);       /* 周五 19:00 打开 */
+  const EYE_T = hr.TASKS.find(t => t.type === 'eye');
+  hr.st.alertTask = EYE_T;
+  hr.st.alertAt = D(10, 16, Math.floor(EYE_T.min / 60), EYE_T.min % 60, 0);   /* 周五该档时刻打开 */
   hr.st.done = {}; hr.st.fired = {};
   hr.setNow(D(10, 17, 9, 30, 0));            /* 周六（休息日）9:30，早已超过 15 分钟 */
   hr.tick();
@@ -707,7 +713,7 @@ section('提醒强度与权限');
   /* —— ③ silent 跟随提示音开关 —— */
   notes.length = 0;
   h1.st.cfg.sound = true;
-  h1.setNow(THU(11, 0, 5)); h1.tick();
+  h1.setNow(AT(h1.CFG.enMin[1], 5)); h1.tick();
   eq('提示音开着时系统卡片也出声（双保险）', notes[0] && notes[0].silent, false);
   ok('新一档的重复计数已归零', nagN() === 0 || h1.st.nagN === 0, String(h1.st.nagN));
 
@@ -828,7 +834,7 @@ section('v5.0.0 新功能');
 
   /* —— 到点弹窗：计时没开时给「顺便开始计时」，开了就收起来 —— */
   hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
-  hr.setNow(THU(11, 0, 3)); hr.tick();
+  hr.setNow(AT(EN2, 3)); hr.tick();
   ok('到点弹窗打开', !doc.getElementById('alert').hidden);
   eq('没在计时 → 显示「顺便开始计时」', doc.getElementById('alertTimer').hidden, false);
   doc.getElementById('alertTimer').click();
