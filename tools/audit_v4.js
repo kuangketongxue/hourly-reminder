@@ -177,8 +177,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     return res;
   }
+  /* 🔴 选择器必须当场量得到东西：原来第一条是 `.lbl`，产物里 0 个匹配，
+     脚本只打一行「SKIP not-found」就继续报「0 问题」—— 一条永不生效的检查。
+     换成默认视图里真实可见、且字号最小颜色最淡的两处（.eb 10px / .tag 9.5px，
+     都用 --muted-2），它们此前根本没被测过。 */
   const TARGETS = [
-    { sel: '.lbl' }, { sel: '.card .sub' }, { sel: '.now-name' }, { sel: '.now-next' },
+    { sel: '.eb' }, { sel: '.tag' }, { sel: '.card .sub' }, { sel: '.now-name' }, { sel: '.now-next' },
     { sel: '.nr-note' }, { sel: '.wpct span' }, { sel: '#workPct' }, { sel: '.seg' },
     { sel: '.trow .tn' }, { sel: '.trow .tt' }, { sel: '.chart-labels span' }, { sel: '.row span' },
     { sel: '.foot span' }, { sel: '#chartNote' }
