@@ -713,7 +713,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.2.0',
+  version: '5.3.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -1157,14 +1157,28 @@ function tick(){
     else if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
   }
 }
+/* 「这一刻被休息占用」= 休息浮条还开着，或本分钟的墙钟档还没响过。
+   网格算法只此一份（不变量 4 / 15），checkDue 的两段共用它。
+   用户 2026-10-29 定序：**同刻先响休息，休息完才轮到任务** —— 每个任务档都落在 20 分钟网格上，
+   所以弹窗会顺延 sec 秒。顺延不等于丢档：fired 只在真的弹出时才写，30 分钟补响窗口兜着。 */
+function restHolds(t){
+  if(!st.cfg.restOn || isOffDay(t)) return false;
+  if(st.restSnoozeAt && t < st.restSnoozeAt) return false;   /* 用户按了「稍后」= 这一刻不占用 */
+  if(st.pillEnd > t) return true;                            /* 浮条还开着：等它收 */
+  var rn = dayMin(t);
+  if(rn < CFG.restFrom || rn >= CFG.restTo) return false;
+  if((rn - CFG.restFrom) % st.cfg.step !== 0) return false;
+  return st.lastRest !== dayKey(t) + '|' + rn;               /* 本分钟这档还没响 ⇒ 轮到它 */
+}
 function checkDue(t){
   /* 🔴 弹窗长期不关会堵死后面所有提醒：15 分钟自动收起。
      ⚠️ 这一条必须在「休息日 return」**之前**，否则弹窗跨零点进了休息日就再也不会自动收起。 */
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
   if(isOffDay(t)) return;                            /* 休息日：全静默 */
 
-  /* ① 任务：到点 + 补响窗口；整组做完 / 已提醒过（组级）的不再响 */
-  if(!st.alertTask){
+  /* ① 任务：到点 + 补响窗口；整组做完 / 已提醒过（组级）的不再响。
+     ⚠️ 同刻有休息要响时先让位（restHolds），休息收掉的那一拍之后任务才弹 —— 见上面那条判据。 */
+  if(!st.alertTask && !restHolds(t)){
     var nm = dayMin(t), i, task;
     for(i = 0; i < TASKS.length; i++){
       task = TASKS[i];
@@ -1189,7 +1203,7 @@ function checkDue(t){
   if(st.restSnoozeAt && t >= st.restSnoozeAt){ st.restSnoozeAt = 0; return fireRest(t); }
   if((rn - CFG.restFrom) % st.cfg.step !== 0) return;
   if(st.lastRest === dayKey(t) + '|' + rn) return;
-  if(st.alertTask){ st.pendingRestAt = t; return; }  /* 弹窗开着：等它关掉再提醒 */
+  if(st.alertTask){ st.pendingRestAt = t; return; }  /* 弹窗开着（非同一刻）：等它关掉再提醒 */
   fireRest(t);
 }
 /* 重复提醒（v4.7.0）。判据用真实墙钟差，不用定时器：后台节流时定时器会漂，
@@ -2097,6 +2111,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.3.0', d:'10-29', n:'到点顺序改了：休息提醒和某一档任务撞在同一分钟时，**先响休息**，那 20 秒休息结束才弹任务（以前是任务弹窗先占住、休息被排到后面）。英语卷五档和 20 点眼操都正好落在 20 分钟网格上，所以每一档都会先给你一次休息；顺延的这 20 秒不算错过，30 分钟补响窗口照旧' },
   { v:'v5.2.0', d:'10-29', n:'删掉「导出全部数据（JSON）」—— 用户没有这个需求（实测导出文件从未产生过）。数据仍然全在本机浏览器里；每日复盘要读当日工时与近 14 天趋势，由复盘侧直接读浏览器本地存储的副本，不再需要任何手工动作。设置里只剩「清空今天打勾与计时」' },
   { v:'v5.1.0', d:'10-29', n:'作息改两个钟点：11 点的英语卷挪到 19:00，19:00 的眼保健操挪到 20:00。一天改成 09（一口气 3 个类型）/ 13 / 15 / 17 / 19 点英语卷 + 20:00 眼保健操一组，其他不变' },
   { v:'v5.0.0', d:'10-28', n:'整页重做视觉：黄铜仪表的配色与字阶、新背景图、颗粒质感；提示音改成现场合成的钟声（到点两声、休息一声）；分段条可点开逐段明细并删掉误记的一段；到点弹窗里可以直接开始计时；长按 ± 连续补记；休息日整张清单收起，改成「今日休馆」' },
@@ -2346,7 +2361,8 @@ function syncDerived(){
     var sched = '作息固定：非' + offDayNames('') + ' ' + ens + ' 点英语卷' +
       (multi.length ? ('（' + multi.join('，') + '，一口气做完，各勾各的）') : '各一张') + eyesTxt +
       '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + CFG.restStep +
-      ' 分钟一次。' + offDayNames('、') + '为休息日，不提醒。';
+      ' 分钟一次，' + offDayNames('、') + '为休息日，不提醒。' +
+      '同一分钟撞上任务档时先响休息，休息完才弹任务。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里，
        CFG 一改它就变成一句假话（分享卡片 / 搜索引擎读的就是它）。 */
