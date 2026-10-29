@@ -220,4 +220,8 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
 | `hr4_permooff` | `1` = 用户把「开启桌面提醒」顶部提示条关掉了，不再弹 |
 | `hr5_goal` | `'2026-10-15'` 达标纪念，一天只庆祝一次 |
 
-导出口在设置里（JSON）。没有后端，数据只在本机。
+没有导出功能（v5.2.0 删，用户明确无需求）。没有后端，数据只在本机浏览器。
+⚠️ 每日复盘要读「当日工时 + 近 14 天趋势」，走的是**复盘侧** `feishu-daily-review/scripts/hr_today.js`：
+复制本机浏览器 Local Storage 到临时目录 → headless Chrome 用副本打开线上页 → 读页面自带的
+`window.__hr4`（`sumRange` / `doneCount` / `TOTAL`），数字一律由页面自己算。
+⇒ **`__hr4` 是跨仓库的读取契约**：删/改这些导出函数名之前先看那份脚本，否则复盘静默读不到。
