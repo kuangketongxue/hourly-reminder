@@ -1042,6 +1042,59 @@ section('打勾与计时互相取证');
   hr.setNow(THU(15, 0, 0)); hr.tick();
 })();
 
+section('可变真值不许抄成第二份（v5.4.1）');
+(function () {
+  /* 倒计时那一格的读屏名（WCAG 2.5.3）。axe 实测：
+     「做完了（还差 6:00）」判 serious 违规，「做完了 还差 6:00」才过 ——
+     肉眼看着是子串，机器按 CJK 分支不认全角括号。期望值全部现场取自按钮本身。 */
+  const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
+  const btn = dc.getElementById('alertDone');
+  const t0 = h.TASKS[0];
+  ok('TASKS 非空（否则这三条全是空跑）', !!t0, 'TASKS.length=' + h.TASKS.length);
+  h.st.done = {}; h.st.fired = {}; h.st.alertTask = null;
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const t = day.getTime() + t0.min * 60000 + 4 * 60000;      // 到点 +4 分钟，仍在 CFG.doMin 窗口内
+  h.setNow(t); h.fireTask(t0, t);
+  const vis = btn.textContent, name = btn.getAttribute('aria-label') || '';
+  ok('执行窗口未解锁时按钮显示倒计时', vis.indexOf('还差') === 0, vis);
+  ok('读屏名包含可见文字（2.5.3 label in name）', name.indexOf(vis) >= 0, name + ' / ' + vis);
+  ok('读屏名不许用全角括号包住可见文字（axe 判 serious 违规）',
+    name.indexOf('（') < 0 && name.indexOf('）') < 0, name);
+})();
+(function () {
+  /* 回归锁：设置说明里的「每 N 分钟」曾经读的是不可变的 CFG.restStep，
+     而九处功能读点用的都是用户可调的 st.cfg.step ⇒ 点一下间隔，
+     同一个界面上就同时出现 20 和 25 两个数字，而且这句还被抄进 <meta description>。
+     期望值现场从真源取（不写死 25），并带一条负对照确认这条断言真的测得出东西。 */
+  const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
+  const note = dc.getElementById('schedNote');
+  const md = dc.querySelector('meta[name="description"]');
+  ok('设置说明与 meta description 都在', !!note && !!md, 'note=' + !!note + ' md=' + !!md);
+  h.st.cfg.step = h.CFG.restStep;                       // 先复位到默认，保证起点已知
+  dc.getElementById('stepUp').click();                  // 走真实处理器：bump → syncSettings → syncDerived
+  const want = h.st.cfg.step;                           // 期望值 = 改完之后的真源
+  ok('负对照：新间隔必须不等于 CFG 常量，否则这条断言测不出东西',
+    want !== h.CFG.restStep, 'want=' + want + ' CFG.restStep=' + h.CFG.restStep);
+  ok('改完间隔，设置说明跟着变', note.textContent.indexOf('每 ' + want + ' 分钟') >= 0,
+    note.textContent.slice(-70));
+  ok('meta description 与说明同源', md.getAttribute('content').indexOf('每 ' + want + ' 分钟') >= 0,
+    md.getAttribute('content').slice(-70));
+})();
+(function () {
+  /* 回归锁：分段条的读屏文本原本在「快路径」和「重建路径」各写一遍，
+     于是每秒走的那条把「其中收工后」整段丢了 —— 只有结构变化的那一拍才说得出。 */
+  const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
+  const strip = dc.getElementById('dayStrip');
+  h.st.sess = [[D(10, 15, 22, 0, 0), D(10, 15, 23, 0, 0), 0]];   // 收工后的一段
+  h.setNow(D(10, 15, 23, 30, 0));
+  h.renderDayStrip(h.now());                                    // 第一次：签名变了 ⇒ 重建路径
+  const slow = strip.getAttribute('aria-label');
+  h.renderDayStrip(h.now());                                    // 第二次：签名未变 ⇒ 快路径
+  eq('分段条读屏文本两条路径同源', strip.getAttribute('aria-label'), slow);
+  ok('快路径不许丢掉「收工后」（手机上没有 hover，这是唯一能核对的入口）',
+    slow.indexOf('收工后') >= 0, slow);
+})();
+
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
 if (fail) {
