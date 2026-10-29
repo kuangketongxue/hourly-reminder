@@ -16,21 +16,27 @@
 
 | 字段 | 现值 | 含义 |
 |---|---|---|
-| `version` | `5.1.0` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量 |
+| `version` | `5.4.1` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改（v5.2.0~v5.4.0 三连漏，`docs_gate.py` 退役后没人查） |
 | `winEnd` | `21` | 收工时刻的**默认值**。用户可在设置里调（18–23），实际值在 `st.cfg.winEndH`，
   读点一律走 `winEndH()` —— 直接读 `CFG.winEnd` 会在用户改过之后撒谎。活跃窗口左端点仍由 `restFrom` 表达，**不要写 `winStart`** |
 | `enMin` | `[540,780,900,1020,1140]` | 英语卷档：09 / 13 / 15 / 17 / 19 点 |
 | `enTypes` | `{540:3}` | 「一次性做 N 个类型」的档：09 点 3 个类型。没列出的档都是 1 个类型 |
 | `eyeMin` | `[1200]` | 眼保健操一组：20:00（v5.1.0 从 19:00 挪来）|
-| `offDays` | `[3,6]` | 周三 / 周六 = 休息日，**全静默**（任务、眼操、休息都不推） |
+| `offDays` | `[3,6]` | 周三 / 周六 = 休息日，**全静默**（任务、眼操、休息都不推）。⚠️ 不推 ≠ 不显示：清单照常显示、照常能打勾（v5.4.0 起，见不变量 6） |
 | `restFrom` / `restTo` | `540` / `1260` | 休息提醒窗口 09:00–21:00 |
-| `restStep` | `20` | 每 20 分钟一档（墙钟对齐，一天 36 档） |
+| `restStep` | `20` | 每 20 分钟一档（墙钟对齐，一天 36 档）。**这只是默认值**，用户可在设置里调（5–60），实际值在 `st.cfg.step` —— 与 `winEndH` 同一类坑，见下面那条 |
 | `catchMin` | `30` | 错过提醒的补响窗口 |
 | `snoozeMin` | `5` | 「稍后」按钮延后多久 |
 | `adjMin` | `15` | 补记步长：`−15` / `+15` 一次加减多少分钟（长按可连续） |
 | `doMin` | `10` | 执行窗口：到点后满 10 分钟才允许打勾 |
 | `nagMs` / `nagMax` | `90000` / `3` | 到点无人处理时每 90 秒补一次提醒，最多 3 次 |
 
+- 🔴 **凡是「设置里可调」的档位，`CFG.*` 里那个数就只是默认值**：判定与文案的读点一律走
+  `st.cfg.*`（`step` / `sec` / `goalH` / `winEndH`）。v5.4.1 撞到的正是这条 —— 九处功能读点都走
+  `st.cfg.step`，唯独设置页那句作息说明抄了 `CFG.restStep`，用户改完间隔后同一个界面上并排出现
+  两个数字，而那句还被同步进 `<meta name="description">`，撒谎一路到分享卡片。
+  配套的还有：改完设置必须重算派生文案（`syncSettings()` 收尾调 `syncDerived()`），
+  只在启动时跑一次的「派生」等于第二份死值。
 - 任务表 `TASKS` 由 `enMin` / `enTypes` / `eyeMin` **派生**，分母 `TOTAL` 由 `TASKS.length` 派生。
   `enTypes` 里的档展开成 N 个任务（`id` 带序号，清单里一行一勾），但**对外是一个「组」**
   （`gid` 相同）：弹窗 / 此刻 / 通知都显示组名，到点只弹一次，「做完了」= 整组打勾。
@@ -84,6 +90,10 @@ public/index.html
    手写的第二份真值是这个仓库历史上错过四次的地方。
 10. **`aria-label` 不要重复可见文字**：`label-content-name-mismatch`（WCAG 2.5.3）会判违规，
     而且这类违规在人工看截图时完全看不出来。任务行用 `aria-pressed` 表达状态。
+    ⚠️ 反过来也一样：把可见文字**包进全角括号**再拼上别的词（`做完了（还差 6:00）` 配可见的
+    `还差 6:00`）照样判 serious 违规 —— 肉眼看着「就是子串」，axe 的 CJK 分支不认括号。
+    分隔一律用空格（`做完了 还差 6:00` 实测通过）。v5.4.1 撞到，且它只在「执行窗口未解锁」
+    那一格里出现，以前只有真实时钟正好落在档后 10 分钟内才会被扫到。
 11. **桌面卡片是唯一能穿透到别的窗口的通道**。未授权时顶部必须有 `#permBar`；
     `hr4_permooff` 只记「用户自己关掉了」，不记「已授权」。
     ⚠️ **被拒绝（denied）时提示条也要显示**，按钮换成「怎么恢复」并把恢复路径写进设置——
@@ -136,11 +146,11 @@ public/index.html
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 2s，jsdom 真跑页面脚本，286 条）
+# ① 行为断言（约 2s，jsdom 真跑页面脚本，296 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
-# ② 无障碍（约 100s，两档视口 × 8 个真实状态 = 16 次）
+# ② 无障碍（约 110s，两档视口 × 9 个真实状态 = 18 次）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/axe_audit.js public/index.html --gate
 ```
@@ -155,6 +165,13 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
 - ⚠️ **axe 必须跑两档视口**：同一份 DOM 在 1280 宽下 axe 报「0 违规 / 若干 incomplete」
   （卡片背景是 `backdrop-filter` + 渐变，读不出合成色），在 430 宽下同一个元素可能被判定真违规。
   **只扫桌面 = 把「读不出」当成「没问题」**。
+- 🔴 **门禁的每个状态必须从干净基线开始**（v5.4.1 实测教训）：`axe_audit.js` 的 `RESET` 原本只
+  `remove('show')` —— 那是 v3 的显隐方式，v4 起浮层改用 `hidden` 属性，于是它**什么都没关掉**，
+  加载那一拍按真实时钟弹出的提醒会一路漏进后面每个状态：20:0x 跑套件时报出 2 条 serious
+  `label-content-name-mismatch`（污染了「主页面」与「设置抽屉」），换个分钟跑就是 0 条。
+  ⇒ **「结论随跑批时刻变化」不是应用的毛病，是状态没隔离**。改门禁脚本时先确认它清得干净，
+  再确认它真的量到了东西（`audit_v4.js` 的对比表里那条 `.lbl` 就是这么一个永不生效的检查，
+  产物里 0 个匹配，它只打一行 `SKIP not-found` 就继续报「0 问题」）。
 - 已退役不再适用：`tools/verify_hourly.py` / `tools/verify2_hourly.py` / `tools/docs_gate.py` /
   `tools/smoke.js`（断言的是 v3 的 12 整点桶、5 组账本、16 格分母）。
   **不要为了让它们变绿而改代码。**
@@ -205,6 +222,11 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   git rev-list --count origin/main..main    # 必须是 0，不是 0 就说明有本地 commit 要处理
   ```
   用 `merge --ff-only` 而不是 `reset --hard`：万一真绕过硬落过 commit，它**报错**而不是悄悄抹掉。
+  🔴 **`git checkout -- .` 会连未发布的文档/工具改动一起抹掉**：发布是**按文件选择性 PUT**
+  （`publish.py <path>`），所以常见「线上只有 `public/index.html` 是新的，而 CHANGELOG / CLAUDE /
+  README / tools 的配套改动只存在于工作区」。⇒ **跑拉平之前先确认工作区没有独份改动**
+  （`git status --short` + 逐文件与远端比 md5），有就先备份到仓库外或把文档一起发。
+  别把「拉平失败」当成「协议坏了」，也别在没取证前执行它。
   ⚠️ **`git fetch` 走 `github.com`，比 `api.github.com` 容易断得多**（2026-10-29 实测同一分钟内
   `gh api` 全通、`git fetch` 443 超时 21s）。而 `ahead/behind` 是按本地
   `refs/remotes/origin/main` 算的 —— **fetch 没成功时它俩恒为 0，那是 stale，不是对齐的证据**。
