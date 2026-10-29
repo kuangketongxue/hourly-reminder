@@ -104,7 +104,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       seg(13*60+8, 13*60+55); segs.push([t0+(14*60+2)*60000, null, Date.now()]);
       localStorage.setItem('hr4_sess', JSON.stringify(segs));
       var dk = '2026-10-29', done = {};
-      done[dk+'|en540-1']=1; done[dk+'|en540-2']=1; done[dk+'|en660']=1; done[dk+'|en780']=1;
+      done[dk+'|en540-1']=1; done[dk+'|en540-2']=1; done[dk+'|en780']=1; done[dk+'|en900']=1;
       localStorage.setItem('hr4_done', JSON.stringify(done));
       localStorage.setItem('hr4_cfg', JSON.stringify({goalH:12,restOn:true,step:20,sec:20,sound:true}));
       location.reload();
@@ -120,7 +120,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       function seg(a,b){ return [t0+a*60000, b===null?null:t0+b*60000, b===null?FAKE:t0+b*60000]; }
       h.setNow(FAKE);
       h.st.sess = [seg(544,592), seg(606,658), seg(672,723), seg(788,835), seg(842,null)];
-      h.st.done = {}; ['en540-1','en540-2','en660','en780'].forEach(function(id){ h.st.done[dk+'|'+id]=1; });
+      h.st.done = {}; ['en540-1','en540-2','en780','en900'].forEach(function(id){ h.st.done[dk+'|'+id]=1; });
       h.TASKS.forEach(function(t){ h.st.fired[dk+'|'+t.gid] = 1; });
       h.st.lastRest = dk + '|' + (15*60+20);
       h.closeAlert(); h.tick();
