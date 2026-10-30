@@ -18,8 +18,10 @@ cancel-in-progress: false）；最后一次提交的树里包含前面所有文�
 """
 import base64
 import hashlib
+import io
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -81,6 +83,30 @@ def put(path, message):
     return True
 
 
+def release_label():
+    """提交信息里的版本号与一句话，现场从真源（CFG.version + LOG 首条）取。
+
+    🔴 这里原本硬编码 'v5.0.0 · 视觉重做 + 合成提示音 + 分段明细' —— 于是 v5.0.1 起
+       每一次发布都在 git 历史里自称 v5.0.0（2026-10-29 发 v5.4.1 时撞到，8 个 commit
+       全被标成 v5.0.0）。这正是本仓反复踩的「第二份手抄真值」，只不过抄在了发布工具里。
+    ⚠️ 解析不出来就**直接停**，不许退回一个看着正常的默认值 —— 那等于再造一个假 v5.0.0。
+    """
+    html = io.open(os.path.join(ROOT, 'public', 'index.html'), encoding='utf-8').read()
+    m = re.search(r"version:\s*'([0-9.]+)'", html)
+    if not m:
+        raise SystemExit('!! 真源解析失败：CFG.version（public/index.html）—— 拒绝用写死的版本号发版')
+    ver = 'v' + m.group(1)
+    lm = re.search(r"var LOG\s*=\s*\[\s*\{\s*v:'(v[0-9.]+)'[^}]*?n:'([^']*)'", html)
+    if not lm:
+        raise SystemExit('!! 真源解析失败：LOG 首条 —— 拒绝编一句发布描述')
+    if lm.group(1) != ver:
+        raise SystemExit('!! 版本对不上：CFG.version=' + ver + ' 而 LOG 首条=' + lm.group(1)
+                         + ' —— 发版前先对齐（四处交叉对账，提交信息是第五处）')
+    first = re.split(r'[。；:：]', lm.group(2))[0].strip()
+    summary = first if len(first) <= 46 else first[:45] + '…'
+    return ver + ' · ' + summary
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     all_files = '--all' in sys.argv
@@ -91,8 +117,8 @@ def main():
     else:
         files = DEPLOY_FILES
 
-    msg = 'v5.0.0 · 视觉重做 + 合成提示音 + 分段明细（' + ', '.join(
-        os.path.basename(f) for f in files[:3]) + ')'
+    msg = release_label() + '（' + ', '.join(
+        os.path.basename(f) for f in files[:3]) + '）'
     print(f'推 {len(files)} 个文件 → {REPO}@{BRANCH}')
     ok = 0
     for f in files:
