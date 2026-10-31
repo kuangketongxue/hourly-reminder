@@ -735,15 +735,19 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.4.1',
+  version: '5.5.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  enMin: [540, 780, 900, 1020, 1140],   /* 09 / 13 / 15 / 17 / 19（v5.1.0：11 点那档整档挪到 19 点）*/
+  enMin: [560, 580, 600, 620, 780, 900, 1020, 1140],
+  /* ↑ 09:20 / 09:40 / 10:00 / 10:20 / 13 / 15 / 17 / 19
+     v5.5.0：原来 09 点一口气做 3 个类型，改成上午每 20 分钟一张卷 —— 四档都落在
+     20 分钟休息网格上，于是每一档前面都会先给你 20 秒休息（同刻先响休息，休息完才弹任务）。 */
   /* v4.9.0：「一次性做 N 个类型」的档 —— 清单里展开成 N 个复选框，各勾各的。
      键与 enMin 同一口径（dayMin）；没列出的档都是 1 个类型（一张卷一个勾）。
-     对外是一个「组」（gid 相同）：到点只弹一次窗，「做完了」= 整组打勾。 */
-  enTypes: { 540: 3 },
+     对外是一个「组」（gid 相同）：到点只弹一次窗，「做完了」= 整组打勾。
+     v5.5.0 起八档各一张卷，这张表空着 —— 机制留着，将来哪一档要一口气做 N 个就往这加。 */
+  enTypes: {},
   eyeMin: [1200],                                 /* 20:00 眼保健操一组（v5.1.0：从 19:00 挪来，
                                                        给 19 点那档英语卷让位 —— 两档不同刻，弹窗不叠）*/
   offDays: [3, 6],          /* 周三 / 周六 —— 休息日：不排任务、不推休息 */
@@ -2217,6 +2221,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.5.0', d:'10-31', n:'上午那档拆开了。原来 09 点一口气做 3 个英语卷类型，现在改成 09:20 / 09:40 / 10:00 / 10:20 各一张卷 —— 每 20 分钟一张，四档都落在休息网格上，所以每张卷前面都会先给你 20 秒休息（同刻先响休息、休息完才弹任务，这条顺序没变）。下午与晚上仍是 13 / 15 / 17 / 19 点各一张，20 点眼保健操一组：英语卷从 7 个类型变成 8 个，分母 9 格。表盘那圈弧跟着改：弧长按到下一档的距离收缩，上午四段不再两两重叠成一条；钟点标签每小时只留一枚，不再挤成「09 09 10 10」。'},
   { v:'v5.4.1', d:'10-29', n:'全量扫描，修掉四处「界面说的和真值不一致」：① 设置里那句说明原本抄的是不可变的默认间隔，你调过「休息间隔」之后它一直停在 20 分钟，而同一个界面上方那行读的是真值 —— 两个数字并排撒谎；这句还被同步进 <meta description>，等于撒谎撒到分享卡片和搜索引擎那里。现在改设置就当场重算。② 倒计时那一格的读屏名把可见文字包进了全角括号（做完了（还差 6:00）），肉眼看着是子串，axe 按中文分支判严重违规 —— 换成空格分隔才过。③ 今日分段条的读屏文本原本在「每秒刷新」和「结构变化重建」两条路上各写一遍，于是每秒那条把「其中收工后多久」整段丢了 —— 只有碰巧变化的那一拍才念得出来。现在两条同源。④ 分段条太矮（有记录 18px、没记录 12px），而它是手机上唯一能逐段核对工时的入口（没有 hover），指尖根本点不中，统一加高到 24px。另外补了无障碍门禁的一个死角：②那一格以前只有跑批时刻正好撞进执行窗口才会被扫到，现在假时钟钉死、每次必扫。到点、补响、休息网格、执行窗口这些提醒逻辑一条没动。' },
   { v:'v5.4.0', d:'10-29', n:'六项改进：① 休息日改成「只静音」—— 清单不再收起、打勾不再被拒绝，横幅从「今日休馆」改成「今日不提醒」（10-28 那天标着休馆却学了 17h14m，旧界面等于把它抹掉）；② 任务清单下面多一行「对不上」提示：勾了那档却没有对应计时、或计了几小时一档没勾（休息日不催打勾）；③ 14 天柱状图把不提醒日画成斜纹，说明与读屏文本都点出来；④ 收工时刻可以在设置里调（18–23 点），收工后继续学的时段在分段条上染冷色并画一条收工参考线 —— 那是「比计划长」不是违约；⑤ 到点弹窗上写明「已拖几分钟 · 催办 N/3」；⑥ 表盘每段弧标出自己是几点（09 / 13 / 15 / 17 / 19 / 20）。不弹提醒、补响窗口、执行窗口这些一条没松。' },
   { v:'v5.3.0', d:'10-29', n:'到点顺序改了：休息提醒和某一档任务撞在同一分钟时，**先响休息**，那 20 秒休息结束才弹任务（以前是任务弹窗先占住、休息被排到后面）。英语卷五档和 20 点眼操都正好落在 20 分钟网格上，所以每一档都会先给你一次休息；顺延的这 20 秒不算错过，30 分钟补响窗口照旧' },
@@ -2413,14 +2418,38 @@ function paintDial(t){
            ' A' + r + ' ' + r + ' 0 ' + ((d2 - d1) > 180 ? 1 : 0) + ' 1 ' + e[0].toFixed(2) + ' ' + e[1].toFixed(2);
   }
   var i, el;
-  /* 每个任务画一段 55 分钟的弧：一眼看出哪些钟点有事、属于哪一类。
-     同一分钟多个类型（多类型档）只画一段 —— 弧的语义是「这个钟点有事」。 */
+  /* 每个任务画一段弧：一眼看出哪些钟点有事、属于哪一类。
+     同一分钟多个类型（多类型档）只画一段 —— 弧的语义是「这个钟点有事」。
+     ⚠️ 弧长按「到下一档的距离」收缩（v5.5.0）：上午四档只隔 20 分钟，
+        固定 40 分钟的弧会两两重叠一半，四条并成一条，反而看不出「这里有四件事」。
+        上限仍是 40（间隔 ≥48 分钟后不再变），下限 10 —— 再短就只剩圆头那一个点。 */
+  var starts = [], labelAt = {};
+  for(i = 0; i < TASKS.length; i++){
+    if(i && TASKS[i].min === TASKS[i-1].min) continue;
+    starts.push(TASKS[i].min);
+  }
+  /* 钟点标签每小时只留一枚（整点档优先；该小时没有整点档就取该小时第一档）：
+     密集档一档一个标签会挤成「09 09 10 10」，反而读不出时刻。 */
+  (function(){
+    var byHour = {}, h, j, arr, pick;
+    for(j = 0; j < starts.length; j++){
+      h = Math.floor(starts[j]/60);
+      (byHour[h] = byHour[h] || []).push(starts[j]);
+    }
+    for(h in byHour){
+      if(!byHour.hasOwnProperty(h)) continue;
+      arr = byHour[h]; pick = arr[0];
+      for(j = 0; j < arr.length; j++){ if(arr[j] % 60 === 0){ pick = arr[j]; break; } }
+      labelAt[pick] = 1;
+    }
+  })();
   for(i = 0; i < TASKS.length; i++){
     if(i && TASKS[i].min === TASKS[i-1].min) continue;
     el = document.createElementNS(NS, 'path');
-    /* 弧长 40 分钟而不是 55：55 分钟时相邻两档只隔 5 分钟，"一档一段"糊成一条彩虹，
-       看不出「这里有几件事」；40 分钟留出 20 分钟的视觉间隔，档位才数得清。 */
-    el.setAttribute('d', arcPath(57, (TASKS[i].min/60 % 12)*30, ((TASKS[i].min + 40)/60 % 12)*30));
+    var nx = CFG.restTo, j2;                     /* 末档之后的参照点 = 收工时刻 */
+    for(j2 = 0; j2 < starts.length; j2++){ if(starts[j2] > TASKS[i].min){ nx = starts[j2]; break; } }
+    var arcLen = Math.min(40, Math.max(10, (nx - TASKS[i].min) - 8));
+    el.setAttribute('d', arcPath(57, (TASKS[i].min/60 % 12)*30, ((TASKS[i].min + arcLen)/60 % 12)*30));
     el.setAttribute('stroke', TYPE_COLOR[TASKS[i].type]);
     el.setAttribute('stroke-width', '5.2');
     DIAL_ARCS[TASKS[i].gid] = el;
@@ -2428,17 +2457,19 @@ function paintDial(t){
     el.setAttribute('fill', 'none');
     el.setAttribute('opacity', '.92');
     arcs.appendChild(el);
-    /* 钟点标签写在弧的中点上（弧长 40 分钟 ⇒ 中点 = min + 20）。
+    /* 钟点标签写在弧的中点上（中点 = min + arcLen/2）。
        以前环上只有 12/3/6/9 四个数字，哪段弧是几点全靠记 —— 加标签才读得出来。
        放在分刻内侧、带暗描边，否则 5.6px 的字压在 69 那圈刻度上就是一团糊。 */
-    var lp = px(63, ((TASKS[i].min + 20) / 60 % 12) * 30);
-    var lab = document.createElementNS(NS, 'text');
-    lab.setAttribute('x', lp[0].toFixed(1));
-    lab.setAttribute('y', (lp[1] + 2).toFixed(1));
-    lab.setAttribute('class', 'dhr');
-    lab.setAttribute('fill', TYPE_COLOR[TASKS[i].type]);
-    lab.textContent = pad(Math.floor(TASKS[i].min / 60));
-    nums.appendChild(lab);
+    if(labelAt[TASKS[i].min]){
+      var lp = px(63, ((TASKS[i].min + arcLen/2) / 60 % 12) * 30);
+      var lab = document.createElementNS(NS, 'text');
+      lab.setAttribute('x', lp[0].toFixed(1));
+      lab.setAttribute('y', (lp[1] + 2).toFixed(1));
+      lab.setAttribute('class', 'dhr');
+      lab.setAttribute('fill', TYPE_COLOR[TASKS[i].type]);
+      lab.textContent = pad(Math.floor(TASKS[i].min / 60));
+      nums.appendChild(lab);
+    }
   }
   /* 60 格分刻：整点长、平常短 —— 石英表的分刻是这种仪器感的来源 */
   for(i = 0; i < 60; i++){
@@ -2477,15 +2508,21 @@ function syncDerived(){
   $('alertLater').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
   var el = $('schedNote');
   if(el){
-    var ens = CFG.enMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
+    /* 全整点写成「9 / 13 / 15 点」，省字数；一旦有档落在半点就改用完整 HH:MM ——
+       混排会读成「9:20 / 9:40 / 10 / 13 点」，中间那个 10 看着像漏字。
+       两种写法都只是同一份 CFG 的呈现，不引第二份真值。 */
+    var allHour = CFG.enMin.every(function(m){ return m % 60 === 0; });
+    var ens = CFG.enMin.map(function(m){
+      return allHour ? mmLabel(m).replace(/:00$/, '') : mmLabel(m);
+    }).join(' / ');
     var eyes = CFG.eyeMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join(' / ');
     var eyesTxt = eyes ? ('，' + eyes + ' 点眼保健操一组') : '';
     var multi = [];
     CFG.enMin.forEach(function(m){
       var n = (CFG.enTypes && CFG.enTypes[m]) || 1;
-      if(n > 1) multi.push(mmLabel(m).replace(/:00$/, '') + ' 点 ' + n + ' 个类型');
+      if(n > 1) multi.push((allHour ? mmLabel(m).replace(/:00$/, '') : mmLabel(m)) + ' 点 ' + n + ' 个类型');
     });
-    var sched = '作息固定：非' + offDayNames('') + ' ' + ens + ' 点英语卷' +
+    var sched = '作息固定：非' + offDayNames('') + ' ' + ens + (allHour ? ' 点英语卷' : ' 英语卷') +
       (multi.length ? ('（' + multi.join('，') + '，一口气做完，各勾各的）') : '各一张') + eyesTxt +
       '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次，' + offDayNames('、') + '为休息日，不提醒。' +
