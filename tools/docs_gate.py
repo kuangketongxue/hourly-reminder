@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# ⚠️ 已失效（v4.0.0 起）：本脚本解析的是 v3 架构的符号（var APP / CYCLE_START / EYE_HOURS /
+#    REC_TIMES / SLOTS），v4.0.0 全量重写后这些符号一个都不存在了 ⇒ 它在第 57 行就抛
+#    「真源解析失败」，从 v4 到 v5.5.0 一次都没真正检查过任何文档。
+#    ⇒ **不要以为它在守文档**。要恢复这条门禁得按 CFG（version / enMin / enTypes / eyeMin）
+#    重写解析与判据，属已知技术债（v5.5.0 记录在 CHANGELOG）。
 """docs_gate.py —— 文档与真源的一致性门（v3.28.0 全量扫描的产物）。
 
 为什么需要它：本轮扫出的问题 80% 不是代码错，是**文档在说已经过期的现状**
