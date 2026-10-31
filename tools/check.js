@@ -67,6 +67,10 @@ const SAT = (H, M, S) => D(10, 17, H, M, S);
 /* 断言里的时刻一律从 CFG / TASKS 派生（CLAUDE.md 不变量 9：不许写第二份作息表）。 */
 const HHMM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const AT = (m, S) => D(10, 15, Math.floor(m / 60), m % 60, S);
+/* ⚠️ AT 的第二个参数是**秒**。要「这一档之后 N 分钟」一律用 AT_MIN ——
+   v5.5.0 这里栽过一次：AT(档, 5) 得到的是 5 秒后，弹窗当然没弹，
+   而报错读数（09:25 到点弹窗已开）看着像页面坏了。 */
+const AT_MIN = (m, dmin) => AT(m, Math.round(dmin * 60));
 /* v5.3.0：每个任务档都落在 20 分钟休息网格上，而「同刻先响休息」是新的优先级。
    只想测任务本身的探针，先把这一分钟的休息标成「已响完并收起」—— 否则测的是休息，不是任务。
    连带清 pillEnd / restSnoozeAt：那是跨节会残留的状态，留着会让后面的节被「休息还开着」挡掉。 */
@@ -95,7 +99,7 @@ eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','),
 eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, hr.TOTAL);
 eq('每组 gid 连续且同分钟',
    hr.TASKS.every(t => hr.groupOf(t).every(g => g.min === t.min && g.gid === t.gid)), true);
-ok('多类型档展开成 N 个任务（09 点为例）',
+ok('多类型档展开成 N 个任务（v5.5.0 起各档都是 1 个，机制仍在）',
    (function () {
      const m = hr.CFG.enMin[0], n = (hr.CFG.enTypes && hr.CFG.enTypes[m]) || 1;
      return hr.TASKS.filter(t => t.min === m).length === n && n >= 1;
@@ -114,12 +118,16 @@ ok('周五是学习日', !hr.isOffDay(D(10, 16, 10, 0)));
 section('到点触发');
 hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = ''; hr.st.alertTask = null;
 restDone(hr, hr.CFG.enMin[0]);                        /* 09:00 那档休息已响：这里只测任务 */
-hr.setNow(THU(8, 59, 30)); hr.tick();
-ok('08:59 还没到第一档，不弹窗', doc.getElementById('alert').hidden);
+/* ⚠️ v5.5.0：第一档从 09:00 挪到 09:20，这里原本写死 9 点整 —— 那是第二份作息表。
+   现在一律用 AT(enMin[0], ±分钟) 现算，改 CFG 不需要动断言。 */
+const T_FIRST = hr.CFG.enMin[0];
+hr.setNow(AT(T_FIRST, -30)); hr.tick();
+ok('第一档前 30 秒，不弹窗', doc.getElementById('alert').hidden);
 
-hr.setNow(THU(9, 0, 5)); hr.tick();
-ok('09:00 弹出提醒', !doc.getElementById('alert').hidden);
-eq('弹窗文案指向 09:00 英语卷', doc.getElementById('alertTime').textContent.indexOf('09:00 · 英语卷') >= 0, true);
+hr.setNow(AT_MIN(T_FIRST, 5)); hr.tick();
+ok(HHMM(T_FIRST) + ' 弹出提醒', !doc.getElementById('alert').hidden);
+eq('弹窗文案指向 ' + HHMM(T_FIRST) + ' 英语卷',
+   doc.getElementById('alertTime').textContent.indexOf(HHMM(T_FIRST) + ' · 英语卷') >= 0, true);
 eq('提醒标题', doc.getElementById('alertTitle').textContent, '到点了');
 ok('弹窗打开时遮罩同时出现', !doc.getElementById('mask').hidden);
 hr.closeAlert();
@@ -156,18 +164,18 @@ const GROUP = hr.groupOf(probe).length;         /* 这一档展开成几个复�
 const P0 = '0 / ' + hr.TOTAL, PG = GROUP + ' / ' + hr.TOTAL;
 const row0 = doc.querySelector('.trow[data-id="' + probe.id + '"]');
 ok('找到第一档那一行', !!row0 && probe.min === hr.CFG.enMin[0]);
-eq('窗口长度 = doMin 分钟', hr.waitLeftSec(probe, THU(9, 0, 0)), hr.CFG.doMin * 60);
+eq('窗口长度 = doMin 分钟', hr.waitLeftSec(probe, AT(probe.min, 0)), hr.CFG.doMin * 60);
 
 /* ① 还没到点（08:50）：清单行拒绝打勾 */
-hr.setNow(THU(8, 50, 0)); hr.tick();
+hr.setNow(AT_MIN(probe.min, -10)); hr.tick();
 row0.click();
 eq('08:50 点第一档那一行被拒（仍 ' + P0 + '）', doc.getElementById('progLbl').textContent, P0);
 ok('行进入 wait 态', row0.classList.contains('wait'));
 eq('行标了 aria-disabled（读屏能感知）', row0.getAttribute('aria-disabled'), 'true');
 
 /* ② 到点第 5 分钟：弹窗按钮也拒绝，且带倒计时 */
-hr.setNow(THU(9, 5, 0)); hr.tick();
-ok('09:05 到点弹窗已开', !doc.getElementById('alert').hidden);
+hr.setNow(AT_MIN(probe.min, 5)); hr.tick();
+ok(HHMM(probe.min + 5) + ' 到点弹窗已开', !doc.getElementById('alert').hidden);
 eq('弹窗按钮被标 aria-disabled', doc.getElementById('alertDone').getAttribute('aria-disabled'), 'true');
 ok('弹窗按钮文案带倒计时', doc.getElementById('alertDone').textContent.indexOf('还差') >= 0,
    '文案=' + doc.getElementById('alertDone').textContent);
@@ -177,39 +185,49 @@ doc.getElementById('alertDone').click();
 eq('09:05 点「做完了」无效（仍 ' + P0 + '）', doc.getElementById('progLbl').textContent, P0);
 
 /* ③ 到点第 10 分钟：解锁 */
-hr.setNow(THU(9, 10, 0)); hr.tick();
-ok('09:10 判定为可完成', hr.canFinish(probe, THU(9, 10, 0)));
+hr.setNow(AT_MIN(probe.min, hr.CFG.doMin)); hr.tick();
+ok(HHMM(probe.min + hr.CFG.doMin) + ' 判定为可完成', hr.canFinish(probe, AT_MIN(probe.min, hr.CFG.doMin)));
 eq('解锁后弹窗按钮恢复可点', doc.getElementById('alertDone').getAttribute('aria-disabled'), null);
 ok('解锁后行不再带 wait', !row0.classList.contains('wait'));
 doc.getElementById('alertDone').click();
-eq('09:10 点「做完了」→ 整组打勾（' + PG + '）', doc.getElementById('progLbl').textContent, PG);
+eq(HHMM(probe.min + hr.CFG.doMin) + ' 点「做完了」→ 整组打勾（' + PG + '）',
+   doc.getElementById('progLbl').textContent, PG);
 ok('行标记为已完成', row0.classList.contains('done'));
 ok('同组其它类型也一起打勾（v4.9.0 整组语义）',
-   hr.groupOf(probe).every(g => hr.isDone(g.id, THU(9, 10, 0))));
-hr.setNow(THU(9, 15, 0)); hr.tick();
+   hr.groupOf(probe).every(g => hr.isDone(g.id, AT_MIN(probe.min, hr.CFG.doMin))));
+hr.setNow(AT_MIN(probe.min, 15)); hr.tick();
 ok('已打勾的档不再弹窗', doc.getElementById('alert').hidden);
 ok('打勾状态落盘', JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|' + probe.id] === 1);
 
 /* ══════════ 5. 补响窗口 30 分钟 ══════════ */
 section('补响窗口');
 hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
-hr.setNow(THU(9, 25, 0)); hr.tick();
-ok('09:25 打开页面补响 09:00 那一档', !doc.getElementById('alert').hidden);
+hr.setNow(AT_MIN(T_FIRST, 25)); hr.tick();
+ok(HHMM(T_FIRST) + ' 过了 25 分钟打开页面，仍补响那一档', !doc.getElementById('alert').hidden);
 hr.closeAlert();
 hr.st.fired = {}; hr.st.alertTask = null; hr.st.snooze = {};
-hr.setNow(THU(9, 31, 0)); hr.tick();
-ok('09:31 超出 30 分钟窗口，不补响', doc.getElementById('alert').hidden);
+/* 🔴 v5.5.0：第一档后面每隔 20 分钟就有一档，所以「第一档超窗」这一刻，
+   后面那档正当补响窗口 —— 不先把它标成已响，测到的是它、不是「第一档不回补」。 */
+hr.CFG.enMin.slice(1).forEach(m => { hr.st.fired['2026-10-15|en' + m] = 1; });
+hr.setNow(AT_MIN(T_FIRST, 31)); hr.tick();
+ok('第一档过了 30 分钟窗口就不再补响', doc.getElementById('alert').hidden);
 
 /* ══════════ 6. 弹窗长期不关 → 15 分钟自动收起，不堵住后面的档 ══════════ */
 section('弹窗不堵路');
 hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.alertAt = 0; hr.st.lastRest = '';
 restDone(hr, hr.CFG.enMin[0]);                        /* 09:00 那档休息已响，这里测的是任务 */
-hr.setNow(THU(9, 0, 2)); hr.tick();
-ok('09:00 弹窗打开', !doc.getElementById('alert').hidden);
-hr.setNow(THU(10, 0, 3)); hr.tick();
-ok('一小时后自动收起（否则会挡住后面所有档）', doc.getElementById('alert').hidden);
+hr.setNow(AT_MIN(hr.CFG.enMin[0], 2)); hr.tick();
+ok(HHMM(hr.CFG.enMin[0]) + ' 弹窗打开', !doc.getElementById('alert').hidden);
+/* 16 分钟 > 15 分钟的自动收起阈值，又还没到下一档（间隔 20 分钟）——
+   否则「收起」之后紧跟一次新到点，测到的就不是收起。 */
+hr.setNow(AT_MIN(hr.CFG.enMin[0], 18)); hr.tick();
+ok('挂满 15 分钟自动收起（否则会挡住后面所有档）', doc.getElementById('alert').hidden);
 hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
-const EN2 = hr.CFG.enMin[1];                   /* 09 点之后的第一档，时刻随 CFG 走 */
+/* 🔴 v5.5.0：档间隔 20 分钟 < 补响窗口 30 分钟 ⇒ 测后一档时，前一档仍在窗口里，
+   而且它排在 TASKS 前面、先被扫到。先把它标成做完（真实的「照常提醒」也是这个前提：
+   上一档已经处理过），才测得到这一档本身。 */
+hr.groupOf(hr.TASKS[0]).forEach(t => { hr.st.done['2026-10-15|' + t.id] = 1; });
+const EN2 = hr.CFG.enMin[1];                   /* 第一档之后的下一档，时刻随 CFG 走 */
 restDone(hr, EN2);                             /* 同刻的休息先算响完，才测得到「照常提醒」 */
 hr.setNow(AT(EN2, 3)); hr.tick();
 eq(HHMM(EN2) + ' 那一档照常提醒', doc.getElementById('alertTime').textContent.indexOf(HHMM(EN2) + ' · 英语卷') >= 0, true);
@@ -262,6 +280,8 @@ ok('休息日 09:00 不弹任务', doc.getElementById('alert').hidden);
    （旧实现是反的 —— 任务弹窗先占住、休息被 pendingRestAt 排到后面。这条在旧代码上必红。） */
 hr.st.lastRest = ''; hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
 hr.st.pendingRestAt = 0; hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0;
+/* 同上：前一档还在补响窗口里，先标完成 —— 否则「让位的那一档」会是它 */
+hr.groupOf(hr.TASKS[0]).forEach(t => { hr.st.done['2026-10-15|' + t.id] = 1; });
 hr.setNow(AT(EN2, 2)); hr.tick();
 ok('同刻先响的是休息（浮条可见）', !doc.getElementById('pill').hidden);
 ok('同刻任务让位（弹窗不弹）', doc.getElementById('alert').hidden);
@@ -419,7 +439,9 @@ section('休息日界面');
   const EARLY = hr.TASKS.find(t => t.min < 12 * 60);          /* 12:00 之前已过点的那一档 */
   doc.querySelector('.trow[data-id="' + EARLY.id + '"]').click();
   eq('休息日也记打勾：已过点那一档勾得上', doc.getElementById('progLbl').textContent, '1 / ' + hr.TOTAL);
-  doc.querySelector('.trow[data-id="' + hr.TASKS.find(t => t.n === 1).id + '"]').click();
+  /* ⚠️ v5.5.0：原来按 `t.n === 1` 找「另一档」，八档都变成 1 个类型之后，
+     第一个 n===1 就是 EARLY 自己 ⇒ 点成了「撤勾」。判据改成明说「未到点的那一档」。 */
+  doc.querySelector('.trow[data-id="' + hr.TASKS.find(t => t.min > 12 * 60).id + '"]').click();
   eq('但「未到点」的闸门不给休息日开后门', doc.getElementById('progLbl').textContent, '1 / ' + hr.TOTAL);
   doc.querySelector('.trow[data-id="' + EARLY.id + '"]').click();   /* 撤勾，别污染后面的节 */
 })();
@@ -510,11 +532,11 @@ section('桌面提醒卡片');
      下面三条断言集体假红（实测 10-40 那一分钟连红 3 条、过一分钟又全绿）。
      ⇒ 断言只看「这一拍之后新弹的卡」，先把加载期产生的清掉。 */
   notes.length = 0;
-  h4.setNow(THU(9, 0, 5));
+  h4.setNow(AT_MIN(h4.CFG.enMin[0], 5));          /* v5.5.0：第一档不再是 09:00 */
   h4.tick();
   eq('到点弹了一张桌面卡片', notes.length >= 1, true);
   ok('卡片标题带任务名', notes[0].title.indexOf('英语卷') >= 0, notes[0].title);
-  ok('卡片正文带今日进度', notes[0].body.indexOf('今日 0/8') >= 0, notes[0].body);
+  ok('卡片正文带今日进度', notes[0].body.indexOf('今日 0/' + h4.TOTAL) >= 0, notes[0].body);
   eq('任务卡片是常驻型（requireInteraction）', notes[0].sticky, true);
   eq('已授权时顶部提示条隐藏', doc4.getElementById('permBar').hidden, true);
   h4.closeAlert();
@@ -640,8 +662,11 @@ section('计时器 v4.3.0');
 (function () {
   const st = hr.st;
   st.sess = []; st.done = {}; st.fired = {}; st.alertTask = null;
+  /* ⚠️ v5.5.0：这一段探针时刻是 09:30，而第一档（09:20）的补响窗口正好盖住它 ——
+     到点弹窗会把标签页标题换掉。这里测的是计时器，先把任务全标成做完，让它永不插话。 */
+  hr.TASKS.forEach(t => { st.done['2026-10-15|' + t.id] = 1; });
   hr.closeAlert();
-  hr.setNow(THU(9, 0, 0)); hr.tick();
+  hr.setNow(THU(8, 0, 0)); hr.tick();
 
   /* —— 空状态 —— */
   eq('无记录：分段条 0 段', doc.querySelectorAll('#dayStrip i').length, 0);
@@ -651,7 +676,7 @@ section('计时器 v4.3.0');
 
   /* —— 开始计时 → 本段读数 —— */
   doc.getElementById('togBtn').click();
-  hr.setNow(THU(9, 30, 0)); hr.tick();
+  hr.setNow(THU(8, 30, 0)); hr.tick();
   eq('运行中：本段读数 = 30 分钟', doc.getElementById('segNow').textContent, '本段 30:00');
   ok('运行中：本段读数不再是灰的', !doc.getElementById('segNow').classList.contains('paused'));
   eq('运行中：绿点不带 off', doc.getElementById('workDot').classList.contains('off'), false);
@@ -661,20 +686,20 @@ section('计时器 v4.3.0');
 
   /* —— 暂停 → 上一段 —— */
   doc.getElementById('togBtn').click();
-  hr.setNow(THU(9, 31, 0)); hr.tick();
+  hr.setNow(THU(8, 31, 0)); hr.tick();
   eq('暂停后：显示上一段时长', doc.getElementById('segNow').textContent, '上一段 30:00');
   ok('暂停后：本段读数变灰', doc.getElementById('segNow').classList.contains('paused'));
   eq('暂停后：绿点带 off', doc.getElementById('workDot').classList.contains('off'), true);
 
   /* —— 补记：只加「没被覆盖」的部分 —— */
   st.sess = [];                                    /* 场景：忘开计时器，全天没记录 */
-  hr.setNow(THU(10, 0, 0)); hr.tick();
+  hr.setNow(THU(9, 0, 0)); hr.tick();
   doc.getElementById('adjPlus').click();
   eq('补记 +15：今日累计 = 15 分钟', Math.round(hr.todaySec()), 900);
   eq('补记 +15：分段条多出 1 段', doc.querySelectorAll('#dayStrip i').length, 1);
   eq('补记 +15：记录卡离开空状态', doc.getElementById('chartBars').classList.contains('empty'), false);
 
-  hr.setNow(THU(10, 20, 0)); hr.tick();            /* 往后走 20 分钟，窗口才不重叠 */
+  hr.setNow(THU(9, 20, 0)); hr.tick();            /* 往后走 20 分钟，窗口才不重叠 */
   doc.getElementById('adjPlus').click();
   eq('再补记 +15：累计 30 分钟', Math.round(hr.todaySec()), 1800);
   eq('再补记 +15：分段条 2 段', doc.querySelectorAll('#dayStrip i').length, 2);
@@ -688,7 +713,7 @@ section('计时器 v4.3.0');
   /* —— 扣除 —— */
   doc.getElementById('adjMinus').click();
   eq('扣除 −15：累计 15 分钟', Math.round(hr.todaySec()), 900);
-  hr.setNow(THU(9, 0, 0)); hr.tick();
+  hr.setNow(THU(8, 0, 0)); hr.tick();
   doc.getElementById('adjMinus').click();
   eq('空记录时扣除不会变成负数', Math.round(hr.todaySec()) >= 0, true);
 
@@ -748,9 +773,10 @@ section('提醒强度与权限');
   const d1 = domWith('granted');
   const h1 = d1.window.__hr4, doc1 = d1.window.document;
   h1.st.done = {}; h1.st.fired = {}; h1.st.lastRest = '';
-  restDone(h1, h1.CFG.enMin[0]);                      /* 09:00 的休息先算响过，才测得到任务卡片 */
+  restDone(h1, h1.CFG.enMin[0]);                      /* 第一档同刻的休息先算响过，才测得到任务卡片 */
   notes.length = 0;
-  h1.setNow(THU(9, 0, 5)); h1.tick();
+  const N0 = AT_MIN(h1.CFG.enMin[0], 5);                  /* v5.5.0：第一档不再是 09:00，现算 */
+  h1.setNow(N0); h1.tick();
   const nFirst = notes.length;
   eq('到点先发一张卡片', nFirst >= 1, true);
   eq('第一次提醒时系统卡片静音（提示音默认关）', notes[0].silent, true);
@@ -764,14 +790,14 @@ section('提醒强度与权限');
      ((doc1.getElementById('alertNag') || {textContent: ''}).textContent).indexOf('不到 1 分钟') >= 0,
      (doc1.getElementById('alertNag') || {textContent: '缺 #alertNag'}).textContent);
 
-  h1.setNow(THU(9, 0, 5) + 80000); h1.tick();
+  h1.setNow(N0 + 80000); h1.tick();
   eq('80 秒还不够，不重复', nagN(), 0);
-  h1.setNow(THU(9, 0, 5) + 90000); h1.tick();
+  h1.setNow(N0 + 90000); h1.tick();
   eq('90 秒后补一次提醒', nagN(), 1);
   ok('补提醒标题说明还在等', notes[notes.length - 1].title.indexOf('还在等') >= 0, notes[notes.length - 1].title);
   ok('补提醒正文标出第几次', notes[notes.length - 1].body.indexOf('第 1 次') >= 0, notes[notes.length - 1].body);
 
-  for (let i = 2; i <= 6; i++) { h1.setNow(THU(9, 0, 5) + 90000 * i); h1.tick(); }
+  for (let i = 2; i <= 6; i++) { h1.setNow(N0 + 90000 * i); h1.tick(); }
   eq('重复提醒最多 3 次（不会一直叫）', nagN(), 3);  ok('催满后弹窗明说「已用完 N/N」',
      ((doc1.getElementById('alertNag') || {textContent: ''}).textContent).indexOf('已用完 ' + h1.CFG.nagMax + '/' + h1.CFG.nagMax) >= 0,
      (doc1.getElementById('alertNag') || {textContent: '缺 #alertNag'}).textContent);
@@ -939,21 +965,59 @@ section('v5.0.0 新功能');
   st.sess = [];
 })();
 
-section('表盘钟点标签');
+section('表盘钟点标签与弧');
 (function () {
-  /* 弧与标签出自同一个循环 ⇒ 数量必须相等；内容现场从 CFG 算，不抄「09,13,15,17,19,20」。 */
+  /* 契约（v5.5.0 起，两条是**不同**的粒度，别再把它们绑成一个数）：
+     · 弧：一档一段（同一分钟的多类型档合并成一段）；
+     · 标签：每小时一枚（整点档优先，该小时没有整点档就取该小时第一档）。
+     为什么分开：上午四档只隔 20 分钟，一档一枚标签会挤成「09 09 10 10」，
+     固定 40 分钟的弧也会两两压住一半、四条并成一条 —— 那个版本里
+     「上午有 4 件事」这条信息在表盘上完全读不出来。
+     两条期望值都现场从 CFG 算，不抄字面量。 */
   const uniq = [...new Set(hr.CFG.enMin.concat(hr.CFG.eyeMin))].sort((a, b) => a - b);
-  const want = uniq.map(m => String(Math.floor(m / 60)).padStart(2, '0'));
+  const hours = [...new Set(uniq.map(m => Math.floor(m / 60)))].sort((a, b) => a - b);
+  const labAt = hours.map(h => {
+    const inH = uniq.filter(m => Math.floor(m / 60) === h);
+    const exact = inH.find(m => m % 60 === 0);
+    return exact === undefined ? inH[0] : exact;
+  });
   const labs = [...doc.querySelectorAll('#dialNums text.dhr')];
-  eq('标签数 = 不同钟点数', labs.length, uniq.length);
-  eq('标签内容 = CFG 现算的钟点', labs.map(e => e.textContent).join(','), want.join(','));
+  eq('标签数 = 不同小时数', labs.length, hours.length);
+  eq('标签内容 = 每小时代表档的钟点',
+     labs.map(e => e.textContent).join(','),
+     labAt.map(m => String(Math.floor(m / 60)).padStart(2, '0')).join(','));
   ok('窗口里确实有多个钟点（否则上面两条是恒真）', uniq.length >= 4, 'uniq=' + uniq.length);
   /* 颜色跟类型走：眼操那一格的 fill 必须和其它格子不同，否则「按类型着色」是句空话 */
   const fills = labs.map(e => e.getAttribute('fill'));
-  const eyeIdx = uniq.indexOf(hr.CFG.eyeMin[0]);
+  const eyeIdx = labAt.indexOf(hr.CFG.eyeMin[0]);
   ok('眼操那格的颜色与其它格不同（类型着色是真的）',
      eyeIdx >= 0 && fills[eyeIdx] !== fills[0], 'eyeIdx=' + eyeIdx + ' fills=' + fills.join('/'));
   eq('钟面 12/3/6/9 没被挤掉', doc.querySelectorAll('#dialNums text:not(.dhr)').length, 4);
+
+  /* 弧：一档一段，且相邻两段不许重叠（判据是实测角度，不是「看着还行」） */
+  const paths = [...doc.querySelectorAll('#dialArcs path')];
+  eq('弧数 = 不同档位数', paths.length, uniq.length);
+  function ang(str) {              /* 从 d 的两个端点反算钟面角度：0° = 12 点，顺时针 */
+    const m = str.match(/^M([-\d.]+) ([-\d.]+) A57 57 0 [01] 1 ([-\d.]+) ([-\d.]+)$/);
+    if (!m) return null;
+    const a1 = (Math.atan2(+m[2] - 80, +m[1] - 80) * 180 / Math.PI + 90 + 360) % 360;
+    const a2 = (Math.atan2(+m[4] - 80, +m[3] - 80) * 180 / Math.PI + 90 + 360) % 360;
+    return [a1, a2];
+  }
+  const angs = paths.map(p => ang(p.getAttribute('d')));
+  ok('每段弧的 d 都能反算出角度（且宽度 < 半圈）',
+     angs.every(a => a && ((a[1] - a[0] + 360) % 360) > 0 && ((a[1] - a[0] + 360) % 360) < 180),
+     JSON.stringify(angs[0]));
+  /* ⚠️ 判据比的是**宽度**，不是端点：表盘只有 12 小时一圈，10:20 那段的终点在 330°、
+     13:00 那段的起点在 30°（同一圈上的两个位置），拿端点大小相比会判成重叠 ——
+     而它们之间隔着两小时。宽度与落在哪一圈无关，环绕就骗不到它。 */
+  let clash = 0;
+  for (let i = 0; i < angs.length; i++) {
+    const next = i + 1 < uniq.length ? uniq[i + 1] : hr.CFG.restTo;
+    const gapDeg = (next - uniq[i]) * 0.5;          /* 1 分钟 = 0.5°（12 小时一圈） */
+    if (((angs[i][1] - angs[i][0] + 360) % 360) > gapDeg - 0.01) clash++;
+  }
+  eq('每段弧都短于到下一档的间隔（相邻档不会压在一起）', clash, 0);
 })();
 
 section('收工线可调 + 深夜另色');
