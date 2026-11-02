@@ -41,8 +41,8 @@ function cleanLoadState(dom) {
   const pill = dd.getElementById('pill'); if (pill) pill.hidden = true;
   return dom;
 }
-function mkDom(seed) {
-  const dom = new JSDOM(HTML, {
+function mkDom(seed, htmlText) {
+  const dom = new JSDOM(htmlText || HTML, {
     url: 'https://hourly.test/',
     runScripts: 'dangerously',
     pretendToBeVisual: false,
@@ -1157,6 +1157,199 @@ section('可变真值不许抄成第二份（v5.4.1）');
   eq('分段条读屏文本两条路径同源', strip.getAttribute('aria-label'), slow);
   ok('快路径不许丢掉「收工后」（手机上没有 hover，这是唯一能核对的入口）',
     slow.indexOf('收工后') >= 0, slow);
+})();
+
+
+/* ══════════ 32. v5.6.0：±补记与「清空今天」的作用域 + 回执单位 ══════════
+   本轮全量扫描抓到的四类，旧断言一条都没覆盖：
+   ① 回执把秒当分钟（点 +15 弹「已补记 900 分钟」，点 −15 弹「已扣除 300 分钟」）；
+   ② 扣除顺着会话数组往回吃 —— 今天没记录时削掉的是昨天，然后告诉你「今天没有可扣的记录」；
+   ③「清空今天」把跨午夜那一段整条删掉，昨天 22:00–24:00 跟着消失，而确认框写的是别的日子不受影响；
+   ④ 凌晨补记会把昨天的窗口一起拉长。
+   🔴 期望值一律**现场从账本取**，再和界面回执交叉对账（断言不许抄界面文案）。 */
+section('补记与清空的作用域（v5.6.0）');
+(function () {
+  const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
+  const toastMin = () => {
+    const m = dc.getElementById('toast').textContent.match(/(\d+)\s*分钟/);
+    return m ? Number(m[1]) : NaN;
+  };
+  const yA = D(10, 14, 0, 0, 0);
+  const yday = () => h.sumRange(yA, yA + 86400000);
+
+  /* ① 空白天按 +15：回执里的分钟数 ×60 必须等于账本的真实增量 */
+  h.st.sess = []; h.setNow(THU(9, 0, 0)); h.tick();
+  dc.getElementById('adjPlus').click();
+  near('空白天 +15：账本记 15 分钟', Math.round(h.todaySec()), 900);
+  eq('空白天 +15：回执与账本对得上（不是把秒当分钟）', toastMin() * 60, Math.round(h.todaySec()));
+
+  /* ② 今天没记录时按 −15：昨天一秒都不许动 */
+  h.st.sess = [[D(10, 14, 20, 0, 0), D(10, 14, 23, 0, 0), D(10, 14, 23, 0, 0)]];
+  const y0 = yday();
+  h.setNow(THU(8, 0, 0)); h.tick();
+  dc.getElementById('adjMinus').click();
+  eq('今天没记录时 −15：昨天工时不受影响', yday(), y0);
+  eq('今天没记录时 −15：回执承认「今天没有可扣的记录」',
+     dc.getElementById('toast').textContent.indexOf('今天没有可扣') >= 0, true);
+
+  /* ②b 今天只有 5 分钟：只扣这 5 分钟，剩下的额度不许向昨天追 */
+  h.st.sess = [[D(10, 14, 20, 0, 0), D(10, 14, 23, 0, 0), D(10, 14, 23, 0, 0)],
+               [THU(7, 55, 0), THU(8, 0, 0), THU(8, 0, 0)]];
+  const y1 = yday();
+  h.setNow(THU(8, 0, 0)); h.tick();
+  dc.getElementById('adjMinus').click();
+  eq('今天只有 5 分钟时 −15：今天归零', Math.round(h.todaySec()), 0);
+  eq('今天只有 5 分钟时 −15：昨天不被追扣', yday(), y1);
+  eq('回执数字 ×60 = 账本真实减量', toastMin() * 60, 300);
+
+  /* ④ 凌晨 00:10 按 +15：只有 10 分钟属于今天 */
+  h.st.sess = []; h.setNow(D(10, 15, 0, 10, 0)); h.tick();
+  const y2 = yday();
+  dc.getElementById('adjPlus').click();
+  near('凌晨 00:10 +15：今天只补进 10 分钟', Math.round(h.todaySec()), 600);
+  eq('凌晨补记不许把昨天一起拉长', yday(), y2);
+  eq('凌晨补记的回执如实说「其余不在今天」',
+     dc.getElementById('toast').textContent.indexOf('不在今天') >= 0, true);
+
+  /* ③「清空今天」：跨午夜那一段截到午夜，昨天那半段仍是昨天的 */
+  const e = mkDom(), ec = e.window.document, eh = e.window.__hr4;
+  eh.st.sess = [[D(10, 14, 22, 0, 0), D(10, 15, 0, 30, 0), D(10, 15, 0, 30, 0)],
+                [D(10, 15, 9, 0, 0), D(10, 15, 9, 30, 0), D(10, 15, 9, 30, 0)]];
+  eh.setNow(D(10, 15, 10, 0, 0));
+  const yBefore = eh.sumRange(yA, yA + 86400000);
+  eq('铺垫：昨天确实记着 2 小时（22:00–24:00）', Math.round(yBefore), 7200);
+  ec.getElementById('sClear').click();
+  eq('清空今天：今天归零', Math.round(eh.todaySec()), 0);
+  eq('清空今天：昨天 22:00–24:00 照旧算在昨天（确认框就是这么承诺的）',
+     Math.round(eh.sumRange(yA, yA + 86400000)), yBefore);
+  eq('清空今天：昨天那一段收口在午夜，而不是整条被删', eh.st.sess.length, 1);
+})();
+
+/* ══════════ 33. v5.6.0：14 天图的两条参考线必须各有其值 ══════════
+   旧写法是 (max*f/3600).toFixed(f === 0.25 ? 0 : 0) —— 三元的两个分支一模一样（死三元），
+   于是尺度不到 10 小时时 50% 与 25% 两条线印成同一个数：同一个数字标在两个高度上就是撒谎。 */
+section('14 天参考线（v5.6.0）');
+(function () {
+  const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
+  const gridNums = () => [].map.call(dc.querySelectorAll('#chartBars .grid span'),
+    el => parseFloat(el.textContent));
+  /* 尺度按页面自己的定义现场算：max(目标, 近 14 天最高的一天) */
+  const maxOf = () => {
+    const today = D(10, 15, 0, 0, 0), vs = [];
+    for (let i = 13; i >= 0; i--) vs.push(h.sumRange(today - i * 86400000, today - i * 86400000 + 86400000));
+    return Math.max(h.st.cfg.goalH * 3600, Math.max.apply(null, vs));
+  };
+  h.st.cfg.goalH = 1;
+  h.st.sess = [[THU(8, 0, 0), THU(10, 0, 0), THU(10, 0, 0)]];      /* 尺度 = max(1h, 2h) = 2h */
+  h.setNow(THU(10, 0, 0));
+  h.renderChart(h.now());
+  eq('铺垫：尺度确实是 2 小时', maxOf(), 7200);
+  const g1 = gridNums();
+  eq('两条参考线都印出了数', g1.length, 2);
+  near('50% 线的值 = 尺度的一半（现场算，不抄文案）', g1[0], maxOf() * 0.5 / 3600, 0.05);
+  near('25% 线的值 = 尺度的四分之一', g1[1], maxOf() * 0.25 / 3600, 0.05);
+  ok('尺度 2h 时两条线不许印成同一个数', g1[0] !== g1[1], g1.join(' / '));
+
+  h.st.cfg.goalH = 12;                                             /* 尺度 = 12h → 6h / 3h */
+  h.renderChart(h.now());
+  const g2 = dc.querySelectorAll('#chartBars .grid span');
+  ok('尺度到 10h 以上仍是整数小时',
+     /^[0-9]+h$/.test(g2[0].textContent) && /^[0-9]+h$/.test(g2[1].textContent),
+     g2[0].textContent + ' / ' + g2[1].textContent);
+})();
+
+/* ══════════ 34. v5.6.0：CSS 里含 #id 的选择器必须真的命中 ══════════
+   本轮实撞：表盘标签的样式写成 .alert #dialNums text.dhr，而 #dialNums 在「此刻」卡的 .dial 里、
+   永远不在 .alert 里 ⇒ 那条规则（含作者特意为可读性准备的暗描边）自写下起从未生效。
+   含 #id 的选择器零匹配 = 结构上不可能命中，不依赖任何界面状态就能判，所以适合当门禁。 */
+section('CSS 选择器必须命中（v5.6.0）');
+(function () {
+  const d = mkDom(), dc = d.window.document;
+  const bad = [];
+  function walk(rules) {
+    Array.prototype.slice.call(rules || []).forEach(r => {
+      if (r.cssRules && r.cssRules.length) { walk(r.cssRules); return; }
+      if (!r.selectorText) return;
+      r.selectorText.split(',').forEach(part => {
+        const one = part.trim().replace(/::?[a-z-]+(\([^)]*\))?/gi, '').trim();
+        if (!one || one.indexOf('#') < 0 || /^[>+~\s]/.test(one)) return;
+        let n;
+        try { n = dc.querySelectorAll(one).length; } catch (e) { n = -1; }
+        if (n === 0 || n === -1) bad.push(one + '（来自 ' + r.selectorText.replace(/\s+/g, ' ') + '，命中 ' + n + '）');
+      });
+    });
+  }
+  Array.prototype.slice.call(dc.styleSheets).forEach(sh => {
+    try { walk(sh.cssRules); } catch (e) { }
+  });
+  ok('每条含 #id 的 CSS 选择器都至少命中一个元素', bad.length === 0, bad.join(' | '));
+  ok('表盘标签的样式不再挂在 .alert 下', !/\.alert\s+#dialNums/.test(HTML));
+  ok('标签样式现在声明了 paint-order:stroke', /#dialNums\s+text\.dhr\{[^}]*paint-order:stroke/.test(HTML));
+})();
+
+/* ══════════ 35. v5.6.0：表盘钟点标签的文字对比度 ══════════
+   期望值现场从表盘渐变的 stop-color 取（那就是标签压在上面的底色），不另写一份颜色表。
+   实测旧值：酒红标签 3.41–3.62:1（AA 要 4.5:1），苔绿 5.48:1。
+   弧是图形对象（3:1 即可），标签是文字，必须走 4.5:1 这一档。 */
+section('表盘标签对比度（v5.6.0）');
+(function () {
+  const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
+  const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const hex = x => [parseInt(x.slice(1, 3), 16), parseInt(x.slice(3, 5), 16), parseInt(x.slice(5, 7), 16)];
+  const ratio = (f, b) => (Math.max(lum(f), lum(b)) + 0.05) / (Math.min(lum(f), lum(b)) + 0.05);
+  const stops = [].map.call(dc.querySelectorAll('#faceG stop'), st => st.getAttribute('stop-color')).filter(Boolean);
+  ok('读到表盘面的渐变真源', stops.length >= 2, stops.join(','));
+  const bgWorst = stops.map(hex).reduce((a, b) => (lum(b) > lum(a) ? b : a));   /* 最亮一档 = 最不利背景 */
+  const labels = [].slice.call(dc.querySelectorAll('#dialNums text.dhr'));
+  eq('表盘标签数 = 每小时一枚', labels.length, new Set(h.TASKS.map(t => Math.floor(t.min / 60))).size);
+  const weak = labels.filter(l => ratio(hex(l.getAttribute('fill')), bgWorst) < 4.5)
+    .map(l => l.textContent + '=' + ratio(hex(l.getAttribute('fill')), bgWorst).toFixed(2));
+  ok('每个标签对盘面都 ≥4.5:1（文字按 AA，不按图形对象的 3:1）', weak.length === 0, weak.join(' '));
+})();
+
+/* ══════════ 36. v5.6.0：震动手势闸门 + 杂项 ══════════
+   vibrate() 在没有用户手势时必然被 Chrome 拦下（一条 intervention 报错），桌面端 Chrome
+   更没有这个 API —— 原来每次到点都调用、每次都被拦，看起来像「卡片+声音+震动」三条都在。 */
+section('震动手势闸门与杂项（v5.6.0）');
+(function () {
+  const d = mkDom(), w = d.window, dc = w.document, h = w.__hr4;
+  let calls = 0;
+  try {
+    Object.defineProperty(w.navigator, 'vibrate', { value: () => { calls++; return true; }, configurable: true });
+    Object.defineProperty(w.navigator, 'userActivation', { value: { hasBeenActive: false }, configurable: true });
+  } catch (e) { ok('本环境能伪造 navigator.vibrate', false, e.message); return; }
+  h.vibrate();
+  eq('页面还没被碰过时不调 vibrate（调了也只换一条报错）', calls, 0);
+  w.navigator.userActivation.hasBeenActive = true;
+  h.vibrate();
+  eq('用户交互过之后照常震', calls, 1);
+
+  eq('补上 Chrome 现行的 mobile-web-app-capable（旧写法已被判废弃）',
+     !!dc.querySelector('meta[name="mobile-web-app-capable"]'), true);
+  eq('休息日那颗按钮带上了 rd-b（.restday .rd-b 不再是空挂的样式）',
+     dc.getElementById('restDayToggle').classList.contains('rd-b'), true);
+  ok('.restday .rd-b 现在真的命中', dc.querySelectorAll('.restday .rd-b').length >= 1);
+})();
+
+/* ══════════ 37. v5.6.0：休息间隔的默认值只有一个来源（CFG.restStep） ══════════
+   v5.4.1 立过这条判据（「设置里可调」的档位，CFG 值就是默认值），但当时只改了文案读点，
+   st.cfg 的种子与消毒兜底仍各写一份字面量 20 ⇒ CFG.restStep 在产物里 0 引用，
+   而 CLAUDE.md §1 把它列为作息真源：改它界面毫无反应。
+   🔴 这条判据不能拿 20==20 来验（永远成立的字面量等价于没有断言），必须把真源挪开。 */
+section('休息间隔默认值（v5.6.0）');
+(function () {
+  ok('产物里没有另写的 step 默认值',
+     !/step:\s*20[,\s}]/.test(HTML) && !/c\.step,\s*5,\s*60,\s*20\b/.test(HTML),
+     (HTML.match(/step:\s*20[^\n]{0,20}/) || ['(无字面量)'])[0]);
+  const moved = HTML.replace('restStep: 20', 'restStep: 25');
+  ok('铺垫：这份克隆的真源确实被挪到 25', /restStep: 25/.test(moved));
+  const a = mkDom(null, moved);
+  eq('首次打开（无落盘配置）的默认间隔跟着真源走', a.window.__hr4.st.cfg.step, 25);
+  const b = mkDom({ hr4_cfg: JSON.stringify({ goalH: 8, winEndH: 20, restOn: true, step: 'abc', sec: 30, sound: true }) }, moved);
+  eq('坏 step 的兜底也来自真源', b.window.__hr4.st.cfg.step, 25);
+  const c = mkDom({ hr4_cfg: JSON.stringify({ goalH: 8, winEndH: 20, restOn: true, step: 35, sec: 30, sound: true }) }, moved);
+  eq('用户自己调过的值不许被真源覆盖', c.window.__hr4.st.cfg.step, 35);
 })();
 
 /* ── 结果 ───────────────────────────────────────────────── */
