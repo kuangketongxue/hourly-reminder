@@ -83,7 +83,11 @@ css_classes = set()
 for sel, _b in plain:
     for c in re.findall(r"\.([A-Za-z][\w-]*)", sel):
         css_classes.add(c)
-live_text = src  # 用整份源码判断是否「有人提到」——JS 里拼字符串也算
+# 🔴 v5.6.0 修：原本用 src（整份源码，**含 CSS 自身**）判断「有人提到这个类名」，
+#    而类名本来就是从 CSS 的选择器里收集来的 ⇒ 每条都能匹配到自己 ⇒ dead 恒为空，
+#    这条门禁从写下起从未报出过任何东西（与 audit_v4 的 .lbl、smoke 的 LOG 守卫同族）。
+#    正解是用 body（已剥掉 <style> 的那一份）：只有 HTML/JS 真的用到才算活着。
+live_text = body
 dead = []
 for c in sorted(css_classes):
     # 命中形式：class="... c ..." / classList.add('c') / querySelector('.c') / 'c' 出现在 JS
