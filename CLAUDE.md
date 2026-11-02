@@ -16,7 +16,7 @@
 
 | 字段 | 现值 | 含义 |
 |---|---|---|
-| `version` | `5.5.0` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改（v5.2.0~v5.4.0 三连漏，`docs_gate.py` 退役后没人查） |
+| `version` | `5.6.0` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
 | `winEnd` | `21` | 收工时刻的**默认值**。用户可在设置里调（18–23），实际值在 `st.cfg.winEndH`，
   读点一律走 `winEndH()` —— 直接读 `CFG.winEnd` 会在用户改过之后撒谎。活跃窗口左端点仍由 `restFrom` 表达，**不要写 `winStart`** |
 | `enMin` | `[560,580,600,620,780,900,1020,1140]` | 英语卷档：09:20 / 09:40 / 10:00 / 10:20 / 13 / 15 / 17 / 19（v5.5.0 起上午四档各一张卷） |
@@ -120,6 +120,12 @@ public/index.html
     ⚠️ `adjMin` 在 `CFG` 里，**不在** `st.cfg`。写 `st.cfg.adjMin` 会拿到 `undefined` → 补记静默失效。
     ⚠️ 这两个按钮的 click 处理**只**挂在 `bindAdjHold` 里：曾经另挂了一个 click 监听，
     于是长按绑定的 click 与它叠加 ⇒ 点一次扣两次（门禁抓到：−15 变 −30）。
+    ⚠️ **`todaySec()` 返回秒**：拼进「N 分钟」必须 `/60`（v5.6.0 实撞：点 +15 弹「已补记 900 分钟」，
+    −15 弹「已扣除 300 分钟」）。
+    ⚠️ **± 只作用在今天这一段**：扣除不许顺着会话往回吃 —— 今天没记录时旧写法削的是昨天，
+    回执还照样说「今天没有可扣的记录」；凌晨 00:10 按 +15 只能补进今天装得下的 10 分钟。
+    **「清空今天」遇到跨午夜的段要截到午夜**，不能整条删（否则昨天 22:00–24:00 跟着消失，
+    而确认框承诺的是「本周 / 本月其它日子的数据不受影响」）。
 18. **计时器有四个数字，别混用**：今日累计（`todaySec`）· 本段（`now - run[0]`）·
     上一段（`lastClosedSec`）· 今日分段条（`st.sess` 逐段画在 24h 轴上）。
     分段条不是装饰：补记到底加在哪、有没有断段，只有它能取证。
@@ -146,13 +152,18 @@ public/index.html
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 2s，jsdom 真跑页面脚本，299 条）
+# ① 行为断言（约 2s，jsdom 真跑页面脚本，335 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
 # ② 无障碍（约 110s，两档视口 × 9 个真实状态 = 18 次）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/axe_audit.js public/index.html --gate
+
+# ③ 文档一致性（秒级；v5.6.0 重写，解析 v5 的 CFG 真源）
+#   退出码 0=通过 1=有漂移 2=用法错 3=门禁自己没跑起来（解析失败不许报「0 问题」）
+PYTHONIOENCODING=utf-8 PYTHONUTF8=1 \
+  "C:/Users/kuang/.workbuddy/binaries/python/versions/3.13.12/python.exe" tools/docs_gate.py
 ```
 
 - 隐藏期保活（Worker 补拍）jsdom 测不到，用 CDP 探针实测：
@@ -172,9 +183,12 @@ NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   ⇒ **「结论随跑批时刻变化」不是应用的毛病，是状态没隔离**。改门禁脚本时先确认它清得干净，
   再确认它真的量到了东西（`audit_v4.js` 的对比表里那条 `.lbl` 就是这么一个永不生效的检查，
   产物里 0 个匹配，它只打一行 `SKIP not-found` 就继续报「0 问题」）。
-- 已退役不再适用：`tools/verify_hourly.py` / `tools/verify2_hourly.py` / `tools/docs_gate.py` /
-  `tools/smoke.js`（断言的是 v3 的 12 整点桶、5 组账本、16 格分母）。
+- 已退役不再适用：`tools/verify_hourly.py` / `tools/verify2_hourly.py`（断言的是 v3 的 12 整点桶、5 组账本、16 格分母）。
   **不要为了让它们变绿而改代码。**
+  ⚠️ `tools/smoke.js` 与 `tools/docs_gate.py` 曾在这张名单里，v5.6.0 已修复并回到门禁序列：
+  smoke 的 LOG 单引号守卫此前找的是 v3 的 `var CHANGELOG=[`（v4 起改名 `LOG`），每次都打印
+  「未找到，跳过」然后报通过；它的三行启动读数打的是 v3 的 `#clock/#clockDay/#stat`，
+  页面里没有这些 id，于是永远印「(元素不存在)」也照样通过。docs_gate 见 §1 的版本行。
 
 ## 5. 开发工具（v5.0.0 新增，都在 `tools/`）
 
