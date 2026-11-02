@@ -248,44 +248,39 @@ if (DUMP || DUMP_EXPR) {
   runJs = js.replace(/\n\}\)\(\);\s*$/, '\n' + hook + '\n})();\n');
 }
 
-/* v3.22.0：CHANGELOG 裸单引号守卫（skill §3z — 同日踩三次，可机械检查）
-   🔴 **必须放在 `new Function` 之前**：CHANGELOG 文案里的裸单引号会让整个 script
-   抛 SyntaxError，try 块里的检查根本走不到 —— 而那条报错只说「Unexpected token」，
-   不告诉你是 CHANGELOG 里的哪一行。这个守卫先把位置指出来。
-   CHANGELOG 的 t: 值用单引号包裹，文案里任何 ASCII ' 都会提前闭合字符串。 */
+/* v5.6.0：应用内更新记录（var LOG）的裸单引号守卫（skill §3z —— 文案里混进一个 ASCII 单引号
+   就提前闭合字符串 ⇒ 整页 SyntaxError，而报错只说「Unexpected token」并指向一个看起来合法的行）
+   🔴 必须放在 `new Function` 之前：语法炸了以后面所有检查都走不到。
+   ⚠️ 本守卫原本找的是 v3 的 `var CHANGELOG=[`（v4 起这份数组改名 LOG）⇒ 从 v4.0.0 起它每次都
+   打印「未找到 CHANGELOG，跳过单引号守卫」然后继续报「通过」—— 一条从未生效的门禁，
+   而且同一个函数被抄了两份（两份都跳）。现在只留一份，认 v5 的形状，且**扫不到条目就报错**。 */
 (function(){
-  const i = html.indexOf('var CHANGELOG=[');
-  if(i<0){ console.log('  （未找到 CHANGELOG，跳过单引号守卫）'); return; }
-  const j = html.indexOf('];', i);
-  const blk = html.slice(i, j<0? html.length : j);
-  const bad = [];
-  blk.split('\n').forEach((line, n)=>{
-    const k = line.indexOf("t:'");
-    if(k<0) return;
-    const tail = line.slice(k+3);
-    const c = (tail.match(/'/g)||[]).length;
-    if(c > 1) bad.push('第'+(n+1)+'行有'+c+'个');
-  });
-  /* 🔴 v3.22.1 补盲区（本守卫第一版漏掉的两种）：
-     ① 批次头 `{v:'3.22.1',d:..,b:[` 也含裸单引号 —— 第一版只查 t: 行，漏了它；
-     ② **重复的 var CHANGELOG=[ 声明** —— 本轮第三次栽在这上面
-        （插入新批次时把旧的声明行留下了 ⇒ Unexpected token 'var'）。
-        两者症状都是「SyntaxError 指向一个看起来合法的位置」。*/
-  const decl = (html.match(/var CHANGELOG=\[/g) || []).length;
-  if(decl !== 1) bad.push('var CHANGELOG 声明出现 ' + decl + ' 次（应为 1）');
-  /* 批次头裸单引号：{v:'x',d:'y',b:[ ⇒ t: 之后不应再有单引号 */
-  blk.split('\n').forEach((line, n)=>{
-    if(line.indexOf("{v:'") !== 0 && line.indexOf(" {v:'") < 0) return;
-    const parts = line.split("'");
-    /*合法形态：v / d / b 各一对 + 闭合 = 6 个单引号；超过说明文案里混进了裸单引号 */
-    if((line.match(/'/g)||[]).length > 6) bad.push('批次头第'+(n+1)+'行单引号过多');
-  });
-  if(bad.length){
-    console.error('!! CHANGELOG 文案含裸 ASCII 单引号（会整页 SyntaxError）：' + bad.join(' / '));
-    console.error('   修法：把文案里的 ASCII 引号改成中文表述，如「值的类型为数字」');
-    process.exit(1);   /* 🔴 退出码必须非 0 —— 否则 CI 不会拦（本条实测发现过）*/
+  const decls = (html.match(/var LOG\s*=\s*\[/g) || []).length;
+  if (decls !== 1) {
+    console.error('!! `var LOG = [` 声明出现 ' + decls + ' 次（应为 1）—— 重复声明本身就是整页 SyntaxError');
+    process.exit(1);
   }
-  console.log('  CHANGELOG 单引号守卫 OK（无裸单引号）');
+  const i = html.search(/var LOG\s*=\s*\[/);
+  const j = html.indexOf('\n];', i);
+  const blk = html.slice(i, j < 0 ? html.length : j);
+  const entries = blk.match(/v:'/g) || [];
+  if (!entries.length) {
+    console.error('!! LOG 里一条记录都没扫到 —— 是守卫自己失效了，不是「没有文案」');
+    process.exit(1);
+  }
+  const bad = [];
+  blk.split('\n').forEach(function(line, n){
+    if (line.indexOf("v:'") < 0) return;
+    const q = (line.match(/'/g) || []).length;
+    /* 合法形态 { v:'…', d:'…', n:'…' } 恰好 6 个单引号；多出来的只能是文案里的裸引号 */
+    if (q !== 6) bad.push('第' + (n + 1) + '行有 ' + q + ' 个单引号：' + line.trim().slice(0, 56));
+  });
+  if (bad.length) {
+    console.error('!! LOG 文案含裸 ASCII 单引号（会整页 SyntaxError）：\n   ' + bad.join('\n   '));
+    console.error('   修法：文案里的引用一律用中文「」，不要出现 ASCII 单引号');
+    process.exit(1);
+  }
+  console.log('  LOG 单引号守卫 OK（' + entries.length + ' 条记录，无裸单引号）');
 })();
 
 try {
@@ -341,34 +336,21 @@ try {
     });
     process.exit(0);
   }
-  /* v3.22.0：CHANGELOG 裸单引号守卫（skill §3z — 同日踩三次，可机械检查）
-     CHANGELOG 的 t: 值用单引号包裹，文案里任何 ASCII ' 都会提前闭合字符串 ⇒ 整页 SyntaxError，
-     而报错行号指向那个 t:（看起来完全合法）。此守卫在 1 秒内抓到它。 */
-  (function(){
-    const i = html.indexOf('var CHANGELOG=[');
-    if(i<0){ console.log('  （未找到 CHANGELOG，跳过单引号守卫）'); return; }
-    const j = html.indexOf('];', i);
-    const blk = html.slice(i, j<0? html.length : j);
-    const bad = [];
-    blk.split('\n').forEach((line, n)=>{
-      const k = line.indexOf("t:'");
-      if(k<0) return;
-      const tail = line.slice(k+3);
-      const c = (tail.match(/'/g)||[]).length;
-      if(c > 1) bad.push('第'+(n+1)+'行有'+c+' 个');
-    });
-    if(bad.length){
-      console.log('!! CHANGELOG 文案含裸 ASCII 单引号（会整页 SyntaxError）：' + bad.join(' / '));
-    } else {
-      console.log('  CHANGELOG 单引号守卫 OK（无裸单引号）');
-    }
-  })();
   console.log('通过：启动代码在最小 DOM 桩下完整执行，无 ReferenceError');
   // 额外检查：读数区是否被真正写过（不是占位符）
-  const clk = byId('clock');
-  console.log('  #clock          =', JSON.stringify(clk ? clk.textContent : '(元素不存在)'));
-  console.log('  #clockDay       =', JSON.stringify(byId('clockDay') ? byId('clockDay').textContent : '-'));
-  console.log('  #stat           =', JSON.stringify(byId('stat') ? byId('stat').innerHTML : '-'));
+  /* v5.6.0：这三行原本打的是 v3 的 #clock / #clockDay / #stat —— 现在的页面里没有这些 id，
+     于是它每次印「(元素不存在)」却照样报「通过」。改成验**当前界面真实存在**的读数，
+     占位读数直接算失败（桩的 byId 只认 HTML 真源里出现过的 id，所以取不到就是真取不到）。 */
+  const READ = [['nowName', '此刻那一格'], ['dayLabel', '日期'], ['workBig', '今日工时'], ['verBtn', '版本号']];
+  const blank = [];
+  READ.forEach(function(p){
+    const el = byId(p[0]);
+    const tx = el ? String(el.textContent || el.innerHTML || '').trim() : '';
+    if (!el) blank.push('#' + p[0] + '（' + p[1] + '）的 id 不在 HTML 里');
+    else if (!tx || tx === '—' || tx === 'v—') blank.push('#' + p[0] + '（' + p[1] + '）启动后仍是占位读数：' + JSON.stringify(tx));
+    else console.log('  #' + (p[0] + '          ').slice(0, 13) + '= ' + JSON.stringify(tx.slice(0, 44)));
+  });
+  if (blank.length) { console.error('!! 启动读数没写进去：' + blank.join(' / ')); process.exit(1); }
   /* v3.16.2：心跳驱动链必须真的通。
      ⚠️ v3.16.2 首跑时这条断言写的是「推心跳后 #clock 读数会变」—— **那是恒真的**：
         时钟读数由 rAF 驱动，而 smoke 的最小 DOM 桩里 rAF 回调从不循环，
