@@ -7,6 +7,7 @@
 <meta name="description" content="深夜自习室 · 核心提醒：英语卷、眼保健操、定时休息与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
 <meta name="theme-color" content="#0a0705">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="自习室">
 <link rel="apple-touch-icon" href="logo.png">
@@ -55,7 +56,7 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
   padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px)}
 /* 所有读数：等宽数字 + 直立体，跳秒时宽度不变 */
-.tnum,#workBig,#nowCd,#segNow,.seg,#wpct b,.big,.dv,.dv b,.tt,#pillNum,#chartSum,
+.tnum,#workBig,#nowCd,#segNow,.seg,.big,.dv,.dv b,.tt,#pillNum,#chartSum,
 #goalLbl,#progLbl,.wpct b,.hdr .date{font-variant-numeric:tabular-nums lining-nums;
   font-feature-settings:"tnum" 1,"lnum" 1}
 
@@ -102,7 +103,6 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .eb.tnum{text-transform:none;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .eb.tnum .cjk{letter-spacing:.16em}
 .row-between{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.rule{height:1px;background:var(--line-2);border:0}
 
 /* ════════════ 页头 ════════════ */
 .hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 3px 0}
@@ -206,9 +206,9 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .daystrip i.late{background:linear-gradient(180deg,var(--steel),#4f6273);opacity:.92}
 .daystrip .winline{position:absolute;top:-1px;bottom:-1px;width:1px;
   background:repeating-linear-gradient(180deg,rgba(198,161,91,.55) 0 2px,transparent 2px 4px)}
-.daystrip .nowmark{position:absolute;top:-1px;bottom:-1px;width:1px;
-  background:rgba(233,211,160,.55);box-shadow:0 0 6px rgba(233,211,160,.5)}
-/* 「现在」那根针：只改 CSS 变量，不重建 DOM（重建会把 hover 提示打断） */
+/* 「现在」那根针：只改 CSS 变量，不重建 DOM（重建会把 hover 提示打断）
+   ⚠️ 它一直是这个 ::after；上面那条 .daystrip .nowmark 是更早的实现（元素版），
+      页面里没有任何地方产出 nowmark，v5.6.0 从修好的死类名门禁里查出来并删掉。 */
 .daystrip::after{content:"";position:absolute;left:var(--now,0%);top:0;bottom:0;width:1px;
   background:rgba(233,211,160,.5);box-shadow:0 0 7px rgba(233,211,160,.55);
   pointer-events:none;transition:left 1s linear}
@@ -374,7 +374,11 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   background:radial-gradient(120% 100% at 50% 0%,rgba(233,211,160,.10),transparent 65%);pointer-events:none}
 .alert h2{font-family:var(--display);font-size:23px;font-weight:400;letter-spacing:.06em;
   margin-top:9px;color:var(--parch)}
-.alert #dialNums text.dhr{font-family:var(--mono);font-size:7px;letter-spacing:0;paint-order:stroke;stroke:rgba(14,11,8,.9);stroke-width:2.2px}
+/* 这条原本挂在 .alert 下，而 #dialNums 在「此刻」卡的 .dial 里、永远不在 .alert 里 ⇒
+   自写下起从未生效（v5.6.0 真 Chrome 实测：标签是 8.4px 衬线、stroke-width 1px 无描边）。
+   字号与字族沿用界面上一直以来的实际渲染（8.4px 继承自 #dialNums），只补真正为可读性
+   准备的暗描边 —— 标签压在 66–69 那圈分刻上会糊，靠的是描边不是缩字号。 */
+#dialNums text.dhr{paint-order:stroke;stroke:rgba(14,11,8,.9);stroke-width:2.2px}
 .asub{font-size:11px;color:var(--muted);margin-top:5px;letter-spacing:.02em}
 .atime{font-family:var(--mono);color:var(--brass);font-size:10.5px;letter-spacing:.1em;
   font-variant-numeric:tabular-nums}
@@ -592,7 +596,7 @@ body.lock{overflow:hidden}
       <div class="rd-t">今日不提醒</div>
       <div class="rd-s" id="restDayNote">—</div>
       <div class="rd-chips" id="restChips" aria-hidden="true"></div>
-      <button class="lnk" id="restDayToggle" aria-expanded="false" aria-controls="taskList">查看今日作息</button>
+      <button class="lnk rd-b" id="restDayToggle" aria-expanded="false" aria-controls="taskList">查看今日作息</button>
     </div>
   </section>
 
@@ -735,7 +739,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.5.0',
+  version: '5.6.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -788,6 +792,9 @@ var TASKS = (function(){
 })();
 var TOTAL = TASKS.length;          /* 分母唯一来源 = 复选框总数 */
 var TYPE_COLOR = { en:'#8f5f57', eye:'#7d9479' };   /* 酒红 / 苔绿：都压到低明度，不抢黄铜 */
+/* 弧是图形对象（3:1 就够），表盘上的钟点标签是**文字**（AA 要 4.5:1）。
+   实测像素：酒红标签压在最暗盘面上只有 3.41–3.62:1，苔绿 5.48:1。⇒ 只提亮文字这一档。 */
+var TYPE_LABEL_COLOR = { en:'#c58b82', eye:TYPE_COLOR.eye };
 var GROUPS = (function(){
   var o = {};
   TASKS.forEach(function(t){ (o[t.gid] = o[t.gid] || []).push(t); });
@@ -889,7 +896,7 @@ var st = {
   done: lsGet(K.done, {}),
   fired: lsGet(K.fired, {}),
   sess: lsGet(K.sess, []),
-  cfg: lsGet(K.cfg, { goalH:12, winEndH:CFG.winEnd, restOn:true, step:20, sec:20, sound:false }),
+  cfg: lsGet(K.cfg, { goalH:12, winEndH:CFG.winEnd, restOn:true, step:CFG.restStep, sec:20, sound:false }),
   lastRest: lsGet(K.lastRest, ''),
   snooze: {},             /* 任务 id → 重新提醒的时刻（不落盘，刷新即失效） */
   restSnoozeAt: 0,
@@ -911,7 +918,7 @@ var st = {
     goalH:  clampInt(c.goalH, 1, 20, 12),
     winEndH: clampInt(c.winEndH, 18, 23, CFG.winEnd),   /* 默认值只有一个来源：CFG.winEnd */
     restOn: c.restOn !== false,
-    step:   clampInt(c.step, 5, 60, 20),
+    step:   clampInt(c.step, 5, 60, CFG.restStep),
     sec:    clampInt(c.sec, 10, 60, 20),
     sound:  c.sound === true
   };
@@ -1034,33 +1041,45 @@ function coveredIn(a, b){
 function addManualSec(delta){
   if(!delta) return;
   var t = NOW(), mins = Math.round(Math.abs(delta)/60);
+  /* 🔴 补记与扣除都只作用在「今天」这一段里（不变量 18：±按钮说的是今日工时）。
+     凌晨 00:10 按 +15 只能补进 10 分钟；今天没记录时按 −15 什么也不该动 ——
+     旧写法顺着会话数组往回吃，会悄悄削掉昨天乃至更早的记录，而回执还说「今天没有可扣的记录」。 */
+  var a0 = startOfDay(t), dayEnd = a0 + 86400000;
   var before = todaySec(), i, cut;
 
   if(delta > 0){
-    var a = t - delta*1000;
-    if(coveredIn(a, t) >= delta*1000 - 1000){
-      toast('这 ' + mins + ' 分钟本来就在计时记录里了，不用补记');
+    var a = Math.max(t - delta*1000, a0);
+    var want = t - a;                                   /* 今天还能补进多少毫秒 */
+    if(want <= 0){ toast('现在还没有可以补记的时间'); return; }
+    if(coveredIn(a, t) >= want - 1000){
+      toast('这 ' + Math.round(want/60000) + ' 分钟本来就在计时记录里了，不用补记');
       return;
     }
     st.sess.push([a, t, t]);
   }else{
     cut = -delta*1000;
     for(i = st.sess.length - 1; i >= 0 && cut > 0; i--){
-      var s0 = st.sess[i], e0 = (s0[1] === null ? t : s0[1]), dur = e0 - s0[0];
+      var s0 = st.sess[i];
+      if(!s0 || typeof s0[0] !== 'number') continue;
+      /* 只在 [今天] 与这一段的交集里扣：交集为空（整段属于别的日子）就直接跳过 */
+      var lo = Math.max(s0[0], a0), hi = Math.min(s0[1] === null ? t : s0[1], dayEnd);
+      var dur = hi - lo;
       if(dur <= 0) continue;
       var take = Math.min(cut, dur);
       cut -= take;
-      if(s0[1] === null){ s0[0] = s0[0] + take; }
-      else { s0[1] = e0 - take; if(s0[1] <= s0[0]) st.sess.splice(i, 1); }
+      if(s0[1] === null && s0[0] >= lo){ s0[0] = s0[0] + take; }        /* 进行中的段：掐头 */
+      else if(s0[1] === null){ s0[1] = hi - take; }                     /* 跨午夜的进行中段：截尾 */
+      else { s0[1] = s0[1] - take; if(s0[1] <= s0[0]) st.sess.splice(i, 1); }
     }
   }
 
   mergeSess(); saveSess(); _chartSig = '';
   renderTimer(); renderChart(NOW());
   if(!$('segSheet').hidden) renderSegList();
-  var gain = Math.round(todaySec() - before);
+  /* todaySec() 是**秒**，直接拼进「N 分钟」会把 +15 报成「已补记 900 分钟」（v5.6.0 实测）。 */
+  var gain = Math.round((todaySec() - before)/60);
   if(delta > 0){
-    toast(gain < mins ? ('已补记 ' + gain + ' 分钟（其余 ' + (mins - gain) + ' 分钟已在记录里）')
+    toast(gain < mins ? ('已补记 ' + gain + ' 分钟（其余 ' + (mins - gain) + ' 分钟不在今天或已在记录里）')
                       : ('已补记 ' + gain + ' 分钟'));
   }else{
     toast(gain < 0 ? ('已扣除 ' + (-gain) + ' 分钟') : '今天没有可扣的记录');
@@ -1276,8 +1295,16 @@ function alertPing(task, n){
   if(st.cfg.sound) chime('task');
   vibrate();
 }
+/* 🔴 vibrate() 在「没有用户手势」时必然被 Chrome 拦下（控制台一条 intervention 报错），
+   而桌面端 Chrome 根本没有这个 API —— 自动到点的那一次永远震不起来。
+   原来每次都调用、每次都失败，看起来像「震动这条通道存在」。现在只在页面有过交互之后调用，
+   判据用 navigator.userActivation（拿不到就按老样子试，手机上有手势时仍然震）。 */
 function vibrate(pat){
-  try{ if(navigator.vibrate) navigator.vibrate(pat || [150, 90, 150]); }catch(e){}
+  try{
+    if(!navigator.vibrate) return false;
+    if(navigator.userActivation && navigator.userActivation.hasBeenActive === false) return false;
+    return navigator.vibrate(pat || [150, 90, 150]);
+  }catch(e){ return false; }
 }
 /* 弹窗里的「做完了」同样要等满 doMin 分钟。
    ⚠️ 不用 disabled 属性：disabled 的按钮拿不到焦点，focus() 会静默失败，
@@ -1372,7 +1399,7 @@ function fireRest(t){
 var haveNotif = (typeof Notification !== 'undefined');
 /* 通知卡片图标：内联 SVG（data URL），不引外部资源，离线可用。
    ⚠️ 只放 ASCII —— btoa 遇到中文会抛 InvalidCharacterError。 */
-/* 通知卡片图标 = 同一张品牌 logo（logo.webp）。⚠️ 相对路径：同源即可，
+/* 通知卡片图标 = 同一张品牌 logo（logo.png）。⚠️ 相对路径：同源即可，
    别拼成绝对 URL —— 换域名 / 本地 file:// 打开时绝对路径会变成裂图。
    ⚠️ 必须用 PNG（真 alpha）：Chrome 的 `canvas.toDataURL('image/webp', q<1)` 输出的是
    **不带 alpha** 的有损 webp（透明区变白底），在页头会变成一个白色方块 —— 本轮实撞。 */
@@ -2064,8 +2091,12 @@ function renderChart(t){
   var bars = '';
   /* 两条参考线：50% 与 25%（用小时数标，读的人不用换算） */
   [0.5, 0.25].forEach(function(f){
+    /* 小时数不到 10 就给一位小数：尺度 2h 时 50% 与 25% 两条线（1h / 0.5h）
+       在旧写法（两个分支都 toFixed(0)，还是个死三元）里都印成「1h」——
+       同一个数标在两个不同高度上，就是在撒谎。 */
+    var hh = max * f / 3600;
     bars += '<div class="grid" style="bottom:' + (f*100).toFixed(0) + '%"><span>' +
-            (max*f/3600).toFixed(f === 0.25 ? 0 : 0) + 'h</span></div>';
+            (hh >= 10 ? Math.round(hh) : Math.round(hh*10)/10) + 'h</span></div>';
   });
   bars += '<div class="chart-goal" style="bottom:' + goalPct.toFixed(2) + '%"><span>' + st.cfg.goalH + 'h</span></div>';
   var labels = '';
@@ -2221,6 +2252,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.6.0', d:'11-02', n:'全量扫描，修掉九处「界面说的和真值不一致」以及「以为做了其实没做」。① ±15 分钟的回执把秒当分钟报：点 +15 弹的是「已补记 900 分钟」，点 −15 弹的是「已扣除 300 分钟」。② 扣除原本不限今天 —— 今天没记录时按 −15，它会顺着会话往回削昨天甚至更早的记录，然后告诉你「今天没有可扣的记录」；现在只在今天的窗口里扣。③ 「清空今天」遇到跨午夜那一段会整条删掉，昨天 22:00–24:00 跟着消失，而确认框承诺的是别的日子不受影响；现在截到午夜，昨天那半段仍算在昨天。④ 凌晨补记只补进今天还能装下的部分，说「已补记 10 分钟（其余 5 分钟不在今天）」。⑤ 最近 14 天的两条参考线，尺度不到 10 小时时两条都印成同一个数（2 小时尺度下 1h 与 0.5h 都写成 1h），现在给一位小数。⑥ 表盘钟点标签的描边样式挂在 .alert 里而表盘不在 .alert 里，那条规则从写下那天起从未生效；补上的同时把英语卷标签按实测提亮（原 3.4:1，AA 要 4.5:1；苔绿那枚 5.5:1 本来达标）。⑦ 休息日「查看今日作息」按钮的上边距样式同理从未命中，补上类名。⑧ 手机加主屏的 meta 已被 Chrome 判废弃，补新写法。⑨ 震动在没有用户手势时必然被浏览器拦下并留一条报错，现在只在页面有过交互后调用。另外设置里「提醒间隔」的默认值改回从 CFG.restStep 现场取，不再另抄一个 20。到点、补响、休息网格、执行窗口这些提醒逻辑一条没动。' },
   { v:'v5.5.0', d:'10-31', n:'上午那档拆开了。原来 09 点一口气做 3 个英语卷类型，现在改成 09:20 / 09:40 / 10:00 / 10:20 各一张卷 —— 每 20 分钟一张，四档都落在休息网格上，所以每张卷前面都会先给你 20 秒休息（同刻先响休息、休息完才弹任务，这条顺序没变）。下午与晚上仍是 13 / 15 / 17 / 19 点各一张，20 点眼保健操一组：英语卷从 7 个类型变成 8 个，分母 9 格。表盘那圈弧跟着改：弧长按到下一档的距离收缩，上午四段不再两两重叠成一条；钟点标签每小时只留一枚，不再挤成「09 09 10 10」。'},
   { v:'v5.4.1', d:'10-29', n:'全量扫描，修掉四处「界面说的和真值不一致」：① 设置里那句说明原本抄的是不可变的默认间隔，你调过「休息间隔」之后它一直停在 20 分钟，而同一个界面上方那行读的是真值 —— 两个数字并排撒谎；这句还被同步进 <meta description>，等于撒谎撒到分享卡片和搜索引擎那里。现在改设置就当场重算。② 倒计时那一格的读屏名把可见文字包进了全角括号（做完了（还差 6:00）），肉眼看着是子串，axe 按中文分支判严重违规 —— 换成空格分隔才过。③ 今日分段条的读屏文本原本在「每秒刷新」和「结构变化重建」两条路上各写一遍，于是每秒那条把「其中收工后多久」整段丢了 —— 只有碰巧变化的那一拍才念得出来。现在两条同源。④ 分段条太矮（有记录 18px、没记录 12px），而它是手机上唯一能逐段核对工时的入口（没有 hover），指尖根本点不中，统一加高到 24px。另外补了无障碍门禁的一个死角：②那一格以前只有跑批时刻正好撞进执行窗口才会被扫到，现在假时钟钉死、每次必扫。到点、补响、休息网格、执行窗口这些提醒逻辑一条没动。' },
   { v:'v5.4.0', d:'10-29', n:'六项改进：① 休息日改成「只静音」—— 清单不再收起、打勾不再被拒绝，横幅从「今日休馆」改成「今日不提醒」（10-28 那天标着休馆却学了 17h14m，旧界面等于把它抹掉）；② 任务清单下面多一行「对不上」提示：勾了那档却没有对应计时、或计了几小时一档没勾（休息日不催打勾）；③ 14 天柱状图把不提醒日画成斜纹，说明与读屏文本都点出来；④ 收工时刻可以在设置里调（18–23 点），收工后继续学的时段在分段条上染冷色并画一条收工参考线 —— 那是「比计划长」不是违约；⑤ 到点弹窗上写明「已拖几分钟 · 催办 N/3」；⑥ 表盘每段弧标出自己是几点（09 / 13 / 15 / 17 / 19 / 20）。不弹提醒、补响窗口、执行窗口这些一条没松。' },
@@ -2354,7 +2386,15 @@ $('sClear').addEventListener('click', function(){
   var dk = dayKey(NOW()), k;
   for(k in st.done){ if(k.indexOf(dk + '|') === 0) delete st.done[k]; }
   for(k in st.fired){ if(k.indexOf(dk + '|') === 0) delete st.fired[k]; }
-  st.sess = st.sess.filter(function(s){ return (s[1] === null ? NOW() : s[1]) < startOfDay(NOW()); });
+  /* 🔴 跨午夜那一段要**截到午夜**，不能整条丢掉：22:00 开、00:30 停的那一段里，
+     昨天 22:00–24:00 是昨天的历史，confirm 承诺的是「本周 / 本月其它日子的数据不受影响」。 */
+  var a0c = startOfDay(NOW());
+  st.sess = st.sess.filter(function(s){
+    if(!s || typeof s[0] !== 'number') return false;
+    if(s[0] >= a0c) return false;                     /* 整段属于今天：删掉 */
+    s[1] = Math.min(s[1] === null ? a0c : s[1], a0c); /* 起点在昨天：收口到午夜 */
+    return s[1] > s[0];
+  });
   saveDone(); saveFired(); saveSess();
   closeSheet();
   renderTasks(NOW()); renderTimer();
@@ -2466,7 +2506,7 @@ function paintDial(t){
       lab.setAttribute('x', lp[0].toFixed(1));
       lab.setAttribute('y', (lp[1] + 2).toFixed(1));
       lab.setAttribute('class', 'dhr');
-      lab.setAttribute('fill', TYPE_COLOR[TASKS[i].type]);
+      lab.setAttribute('fill', TYPE_LABEL_COLOR[TASKS[i].type]);
       lab.textContent = pad(Math.floor(TASKS[i].min / 60));
       nums.appendChild(lab);
     }
