@@ -35,7 +35,9 @@ DEPLOY_FILES = ['public/index.html', 'public/logo.png', 'public/背景图片.jpg
 # 仓库对齐集：不参与部署，但仓库不该在说谎（门禁脚本 / 文档 / 工具）
 DOC_FILES = [
     'CHANGELOG.md', 'CLAUDE.md', 'README.md', 'README_zh.md',
-    'tools/check.js', 'tools/axe_audit.js',
+    'tools/check.js', 'tools/axe_audit.js', 'tools/audit_v4.js',
+    'tools/docs_gate.py', 'tools/scan_offline.py', 'tools/smoke.js',
+    'tools/hidden_probe.js', 'tools/publish.py', 'tools/git-hooks/pre-commit',
     'tools/shot.js', 'tools/measure.js', 'tools/bell.js',
     'tools/prep_bg.js', 'tools/prep_logo.js', 'tools/pxprobe.js',
 ]
