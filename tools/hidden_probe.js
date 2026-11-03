@@ -2,7 +2,7 @@
    A/B 对照：同一探针分别跑 未改动 v4.5.0 与 补丁 v4.6.0。
    判据：
      ① 隐藏期 #clock 更新频率（tick 驱动活跃度的诚实代理）
-     ② B 组端到端：隐藏期内把假时钟钉在下一个休息档 → 档到即弹（pill.show）
+     ② B 组端到端：隐藏期内把假时钟钉在下一个休息档 → 档到即弹（restAsk 打开）
         ——「不点回页面也弹」正是用户报障的体感。 */
 const { spawn } = require('child_process');
 const http = require('http');
@@ -118,13 +118,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const HIDE_MS = 90000, STEP = 20000;
   for (let s = STEP; s <= HIDE_MS; s += STEP) {
     await sleep(STEP);
-    const n = await ev('({c:window.__clockChanges, p:!document.getElementById("pill").hidden, w:!!window.__hbAlive})');
-    console.log('[' + LABEL + '] 第 ' + s + ' 秒  秒针更新 ' + (n && n.c) + ' 次  休息浮条弹出 ' + (n && n.p ? '是' : '否'));
+    /* v5.7.0：休息到点弹的是 #restAsk（浮条只由「开始休息」开出），判据跟着换。 */
+    const n = await ev('({c:window.__clockChanges, p:!document.getElementById("restAsk").hidden, w:!!window.__hbAlive})');
+    console.log('[' + LABEL + '] 第 ' + s + ' 秒  秒针更新 ' + (n && n.c) + ' 次  休息弹窗弹出 ' + (n && n.p ? '是' : '否'));
   }
 
   const R = await ev(`(function(){
     var h = window.__hr4;
-    return {clockChanges: window.__clockChanges, pillShown: !document.getElementById('pill').hidden,
+    return {clockChanges: window.__clockChanges, restAskShown: !document.getElementById('restAsk').hidden,
             vis: document.visibilityState, slotTs: window.__slotTs,
             lastRest: h && h.st.lastRest, alertTask: h && h.st.alertTask && h.st.alertTask.id,
             now: h && h.now(), pillEnd: h && h.st.pillEnd,
