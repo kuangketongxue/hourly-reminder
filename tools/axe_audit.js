@@ -54,8 +54,10 @@ const RESET = `(function(){
     if (h.clearNow) h.clearNow();
     h.st.alertTask = null; h.st.alertAt = 0; h.st.nagAt = 0; h.st.nagN = 0;
     h.st.pillEnd = 0; h.st.pendingRestAt = 0; h.st.restSnoozeAt = 0;
+    /* v5.7.0：休息改弹窗之后多了一个模态层，不清它，后面每个状态都继承着「休息弹窗开着」。 */
+    if (h.closeRestAsk) h.closeRestAsk(false);
   }
-  ['alert','mask','pill','sheet','segSheet','toast'].forEach(function(i){
+  ['alert','mask','pill','sheet','segSheet','toast','restAsk'].forEach(function(i){
     var e = document.getElementById(i); if (e) e.hidden = true;
   });
   document.body.classList.remove('lock');
@@ -84,7 +86,7 @@ const STATES = [
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
   ['全部收起来（五层浮层都不在）', `(function(){
-      var ids = ['sheet','segSheet','alert','pill','mask'];
+      var ids = ['sheet','segSheet','alert','pill','mask','restAsk'];
       ids.forEach(function(i){
         var e=document.getElementById(i); if(e) e.hidden = true;
       });
@@ -121,11 +123,25 @@ const STATES = [
       return {ok: cs.visibility==='visible' && locked && r.width>200,
               why:'label=' + JSON.stringify(b.getAttribute('aria-label')) + ' vis=' + JSON.stringify(b.textContent)};
     })()`, false],
-  ['休息浮条', `(function(){
+  ['休息弹窗', `(function(){
+      var q=document.getElementById('restAsk'), h=window.__hr4;
+      if(!q || !h) return {ok:false,why:'no #restAsk / __hr4'};
+      h.closeAlert(); h.st.pillEnd = 0; h.st.lastRest = '';
+      h.fireRest(h.now());
+      if(q.hidden) return {ok:false,why:'restAsk 没打开'};
+      var cs=getComputedStyle(q), r=q.getBoundingClientRect();
+      return {ok: cs.visibility==='visible' && r.width>200 && r.height>150 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['休息计时浮条', `(function(){
       var p=document.getElementById('pill'), h=window.__hr4;
       if(!p || !h) return {ok:false,why:'no #pill / __hr4'};
       h.closeAlert();
+      h.st.lastRest = ''; h.st.pillEnd = 0;
       h.fireRest(h.now());
+      var st=document.getElementById('restStart');
+      if(st) st.click();                       /* v5.7.0：浮条只由「开始休息」开出 */
       if(p.hidden) return {ok:false,why:'pill 没打开'};
       var cs=getComputedStyle(p), r=p.getBoundingClientRect();
       /* 几何必须回传：fixed 定位的元素「存在」不等于「落在视口内」 */
