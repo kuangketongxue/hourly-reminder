@@ -363,8 +363,11 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   display:inline-flex;align-items:center;min-height:26px;letter-spacing:.06em}
 
 /* ════════════ 遮罩 / 弹窗 / 浮条 / 抽屉 ════════════
-   🔴 层级是唯一硬约束：遮罩 120 < 浮条 130 < 抽屉 140 < 弹窗 160 < 轻提示 170。
-   弹窗必须是除 toast 外最高的一层（v4.1.1 用一次真实事故换来）。 */
+   🔴 层级是唯一硬约束：遮罩 120 < 抽屉 140 < 休息浮条 150 < 弹窗 160 < 轻提示 170。
+   弹窗必须是除 toast 外最高的一层（v4.1.1 用一次真实事故换来）。
+   ⚠️ v5.7.0 把浮条从 130 提到 150：130 时它**低于抽屉**，设置页一开，浮条就被盖在里面，
+   20 秒后自己消失、lastRest 却已记账 ⇒ 这一档等于没提醒（真 Chrome 实测：浮条中心命中的是抽屉里的
+   `.sgrp`）。「别盖住用户主动打开的抽屉」是次要约束，被盖住的提醒才是真的没了。 */
 .mask{position:fixed;inset:0;background:rgba(5,4,3,.74);backdrop-filter:blur(4px);z-index:120}
 .alert{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:160;
   width:min(396px,calc(100vw - 34px));background:linear-gradient(180deg,#221a12,#14100b);
@@ -390,8 +393,19 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   color:var(--muted);background:transparent}
 .alert .acts .minor .btn:hover{color:var(--brass-lt)}
 
+/* 休息弹窗（v5.7.0）：复用任务弹窗的骨架与层级，只换语气与按钮。
+   它替掉的是「一条 70px、20 秒后自己消失的浮条」——人不在这个标签页前，就等于没提醒。 */
+.alert.rs{border-color:rgba(150,186,150,.30)}
+.alert.rs::before{background:radial-gradient(120% 100% at 50% 0%,rgba(150,196,150,.11),transparent 65%)}
+.alert.rs .atime{color:#a9c3a4}
+.alert.rs .rsnum{font-family:var(--num);font-size:38px;line-height:1;color:var(--brass-lt);
+  letter-spacing:.02em;margin-top:8px;display:flex;align-items:baseline;gap:7px;
+  font-variant-numeric:tabular-nums}
+.alert.rs .rsnum small{font-size:11.5px;color:var(--muted);letter-spacing:.1em}
+.alert.rs .rskey{font-size:11px;color:#a9c3a4;margin-top:3px;letter-spacing:.04em}
+
 .pill{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
-  z-index:130;width:min(420px,calc(100vw - 26px));
+  z-index:150;width:min(420px,calc(100vw - 26px));
   background:linear-gradient(180deg,#251c13,#171209);
   border:1px solid rgba(198,161,91,.42);border-radius:18px;padding:12px 13px;
   display:flex;align-items:center;gap:12px;
@@ -653,7 +667,23 @@ body.lock{overflow:hidden}
   </div>
 </div>
 
-<div class="pill" id="pill" role="group" aria-label="休息提醒" hidden>
+<div class="alert rs" id="restAsk" role="alertdialog" aria-modal="true"
+     aria-labelledby="restTitle" aria-describedby="restDesc" hidden>
+  <div class="atime" id="restTime">—</div>
+  <h2 id="restTitle">该休息了</h2>
+  <div class="rsnum" id="restBig">20<small>秒</small></div>
+  <p id="restDesc">站起来 · 看远处 · 喝水</p>
+  <div class="rskey" id="restKey">—</div>
+  <div class="acts">
+    <button class="btn primary" id="restStart">开始休息</button>
+    <div class="minor">
+      <button class="btn" id="restLaterBtn">稍后 5 分钟</button>
+      <button class="btn" id="restSkipBtn">这一档跳过</button>
+    </div>
+  </div>
+</div>
+
+<div class="pill" id="pill" role="group" aria-label="休息计时" hidden>
   <div class="pring">
     <svg viewBox="0 0 44 44" aria-hidden="true">
       <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(238,226,203,.13)" stroke-width="2"/>
@@ -739,14 +769,14 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.6.0',
+  version: '5.7.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
   enMin: [560, 580, 600, 620, 780, 900, 1020, 1140],
   /* ↑ 09:20 / 09:40 / 10:00 / 10:20 / 13 / 15 / 17 / 19
      v5.5.0：原来 09 点一口气做 3 个类型，改成上午每 20 分钟一张卷 —— 四档都落在
-     20 分钟休息网格上，于是每一档前面都会先给你 20 秒休息（同刻先响休息，休息完才弹任务）。 */
+     20 分钟休息网格上，于是每一档前面都会先弹一次休息提醒，休息完才弹任务。 */
   /* v4.9.0：「一次性做 N 个类型」的档 —— 清单里展开成 N 个复选框，各勾各的。
      键与 enMin 同一口径（dayMin）；没列出的档都是 1 个类型（一张卷一个勾）。
      对外是一个「组」（gid 相同）：到点只弹一次窗，「做完了」= 整组打勾。
@@ -906,6 +936,8 @@ var st = {
   nagN: 0,
   pillEnd: 0,
   pendingRestAt: 0,
+  restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
+  restAskAt: 0,
   restListShut: false     /* 休息日清单默认展开；这条只是「用户主动收起」的开关（不落盘） */
 };
 /* 配置兜底：外部可能导入过坏数据，逐字段消毒 */
@@ -1209,6 +1241,11 @@ function tick(){
   _lastTickAt = Date.now();      /* 真实墙钟戳，Worker 补拍判活用 */
   var t = NOW();
   checkDue(t);
+  /* v5.7.0：补响从「只在 visibilitychange 时跑一次」改成每秒随 tick 跑。
+     后台标签页被 Chrome 冻结后 Worker 也会停摆，回来时 visibilitychange 不一定触发
+     （PWA 切回、系统唤醒、跨窗口切焦点都可能不触发），只靠那个事件 ⇒ 一档就永久丢。
+     restCatchUp 自带「档位分钟不处理（交给 checkDue）」与「同一档不重复」两条闸门，可每秒跑。 */
+  restCatchUp(t);
   nagCheck(t);
   renderClock(t);
   renderNow(t);
@@ -1232,6 +1269,7 @@ function tick(){
    所以弹窗会顺延 sec 秒。顺延不等于丢档：fired 只在真的弹出时才写，30 分钟补响窗口兜着。 */
 function restHolds(t){
   if(!st.cfg.restOn || isOffDay(t)) return false;
+  if(st.restAsk) return true;                                /* v5.7.0：休息弹窗还开着 = 这一刻仍被占用 */
   if(st.restSnoozeAt && t < st.restSnoozeAt) return false;   /* 用户按了「稍后」= 这一刻不占用 */
   if(st.pillEnd > t) return true;                            /* 浮条还开着：等它收 */
   var rn = dayMin(t);
@@ -1243,6 +1281,8 @@ function checkDue(t){
   /* 🔴 弹窗长期不关会堵死后面所有提醒：15 分钟自动收起。
      ⚠️ 这一条必须在「休息日 return」**之前**，否则弹窗跨零点进了休息日就再也不会自动收起。 */
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
+  /* 休息弹窗同理，但只等 10 分钟：它每 20 分钟就来一次，不该占用太久。 */
+  if(restAskExpired(t)) closeRestAsk(false);
   if(isOffDay(t)) return;                            /* 休息日：全静默 */
 
   /* ① 任务：到点 + 补响窗口；整组做完 / 已提醒过（组级）的不再响。
@@ -1269,10 +1309,14 @@ function checkDue(t){
   if(!st.cfg.restOn) return;
   var rn = dayMin(t);
   if(rn < CFG.restFrom || rn >= CFG.restTo) return;   /* 窗口外：连「延后到点」也不补 */
+  if(st.restAsk) return;                              /* 上一档还没处理：不叠加第二个弹窗 */
+  /* 任务弹窗开着时先排队（关掉它会在 10 分钟内补推）。
+     ⚠️ 这一条必须排在「稍后到点」**之前**：v5.7.0 之前稍后一响就 fireRest，
+     于是休息浮条会叠在任务弹窗上面；现在休息本身是弹窗，叠上去就是两个模态互压。 */
+  if(st.alertTask){ st.pendingRestAt = t; return; }
   if(st.restSnoozeAt && t >= st.restSnoozeAt){ st.restSnoozeAt = 0; return fireRest(t); }
   if((rn - CFG.restFrom) % st.cfg.step !== 0) return;
   if(st.lastRest === dayKey(t) + '|' + rn) return;
-  if(st.alertTask){ st.pendingRestAt = t; return; }  /* 弹窗开着（非同一刻）：等它关掉再提醒 */
   fireRest(t);
 }
 /* 重复提醒（v4.7.0）。判据用真实墙钟差，不用定时器：后台节流时定时器会漂，
@@ -1374,8 +1418,8 @@ function closeAlert(){
   st.alertTask = null;
   st.alertAt = 0;
   st.nagAt = 0; st.nagN = 0;
-  hide('alert'); hide('mask');
-  if($('sheet').hidden && $('segSheet').hidden) lockBody(false);
+  hide('alert');
+  relockBody();
   renderTimer();
   if(st.pendingRestAt && NOW() - st.pendingRestAt < 10*60000){
     var at = st.pendingRestAt; st.pendingRestAt = 0;
@@ -1385,14 +1429,47 @@ function closeAlert(){
 function fireRest(t){
   st.lastRest = dayKey(t) + '|' + dayMin(t);
   lsSet(K.lastRest, st.lastRest);
+  /* v5.7.0：休息从「20 秒浮条」改成「先弹窗问，选了才开始计时」。
+     为什么改：浮条只有 70px 高、20 秒后自己消失，人不在这个标签页前就永远不知道响过 ——
+     而 lastRest 已经记账，这一档不会再来。任务弹窗会一直等到人处理，休息却是「响过就算」，
+     这就是「休息提醒经常感觉没响」的根因。弹窗会留到用户按下任一按钮（10 分钟兜底自动收起）。 */
+  st.restAsk = t;
+  st.restAskAt = NOW();
+  $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal() + ' 档';
+  $('restKey').textContent = '今天还剩 ' + Math.max(0, restTotal() - restIndex(t)) + ' 档 · ' +
+    mmLabel(CFG.restTo) + ' 收工';
+  /* 抽屉开着时先收起来：它是 140 层、遮罩是 120 层，叠在遮罩上面会变成「面板浮在雾上」。 */
+  if(!$('sheet').hidden) closeSheet(true);
+  if(!$('segSheet').hidden) closeSegSheet(true);
+  /* 上一条休息的倒计时还没走完就来了新一档（改小间隔时会出现）：先把浮条收掉，
+     否则弹窗下面同时挂着一个倒计时，两个「休息」互相打架。 */
+  if(!$('pill').hidden){ st.pillEnd = 0; hide('pill'); }
+  show('mask'); show('restAsk');
+  lockBody(true);
+  try{ $('restStart').focus(); }catch(e){}
+  notifyRest(t);
+  renderRest(t);
+}
+/* 「开始休息」之后才是那条 20 秒浮条 —— 它现在的唯一身份是**倒计时器**，不再是提醒本身。 */
+function startRestPill(t){
   st.pillEnd = NOW() + st.cfg.sec*1000;
   show('pill');
   renderPill();
-  notify('休息 ' + st.cfg.sec + ' 秒',
-         '今天第 ' + restIndex(t) + ' 档 · 还有 ' + Math.max(0, restTotal() - restIndex(t)) + ' 档到收工',
-         'hr4-rest');
   if(st.cfg.sound) chime('rest');
   vibrate();
+}
+function closeRestAsk(start){
+  var t = st.restAsk;
+  st.restAsk = 0;
+  st.restAskAt = 0;
+  hide('restAsk');
+  relockBody();
+  if(start && t) startRestPill(t);
+}
+/* 10 分钟后自动收起：不能让一个没人理的弹窗把后面的提醒全堵死（任务弹窗同理，15 分钟）。
+   收起 ≠ 记成「休息过了」，只是这一档不再纠缠；下一档照常。 */
+function restAskExpired(t){
+  return !!st.restAsk && st.restAskAt && (t - st.restAskAt > 10*60000);
 }
 
 /* ══════════════════════ 六、通知 / 声音 / 轻提示 ══════════════════════ */
@@ -1419,23 +1496,41 @@ function notifPermText(){
    silent 跟随「提示音」开关：声音开着时让系统也响一声（页面被静音的兜底）。
    返回值：'ok' / 'noperm' / 'error' —— 必须返回，否则「试一下」没法告诉用户成没成。 */
 var _notifErr = '';
-function notify(title, body, tag, sticky){
+function notify(title, body, tag, sticky, keep){
   if(!notifGranted()) return 'noperm';
   try{
+    /* v5.7.0：同一 tag 只留一张卡 —— 先亲手关掉上一张，不指望浏览器按 tag 去重。
+       休息一天 36 张，靠这条保证「桌面上永远最多一张休息卡」，因此它可以是常驻的。 */
+    if(tag && _notifByTag[tag]){ try{ _notifByTag[tag].close(); }catch(e){} delete _notifByTag[tag]; }
     var n = new Notification(title, {
       body: body, tag: tag, icon: ICON, lang: 'zh-CN', silent: !st.cfg.sound,
       requireInteraction: !!sticky
     });
+    if(tag) _notifByTag[tag] = n;
     n.onclick = function(){
       try{ window.focus(); }catch(e){}
       try{ n.close(); }catch(e){}
+      if(tag) delete _notifByTag[tag];
     };
-    setTimeout(function(){ try{ n.close(); }catch(e){} }, sticky ? 30000 : 9000);
+    /* keep = 不主动关：留给下一条同 tag 的卡片替换它（休息用）。
+       任务的卡片 30 秒后自己收，因为页内弹窗已经足够。 */
+    if(!keep) setTimeout(function(){ try{ n.close(); }catch(e){} }, sticky ? 30000 : 9000);
     return 'ok';
   }catch(e){
     _notifErr = (e && e.message) ? String(e.message) : 'error';
     return 'error';
   }
+}
+var _notifByTag = {};
+/* 休息卡片：常驻（requireInteraction），同 tag 由 notify 自己替换。
+   ⚠️ 旧注释说「休息一天 36 张，常驻会堆满桌面」——那句话只在「每条 tag 都不同」时成立。
+   tag 固定 'hr4-rest' 时桌面上永远只有一张，所以常驻是安全的；而 9 秒就消失的卡片，
+   人离开电脑等于没收到。 */
+function notifyRest(t){
+  return notify('该休息了 · ' + st.cfg.sec + ' 秒',
+    '今天第 ' + restIndex(t) + '/' + restTotal() + ' 档 · 还有 ' +
+    Math.max(0, restTotal() - restIndex(t)) + ' 档到收工',
+    'hr4-rest', true, true);
 }
 function notifErr(){ return _notifErr; }
 function doneCount(t){
@@ -1651,6 +1746,15 @@ function toast(msg){
 function show(id){ $(id).hidden = false; }
 function hide(id){ $(id).hidden = true; }
 function lockBody(on){ document.body.classList.toggle('lock', !!on); }
+/* 遮罩与滚动锁由「所有浮层」共同决定，v5.7.0 起含休息弹窗。
+   原来是每处 closeXxx 里各写一遍 `if(alert.hidden && sheet.hidden)`，加了第三层之后
+   必然漏一处 —— 漏的结果是关掉弹窗后页面还在滚不动。 */
+function relockBody(){
+  var any = !$('alert').hidden || !$('restAsk').hidden ||
+            !$('sheet').hidden || !$('segSheet').hidden;
+  if(!any) hide('mask');
+  lockBody(any);
+}
 
 /* 抽屉的焦点与滚动锁。aria-modal="true" 只是一句声明：
    真正当模态用还需要 ① 打开时把焦点搬进面板 ② Tab 不许跑到后面去 ③ 关掉后把焦点还回去。 */
@@ -1664,8 +1768,7 @@ function openSheet(trigger){
 }
 function closeSheet(keepMask){
   hide('sheet');
-  if(!keepMask) hide('mask');
-  if($('alert').hidden && $('segSheet').hidden) lockBody(false);
+  if(!keepMask) relockBody();
   if(sheetReturn){ try{ sheetReturn.focus(); }catch(e){} sheetReturn = null; }
 }
 /* 只在对话框内部循环 Tab：用可见元素的矩形判「这个控件真的存在」，
@@ -1700,8 +1803,7 @@ function openSegSheet(trigger){
 }
 function closeSegSheet(keepMask){
   hide('segSheet');
-  if(!keepMask) hide('mask');
-  if($('alert').hidden && $('sheet').hidden) lockBody(false);
+  if(!keepMask) relockBody();
   if(segReturn){ try{ segReturn.focus(); }catch(e){} segReturn = null; }
 }
 function todaySessions(){
@@ -2023,6 +2125,16 @@ function renderMonth(){
   }
   $('monthDetail').innerHTML = html;
 }
+/* 「下一档休息是几点」——renderRest 的文案与「跳过」回执共用这一份，
+   不许在两处各写一遍网格算式（CLAUDE.md 不变量 9 的同族）。 */
+function nextRestMin(t){
+  var nm = dayMin(t), n;
+  if(nm < CFG.restFrom) return CFG.restFrom;
+  if(nm >= CFG.restTo) return null;
+  n = CFG.restFrom + Math.ceil((nm - CFG.restFrom) / st.cfg.step) * st.cfg.step;
+  if(n === nm && st.lastRest === dayKey(t) + '|' + nm) n = nm + st.cfg.step;
+  return n >= CFG.restTo ? null : n;
+}
 function renderRest(t){
   if(isOffDay(t)){
     var nd = nextOpenDay(t);
@@ -2035,13 +2147,7 @@ function renderRest(t){
     $('restNote').textContent = '设置里可以重开';
     return;
   }
-  var nm = dayMin(t), nextMin = null;
-  if(nm < CFG.restFrom) nextMin = CFG.restFrom;
-  else if(nm < CFG.restTo){
-    nextMin = CFG.restFrom + Math.ceil((nm - CFG.restFrom) / st.cfg.step) * st.cfg.step;
-    if(nextMin === nm && st.lastRest === dayKey(t) + '|' + nm) nextMin = nm + st.cfg.step;
-    if(nextMin >= CFG.restTo) nextMin = null;
-  }
+  var nm = dayMin(t), nextMin = nextRestMin(t);
   if(nextMin === null){
     $('restNext').textContent = '已收工';
     $('restNote').textContent = mmLabel(CFG.restTo) + ' 后不再提醒，明天 ' + mmLabel(CFG.restFrom) + ' 继续';
@@ -2230,6 +2336,22 @@ $('alertTimer').addEventListener('click', function(){
   renderAlertGate(NOW());
   toast('已开始计时');
 });
+/* v5.7.0 休息弹窗三键。默认动作 = 开始休息（点遮罩、回车都走这里）。 */
+$('restStart').addEventListener('click', function(){
+  var t = st.restAsk;
+  closeRestAsk(true);
+  if(t) toast('休息 ' + st.cfg.sec + ' 秒 · 站起来');
+});
+$('restLaterBtn').addEventListener('click', function(){
+  closeRestAsk(false);
+  st.restSnoozeAt = NOW() + CFG.snoozeMin*60000;
+  toast(CFG.snoozeMin + ' 分钟后再提醒你休息');
+});
+$('restSkipBtn').addEventListener('click', function(){
+  closeRestAsk(false);
+  var n = nextRestMin(NOW());
+  toast('这一档跳过' + (n === null ? ' · 今天到这儿了' : ' · 下一档 ' + mmLabel(n)));
+});
 $('pillDone').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
   toast('休息结束 · 继续');
@@ -2252,6 +2374,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.7.0', d:'11-03', n:'休息提醒从「一条 20 秒就消失的浮条」改成**弹窗**。原因：浮条只有 70px、20 秒后自己收掉，人不在这个标签页前就永远不知道响过 —— 而这一档已经记成「响过了」，不会再来；任务有弹窗一直等到你处理，休息却是「响过就算」，所以休息经常感觉根本没提醒。现在到点会弹一个窗口，写清这是第几档、还剩几档到收工，三个按钮：开始 N 秒休息 / 稍后 5 分钟 / 这一档跳过。点了「开始」才进入那条 20 秒倒计时（浮条从此只当计时器用）。没人理它 10 分钟后自己收起，不会把后面的提醒堵死。另外三处一并修：① 浮条原来比设置抽屉低一层，抽屉一开就被盖住、20 秒后无声消失 —— 现在抬到抽屉之上；② 桌面卡片原来 9 秒就消失，现在休息卡片常驻到下一档（同一条只留一张，不会堆满桌面）；③ 错过一档的补响原来只在切回页面那一下检查，现在每秒都查，后台被浏览器冻结过也能补回来。' },
   { v:'v5.6.0', d:'11-02', n:'全量扫描，修掉九处「界面说的和真值不一致」以及「以为做了其实没做」。① ±15 分钟的回执把秒当分钟报：点 +15 弹的是「已补记 900 分钟」，点 −15 弹的是「已扣除 300 分钟」。② 扣除原本不限今天 —— 今天没记录时按 −15，它会顺着会话往回削昨天甚至更早的记录，然后告诉你「今天没有可扣的记录」；现在只在今天的窗口里扣。③ 「清空今天」遇到跨午夜那一段会整条删掉，昨天 22:00–24:00 跟着消失，而确认框承诺的是别的日子不受影响；现在截到午夜，昨天那半段仍算在昨天。④ 凌晨补记只补进今天还能装下的部分，说「已补记 10 分钟（其余 5 分钟不在今天）」。⑤ 最近 14 天的两条参考线，尺度不到 10 小时时两条都印成同一个数（2 小时尺度下 1h 与 0.5h 都写成 1h），现在给一位小数。⑥ 表盘钟点标签的描边样式挂在 .alert 里而表盘不在 .alert 里，那条规则从写下那天起从未生效；补上的同时把英语卷标签按实测提亮（原 3.4:1，AA 要 4.5:1；苔绿那枚 5.5:1 本来达标）。⑦ 休息日「查看今日作息」按钮的上边距样式同理从未命中，补上类名。⑧ 手机加主屏的 meta 已被 Chrome 判废弃，补新写法。⑨ 震动在没有用户手势时必然被浏览器拦下并留一条报错，现在只在页面有过交互后调用。另外设置里「提醒间隔」的默认值改回从 CFG.restStep 现场取，不再另抄一个 20。到点、补响、休息网格、执行窗口这些提醒逻辑一条没动。' },
   { v:'v5.5.0', d:'10-31', n:'上午那档拆开了。原来 09 点一口气做 3 个英语卷类型，现在改成 09:20 / 09:40 / 10:00 / 10:20 各一张卷 —— 每 20 分钟一张，四档都落在休息网格上，所以每张卷前面都会先给你 20 秒休息（同刻先响休息、休息完才弹任务，这条顺序没变）。下午与晚上仍是 13 / 15 / 17 / 19 点各一张，20 点眼保健操一组：英语卷从 7 个类型变成 8 个，分母 9 格。表盘那圈弧跟着改：弧长按到下一档的距离收缩，上午四段不再两两重叠成一条；钟点标签每小时只留一枚，不再挤成「09 09 10 10」。'},
   { v:'v5.4.1', d:'10-29', n:'全量扫描，修掉四处「界面说的和真值不一致」：① 设置里那句说明原本抄的是不可变的默认间隔，你调过「休息间隔」之后它一直停在 20 分钟，而同一个界面上方那行读的是真值 —— 两个数字并排撒谎；这句还被同步进 <meta description>，等于撒谎撒到分享卡片和搜索引擎那里。现在改设置就当场重算。② 倒计时那一格的读屏名把可见文字包进了全角括号（做完了（还差 6:00）），肉眼看着是子串，axe 按中文分支判严重违规 —— 换成空格分隔才过。③ 今日分段条的读屏文本原本在「每秒刷新」和「结构变化重建」两条路上各写一遍，于是每秒那条把「其中收工后多久」整段丢了 —— 只有碰巧变化的那一拍才念得出来。现在两条同源。④ 分段条太矮（有记录 18px、没记录 12px），而它是手机上唯一能逐段核对工时的入口（没有 hover），指尖根本点不中，统一加高到 24px。另外补了无障碍门禁的一个死角：②那一格以前只有跑批时刻正好撞进执行窗口才会被扫到，现在假时钟钉死、每次必扫。到点、补响、休息网格、执行窗口这些提醒逻辑一条没动。' },
@@ -2311,9 +2434,13 @@ $('mask').addEventListener('click', function(){
   if(!$('segSheet').hidden){ closeSegSheet(); }
   else if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
+  /* 休息弹窗点遮罩 = 「开始休息」（默认动作），不是「关掉算了」：
+     休息提醒的目的就是让人停下来，点一下空白处也照样进入休息。 */
+  else if(!$('restAsk').hidden){ $('restStart').click(); }
 });
 document.addEventListener('keydown', function(e){
   if(e.key === 'Tab'){
+    if(!$('restAsk').hidden) return trapTab(e, $('restAsk'));
     if(!$('alert').hidden) return trapTab(e, $('alert'));
     if(!$('segSheet').hidden) return trapTab(e, $('segSheet'));
     if(!$('sheet').hidden) return trapTab(e, $('sheet'));
@@ -2322,7 +2449,7 @@ document.addEventListener('keydown', function(e){
   /* 空格 = 开始 / 暂停计时。让位规则：焦点在可交互元素上时交给原生行为
      （空格 = 激活它，避免双触发）；弹窗 / 抽屉开着时不劫持；e.repeat 防长按连发。 */
   if(e.code === 'Space' && !e.repeat){
-    if(!$('sheet').hidden || !$('alert').hidden || !$('segSheet').hidden) return;
+    if(!$('sheet').hidden || !$('alert').hidden || !$('segSheet').hidden || !$('restAsk').hidden) return;
     var tn = e.target && e.target.tagName;
     if(tn && /^(BUTTON|A|INPUT|TEXTAREA|SELECT|SUMMARY)$/.test(tn)) return;
     e.preventDefault();
@@ -2333,6 +2460,7 @@ document.addEventListener('keydown', function(e){
   if(!$('segSheet').hidden){ closeSegSheet(); }
   else if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
+  else if(!$('restAsk').hidden){ $('restLaterBtn').click(); }
 });
 
 $('notifBtn').addEventListener('click', askNotif);
@@ -2411,9 +2539,13 @@ function restCatchUp(t){
   var missed = rn - ((rn - CFG.restFrom) % st.cfg.step);   /* 最近一个已到的档（分钟数） */
   if(missed >= rn) return;                                  /* 本分钟就是档位：tick 自己会发 */
   if(rn - missed > CFG.catchMin) return;                    /* 档位太老：过档不补 */
-  var key = dayKey(t) + '|' + missed;
-  if(st.lastRest === key) return;                           /* 这一档已经响过 */
+  /* 「这一档已经处理过」不能只比字符串相等：用户按「稍后」时 fireRest 记的是**当下那一分钟**
+     （不一定在网格上），之后补响逻辑会算出「最近的网格档还没响」而把它重新翻出来。
+     判据必须是「今天最后一次休息 ≥ 这一档」，不是「等于」。 */
+  var lr = String(st.lastRest || '').split('|'), lrMin = parseInt(lr[1], 10);
+  if(lr[0] === dayKey(t) && isFinite(lrMin) && lrMin >= missed) return;
   if(st.alertTask) return;
+  if(st.restAsk) return;
   if(!$('pill').hidden) return;
   fireRest(startOfDay(t) + missed * 60000);
 }
@@ -2546,6 +2678,11 @@ function syncDerived(){
   $('adjPlus').textContent = '+' + CFG.adjMin;
   $('adjPlus').setAttribute('aria-label', '补记 ' + CFG.adjMin + ' 分钟');
   $('alertLater').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
+  /* v5.7.0：休息弹窗上的秒数与「稍后」分钟数同样只能现场派生 ——
+     设置里改完「每次休息」立刻重算，不在 HTML 里写死一份。 */
+  $('restStart').textContent = '开始 ' + st.cfg.sec + ' 秒休息';
+  $('restBig').innerHTML = st.cfg.sec + '<small>秒</small>';
+  $('restLaterBtn').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
   var el = $('schedNote');
   if(el){
     /* 全整点写成「9 / 13 / 15 点」，省字数；一旦有档落在半点就改用完整 HH:MM ——
@@ -2566,7 +2703,7 @@ function syncDerived(){
       (multi.length ? ('（' + multi.join('，') + '，一口气做完，各勾各的）') : '各一张') + eyesTxt +
       '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次，' + offDayNames('、') + '为休息日，不提醒。' +
-      '同一分钟撞上任务档时先响休息，休息完才弹任务。';
+      '同一分钟撞上任务档时先弹休息提醒，休息完才弹任务。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里，
        CFG 一改它就变成一句假话（分享卡片 / 搜索引擎读的就是它）。 */
@@ -2605,6 +2742,8 @@ window.__hr4 = {
   toggleTimer: toggleTimer, startOfWeek: startOfWeek, startOfMonth: startOfMonth,
   fmtHM: fmtHM, fmtSpan: fmtSpan, isDone: isDone, isOffDay: isOffDay,
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
+  closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
+  restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
   canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs,
