@@ -948,6 +948,11 @@ section('提醒强度与权限');
   ok('弹窗期间标题变成到点提示',
      doc1.title.indexOf('到点了') >= 0 && doc1.title.indexOf('英语卷') >= 0, doc1.title);
   h1.closeAlert(); h1.tick();
+  /* v5.7.1：任务弹窗开着期间若有休息档到点，关掉它时排队的休息会顶上来，
+     而标题这时应当报「该休息了」—— 那条行为由下面「休息稍后与标题」一节单独钉。
+     本条测的是「没有弹窗时标题回到计时读数」，所以先把可能顶上的休息收掉。 */
+  if (h1.closeRestAsk) h1.closeRestAsk(false);
+  h1.tick();
   ok('关掉弹窗后标题回到计时读数',
      doc1.title.indexOf('到点了') < 0 && doc1.title.indexOf('复习提醒') >= 0, doc1.title);
   ok('关掉弹窗后催办行也收起（不留一行悬空的状态）',
@@ -1489,6 +1494,81 @@ section('休息间隔默认值（v5.6.0）');
   eq('坏 step 的兜底也来自真源', b.window.__hr4.st.cfg.step, 25);
   const c = mkDom({ hr4_cfg: JSON.stringify({ goalH: 8, winEndH: 20, restOn: true, step: 35, sec: 30, sound: true }) }, moved);
   eq('用户自己调过的值不许被真源覆盖', c.window.__hr4.st.cfg.step, 35);
+})();
+
+/* ══════════ 休息「稍后」的优先级、文案与标题（v5.7.1） ══════════
+   v5.7.0 的 7b⑦ 也能过，是因为它把任务全标成做完了 —— 于是测不到「任务补响抢位」。
+   这一节故意**保留任务未做**，且用一个既是任务档又是休息档的分钟。 */
+section('休息稍后的优先级与标题（v5.7.1）');
+(function () {
+  const ra = () => RA('restAsk');
+  const M0 = hr.CFG.enMin[2];                     /* 10:00：既是任务档也在休息网格上 */
+  ok('铺垫：M0 既是任务档又落在休息网格上',
+     hr.CFG.enMin.indexOf(M0) >= 0 &&
+     (M0 - hr.CFG.restFrom) % hr.CFG.restStep === 0,
+     'M0=' + HHMM(M0));
+
+  const fresh = (H, M, S) => {
+    hr.st.done = {}; hr.st.fired = {};
+    hr.st.lastRest = ''; hr.st.pillEnd = 0; hr.st.restAsk = 0;
+    hr.st.restSnoozeAt = 0; hr.st.pendingRestAt = 0; hr.st.alertTask = null;
+    hr.closeAlert(); hr.closeRestAsk(false);
+    hr.setNow(THU(H, M, S)); hr.tick();
+  };
+
+  /* ① 先弹休息（不变量 5），任务让位 */
+  fresh(Math.floor(M0 / 60), M0 % 60, 2);
+  ok('同刻先弹休息、任务让位', !ra().hidden && RA('alert').hidden);
+
+  /* ② 稍后到点弹的必须是休息，不许被任务的 30 分钟补响窗口抢走 */
+  RA('restLaterBtn').click();
+  ok('摁「稍后」后弹窗收起', ra().hidden);
+  /* ⚠️ 这里**故意不调 tick**：卡上的「下次 HH:MM」必须当场改口，
+     否则真实页面里会有最长 1 秒的窗口写着「下次 10:20」而 10:05 就弹。 */
+  const tx = doc.getElementById('restNext').textContent;
+  ok('卡上如实写「已延后」并给出真正会响的时刻',
+     tx.indexOf('已延后') >= 0 &&
+     tx.indexOf(HHMM((M0 + hr.CFG.snoozeMin) % 1440)) >= 0,
+     tx);
+  ok('卡上不再写网格上的下一档（那会与真实行为矛盾）',
+     tx.indexOf(HHMM(M0 + hr.CFG.restStep)) < 0, tx);
+  ok('摁「稍后」后标签页标题也当场离开「该休息了」（不等下一拍）',
+     doc.title.indexOf('该休息了') < 0, doc.title);
+
+  const sm = M0 + hr.CFG.snoozeMin;
+  hr.setNow(THU(Math.floor(sm / 60), sm % 60, 2)); hr.tick();
+  ok('稍后到点弹的是休息，不是那一档任务',
+     !ra().hidden && RA('alert').hidden,
+     'restAsk=' + !ra().hidden + ' alert=' + !RA('alert').hidden);
+
+  /* ③ 标签页标题：这是切到别的标签页后唯一还看得见的通道 */
+  ok('休息弹窗开着时标题报「该休息了」',
+     doc.title.indexOf('该休息了') >= 0 && doc.title.indexOf('第 ') >= 0, doc.title);
+  RA('restStart').click(); doc.getElementById('pillDone').click();
+  hr.tick();
+  /* 休息一收，被「稍后」挡住的那档任务就该顶上来了 —— 这也是本节的题外话，
+     但它会占住标题，所以先关掉再看标题。 */
+  ok('休息收掉后，被挡住的那档任务顶上来了', !RA('alert').hidden, doc.title);
+  /* 只钉「标题不再报休息」——收起休息后顶上来的可能是好几档任务（09:40 与 10:00 都还在
+     30 分钟补响窗口里，关一个再来一个），那属于任务段的事，不该混进这条判据。 */
+  ok('收起休息后标题不再报「该休息了」', doc.title.indexOf('该休息了') < 0, doc.title);
+
+  /* ④ 「已收工」不许提前：20:45 时此刻卡还写着正在做 */
+  hr.st.done = {}; hr.st.fired = {};
+  hr.st.lastRest = ''; hr.st.pillEnd = 0; hr.st.restAsk = 0;
+  hr.st.restSnoozeAt = 0; hr.st.alertTask = null; hr.closeAlert(); hr.closeRestAsk(false);
+  hr.setNow(THU(20, 45, 5)); hr.tick();
+  const ns = doc.getElementById('nowState').textContent;
+  const rn = doc.getElementById('restNext').textContent;
+  ok('铺垫：此刻卡仍说「正在做」（收工时刻还没到）', ns === '正在做', ns);
+  ok('休息卡不声称「已收工」，只说休息排完了',
+     rn !== '已收工' && rn.indexOf('排完') >= 0, rn);
+
+  /* ⑤ 窗口外的「稍后」到点即作废，不许一直挂着 */
+  hr.st.restSnoozeAt = THU(hr.CFG.restTo / 60, hr.CFG.restTo % 60, 0);
+  hr.setNow(THU(hr.CFG.restTo / 60, hr.CFG.restTo % 60, 2)); hr.tick();
+  ok('休息窗口已关：稍后不再弹', ra().hidden);
+  eq('窗口外的稍后到点即清空（不挂在状态里）', hr.st.restSnoozeAt, 0);
 })();
 
 /* ── 结果 ───────────────────────────────────────────────── */
