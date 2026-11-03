@@ -38,6 +38,9 @@ function cleanLoadState(dom) {
   h.st.pendingRestAt = 0; h.st.restSnoozeAt = 0; h.st.pillEnd = 0;
   h.st.fired = {}; h.st.lastRest = ''; h.st.alertTask = null;
   h.closeAlert();
+  /* v5.7.0：休息改弹窗之后，「加载期按真实时钟弹过一次」的残留多了一层。
+     不清它，restHolds() 会一直为 true ⇒ 后面每一条任务断言都被「休息还开着」挡掉。 */
+  if (h.closeRestAsk) h.closeRestAsk(false);
   const pill = dd.getElementById('pill'); if (pill) pill.hidden = true;
   return dom;
 }
@@ -59,6 +62,11 @@ const dom0 = mkDom();
 const win = dom0.window;
 const doc = win.document;
 const hr = win.__hr4;
+/** 元素缺失时返回空对象而不是 null：v5.7.0 的休息弹窗在旧产物上根本不存在，
+    负对照要的是「红」，不是「崩」。 */
+const _stubEl = { hidden: true, textContent: '', click() {}, contains() { return false; },
+  getAttribute() { return null; }, setAttribute() {}, focus() {}, addEventListener() {} };
+const RA = id => doc.getElementById(id) || _stubEl;
 
 /* 2026-10-15 是周四（学习日），2026-10-17 是周六（休息日），2026-10-14 是周三（休息日） */
 const D = (m, d, H, M, S) => new Date(2026, m - 1, d, H, M, S || 0).getTime();
@@ -77,6 +85,9 @@ const AT_MIN = (m, dmin) => AT(m, Math.round(dmin * 60));
 const restDone = (h, m) => {
   h.st.lastRest = '2026-10-15|' + m;
   h.st.pillEnd = 0; h.st.restSnoozeAt = 0; h.st.pendingRestAt = 0;
+  /* v5.7.0：休息先弹窗、选完才开浮条 ⇒ 「这一档先算处理完」必须把弹窗也关掉，
+     否则 restHolds() 恒 true，被挡掉的是任务而不是休息。 */
+  if (h.closeRestAsk) h.closeRestAsk(false);
 };
 
 ok('页面注入了测试口 __hr4', !!hr);
@@ -238,29 +249,42 @@ section('休息');
 hr.st.done = {}; hr.st.fired = {}; hr.st.lastRest = ''; hr.st.alertTask = null;
 /* 先把 09:00 那一档标记为已做，否则弹窗会挡住休息提醒（这是设计上的排队） */
 hr.groupOf(hr.TASKS[0]).forEach(t => { hr.st.done['2026-10-15|' + t.id] = 1; });
+/* v5.7.0：休息到点先弹窗（等人处理），点了「开始」才进那条 sec 秒浮条。
+   旧断言测的是「浮条直接可见」—— 那正是被投诉的行为（20 秒后自己消失、错过就没了）。 */
 hr.setNow(THU(9, 0, 2)); hr.tick();
-ok('09:00 推休息', !doc.getElementById('pill').hidden);
+ok('09:00 弹休息弹窗', !RA('restAsk').hidden);
+eq('弹窗标题', RA('restTitle').textContent, '该休息了');
+ok('弹窗写了这是第几档 / 共几档',
+   RA('restTime').textContent.indexOf('09:00') >= 0 &&
+   RA('restTime').textContent.indexOf('第 1/' + hr.restTotal() + ' 档') >= 0,
+   RA('restTime').textContent);
+eq('弹窗上的秒数来自 st.cfg.sec', RA('restBig').textContent, hr.st.cfg.sec + '秒');
+ok('还没点开始 ⇒ 浮条不出（浮条只是计时器）', doc.getElementById('pill').hidden);
+ok('弹窗打开时焦点在主按钮上', doc.activeElement === RA('restStart'));
+RA('restStart').click();
+ok('点「开始」后弹窗收起', RA('restAsk').hidden);
+ok('点「开始」后浮条开始倒计时', !doc.getElementById('pill').hidden);
 eq('休息倒计时从 20 开始', doc.getElementById('pillNum').textContent, '20');
 doc.getElementById('pillDone').click();
 ok('点「好了」收起浮条', doc.getElementById('pill').hidden);
 
 hr.setNow(THU(9, 0, 30)); hr.tick();
-ok('同一分钟内不重复推', doc.getElementById('pill').hidden);
+ok('同一分钟内不重复弹', RA('restAsk').hidden);
 hr.setNow(THU(9, 20, 1)); hr.tick();
-ok('09:20 再推一次', !doc.getElementById('pill').hidden);
-doc.getElementById('pillDone').click();
+ok('09:20 再弹一次', !RA('restAsk').hidden);
+RA('restStart').click(); doc.getElementById('pillDone').click();
 hr.setNow(THU(9, 40, 1)); hr.tick();
-ok('09:40 第三次', !doc.getElementById('pill').hidden);
-doc.getElementById('pillDone').click();
+ok('09:40 第三次', !RA('restAsk').hidden);
+RA('restStart').click(); doc.getElementById('pillDone').click();
 
 hr.st.lastRest = '';
 hr.setNow(THU(8, 40, 1)); hr.tick();
-ok('08:40 不推（窗口外）', doc.getElementById('pill').hidden);
+ok('08:40 不推（窗口外）', RA('restAsk').hidden && doc.getElementById('pill').hidden);
 hr.setNow(THU(21, 0, 1)); hr.tick();
-ok('21:00 不推（已收工）', doc.getElementById('pill').hidden);
+ok('21:00 不推（已收工）', RA('restAsk').hidden);
 hr.setNow(THU(20, 40, 1)); hr.tick();
-ok('20:40 是当天最后一档', !doc.getElementById('pill').hidden);
-doc.getElementById('pillDone').click();
+ok('20:40 是当天最后一档', !RA('restAsk').hidden);
+RA('restStart').click(); doc.getElementById('pillDone').click();
 
 /* 数一整天：09:00–20:40 每 20 分钟 = 36 档 */
 section('休息档数');
@@ -273,7 +297,7 @@ section('休息档数');
 /* 休息日：不推 */
 hr.st.lastRest = ''; hr.st.alertTask = null;
 hr.setNow(SAT(9, 0, 2)); hr.tick();
-ok('休息日 09:00 不推休息', doc.getElementById('pill').hidden);
+ok('休息日 09:00 不推休息', RA('restAsk').hidden && doc.getElementById('pill').hidden);
 ok('休息日 09:00 不弹任务', doc.getElementById('alert').hidden);
 
 /* 🔴 v5.3.0 用户定序：同刻先响休息，休息完才轮到任务。
@@ -283,9 +307,10 @@ hr.st.pendingRestAt = 0; hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0;
 /* 同上：前一档还在补响窗口里，先标完成 —— 否则「让位的那一档」会是它 */
 hr.groupOf(hr.TASKS[0]).forEach(t => { hr.st.done['2026-10-15|' + t.id] = 1; });
 hr.setNow(AT(EN2, 2)); hr.tick();
-ok('同刻先响的是休息（浮条可见）', !doc.getElementById('pill').hidden);
+ok('同刻先响的是休息（弹窗可见）', !RA('restAsk').hidden);
 ok('同刻任务让位（弹窗不弹）', doc.getElementById('alert').hidden);
 ok('让位不丢档：fired 没被写掉', Object.keys(hr.st.fired).length === 0);
+RA('restStart').click();
 hr.setNow(AT(EN2, 2) + (hr.st.cfg.sec + 2) * 1000);        /* 跨过浮条的 sec 秒 */
 hr.tick();
 ok('休息收掉后任务才弹', !doc.getElementById('alert').hidden);
@@ -305,11 +330,95 @@ hr.st.cfg.step = 5;
 hr.setNow(AT(EN2, 3)); hr.tick();
 ok('先把任务弹窗弹出来', !doc.getElementById('alert').hidden);
 hr.setNow(AT(EN2 + 5, 3)); hr.tick();                       /* 5 分钟后的那一档休息：弹窗还开着 */
-ok('弹窗开着时休息被排队而非弹出', doc.getElementById('pill').hidden);
+ok('弹窗开着时休息被排队而非弹出',
+   RA('restAsk').hidden && doc.getElementById('pill').hidden);
 hr.closeAlert();
-ok('关掉弹窗后补推排队中的休息', !doc.getElementById('pill').hidden);
+ok('关掉弹窗后补推排队中的休息（弹窗）', !RA('restAsk').hidden);
+RA('restStart').click();
+ok('补推之后同样先出计时浮条', !doc.getElementById('pill').hidden);
 doc.getElementById('pillDone').click();
 hr.st.cfg.step = STEP0;
+
+/* ══════════ 7b. v5.7.0 休息弹窗的三种处理 + 兜底 ══════════
+   这一节是这次投诉的正题：休息必须「弹出窗口」，且不处理不许悄悄消失。 */
+section('休息弹窗处理');
+(function () {
+  const ra = () => RA('restAsk');
+  const fresh = (H, M, S) => {
+    hr.st.lastRest = ''; hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0;
+    hr.st.pendingRestAt = 0; hr.st.alertTask = null; hr.st.fired = {};
+    /* 这一节只测休息：把所有任务标成做完，否则 10:00 / 13:00 这些休息档正好压着任务档，
+       测到的会是「任务弹窗」而不是休息弹窗（fired 挡住它们是最省事也最诚实的做法）。 */
+    hr.st.done = {};
+    hr.TASKS.forEach(t => { hr.st.done['2026-10-15|' + t.id] = 1; });
+    hr.closeAlert();
+    hr.setNow(THU(H, M, S)); hr.tick();
+  };
+  /* ① 稍后 5 分钟：关掉弹窗，到点再来一次 */
+  fresh(10, 0, 1);
+  ok('铺垫：10:00 弹窗出现', !ra().hidden);
+  RA('restLaterBtn').click();
+  ok('点「稍后」关掉弹窗', ra().hidden);
+  eq('「稍后」按 snoozeMin 定时', Math.round((hr.st.restSnoozeAt - THU(10, 0, 1)) / 60000), hr.CFG.snoozeMin);
+  hr.setNow(THU(10, hr.CFG.snoozeMin - 1, 1)); hr.tick();
+  ok('还没到点不来烦', ra().hidden);
+  hr.setNow(THU(10, hr.CFG.snoozeMin, 1)); hr.tick();
+  ok('到点重新弹出来', !ra().hidden);
+
+  /* ② 这一档跳过：本档不再来，下一档照常 */
+  RA('restSkipBtn').click();
+  ok('点「跳过」关掉弹窗', ra().hidden);
+  hr.setNow(THU(10, hr.CFG.snoozeMin, 30)); hr.tick();
+  ok('跳过之后本档不再弹', ra().hidden);
+  const nxt = (typeof hr.nextRestMin === 'function') ? hr.nextRestMin(THU(10, hr.CFG.snoozeMin, 30)) : null;
+  ok('跳过之后下一档仍在（不会把整天关掉）', nxt !== null, String(nxt));
+
+  /* ③ 没人理：10 分钟后自动收起，不能把后面的提醒堵死 */
+  fresh(11, 0, 1);
+  ok('铺垫：11:00 弹窗出现', !ra().hidden);
+  hr.setNow(THU(11, 9, 0)); hr.tick();
+  ok('9 分钟时还留着（人可能只是离开一下）', !ra().hidden);
+  hr.setNow(THU(11, 11, 0)); hr.tick();
+  ok('超过 10 分钟自动收起', ra().hidden);
+  ok('自动收起后页面恢复可滚动', doc.body.classList.contains('lock') === false);
+
+  /* ④ 点遮罩 = 开始休息（默认动作，不是「关掉算了」） */
+  fresh(12, 0, 1);
+  doc.getElementById('mask').click();
+  ok('点遮罩后弹窗收起', ra().hidden);
+  ok('点遮罩后进入休息计时', !doc.getElementById('pill').hidden);
+  doc.getElementById('pillDone').click();
+
+  /* ⑤ 抽屉开着时到点：抽屉必须先收起来，否则面板浮在遮罩之上 */
+  fresh(12, 40, 1);
+  RA('restSkipBtn').click();
+  doc.getElementById('setBtn').click();
+  ok('铺垫：抽屉打开', doc.getElementById('sheet').hidden === false);
+  hr.setNow(THU(13, 0, 20)); hr.tick();
+  ok('到点弹休息弹窗', !ra().hidden);
+  ok('抽屉被收起，不许浮在遮罩上面', doc.getElementById('sheet').hidden);
+  RA('restStart').click(); doc.getElementById('pillDone').click();
+
+  /* ⑥ 补响不再只靠 visibilitychange：只要 tick 在跑，错过几分钟也补得回来 */
+  hr.st.lastRest = ''; hr.st.pillEnd = 0;
+  ra().hidden = true;
+  hr.setNow(THU(13, 27, 0)); hr.tick();                 /* 13:20 那档错过了 7 分钟 */
+  ok('tick 自己就能补响错过的那一档', !ra().hidden);
+  eq('补响的是 13:20 那一档，不是「现在」',
+     RA('restTime').textContent.indexOf('13:20') >= 0, true);
+  RA('restStart').click(); doc.getElementById('pillDone').click();
+
+  /* ⑦ 「稍后」之后不许再被补响逻辑把上一档翻出来（两处都对不上网格的坑） */
+  hr.st.lastRest = ''; hr.st.pillEnd = 0; ra().hidden = true;
+  hr.setNow(THU(14, 1, 0)); hr.tick();                   /* 14:01：14:00 那档刚过 */
+  ok('14:01 补 14:00 那一档', !ra().hidden);
+  RA('restLaterBtn').click();           /* 稍后到 14:06 */
+  hr.setNow(THU(14, 6, 1)); hr.tick();
+  ok('稍后到点弹出', !ra().hidden);
+  RA('restSkipBtn').click();
+  hr.setNow(THU(14, 7, 1)); hr.tick();
+  ok('跳过之后不会被补响翻出来', ra().hidden);
+})();
 
 /* ══════════ 7. 计时器：开始 / 暂停 / 继续累加 ══════════ */
 section('计时器');
@@ -515,7 +624,11 @@ section('桌面提醒卡片');
         win.setInterval = function () { return 0; };
         win.setTimeout = function (fn) { if (typeof fn === 'function') fn(); return 0; };
         win.confirm = function () { return true; };
-        function Fake(t, o) { notes.push({ title: t, body: o.body, tag: o.tag, sticky: o.requireInteraction }); this.close = function () {}; }
+        function Fake(t, o) {
+          this.closed = false;
+          notes.push({ title: t, body: o.body, tag: o.tag, sticky: o.requireInteraction, self: this });
+          this.close = function () { this.closed = true; };
+        }
         Fake.permission = 'granted';
         Fake.requestPermission = function () { return Promise.resolve('granted'); };
         win.Notification = Fake;
@@ -548,9 +661,20 @@ section('桌面提醒卡片');
   h4.tick();
   ok('休息也弹桌面卡片', notes.some(n => n.tag === 'hr4-rest'));
   const rest = notes.filter(n => n.tag === 'hr4-rest')[0];
-  ok('休息卡片带「第 N 档」', rest.body.indexOf('第 2 档') >= 0, rest.body);
+  ok('休息卡片带「第 N 档」', rest.body.indexOf('第 2/' + h4.restTotal() + ' 档') >= 0, rest.body);
   ok('休息卡片带剩余档数', rest.body.indexOf('档到收工') >= 0, rest.body);
-  eq('休息卡片不常驻（一天 36 张，堆住会烦）', rest.sticky, false);
+  /* v5.7.0 反转了 v5.0.0 的这条：原来「休息一天 36 张，常驻会堆满桌面」——
+     那句话只在不复用 tag 时成立。tag 固定 'hr4-rest' 时桌面永远最多一张，所以可以常驻；
+     而 9 秒就消失的卡片，人离开电脑等于没收到（这才是「提醒不到位」）。 */
+  eq('休息卡片常驻（不主动关，等下一条同 tag 替换）', rest.sticky, true);
+  /* 同 tag 的第二张必须先把第一张关掉 —— 不能靠浏览器去重 */
+  h4.st.lastRest = '';
+  h4.setNow(THU(9, 40, 2));
+  h4.tick();
+  const rest2 = notes.filter(n => n.tag === 'hr4-rest')[1];
+  ok('铺装：第二条休息卡片发出', !!rest2);
+  eq('同 tag 新卡会亲手关掉旧卡', rest.self.closed, true);
+  eq('桌面上最多一张休息卡', notes.filter(n => n.tag === 'hr4-rest' && !n.self.closed).length, 1);
   d4.window.close();
 })();
 
@@ -578,12 +702,22 @@ section('未授权提示条');
    这四条对应 2026-10-17 全量扫描里抓到的真实缺陷，每条都能在没有修复的版本上翻红。 */
 section('层级与模态');
 (function () {
-  const z = id => parseInt(doc.defaultView.getComputedStyle(doc.getElementById(id)).zIndex, 10) || 0;
-  /* 唯一硬约束：遮罩 < 抽屉 < 浮条 < 提醒弹窗 < 轻提示。
-     v4.0.0 把弹窗放在 130、抽屉放在 150 ⇒ 抽屉开着到了 19:00，弹窗被整个盖住。 */
+  /* 元素不存在时返回 0（而不是让 getComputedStyle 抛）—— 负对照要的是「红」，不是「崩」。 */
+  const z = id => {
+    const e = doc.getElementById(id);
+    return e ? (parseInt(doc.defaultView.getComputedStyle(e).zIndex, 10) || 0) : 0;
+  };
+  /* 唯一硬约束：遮罩 < 抽屉 < 休息浮条 < 提醒弹窗 < 轻提示。
+     v4.0.0 把弹窗放在 130、抽屉放在 150 ⇒ 抽屉开着到了 19:00，弹窗被整个盖住。
+     v5.7.0 把浮条从 130 抬到 150（高于抽屉 140）：130 时设置页一开，浮条就被盖在里面，
+     20 秒后自己消失、lastRest 却已记账 ⇒ 那一档等于没提醒（真 Chrome 实测：
+     浮条中心命中的是抽屉里的 .sgrp）。「别盖住用户主动打开的抽屉」是次要约束。 */
+  const rest2 = z('restAsk');
   ok('遮罩 < 休息浮条', z('mask') < z('pill'), z('mask') + ' / ' + z('pill'));
-  ok('休息浮条 < 抽屉（浮条不该盖住用户主动打开的抽屉）', z('pill') < z('sheet'), z('pill') + ' / ' + z('sheet'));
+  ok('休息浮条要盖过抽屉（被盖住的提醒 = 没提醒）', z('pill') > z('sheet'), z('pill') + ' / ' + z('sheet'));
   ok('抽屉 < 提醒弹窗', z('sheet') < z('alert'), z('sheet') + ' / ' + z('alert'));
+  ok('休息弹窗与任务弹窗同层（都是要人处理的那一层）', rest2, z('alert'));
+  ok('休息浮条 < 提醒弹窗', z('pill') < z('alert'), z('pill') + ' / ' + z('alert'));
   ok('提醒弹窗 < 轻提示', z('alert') < z('toast'), z('alert') + ' / ' + z('toast'));
 
   hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
@@ -610,10 +744,15 @@ section('休息网格按 09:00 起算');
   hr.st.cfg.step = 25;                     /* 720 除不尽 25：午夜对齐会整体偏 15 分钟 */
   hr.st.lastRest = ''; hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
   hr.setNow(THU(9, 50, 0)); hr.tick();
-  ok('step=25 · 09:50 落在 09:00 起的网格上，响', doc.getElementById('pill').hidden === false);
-  doc.getElementById('pillDone').click();
-  hr.st.lastRest = ''; hr.setNow(THU(9, 45, 0)); hr.tick();
-  ok('step=25 · 09:45 不在网格上，不响', doc.getElementById('pill').hidden === true);
+  ok('step=25 · 09:50 落在 09:00 起的网格上，响', RA('restAsk').hidden === false);
+  RA('restSkipBtn').click();
+  hr.st.lastRest = ''; hr.setNow(THU(9, 45, 0));
+  /* 09:45 本身不在网格上，但 09:25 那一档是「刚过 20 分钟」——补响逻辑会把它翻出来（这是对的）。
+     要测「网格不命中就不响」，先把 09:25 标成已处理。 */
+  hr.st.lastRest = '2026-10-15|565';
+  hr.tick();
+  ok('step=25 · 09:45 不在网格上，不响',
+     RA('restAsk').hidden === true && doc.getElementById('pill').hidden === true);
   eq('step=25 · 档数按 restFrom 起算 = 29', hr.restTotal(), 29);
   hr.st.cfg.step = 20;
   eq('step=20 · 档数仍是 36', hr.restTotal(), 36);
