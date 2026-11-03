@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.6.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.7.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -43,7 +43,7 @@ No framework, no build step, no external requests — it runs offline.
 |---|---|---|
 | English paper | **09:20 / 09:40 / 10:00 / 10:20 / 13 / 15 / 17 / 19** (8 slots · 8 checkboxes, one paper each) | Modal + desktop card + checkbox |
 | Eye exercises | **20:00** (1 slot) | Same, green |
-| Break reminder | **every 20 min, 09:00–21:00**, 20 s each | Bottom pill with countdown · “done” / “+5 min”. When a break slot lands on the same minute as a task slot, **the break fires first** and the task alert follows once the break is over (every task slot sits on the 20-min grid, so each one is preceded by a break). |
+| Break reminder | **every 20 min, 09:00–21:00**, 20 s each | **A dialog pops up** (not a 20-second pill that disappears while you are in another window): it says which slot this is, how many are left, and offers “start the 20 s break” / “+5 min” / “skip this one”. Start is what opens the countdown pill, and the desktop card now stays until the next slot replaces it. Left untouched it closes itself after 10 min, so it never blocks later reminders. When a break slot lands on the same minute as a task slot, **the break fires first** and the task alert follows once the break is over. |
 | Rest days | **Wednesday / Saturday** | Silent only: no tasks, no eye exercises, no breaks — but the list stays visible and **you can still tick what you actually did** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
 | Catch-up window | 30 min | Opening the page late still fires the slot you just missed |
@@ -102,7 +102,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 335 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 370 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
