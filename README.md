@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.7.1 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.8.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -41,8 +41,8 @@ No framework, no build step, no external requests — it runs offline.
 
 | Item | Value | Notes |
 |---|---|---|
-| English paper | **09:20 / 09:40 / 10:00 / 10:20 / 13 / 15 / 17 / 19** (8 slots · 8 checkboxes, one paper each) | Modal + desktop card + checkbox |
-| Eye exercises | **20:00** (1 slot) | Same, green |
+| Politics paper | **13:00 "卷1~16" / 15:00 "卷17~20"** (2 slots · 2 checkboxes, one paper each) | Modal + desktop card + checkbox |
+| Eye exercises | **19:00** (1 slot) | Same, green |
 | Break reminder | **every 20 min, 09:00–21:00**, 20 s each | **A dialog pops up** (not a 20-second pill that disappears while you are in another window): it says which slot this is, how many are left, and offers “start the 20 s break” / “+5 min” / “skip this one”. Start is what opens the countdown pill, and the desktop card now stays until the next slot replaces it. Left untouched it closes itself after 10 min, so it never blocks later reminders. When a break slot lands on the same minute as a task slot, **the break fires first** and the task alert follows once the break is over. |
 | Rest days | **Wednesday / Saturday** | Silent only: no tasks, no eye exercises, no breaks — but the list stays visible and **you can still tick what you actually did** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
@@ -50,7 +50,7 @@ No framework, no build step, no external requests — it runs offline.
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
-- **Today's tasks**: 9 rows, tap to tick; slots you missed turn amber.
+- **Today's tasks**: 3 rows, tap to tick; slots you missed turn amber.
 - **Last 14 days** bar chart: dashed target line, bars above it turn gold, today is outlined.
 - Tap the version in the footer to open the changelog.
 
@@ -102,7 +102,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 384 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 386 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
@@ -110,7 +110,7 @@ NODE_PATH=<your node_modules> node tools/axe_audit.js public/index.html --gate
 ```
 
 - The schedule has exactly one source of truth: `CFG` in `public/index.html`
-  (`enMin` / `eyeMin` / `offDays` / `restStep` …). The task table, the denominator and every
+  (`polMin` / `eyeMin` / `offDays` / `restStep` …). The task table, the denominator and every
   time string are derived from it — **never write a second copy of the timetable**.
 - Invariants and the “do not regress” list live in [`CLAUDE.md`](CLAUDE.md).
 - `tools/verify_hourly.py` / `verify2_hourly.py` / `docs_gate.py` / `smoke.js` belong to v3 and are retired.

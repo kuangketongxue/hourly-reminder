@@ -73,7 +73,7 @@ def truth():
         return [int(x) for x in re.findall(r"-?\d+", s)]
 
     t["version"] = one(r"version:\s*'([0-9.]+)'", "CFG.version")
-    t["enMin"] = ints(one(r"enMin:\s*\[([0-9,\s]*)\]", "CFG.enMin"))
+    t["polMin"] = ints(one(r"polMin:\s*\[([0-9,\s]*)\]", "CFG.polMin"))
     t["eyeMin"] = ints(one(r"eyeMin:\s*\[([0-9,\s]*)\]", "CFG.eyeMin"))
     t["offDays"] = ints(one(r"offDays:\s*\[([0-9,\s]*)\]", "CFG.offDays"))
     t["restFrom"] = int(one(r"restFrom:\s*(\d+)", "CFG.restFrom"))
@@ -81,15 +81,13 @@ def truth():
     t["restStep"] = int(one(r"restStep:\s*(\d+)", "CFG.restStep"))
     t["catchMin"] = int(one(r"catchMin:\s*(\d+)", "CFG.catchMin"))
     t["winEnd"] = int(one(r"winEnd:\s*(\d+)", "CFG.winEnd"))
-    m = re.search(r"enTypes:\s*\{([^}]*)\}", src)
+    m = re.search(r"polName:\s*\[([^\]]*)\]", src)
     if not m:
-        print("  GATE-NOT-RUN  真源解析失败：CFG.enTypes")
+        print("  GATE-NOT-RUN  真源解析失败：CFG.polName")
         sys.exit(3)
-    t["enTypes"] = {}
-    for k, v in re.findall(r"(\d+)\s*:\s*(\d+)", m.group(1)):
-        t["enTypes"][int(k)] = int(v)
-    # 派生态：任务总数 = Σ(每档类型数) + 眼操档数（与页面里 TASKS 的构造同一套算法）
-    t["total"] = sum(t["enTypes"].get(mn, 1) for mn in t["enMin"]) + len(t["eyeMin"])
+    t["polName"] = [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()]
+    # 派生态：任务总数 = 政治卷档数 + 眼操档数（与页面里 TASKS 的构造同一套算法）
+    t["total"] = len(t["polMin"]) + len(t["eyeMin"])
     # 应用内更新记录首条（与仓库 CHANGELOG.md 是两份，都要对账）
     lm = re.search(r"var LOG\s*=\s*\[\s*\{\s*v:'([^']+)'", src)
     if not lm:
@@ -124,42 +122,46 @@ def check_docs(T, docs):
         elif m.group(1) != ver:
             bad += fail("%s 的版本号是 v%s，真源 CFG.version 是 v%s" % (name, m.group(1), ver))
 
-    # R2 英语卷时刻：把文档那一行里**所有时刻**解析成分钟数，与 CFG.enMin 逐个对账。
+    # R2 政治卷时刻：把文档那一行里**所有时刻**解析成分钟数，与 CFG.polMin 逐个对账。
     # 不比较字符串写法：全整点时文档写「13」，有半点时必须写「13:00」（syncDerived 同一判据），
     # 比较格式等于把排版也钉死，而这里要钉的是真值。
-    def doc_en_minutes(text):
-        m = re.search(r"English paper\s*\|(.*?)\|", text) or re.search(r"英语卷\s*\|(.*?)\|", text)
+    def doc_pol_minutes(text):
+        m = re.search(r"Politics paper\s*\|(.*?)\|", text) or re.search(r"政治卷\s*\|(.*?)\|", text)
         if not m:
             return None
         val = m.group(1)
         bold = re.search(r"\*\*(.+?)\*\*", val)
         seg = bold.group(1) if bold else val
-        return [int(h) * 60 + int(mm) if mm else int(h) * 60
-                for h, mm in re.findall(r"(\d{1,2})(?::(\d{2}))?", seg)]
+        # 只认「HH:MM」或「N 点」两种时刻写法 —— 卷名里的「1~16」「17~20」是题号不是时刻，
+        # 旧版裸数字正则会把它们一起吞进来（本轮实撞）。
+        hm = re.findall(r"(\d{1,2}):(\d{2})", seg)
+        if hm:
+            return [int(h) * 60 + int(mm) for h, mm in hm]
+        return [int(h) * 60 for h in re.findall(r"(\d{1,2})\s*点", seg)]
 
     for name in ("README.md", "README_zh.md"):
-        got = doc_en_minutes(docs[name])
-        if got != T["enMin"]:
-            bad += fail("%s 的英语卷时刻解析成 %s，真源 CFG.enMin 是 %s"
+        got = doc_pol_minutes(docs[name])
+        if got != T["polMin"]:
+            bad += fail("%s 的政治卷时刻解析成 %s，真源 CFG.polMin 是 %s"
                         % (name, " ".join(hhmm(x) for x in (got or [])),
-                           " ".join(hhmm(x) for x in T["enMin"])))
+                           " ".join(hhmm(x) for x in T["polMin"])))
 
     # R3 眼保健操时刻
     for m in T["eyeMin"]:
         if hhmm(m) not in zh or hhmm(m) not in docs["README.md"]:
             bad += fail("眼操时刻 %s 在 README 两份里没都出现" % hhmm(m))
 
-    # R4 档数与复选框数（本轮实撞：英文 README 写 8 rows，清单实际 9 行）
-    n_en, n_tot = len(T["enMin"]), T["total"]
-    want_en = "%d slots" % n_en
-    if want_en not in docs["README.md"]:
-        bad += fail("README.md 的英语卷档数不是「%s」" % want_en)
+    # R4 档数与复选框数（政治卷 2 档 + 眼操 1 组 = 3 行）
+    n_pol, n_tot = len(T["polMin"]), T["total"]
+    want_pol = "%d slots" % n_pol
+    if want_pol not in docs["README.md"]:
+        bad += fail("README.md 的政治卷档数不是「%s」" % want_pol)
     m = re.search(r"Today's tasks\D{0,20}?(\d+)\s+rows", docs["README.md"])
     if not m:
         bad += fail("README.md 里找不到「Today's tasks: N rows」这一行")
     elif int(m.group(1)) != n_tot:
         bad += fail("README.md 写「%s rows」（=%s 行），实际清单是 %d 行（%d 张卷 + %d 组眼操）"
-                    % (m.group(1), m.group(1), n_tot, n_en, len(T["eyeMin"])))
+                    % (m.group(1), m.group(1), n_tot, n_pol, len(T["eyeMin"])))
     m = re.search(r"(\d+)\s*行", zh)
     if m and int(m.group(1)) != n_tot:
         bad += fail("README_zh 写「%s 行」，实际清单是 %d 行" % (m.group(1), n_tot))
@@ -269,8 +271,8 @@ def main():
         sys.exit(0 if ok else 1)
     docs = load_docs()
     bad, n = check_docs(T, docs)
-    print("真源：v%s · 英语卷 %d 档 · 清单 %d 行 · 休息 %d–%d 每 %d 分钟 · 补响 %d 分钟 · check.js %s 条"
-          % (T["version"], len(T["enMin"]), T["total"], T["restFrom"], T["restTo"],
+    print("真源：v%s · 政治卷 %d 档 · 清单 %d 行 · 休息 %d–%d 每 %d 分钟 · 补响 %d 分钟 · check.js %s 条"
+          % (T["version"], len(T["polMin"]), T["total"], T["restFrom"], T["restTo"],
              T["restStep"], T["catchMin"], n))
     if bad:
         print("查出 %d 项文档漂移" % bad)
