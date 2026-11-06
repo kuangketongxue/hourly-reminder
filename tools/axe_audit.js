@@ -27,6 +27,11 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
 const PORT = Number(process.env.CDP_PORT || (9000 + Math.floor(Math.random() * 900)));
 const TMP = process.env.TEMP || 'C:/Users/kuang/AppData/Local/Temp';
 const FILE = process.argv[2] || 'public/index.html';
+/* 🔴 v5.9.1：支持直接扫线上 URL。原来无论传什么，navigate 都拼成 'file:///' + 绝对路径，
+   传线上地址时它去打开一个叫 file:///…/https:/hourly-reminder.pages.dev/ 的本地文件（不存在）
+   ⇒ 停在错误页上，20 个状态里 16 个 SKIP，剩下报的 4 条 meta-viewport 是**错误页自己的**。
+   那 4 条一度被当成线上真违规（实为探针共有的假警报）。 */
+const IS_URL = /^https?:\/\//.test(FILE);
 const GATE = process.argv.includes('--gate');
 
 function httpJSON(p) {
@@ -237,13 +242,15 @@ async function main() {
   ];
 
   const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-  const out = { file: FILE, at: new Date().toISOString(), states: {} };
+  const out = { file: FILE, url: IS_URL, at: new Date().toISOString(), states: {} };
   let viol = 0, skipped = 0;
 
   for (const vp of VIEWPORTS) {
     await send('Emulation.setDeviceMetricsOverride', { width: vp.width, height: vp.height, deviceScaleFactor: 1, mobile: vp.mobile });
-    await send('Page.navigate', { url: 'file:///' + path.resolve(FILE).replace(/\\/g, '/') });
+    await send('Page.navigate', { url: IS_URL ? FILE : ('file:///' + path.resolve(FILE).replace(/\\/g, '/')) });
     await new Promise(r => setTimeout(r, 2600));
+    /* 线上模式多等一拍：Worker / 字体 / 背景图都可能晚到，太早扫会把「还没加载完」当成结果 */
+    if (IS_URL) await new Promise(r => setTimeout(r, 1500));
     await ev(RESET);
     await ev(axeSource);
     console.log('\n【视口 ' + vp.tag + '】');
