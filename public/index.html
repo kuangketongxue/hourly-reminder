@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="深夜自习室 · 核心提醒：政治卷、眼保健操、定时休息与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
+<meta name="description" content="深夜自习室 · 核心提醒：每周必刷一道题、眼保健操、定时休息、周三周六专题日程与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
 <meta name="theme-color" content="#0a0705">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
    深夜自习室 v5.0.0 —— 视觉层
    设计口径：一件「摆在桌上的黄铜仪器」，不是一块仪表盘。
    · 只用三种材质色：墨（近黑的暖灰）· 羊皮纸（字）· 黄铜（强调）。
-     英语卷 / 眼操各有自己的色，但都压到 60% 明度以下，不许抢黄铜的位。
+     每周必刷 / 眼操各有自己的色，但都压到 60% 明度以下，不许抢黄铜的位。
    · 所有的「线」都是 hairline（1px 且 ≤ 12% 白），靠明度差分层，不靠阴影堆叠。
    · 数字全部 tabular + lining：读数跳动时不许抖宽度，这是仪器感的第一条。
    · 圆角 20px / 内边距 18px：比仪表盘松，比卡片模板紧。
@@ -311,11 +311,11 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 /* 零柱留 2px 基线：14 天里有一天没记录，图形还在，只是那根很矮 ——
    高度 0 会让整张图看起来「坏了」，而且数不出画了几天 */
 .cbar.zero{background:rgba(238,226,203,.10);border-radius:1px;min-height:2px}
-/* 休息日（周三 / 周六）的柱子画成斜纹：那天的 0 是「本来就不学」，
+/* 专题日（周三 / 周六）的柱子画成斜纹：那天的 0 是「不排常规打卡」，
    和没学的 0 必须一眼分得开 —— 否则 14 根柱子里混着两根「摆烂」，趋势就在撒谎。 */
 .cbar.off{background:repeating-linear-gradient(135deg,rgba(135,161,132,.30) 0 2px,rgba(135,161,132,.06) 2px 5px)}
 .cbar.off.hit{background:repeating-linear-gradient(135deg,var(--brass-lt) 0 2px,rgba(157,119,40,.35) 2px 5px)}
-/* 零工时的休息日留一截可见的斜纹残桩：2px 的平线是「没学」，这一截是「本来就不学」。 */
+/* 零工时的专题日留一截可见的斜纹残桩：2px 的平线是「没学」，这一截是「专题日」。 */
 .cbar.off.zero{min-height:7px;border-radius:2px}
 /* 今天是「顶上一道亮线」，不是整圈描边 —— 描边在深色底上读起来像一个空的选择框 */
 .cbar.today::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;height:2px;
@@ -607,7 +607,7 @@ body.lock{overflow:hidden}
     <div class="tlist" id="taskList"></div>
     <div class="tnote" id="taskNote" hidden></div>
     <div class="restday" id="restDay" hidden>
-      <div class="rd-t">今日不提醒</div>
+      <div class="rd-t">今日专题日程</div>
       <div class="rd-s" id="restDayNote">—</div>
       <div class="rd-chips" id="restChips" aria-hidden="true"></div>
       <button class="lnk rd-b" id="restDayToggle" aria-expanded="false" aria-controls="taskList">查看今日作息</button>
@@ -769,39 +769,43 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.8.0',
+  version: '5.9.0',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  /* 政治卷档：与时刻平行的一份名字。第 i 个时刻配第 i 个名字，各一张卷一个勾。
-     v5.8.0：英语卷整条撤掉，只留政治卷 —— 13 点「政治卷1~16」、15 点「政治卷17~20」。
-     名字里就写着做哪几题，所以一档就是一个勾，不再展开成 N 个类型。 */
-  polMin: [780, 900],                              /* 13 / 15 点 */
-  polName: ['政治卷1~16', '政治卷17~20'],
-  eyeMin: [1140],                                  /* 19:00 眼保健操一组（v5.8.0：从 20:00 挪回 19 点，
-                                                       顶替原来 19 点那档英语卷 —— 两档不同刻，弹窗不叠）*/
-  offDays: [3, 6],          /* 周三 / 周六 —— 休息日：不排任务、不推休息 */
-  restFrom: 540, restTo: 1260, restStep: 20,      /* 09:00–21:00，每 20 分钟一档 */
+  /* 做题档（每周必刷）：非周三周六 10/11/13/14/15/16/17/19 点，一档一道题一个勾。 */
+  quizMin: [600, 660, 780, 840, 900, 960, 1020, 1140],
+  quizName: '每周必刷*1道题',
+  eyeMin: [1200],                                  /* 20:00 眼保健操一组 */
+  offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
+  /* 专题日 13–21 点每个整点提醒的内容（键 = Date.getDay()）。
+     纯提醒层：不进 TASKS / 分母 / 表盘弧，也不打卡。 */
+  planHours: [13, 14, 15, 16, 17, 18, 19, 20, 21],
+  planText: {
+    3: '阅读60分钟,本周所有未完成任务补做',
+    6: '大扫除+洗衣服+拉伸,阅读60分钟'
+  },
+  /* 休息网格：工作日 09:00–21:00；周三 / 周六 12:00–21:00。
+     都是每 20 分钟一档、每次 20 秒。窗口读点只走 restWindow(t)，不在这里抄第二份。 */
+  restFrom: 540, restTo: 1260, restStep: 20,
+  topicRestFrom: 720, topicRestTo: 1260,
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
   adjMin: 15,              /* ±补记的步长（分钟） */
   doMin: 10,               /* 到点后必须真的去做满这么多分钟才允许打勾 */
-  /* v4.7.0：到点后没人处理时的重复提醒。只响一声的提醒，戴着耳机 / 在别的窗口 /
-     刚去接杯水，任何一条都会让它静默错过 —— 而错过一档，一天的计划就塌一格。 */
   nagMs: 90000,
   nagMax: 3
 };
 
 /* 任务表：时刻 + 类型。type 只决定颜色与文案，不参与判定。
-   政治卷一档一张卷一个勾（做哪几题写在 polName 里），眼操一组一个勾。 */
+   每周必刷一档一道题一个勾；眼操一组一个勾。专题日的整点提醒是纯提醒层，不在这里。 */
 var TASKS = (function(){
   var out = [], i, m;
-  for(i = 0; i < CFG.polMin.length; i++){
-    m = CFG.polMin[i];
-    out.push({ id:'pol' + m, gid:'pol' + m, type:'pol', min:m, n:1,
-      name: CFG.polName[i] || ('政治卷' + (i + 1)),
-      gname: CFG.polName[i] || ('政治卷' + (i + 1)),
-      tag:'卷', hint:'过一遍政治卷：先说出关键词，再翻面对答案。' });
+  for(i = 0; i < CFG.quizMin.length; i++){
+    m = CFG.quizMin[i];
+    out.push({ id:'quiz' + m, gid:'quiz' + m, type:'quiz', min:m, n:1,
+      name: CFG.quizName, gname: CFG.quizName, tag:'题',
+      hint:'每周必刷一道题：先自己做，再对答案订正。' });
   }
   for(i = 0; i < CFG.eyeMin.length; i++){
     out.push({ id:'eye' + CFG.eyeMin[i], gid:'eye' + CFG.eyeMin[i], type:'eye',
@@ -812,10 +816,8 @@ var TASKS = (function(){
   return out;
 })();
 var TOTAL = TASKS.length;          /* 分母唯一来源 = 复选框总数 */
-var TYPE_COLOR = { pol:'#7b6a93', eye:'#7d9479' };   /* 政治卷暗紫 / 眼操苔绿：都压到低明度，不抢黄铜 */
-/* 弧是图形对象（3:1 就够），表盘上的钟点标签是**文字**（AA 要 4.5:1）。
-   实测像素：暗紫标签与苔绿同档提亮，压在最暗盘面上仍 ≥4.5:1。⇒ 文字这一档提亮。 */
-var TYPE_LABEL_COLOR = { pol:'#b8a8d4', eye:TYPE_COLOR.eye };
+var TYPE_COLOR = { quiz:'#7b6a93', eye:'#7d9479' };   /* 每周必刷暗紫 / 眼操苔绿 */
+var TYPE_LABEL_COLOR = { quiz:'#b8a8d4', eye:TYPE_COLOR.eye };
 var GROUPS = (function(){
   var o = {};
   TASKS.forEach(function(t){ (o[t.gid] = o[t.gid] || []).push(t); });
@@ -844,6 +846,50 @@ function startOfWeek(ts){                            /* 周一为一周之始 */
 function startOfMonth(ts){ var d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
 function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
+/* 专题日 = 周三 / 周六：不再全天静默，改走「专题日程」（12–21 点休息 + 13–21 点整点提醒）。
+   isOffDay 这个名字保留（页面、门禁、跨仓库读取都用它），语义从「不推任何提醒」
+   变成「不排常规打卡任务」。所有窗口判定只走 restWindow(t)。 */
+function restWindow(t){
+  return isOffDay(t)
+    ? { from: CFG.topicRestFrom, to: CFG.topicRestTo }
+    : { from: CFG.restFrom, to: CFG.restTo };
+}
+function planTextFor(t){
+  return isOffDay(t) ? (CFG.planText[new Date(t).getDay()] || '') : '';
+}
+/* 这一分钟是不是专题整点档（13–21 点，含 21:00） */
+function planAtMin(t, nm){
+  if(!isOffDay(t) || nm % 60 !== 0) return false;
+  return CFG.planHours.indexOf(nm / 60) >= 0;
+}
+/* 一次到点 = 一次提醒。同刻若有任务 / 专题内容，合并进同一个弹窗与同一张桌面卡，
+   并把两者记成 fired —— 关闭休息弹窗后不再接力弹第二次（用户 2026-11-05 点名的问题）。 */
+function dueExtras(t){
+  var nm = dayMin(t), out = { task:null, plan:'', text:'' }, i, task;
+  if(!isOffDay(t)){
+    for(i = 0; i < TASKS.length; i++){
+      task = TASKS[i];
+      if(task.min === nm && !groupDone(task, t) && !isFired(task.gid, t)){
+        out.task = task; break;
+      }
+    }
+  }else if(planAtMin(t, nm) && !isFired('plan' + nm, t)){
+    out.plan = planTextFor(t);
+  }
+  if(out.task) out.text = '顺带 · 到点了 ' + out.task.gname;
+  else if(out.plan) out.text = '顺带 · ' + out.plan;
+  return out;
+}
+function markMerged(t, ex){
+  if(!ex) return;
+  var changed = false;
+  if(ex.task){ st.fired[tkey(t, ex.task.gid)] = 1; changed = true; }
+  if(ex.plan){ st.fired[tkey(t, 'plan' + dayMin(t))] = 1; changed = true; }
+  if(changed) saveFired();
+}
+/* 桌面卡片只有一个 tag：所有到点提醒复用它，notify() 先亲手关掉上一条。
+   浏览器按 tag 去重在各家实现不一致，不能只指望它（MDN Notification.tag / web.dev）。 */
+var CARD_TAG = 'hr4-now';
 /* 收工时刻：默认 CFG.winEnd，用户可以在设置里改（存在 st.cfg.winEndH）。
    所有读点一律走这个函数 —— 直接读 CFG.winEnd 会在用户改过之后撒谎。 */
 function winEndH(){ return st.cfg.winEndH; }
@@ -853,7 +899,7 @@ function offDayNames(sep){
   for(i = 0; i < CFG.offDays.length; i++) out.push(WK_NAME[CFG.offDays[i]]);
   return out.join(sep === undefined ? ' / ' : sep);
 }
-/* 下一个开馆日：休息日空状态要说清「什么时候再开始」，否则只是一句「今天没事」 */
+/* 下一个常规日：专题日横幅要说清「什么时候回到常规作息」，否则只是一句「今天没事」 */
 function nextOpenDay(t){
   var d = new Date(t), i;
   for(i = 1; i <= 7; i++){
@@ -929,7 +975,7 @@ var st = {
   pendingRestAt: 0,
   restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
   restAskAt: 0,
-  restListShut: false     /* 休息日清单默认展开；这条只是「用户主动收起」的开关（不落盘） */
+  restListShut: false     /* 专题日清单默认展开；这条只是「用户主动收起」的开关（不落盘） */
 };
 /* 配置兜底：外部可能导入过坏数据，逐字段消毒 */
 (function(){
@@ -1259,48 +1305,50 @@ function tick(){
    用户 2026-10-29 定序：**同刻先响休息，休息完才轮到任务** —— 每个任务档都落在 20 分钟网格上，
    所以弹窗会顺延 sec 秒。顺延不等于丢档：fired 只在真的弹出时才写，30 分钟补响窗口兜着。 */
 function restHolds(t){
-  if(!st.cfg.restOn || isOffDay(t)) return false;
-  if(st.restAsk) return true;                                /* v5.7.0：休息弹窗还开着 = 这一刻仍被占用 */
-  /* v5.7.1：「稍后」窗口内继续占用。原来这里返回 false（「这一刻不占用」），于是
-     10:00 摁「稍后 5 分钟」、下一秒那颗同刻的任务弹窗就顶上来了 —— 用户刚要求安静 5 分钟，
-     立刻被另一件事打断，而 10:05 的休息还会排在那颗弹窗后面（它最长能占 15 分钟）。
-     「稍后」的语义是「这几分钟都别来」，不是「换一件事来」。任务补响窗口 30 分钟兜得住。 */
+  if(!st.cfg.restOn) return false;
+  if(st.restAsk) return true;                                /* 休息弹窗还开着 = 这一刻仍被占用 */
+  /* 「稍后」窗口内整段都算被休息占用：这几分钟谁都别来，不是换一件事来。 */
   if(st.restSnoozeAt && t < st.restSnoozeAt) return true;
   if(st.pillEnd > t) return true;                            /* 浮条还开着：等它收 */
-  var rn = dayMin(t);
-  if(rn < CFG.restFrom || rn >= CFG.restTo) return false;
-  if((rn - CFG.restFrom) % st.cfg.step !== 0) return false;
+  var win = restWindow(t), rn = dayMin(t);
+  if(rn < win.from || rn >= win.to) return false;
+  if((rn - win.from) % st.cfg.step !== 0) return false;
   return st.lastRest !== dayKey(t) + '|' + rn;               /* 本分钟这档还没响 ⇒ 轮到它 */
 }
 function checkDue(t){
-  /* 🔴 弹窗长期不关会堵死后面所有提醒：15 分钟自动收起。
-     ⚠️ 这一条必须在「休息日 return」**之前**，否则弹窗跨零点进了休息日就再也不会自动收起。 */
+  /* 弹窗长期不关会堵死后面所有提醒：任务 15 分钟、休息 10 分钟自动收起。 */
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
-  /* 休息弹窗同理，但只等 10 分钟：它每 20 分钟就来一次，不该占用太久。 */
   if(restAskExpired(t)) closeRestAsk(false);
-  if(isOffDay(t)) return;                            /* 休息日：全静默 */
 
-  /* ①b 休息的「稍后」到点：这是用户亲手定的时刻，必须排在任务的补响**之前**。
-     v5.7.0 时这一段在任务段之后，于是 10:00 摁「稍后 5 分钟」、10:05 弹出来的是
-     10:00 那张英语卷（它还在 30 分钟补响窗口里），休息被挤到任务处理完才来 ——
-     而用户点的是「稍后再提醒我休息」，收到的却是另一件事。
-     ⚠️ 已有弹窗时仍然让位排队（不叠两个模态），但「到点即作废」：窗口外也清掉，不许一直挂着。 */
+  var win = restWindow(t), rn = dayMin(t), i, task, ex, h, atMin;
+
+  /* ① 「稍后」到点：用户亲手定的时刻，优先级最高；到点即作废，窗口外也清掉。 */
   if(!st.alertTask && !st.restAsk && st.cfg.restOn && st.restSnoozeAt && t >= st.restSnoozeAt){
-    var snm = dayMin(t);
     st.restSnoozeAt = 0;
-    if(snm >= CFG.restFrom && snm < CFG.restTo) return fireRest(t);
+    if(rn >= win.from && rn < win.to) return fireRest(t, dueExtras(t));
   }
 
-  /* ① 任务：到点 + 补响窗口；整组做完 / 已提醒过（组级）的不再响。
-     ⚠️ 同刻有休息要响时先让位（restHolds），休息收掉的那一拍之后任务才弹 —— 见上面那条判据。 */
-  if(!st.alertTask && !restHolds(t)){
-    var nm = dayMin(t), i, task;
+  /* ② 休息档：墙钟网格从 restWindow(t).from 起算（工作日 09:00 / 专题日 12:00）。
+     🔴 同刻合并（2026-11-05）：这一分钟若还有任务或专题整点内容，一起写进**这一个**
+        弹窗与**这一张**桌面卡，并把它们记成 fired —— 关闭休息弹窗后不再接力弹第二次。
+        旧实现是「先弹休息、处理完下一拍再弹任务」，一天 9 次到点变 18 个窗口 + 三种 tag 的卡片。 */
+  if(st.cfg.restOn && rn >= win.from && rn < win.to &&
+     (rn - win.from) % st.cfg.step === 0 && st.lastRest !== dayKey(t) + '|' + rn){
+    if(st.alertTask){ st.pendingRestAt = t; }        /* 任务弹窗开着：排队，不叠模态 */
+    else if(!st.restAsk){
+      ex = dueExtras(t);
+      markMerged(t, ex);
+      return fireRest(t, ex);
+    }
+  }
+
+  /* ③ 任务：只在非专题日排。到点 / 30 分钟补响 / 稍后到点；同刻那档已被 ② 合并记 fired。 */
+  if(!st.alertTask && !st.restAsk && !restHolds(t) && !isOffDay(t)){
     for(i = 0; i < TASKS.length; i++){
       task = TASKS[i];
       if(groupDone(task, t) || isFired(task.gid, t)) continue;
-      if(nm >= task.min && nm < task.min + CFG.catchMin) return fireTask(task, t);
+      if(rn >= task.min && rn < task.min + CFG.catchMin) return fireTask(task, t);
     }
-    /* 稍后提醒到点的（键 = gid：一档只排一个稍后） */
     for(i = 0; i < TASKS.length; i++){
       task = TASKS[i];
       if(st.snooze[task.gid] && t >= st.snooze[task.gid] && !groupDone(task, t)){
@@ -1310,20 +1358,17 @@ function checkDue(t){
     }
   }
 
-  /* ② 休息：墙钟对齐的网格，**从 restFrom 起算**。
-     ⚠️ 基线不是午夜：step 取 25 / 35 / 40 时，720 除不尽，取模会让第一档漂到 09:10。 */
-  if(!st.cfg.restOn) return;
-  var rn = dayMin(t);
-  if(rn < CFG.restFrom || rn >= CFG.restTo) return;   /* 窗口外：连「延后到点」也不补 */
-  if(st.restAsk) return;                              /* 上一档还没处理：不叠加第二个弹窗 */
-  /* 任务弹窗开着时先排队（关掉它会在 10 分钟内补推）。
-     ⚠️ 这一条必须排在「稍后到点」**之前**：v5.7.0 之前稍后一响就 fireRest，
-     于是休息浮条会叠在任务弹窗上面；现在休息本身是弹窗，叠上去就是两个模态互压。 */
-  if(st.alertTask){ st.pendingRestAt = t; return; }
-  /* 「稍后到点」已上移到任务段之前（①b）：放在这里会被任务的补响窗口抢走。 */
-  if((rn - CFG.restFrom) % st.cfg.step !== 0) return;
-  if(st.lastRest === dayKey(t) + '|' + rn) return;
-  fireRest(t);
+  /* ④ 专题整点：13–21 点每个整点一次。窗口内的整点已在 ② 合并；这里主要是 21:00
+     （休息窗口之外）与补响窗口，用同一张桌面卡 + 页内轻提示，不占模态弹窗。 */
+  if(!st.alertTask && !st.restAsk && isOffDay(t)){
+    for(i = 0; i < CFG.planHours.length; i++){
+      h = CFG.planHours[i]; atMin = h*60;
+      if(rn < atMin || rn >= atMin + CFG.catchMin) continue;
+      if(isFired('plan' + atMin, t)) continue;
+      st.fired[tkey(t, 'plan' + atMin)] = 1; saveFired();
+      return firePlan(t, planTextFor(t), atMin);
+    }
+  }
 }
 /* 重复提醒（v4.7.0）。判据用真实墙钟差，不用定时器：后台节流时定时器会漂，
    而 tick 由 Worker 心跳兜住。弹窗 15 分钟自动收起是另一条独立规则，两者不冲突。 */
@@ -1339,9 +1384,8 @@ function nagCheck(t){
 }
 /* 「再响一次」= 卡片 + 声音 + 震动，三条同时上：任何一条被系统静音，还有另外两条。 */
 function alertPing(task, n){
-  notify('还在等 · ' + task.gname,
-         '第 ' + n + ' 次提醒（今日 ' + doneCount(NOW()) + '/' + TOTAL + '）',
-         'hr4-nag-' + task.gid, true);
+  /* 2026-11-05：催办不再新建桌面卡片 —— 桌面上永远只有到点那一张（统一 CARD_TAG）。
+     催了几次 / 拖了多久由弹窗里的 renderAlertNag 写清楚，声音与震动仍补一次。 */
   if(st.cfg.sound) chime('task');
   vibrate();
 }
@@ -1415,7 +1459,7 @@ function fireTask(task, t){
   lockBody(true);
   try{ $('alertDone').focus(); }catch(e){}
   notify('到点了 · ' + task.gname, task.hint + '（今日 ' + doneCount(t) + '/' + TOTAL + '）',
-         'hr4-task-' + task.gid, true);
+         CARD_TAG, true, true);
   if(st.cfg.sound) chime('task');
   vibrate();
   renderTimer();
@@ -1429,33 +1473,41 @@ function closeAlert(){
   renderTimer();
   if(st.pendingRestAt && NOW() - st.pendingRestAt < 10*60000){
     var at = st.pendingRestAt; st.pendingRestAt = 0;
-    fireRest(at);
+    var ex = dueExtras(at); markMerged(at, ex); fireRest(at, ex);
   }
 }
-function fireRest(t){
+function fireRest(t, ex){
+  var win = restWindow(t);
   st.lastRest = dayKey(t) + '|' + dayMin(t);
   st.restSnoozeAt = 0;      /* 这一档已经送到，之前那个「稍后」的约定作废（v5.7.1） */
   lsSet(K.lastRest, st.lastRest);
   /* v5.7.0：休息从「20 秒浮条」改成「先弹窗问，选了才开始计时」。
-     为什么改：浮条只有 70px 高、20 秒后自己消失，人不在这个标签页前就永远不知道响过 ——
-     而 lastRest 已经记账，这一档不会再来。任务弹窗会一直等到人处理，休息却是「响过就算」，
-     这就是「休息提醒经常感觉没响」的根因。弹窗会留到用户按下任一按钮（10 分钟兜底自动收起）。 */
+     人不在这个标签页前也能看见；没人理它 10 分钟后收起，不堵后面的档。
+     v5.9.0：同刻的任务 / 专题内容并进这一个弹窗，不再接力弹第二次。 */
   st.restAsk = t;
   st.restAskAt = NOW();
-  $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal() + ' 档';
-  $('restKey').textContent = '今天还剩 ' + Math.max(0, restTotal() - restIndex(t)) + ' 档 · ' +
-    mmLabel(CFG.restTo) + ' 收工';
+  $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal(t) + ' 档';
+  $('restKey').textContent = '今天还剩 ' + Math.max(0, restTotal(t) - restIndex(t)) + ' 档 · ' +
+    mmLabel(win.to) + ' 收工' + (ex && ex.text ? ' · ' + ex.text : '');
   /* 抽屉开着时先收起来：它是 140 层、遮罩是 120 层，叠在遮罩上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
-  /* 上一条休息的倒计时还没走完就来了新一档（改小间隔时会出现）：先把浮条收掉，
-     否则弹窗下面同时挂着一个倒计时，两个「休息」互相打架。 */
+  /* 上一条休息的倒计时还没走完就来了新一档：先把浮条收掉，避免两个「休息」互相打架。 */
   if(!$('pill').hidden){ st.pillEnd = 0; hide('pill'); }
   show('mask'); show('restAsk');
   lockBody(true);
   try{ $('restStart').focus(); }catch(e){}
-  notifyRest(t);
+  notifyRest(t, ex);
+  /* 合并了别的到点事项时补一声到点钟声：一次到点 = 一张卡 + 一个弹窗 + 一声。 */
+  if(ex && ex.text && st.cfg.sound) chime('task');
   renderRest(t);
+}
+/* 专题整点（尤其 21:00 在休息窗口之外）：只发同一张桌面卡 + 页内轻提示，不开第二个模态。 */
+function firePlan(t, text, atMin){
+  notify('专题提醒 · ' + mmLabel(atMin), text, CARD_TAG, true, true);
+  if(st.cfg.sound) chime('task');
+  vibrate();
+  toast(text);
 }
 /* 「开始休息」之后才是那条 20 秒浮条 —— 它现在的唯一身份是**倒计时器**，不再是提醒本身。 */
 function startRestPill(t){
@@ -1531,13 +1583,14 @@ function notify(title, body, tag, sticky, keep){
 var _notifByTag = {};
 /* 休息卡片：常驻（requireInteraction），同 tag 由 notify 自己替换。
    ⚠️ 旧注释说「休息一天 36 张，常驻会堆满桌面」——那句话只在「每条 tag 都不同」时成立。
-   tag 固定 'hr4-rest' 时桌面上永远只有一张，所以常驻是安全的；而 9 秒就消失的卡片，
+   tag 固定 CARD_TAG 时桌面上永远只有一张，所以常驻是安全的；而 9 秒就消失的卡片，
    人离开电脑等于没收到。 */
-function notifyRest(t){
+function notifyRest(t, ex){
   return notify('该休息了 · ' + st.cfg.sec + ' 秒',
-    '今天第 ' + restIndex(t) + '/' + restTotal() + ' 档 · 还有 ' +
-    Math.max(0, restTotal() - restIndex(t)) + ' 档到收工',
-    'hr4-rest', true, true);
+    '今天第 ' + restIndex(t) + '/' + restTotal(t) + ' 档 · 还有 ' +
+    Math.max(0, restTotal(t) - restIndex(t)) + ' 档到收工' +
+    (ex && ex.text ? ' · ' + ex.text : ''),
+    CARD_TAG, true, true);
 }
 function notifErr(){ return _notifErr; }
 function doneCount(t){
@@ -1545,8 +1598,8 @@ function doneCount(t){
   for(i = 0; i < TASKS.length; i++) if(st.done[tkey(t, TASKS[i].id)]) n++;
   return n;
 }
-function restTotal(){ return Math.ceil((CFG.restTo - CFG.restFrom) / st.cfg.step); }
-function restIndex(t){ return Math.max(1, Math.floor((dayMin(t) - CFG.restFrom) / st.cfg.step) + 1); }
+function restTotal(t){ var w = restWindow(t || NOW()); return Math.ceil((w.to - w.from) / st.cfg.step); }
+function restIndex(t){ var w = restWindow(t || NOW()); return Math.max(1, Math.floor((dayMin(t || NOW()) - w.from) / st.cfg.step) + 1); }
 function askNotif(){
   if(!haveNotif){ toast('这个浏览器不支持桌面通知'); return; }
   /* 被拒绝之后 requestPermission 不会再弹窗（浏览器强制），唯一出路是站点设置。
@@ -1862,9 +1915,10 @@ function renderClock(t){
   $('sHand').setAttribute('transform', 'rotate(' + (d.getSeconds()*6) + ' 80 80)');
   $('mHand').setAttribute('transform', 'rotate(' + (d.getMinutes()*6 + d.getSeconds()*0.1) + ' 80 80)');
   $('hHand').setAttribute('transform', 'rotate(' + ((d.getHours()%12)*30 + d.getMinutes()*0.5) + ' 80 80)');
-  /* 白天进度环：从 09:00 起算，走完一圈正好收工。装饰性的「今天过了多少」，
+  /* 白天进度环：从当日休息窗口起点起算，走完一圈正好收工。装饰性的「今天过了多少」，
      但它是唯一能把「还剩多久」变成形状的东西，所以每 10 秒更新一次就够。 */
-  var pct = (dayMin(t) - CFG.restFrom) / (CFG.restTo - CFG.restFrom);
+  var w = restWindow(t);
+  var pct = (dayMin(t) - w.from) / (w.to - w.from);
   pct = Math.max(0, Math.min(1, pct));
   var C = 2 * Math.PI * 63.4;
   var el = $('dialDay');
@@ -1879,10 +1933,13 @@ function renderNow(t){
 
   var box;
   if(isOffDay(t)){
-    box = { state:'休息日', cls:'off', name:'今天不排任务', cd:'',
-            next:offDayNames() + ' 不提醒，包括休息和眼操' };
+    var pw = restWindow(t);
+    box = { state:'专题日', cls:'off', name:offDayNames('/') + '专题日程', cd:'',
+            next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
+                 ' 分钟休息 · ' + CFG.planHours[0] + '–' +
+                 CFG.planHours[CFG.planHours.length - 1] + ' 点整点：' + planTextFor(t) };
   }else if(nm >= winEndH()*60){
-    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(CFG.restFrom) + ' 见', cd:'',
+    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t).from) + ' 见', cd:'',
             next:mmLabel(winEndH()*60) + ' 之后不再提醒' };
   }else{
     var started = [], nextTask = null;
@@ -1943,7 +2000,7 @@ function renderTasks(t){
     row.classList.toggle('done', d);
     row.classList.toggle('off', off);
     row.classList.toggle('past', !d && nm > task.min + CFG.catchMin);
-    var wait = !d && !canFinish(task, t);          /* 休息日同样受「到点 + 执行窗口」约束，不再特殊 */
+    var wait = !d && !canFinish(task, t);          /* 专题日同样受「到点 + 执行窗口」约束，不再特殊 */
     row.classList.toggle('wait', wait);
     var wl = row.querySelector('.wait');
     if(wl) wl.textContent = wait ? (nm < task.min ? '未到点'
@@ -1963,17 +2020,18 @@ function renderTasks(t){
   $('progLbl').textContent = doneN + ' / ' + TOTAL;
   renderTaskAudit(t);
 
-  /* 休息日：只静音，不藏清单。用户 2026-10-29 的实测数据就是反例 ——
+  /* 专题日：按日程提醒，不藏清单。用户 2026-10-29 的实测数据就是反例 ——
      10-28 是周六「休馆」，那天却学了 17h14m，而页面既收起清单又拒绝打勾，等于把这一天抹掉了。
      所以：不弹提醒（checkDue 第一行照旧 return）+ 清单照常显示 + 打勾照常能记。 */
   $('restDay').hidden = !off;
   $('taskList').hidden = off && st.restListShut;
   if(off){
-    var nd = nextOpenDay(t);
-    $('restDayNote').textContent = (nd
-      ? (offDayNames('、') + '不弹提醒（任务、眼操、休息都不推），' + nd.label + '（' + nd.md + '）' + mmLabel(CFG.restFrom) + ' 起恢复提醒。')
-      : (offDayNames('、') + '不弹提醒（任务、眼操、休息都不推）。'))
-      + '打勾与计时照记 —— 今天学了多久仍然算进工时与最近 14 天。';
+    var pw = restWindow(t);
+    $('restDayNote').textContent = offDayNames('、') + '是专题日：' +
+      mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟提醒休息 ' +
+      st.cfg.sec + ' 秒；' + CFG.planHours[0] + '–' +
+      CFG.planHours[CFG.planHours.length - 1] + ' 点每个整点提醒「' + planTextFor(t) + '」。' +
+      '常规打卡任务今天不排；清单照常显示、打勾与计时照记 —— 今天学了多久仍算进工时与最近 14 天。';
     var chips = '', seen = {};
     for(var q = 0; q < TASKS.length; q++){
       var tk = TASKS[q];
@@ -2010,7 +2068,7 @@ function renderTaskAudit(t){
     parts.push('勾了但那个钟点没有计时：' + miss.slice(0, 3).join(' / ') +
                (miss.length > 3 ? (' 等 ' + miss.length + ' 档') : ''));
   }
-  /* 休息日不催打勾：那天本来就不推任务，一档没勾是常态（v5.4.0 之后仍然可以勾） */
+  /* 专题日不催打勾：那天不排常规打卡任务，一档没勾是常态（v5.4.0 之后仍然可以勾） */
   if(!isOffDay(t) && todaySec() >= 2*3600 && doneCount(t) === 0){
     parts.push('已经计了 ' + fmtShort(todaySec()) + ' 却一档没勾');
   }
@@ -2139,20 +2197,15 @@ function renderMonth(){
 /* 「下一档休息是几点」——renderRest 的文案与「跳过」回执共用这一份，
    不许在两处各写一遍网格算式（CLAUDE.md 不变量 9 的同族）。 */
 function nextRestMin(t){
-  var nm = dayMin(t), n;
-  if(nm < CFG.restFrom) return CFG.restFrom;
-  if(nm >= CFG.restTo) return null;
-  n = CFG.restFrom + Math.ceil((nm - CFG.restFrom) / st.cfg.step) * st.cfg.step;
+  var nm = dayMin(t), n, w = restWindow(t);
+  if(nm < w.from) return w.from;
+  if(nm >= w.to) return null;
+  n = w.from + Math.ceil((nm - w.from) / st.cfg.step) * st.cfg.step;
   if(n === nm && st.lastRest === dayKey(t) + '|' + nm) n = nm + st.cfg.step;
-  return n >= CFG.restTo ? null : n;
+  return n >= w.to ? null : n;
 }
 function renderRest(t){
-  if(isOffDay(t)){
-    var nd = nextOpenDay(t);
-    $('restNext').textContent = '今天不提醒';
-    $('restNote').textContent = nd ? (nd.label + ' ' + mmLabel(CFG.restFrom) + ' 开馆') : '休息日 · 全天静默';
-    return;
-  }
+  var w = restWindow(t);
   if(!st.cfg.restOn){
     $('restNext').textContent = '已关闭';
     $('restNote').textContent = '设置里可以重开';
@@ -2160,31 +2213,27 @@ function renderRest(t){
   }
   var nm = dayMin(t), nextMin = nextRestMin(t);
   if(nextMin === null){
-    /* ⚠️ 这里不许写「已收工」：休息窗口固定到 CFG.restTo，而收工时刻是 st.cfg.winEndH
-       （设置里可调到 23 点）。默认值恰好都是 21:00，但 20:41–20:59 之间「此刻」卡
-       还写着正在做、这里已经宣称收工 —— 同一屏两个结论（v5.7.1 实测）。
-       这一行只说「休息排完了」，不替工时下结论。 */
+    /* 只说「休息排完了」，不替工时下结论：收工时刻可在设置里调到 23 点（v5.7.1）。 */
     $('restNext').textContent = '今天排完了';
-    $('restNote').textContent = mmLabel(CFG.restTo) + ' 后不再提醒，明天 ' + mmLabel(CFG.restFrom) + ' 继续';
+    $('restNote').textContent = mmLabel(w.to) + ' 后不再提醒，明天 ' + mmLabel(w.from) + ' 继续';
     return;
   }
-  /* 摁过「稍后」之后，下一次真的会响的时刻不在网格上：卡上必须说那个时刻，
-     否则写着「下次 10:20」而 10:05 就弹了（v5.7.1 实撞）。 */
+  /* 摁过「稍后」之后，下一次真的会响的时刻不在网格上：卡上必须说那个时刻。 */
   var snz = (st.restSnoozeAt && st.restSnoozeAt > t) ? st.restSnoozeAt : 0;
   if(snz){
     var snMin = dayMin(snz);
-    if(snMin >= CFG.restFrom && snMin < CFG.restTo){
+    if(snMin >= w.from && snMin < w.to){
       var snLeft = Math.max(0, Math.round((snz - t)/60000));
       $('restNext').innerHTML = '已延后 · ' + mmLabel(snMin) +
         '<span>' + (snLeft <= 0 ? '就是现在' : '还有 ' + snLeft + ' 分钟') + '</span>';
-      $('restNote').textContent = mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' · 每 ' + st.cfg.step + ' 分钟';
+      $('restNote').textContent = mmLabel(w.from) + '–' + mmLabel(w.to) + ' · 每 ' + st.cfg.step + ' 分钟';
       return;
     }
   }
   var leftMin = nextMin - nm;
   $('restNext').innerHTML = (leftMin === 0 ? '就是现在' : '下次 ' + mmLabel(nextMin)) +
     '<span>' + (leftMin === 0 ? '' : '还有 ' + leftMin + ' 分钟') + '</span>';
-  $('restNote').textContent = mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' · 每 ' + st.cfg.step + ' 分钟';
+  $('restNote').textContent = mmLabel(w.from) + '–' + mmLabel(w.to) + ' · 每 ' + st.cfg.step + ' 分钟';
 }
 function renderPill(){
   if(!st.pillEnd) return;
@@ -2240,9 +2289,9 @@ function renderChart(t){
     if(isOff) offN++;
     var cls = 'cbar' + (isToday ? ' today' : '') + (goal > 0 && v >= goal ? ' hit' : '') +
               (v < 60 ? ' zero' : '') + (isOff ? ' off' : '');
-    var h = v < 60 ? (isOff ? 2.2 : 0) : pct;      /* 休息日零柱留一截，斜纹才看得见 */
+    var h = v < 60 ? (isOff ? 2.2 : 0) : pct;      /* 专题日零柱留一截，斜纹才看得见 */
     bars += '<div class="cday" title="' + (dd.getMonth()+1) + '/' + dd.getDate() + ' ' + fmtHM(v) +
-            (isOff ? ' · ' + offDayNames('/') + '不提醒日' : '') + '">' +
+            (isOff ? ' · ' + offDayNames('/') + '专题日' : '') + '">' +
               '<i class="' + cls + '" style="height:' + h.toFixed(1) + '%"></i>' +
             '</div>';
     labels += '<span class="' + (isToday ? 'today' : '') + (isOff ? ' off' : '') + '">' +
@@ -2252,13 +2301,13 @@ function renderChart(t){
   $('chartLabels').innerHTML = labels;
   $('chartBars').classList.toggle('empty', sum <= 0);
   $('chartSum').textContent = '合计 ' + fmtHM(sum);
-  var offTxt = offN ? (' · 斜纹 ' + offN + ' 天（' + offDayNames('/') + '不提醒）') : '';
+  var offTxt = offN ? (' · 斜纹 ' + offN + ' 天（' + offDayNames('/') + '专题日）') : '';
   $('chartNote').textContent = sum > 0
     ? ('今天 ' + fmtHM(vals[vals.length-1].v) + ' · 日均 ' + fmtHM(sum/14) + ' · 达标 ' + hit + ' 天' + offTxt)
-    : '还没有记录 · 点上面「开始计时」，这里就长柱子了' + (offN ? '（斜纹 = ' + offDayNames('/') + '不提醒日）' : '');
+    : '还没有记录 · 点上面「开始计时」，这里就长柱子了' + (offN ? '（斜纹 = ' + offDayNames('/') + '专题日）' : '');
   $('chartBars').setAttribute('aria-label',
     '最近 14 天每天工时柱状图，合计 ' + fmtHM(sum) + '，达标 ' + hit + ' 天，目标 ' + st.cfg.goalH + ' 小时' +
-    (offN ? ('；其中 ' + offN + ' 天是' + offDayNames('/') + '不提醒日，画成斜纹') : ''));
+    (offN ? ('；其中 ' + offN + ' 天是' + offDayNames('/') + '专题日，画成斜纹') : ''));
   /* 四格：今天 / 日均 / 达标 / 最长。柱状图回答「有没有塌下来」，这一行回答「塌了多少」 */
   var longest = 0, k;
   for(k = 0; k < vals.length; k++) if(vals[k].v > longest) longest = vals[k].v;
@@ -2314,8 +2363,8 @@ $('segList').addEventListener('click', function(e){
 $('taskList').addEventListener('click', function(e){
   var row = e.target.closest ? e.target.closest('.trow') : null;
   if(!row) return;
-  /* 休息日不再拒绝打勾（v5.4.0）：那天真做了就得记得下来。
-     仍然走同一条「到点 + 满 doMin 分钟」的闸门，不给休息日开后门。 */
+  /* 专题日不拒绝打勾（v5.4.0）：那天真做了就得记得下来。
+     仍然走同一条「到点 + 满 doMin 分钟」的闸门，不给专题日开后门。 */
   var id = row.getAttribute('data-id'), k = tkey(NOW(), id), _task = byId(id);
   if(!st.done[k] && _task && !canFinish(_task, NOW())){
     toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(_task, NOW())/60) + ' 分钟才能打勾');
@@ -2407,6 +2456,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.0', d:'11-05', n:'作息按星期分流，提醒不再连弹两次。非周三周六：10、11、13、14、15、16、17、19 点提醒每周必刷*1道题，20 点做一组眼保健操；周三周六：12 点到 21 点每 20 分钟休息 20 秒，13 点到 21 点每个整点提醒专题内容（周三阅读60分钟与本周所有未完成任务补做，周六大扫除洗衣服拉伸与阅读60分钟）。政治卷整条撤掉。同一分钟同时有休息和做题时只弹一个窗口、只发一张桌面卡片，催办不再另发新卡，桌面上永远最多一张提醒卡。' },
   { v:'v5.8.0', d:'11-03', n:'英语卷整条撤掉，改成政治卷 + 眼操。一天只排三格：13 点「政治卷1~16」一张卷、15 点「政治卷17~20」一张卷、19 点眼保健操一组（眼操从 20 点挪回 19 点，顶替原来 19 点那档英语卷）。原来上午 09:20 / 09:40 / 10:00 / 10:20 四档和下午 17 点那档英语卷一并取消，分母从 9 格降到 3 格。政治卷是新类型，配了暗紫色（弧线和表盘钟点标签都跟着走，仍压在低明度、不抢黄铜主色）。设置里那句作息说明、分享卡片的描述都改成跟着新作息现场生成，不再写死「英语卷」。到点、补响、休息网格、执行窗口这些提醒逻辑一条没动。' },
   { v:'v5.7.1', d:'11-03', n:'全量扫描，修四处「界面说的和真值不一致」。① 「稍后 5 分钟」会被任务的补响抢位：10:00 摁稍后，10:05 弹出来的是 10:00 那张英语卷（它还在 30 分钟补响窗口里），休息被挤到任务处理完才来。用户点的是「稍后再提醒我休息」，收到的就该是休息 —— 现在稍后到点排在任务补响之前。② 摁过稍后之后，座钟卡仍写着「下次 10:20」，而 10:05 就会响；现在如实写「已延后 · 10:05 还有 5 分钟」。③ 标签页标题对任务会变成「到点了」，对休息却一直停在计时读数 —— 切到别的标签时，同一个位置对两种提醒给出两个答案；现在休息弹窗开着时标题写「该休息了 · 第 N 档」。④ 20:41–21:00 之间座钟卡写着「正在做」，下面一行却写「已收工」：休息窗口固定到 21:00，而收工时刻能在设置里调到 23 点，这个「已收工」只在两个数恰好相等时才对；现在改说「今天排完了」，只说休息排完了，不替工时下结论。到点、补响、休息网格、执行窗口这些判定没有别的改动。' },
   { v:'v5.7.0', d:'11-03', n:'休息提醒从「一条 20 秒就消失的浮条」改成**弹窗**。原因：浮条只有 70px、20 秒后自己收掉，人不在这个标签页前就永远不知道响过 —— 而这一档已经记成「响过了」，不会再来；任务有弹窗一直等到你处理，休息却是「响过就算」，所以休息经常感觉根本没提醒。现在到点会弹一个窗口，写清这是第几档、还剩几档到收工，三个按钮：开始 N 秒休息 / 稍后 5 分钟 / 这一档跳过。点了「开始」才进入那条 20 秒倒计时（浮条从此只当计时器用）。没人理它 10 分钟后自己收起，不会把后面的提醒堵死。另外三处一并修：① 浮条原来比设置抽屉低一层，抽屉一开就被盖住、20 秒后无声消失 —— 现在抬到抽屉之上；② 桌面卡片原来 9 秒就消失，现在休息卡片常驻到下一档（同一条只留一张，不会堆满桌面）；③ 错过一档的补响原来只在切回页面那一下检查，现在每秒都查，后台被浏览器冻结过也能补回来。' },
@@ -2568,21 +2618,19 @@ $('sClear').addEventListener('click', function(){
    页面切走 / 锁屏 / 休眠，那一分钟一闪而过就永远错过（任务有 30 分钟补响，休息没有），
    这就是「休息提醒有时有有时没有」的根源。 */
 function restCatchUp(t){
-  if(!st.cfg.restOn || isOffDay(t)) return;
-  var rn = dayMin(t);
-  if(rn < CFG.restFrom || rn >= CFG.restTo) return;
-  var missed = rn - ((rn - CFG.restFrom) % st.cfg.step);   /* 最近一个已到的档（分钟数） */
-  if(missed >= rn) return;                                  /* 本分钟就是档位：tick 自己会发 */
-  if(rn - missed > CFG.catchMin) return;                    /* 档位太老：过档不补 */
-  /* 「这一档已经处理过」不能只比字符串相等：用户按「稍后」时 fireRest 记的是**当下那一分钟**
-     （不一定在网格上），之后补响逻辑会算出「最近的网格档还没响」而把它重新翻出来。
-     判据必须是「今天最后一次休息 ≥ 这一档」，不是「等于」。 */
+  if(!st.cfg.restOn) return;
+  var win = restWindow(t), rn = dayMin(t);
+  if(rn < win.from || rn >= win.to) return;
+  var missed = rn - ((rn - win.from) % st.cfg.step);   /* 最近一个已到的档（分钟数） */
+  if(missed >= rn) return;                              /* 本分钟就是档位：tick 自己会发 */
+  if(rn - missed > CFG.catchMin) return;                /* 档位太老：过档不补 */
+  /* 「这一档已经处理过」要看「今天最后一次休息 ≥ 这一档」；按过「稍后」记的不是网格分钟。 */
   var lr = String(st.lastRest || '').split('|'), lrMin = parseInt(lr[1], 10);
   if(lr[0] === dayKey(t) && isFinite(lrMin) && lrMin >= missed) return;
-  if(st.alertTask) return;
-  if(st.restAsk) return;
-  if(!$('pill').hidden) return;
-  fireRest(startOfDay(t) + missed * 60000);
+  if(st.alertTask || st.restAsk || !$('pill').hidden) return;
+  var at = startOfDay(t) + missed * 60000;
+  var ex = dueExtras(at); markMerged(at, ex);
+  fireRest(at, ex);
 }
 /* 回来时告诉用户空档怎么处理的——照算了多久、还是隔夜收口了。
    静默是「自动暂停」最坑的一点：人回来看到少了一大截，还以为点开始没用。 */
@@ -2610,7 +2658,7 @@ function paintDial(t){
     if(!DIAL_ARCS.hasOwnProperty(gid)) continue;
     g = GROUPS[gid] && GROUPS[gid][0];
     if(!g) continue;
-    v = groupDone(g, t) ? '.24'                   /* 先判做完：休息日勾了也得看得出来 */
+    v = groupDone(g, t) ? '.24'                   /* 先判做完：专题日勾了也得看得出来 */
       : off ? '.30'
       : (nm > g.min + CFG.catchMin ? '.45' : '.92');
     if(DIAL_ARCS[gid].getAttribute('opacity') !== v) DIAL_ARCS[gid].setAttribute('opacity', v);
@@ -2720,21 +2768,18 @@ function syncDerived(){
   $('restLaterBtn').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
   var el = $('schedNote');
   if(el){
-    /* 作息由 polMin（政治卷）+ eyeMin（眼操）现场派生，不引第二份真值。
-       政治卷名字里已写着做哪几题（如「政治卷1~16」），文案按「时刻 点 + 名字」列出。 */
-    var parts = CFG.polMin.map(function(m, i){
-      return mmLabel(m).replace(/:00$/, '') + ' 点' + (CFG.polName[i] || '政治卷');
-    });
-    CFG.eyeMin.forEach(function(m){
-      parts.push(mmLabel(m).replace(/:00$/, '') + ' 点眼保健操一组');
-    });
-    var sched = '作息固定：非' + offDayNames('') + ' ' + parts.join('，') +
-      '；休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
-      ' 分钟一次，' + offDayNames('、') + '为休息日，不提醒。' +
-      '同一分钟撞上任务档时先弹休息提醒，休息完才弹任务。';
+    /* 作息由 quizMin / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
+    var quiz = CFG.quizMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join('、');
+    var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 点提醒' + CFG.quizName + '，' +
+      mmLabel(CFG.eyeMin[0]).replace(/:00$/, '') + ' 点做一组眼保健操；' +
+      '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step + ' 分钟一次。' +
+      offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
+      ' 每 ' + st.cfg.step + ' 分钟休息，' + CFG.planHours[0] + '–' +
+      CFG.planHours[CFG.planHours.length - 1] + ' 点每个整点提醒「' +
+      CFG.planText[3] + '」（周三）/「' + CFG.planText[6] + '」（周六）。' +
+      '同一分钟撞上多件事只弹一次，桌面上也只留一张卡片。';
     el.textContent = sched;
-    /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里，
-       CFG 一改它就变成一句假话（分享卡片 / 搜索引擎读的就是它）。 */
+    /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
     var md = document.querySelector('meta[name="description"]');
     if(md) md.setAttribute('content', '深夜自习室 · ' + sched);
   }
@@ -2764,6 +2809,8 @@ try{
 /* 测试口：只读判据 + 假时钟注入（生产页面无副作用） */
 window.__hr4 = {
   CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
+  restWindow: restWindow, planTextFor: planTextFor, planAtMin: planAtMin,
+  dueExtras: dueExtras, markMerged: markMerged, firePlan: firePlan, CARD_TAG: CARD_TAG,
   setNow: function(ts){ _fake = ts; },
   clearNow: function(){ _fake = null; },
   tick: tick, now: NOW, todaySec: todaySec, sumRange: sumRange,
