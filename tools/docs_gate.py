@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""docs_gate.py —— 文档与真源的一致性门（v5.6.0 重写）。
+"""docs_gate.py —— 文档与真源的一致性门（v5.6.0 重写，v5.9.0 改到按星期日程口径）。
 
 为什么重写：v4.0.0 全量重写以后，本脚本解析的符号（var APP / CYCLE_START / EYE_HOURS /
 REC_TIMES / SLOTS）一个都不存在了，于是它每次都打印「真源解析失败」并以退出码 1 结束 ——
@@ -38,7 +38,8 @@ NODE_PATH = os.environ.get("NODE_PATH", "C:/Users/kuang/.workbuddy/binaries/node
 # 退役层：这些词在「讲现状」的文档里出现就是撒谎
 RETIRED = ["CYCLE_START", "SLOTS_BY_HOUR", "KIND_SEQ", "onlyDay", "BIG_TIPS", "YIFU",
            "听说", "突围", "默写", "错题精炼", "科目写作", "知识清单",
-           "导出全部数据", "JSON 导出", "export 按钮", ".ics", "整点桶", "账本"]
+           "导出全部数据", "JSON 导出", "export 按钮", ".ics", "整点桶", "账本",
+           "政治卷", "polMin", "polName", "Politics paper"]
 # 讲「曾经」的行允许出现退役词：那是信息不是假话
 HIST = re.compile(
     r"v\d+(?:\.\d+)*|已删|已退场|退场|删除|删掉|清掉|下线|已换成|已于|历史|旧版|旧写法|旧结构|不再|归档|"
@@ -73,21 +74,24 @@ def truth():
         return [int(x) for x in re.findall(r"-?\d+", s)]
 
     t["version"] = one(r"version:\s*'([0-9.]+)'", "CFG.version")
-    t["polMin"] = ints(one(r"polMin:\s*\[([0-9,\s]*)\]", "CFG.polMin"))
+    t["quizMin"] = ints(one(r"quizMin:\s*\[([0-9,\s]*)\]", "CFG.quizMin"))
     t["eyeMin"] = ints(one(r"eyeMin:\s*\[([0-9,\s]*)\]", "CFG.eyeMin"))
     t["offDays"] = ints(one(r"offDays:\s*\[([0-9,\s]*)\]", "CFG.offDays"))
+    t["topicRestFrom"] = int(one(r"topicRestFrom:\s*(\d+)", "CFG.topicRestFrom"))
+    t["topicRestTo"] = int(one(r"topicRestTo:\s*(\d+)", "CFG.topicRestTo"))
+    t["planHours"] = ints(one(r"planHours:\s*\[([0-9,\s]*)\]", "CFG.planHours"))
     t["restFrom"] = int(one(r"restFrom:\s*(\d+)", "CFG.restFrom"))
     t["restTo"] = int(one(r"restTo:\s*(\d+)", "CFG.restTo"))
     t["restStep"] = int(one(r"restStep:\s*(\d+)", "CFG.restStep"))
     t["catchMin"] = int(one(r"catchMin:\s*(\d+)", "CFG.catchMin"))
     t["winEnd"] = int(one(r"winEnd:\s*(\d+)", "CFG.winEnd"))
-    m = re.search(r"polName:\s*\[([^\]]*)\]", src)
+    m = re.search(r"quizName:\s*'([^']*)'", src)
     if not m:
-        print("  GATE-NOT-RUN  真源解析失败：CFG.polName")
+        print("  GATE-NOT-RUN  真源解析失败：CFG.quizName")
         sys.exit(3)
-    t["polName"] = [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()]
-    # 派生态：任务总数 = 政治卷档数 + 眼操档数（与页面里 TASKS 的构造同一套算法）
-    t["total"] = len(t["polMin"]) + len(t["eyeMin"])
+    t["quizName"] = m.group(1)
+    # 派生态：任务总数 = 每周必刷档数 + 眼操档数（与页面里 TASKS 的构造同一套算法）
+    t["total"] = len(t["quizMin"]) + len(t["eyeMin"])
     # 应用内更新记录首条（与仓库 CHANGELOG.md 是两份，都要对账）
     lm = re.search(r"var LOG\s*=\s*\[\s*\{\s*v:'([^']+)'", src)
     if not lm:
@@ -122,45 +126,45 @@ def check_docs(T, docs):
         elif m.group(1) != ver:
             bad += fail("%s 的版本号是 v%s，真源 CFG.version 是 v%s" % (name, m.group(1), ver))
 
-    # R2 政治卷时刻：把文档那一行里**所有时刻**解析成分钟数，与 CFG.polMin 逐个对账。
+    # R2 每周必刷时刻：把文档那一行里**所有时刻**解析成分钟数，与 CFG.quizMin 逐个对账。
     # 不比较字符串写法：全整点时文档写「13」，有半点时必须写「13:00」（syncDerived 同一判据），
     # 比较格式等于把排版也钉死，而这里要钉的是真值。
-    def doc_pol_minutes(text):
-        m = re.search(r"Politics paper\s*\|(.*?)\|", text) or re.search(r"政治卷\s*\|(.*?)\|", text)
+    def doc_quiz_minutes(text):
+        m = re.search(r"Weekly quiz\s*\|(.*?)\|", text) or re.search(r"每周必刷\s*\|(.*?)\|", text)
         if not m:
             return None
         val = m.group(1)
         bold = re.search(r"\*\*(.+?)\*\*", val)
         seg = bold.group(1) if bold else val
-        # 只认「HH:MM」或「N 点」两种时刻写法 —— 卷名里的「1~16」「17~20」是题号不是时刻，
-        # 旧版裸数字正则会把它们一起吞进来（本轮实撞）。
+        # 只认「HH:MM」或「N 点」两种时刻写法；表格里的「8 档 / 8 slots」不是时刻。
+        # 旧版裸数字正则曾把题号一起吞进来（v5.8.0 实撞，解析出 6 个假时刻）。
         hm = re.findall(r"(\d{1,2}):(\d{2})", seg)
         if hm:
             return [int(h) * 60 + int(mm) for h, mm in hm]
         return [int(h) * 60 for h in re.findall(r"(\d{1,2})\s*点", seg)]
 
     for name in ("README.md", "README_zh.md"):
-        got = doc_pol_minutes(docs[name])
-        if got != T["polMin"]:
-            bad += fail("%s 的政治卷时刻解析成 %s，真源 CFG.polMin 是 %s"
+        got = doc_quiz_minutes(docs[name])
+        if got != T["quizMin"]:
+            bad += fail("%s 的每周必刷时刻解析成 %s，真源 CFG.quizMin 是 %s"
                         % (name, " ".join(hhmm(x) for x in (got or [])),
-                           " ".join(hhmm(x) for x in T["polMin"])))
+                           " ".join(hhmm(x) for x in T["quizMin"])))
 
     # R3 眼保健操时刻
     for m in T["eyeMin"]:
         if hhmm(m) not in zh or hhmm(m) not in docs["README.md"]:
             bad += fail("眼操时刻 %s 在 README 两份里没都出现" % hhmm(m))
 
-    # R4 档数与复选框数（政治卷 2 档 + 眼操 1 组 = 3 行）
-    n_pol, n_tot = len(T["polMin"]), T["total"]
+    # R4 档数与复选框数（每周必刷 8 档 + 眼操 1 组 = 9 行）
+    n_pol, n_tot = len(T["quizMin"]), T["total"]
     want_pol = "%d slots" % n_pol
     if want_pol not in docs["README.md"]:
-        bad += fail("README.md 的政治卷档数不是「%s」" % want_pol)
+        bad += fail("README.md 的每周必刷档数不是「%s」" % want_pol)
     m = re.search(r"Today's tasks\D{0,20}?(\d+)\s+rows", docs["README.md"])
     if not m:
         bad += fail("README.md 里找不到「Today's tasks: N rows」这一行")
     elif int(m.group(1)) != n_tot:
-        bad += fail("README.md 写「%s rows」（=%s 行），实际清单是 %d 行（%d 张卷 + %d 组眼操）"
+        bad += fail("README.md 写「%s rows」（=%s 行），实际清单是 %d 行（%d 道题 + %d 组眼操）"
                     % (m.group(1), m.group(1), n_tot, n_pol, len(T["eyeMin"])))
     m = re.search(r"(\d+)\s*行", zh)
     if m and int(m.group(1)) != n_tot:
@@ -177,13 +181,22 @@ def check_docs(T, docs):
         bad += fail("README_zh 的休息间隔不是「每 %d 分钟」" % T["restStep"])
     if "%d min" % T["catchMin"] not in docs["README.md"]:
         bad += fail("README.md 的补响窗口不是「%d min」" % T["catchMin"])
+    # R5b 专题日休息窗口：和工作日窗口是两个数，文档只写一个就是漏了半天日程
+    tw = "%02d:%02d–%02d:%02d" % (T["topicRestFrom"] // 60, T["topicRestFrom"] % 60,
+                                   T["topicRestTo"] // 60, T["topicRestTo"] % 60)
+    if tw not in zh:
+        bad += fail("README_zh 的专题日休息窗口不是「%s」" % tw)
+    if tw not in docs["README.md"]:
+        bad += fail("README.md 的专题日休息窗口不是「%s」" % tw)
+    if len(T["planHours"]) < 2:
+        bad += fail("CFG.planHours 解析出的整点档不足 2 个")
 
     # R6 休息日（两套语言各认各的写法）
     for d in T["offDays"]:
         if WD_ZH[d] not in zh:
-            bad += fail("README_zh 没提到休息日「%s」" % WD_ZH[d])
+            bad += fail("README_zh 没提到专题日「%s」" % WD_ZH[d])
         if WD_EN[d] not in docs["README.md"]:
-            bad += fail("README.md 没提到 rest day「%s」" % WD_EN[d])
+            bad += fail("README.md 没提到 topic day「%s」" % WD_EN[d])
 
     # R7 退役词：讲现状的文档里出现即撒谎（讲历史的行豁免）
     for name in DOCS:
@@ -208,8 +221,13 @@ def check_docs(T, docs):
     return bad, n
 
 
+_CHECK_N = None
 def check_count():
-    """断言条数只有一个来源：真跑一次 check.js 读它自己的收尾输出（不在文档里抄第二份）"""
+    """断言条数只有一个来源：真跑一次 check.js 读它自己的收尾输出（不在文档里抄第二份）。
+    同一进程内缓存：selftest 会连查 5 次，每次重跑整套 jsdom 只是白烧 5 倍时间。"""
+    global _CHECK_N
+    if _CHECK_N is not None:
+        return _CHECK_N
     if not os.path.exists(NODE):
         return None
     env = dict(os.environ, NODE_PATH=NODE_PATH, PYTHONIOENCODING="utf-8")
@@ -220,9 +238,11 @@ def check_count():
     out = (r.stdout or b"").decode("utf-8", "replace")
     m = re.search(r"全部通过：(\d+) 条断言", out)
     if m:
-        return int(m.group(1))
+        _CHECK_N = int(m.group(1))
+        return _CHECK_N
     m = re.search(r"失败 \d+ 条 / 共 (\d+) 条", out)
-    return int(m.group(1)) if m else None
+    _CHECK_N = int(m.group(1)) if m else None
+    return _CHECK_N
 
 
 def load_docs():
@@ -244,11 +264,14 @@ def selftest(T):
         ("README.md", re.compile(r"Today's tasks\W{0,20}?\d+( rows)"), r"Today's tasks: 42\g<1>", "清单行数"),
         ("README_zh.md", re.compile(r"每 \d+ 分钟"), "每 99 分钟", "休息间隔"),
         ("README.md", re.compile(r"every \d+ min"), "every 99 min", "英文休息间隔"),
+        ("README_zh.md", re.compile(r"12:00–21:00"), "12:00–22:00", "专题日休息窗口"),
     ]
     caught = 0
     for name, pat, repl, label in planted:
         mutated = dict(docs)
-        new, c = pat.subn(repl, mutated[name], count=1)
+        # 全文替换：同一个数字可能写好几遍（作息表 + 说明 + 专题日），只改第一处
+        # 会被别处的真话盖过去 ⇒ 自检假绿（v5.9.0 实撞两条）。
+        new, c = pat.subn(repl, mutated[name])
         if not c:
             print("  SELFTEST-FAIL  假话「%s」没植进去（锚点失效，门禁对这一维度其实看不见）" % label)
             continue
@@ -271,9 +294,9 @@ def main():
         sys.exit(0 if ok else 1)
     docs = load_docs()
     bad, n = check_docs(T, docs)
-    print("真源：v%s · 政治卷 %d 档 · 清单 %d 行 · 休息 %d–%d 每 %d 分钟 · 补响 %d 分钟 · check.js %s 条"
-          % (T["version"], len(T["polMin"]), T["total"], T["restFrom"], T["restTo"],
-             T["restStep"], T["catchMin"], n))
+    print("真源：v%s · 每周必刷 %d 档 · 清单 %d 行 · 工作日休息 %s–%s / 专题日 %s–%s 每 %d 分钟 · 补响 %d 分钟 · check.js %s 条"
+          % (T["version"], len(T["quizMin"]), T["total"], hhmm(T["restFrom"]), hhmm(T["restTo"]),
+             hhmm(T["topicRestFrom"]), hhmm(T["topicRestTo"]), T["restStep"], T["catchMin"], n))
     if bad:
         print("查出 %d 项文档漂移" % bad)
         sys.exit(1)
