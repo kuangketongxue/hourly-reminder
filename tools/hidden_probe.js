@@ -99,7 +99,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         .observe(c, {attributes:true, attributeFilter:['transform']});
       var now = new Date();
       var rn = now.getHours()*60 + now.getMinutes();
-      var step = h.st.cfg.step, from = h.CFG.restFrom;
+      var step = h.st.cfg.step, from = h.restWindow(h.now()).from;
       var slot = rn - ((rn - from) % step); if(slot < rn) slot += step;
       var ts = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).getTime() + slot*60000;
       window.__slotTs = ts;
