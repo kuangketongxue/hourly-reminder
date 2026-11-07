@@ -114,7 +114,7 @@ eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','),
 eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, hr.TOTAL);
 eq('每组 gid 连续且同分钟',
    hr.TASKS.every(t => hr.groupOf(t).every(g => g.min === t.min && g.gid === t.gid)), true);
-ok('每周必刷每档恰好一个勾（v5.9.1：一档两道题，数量写在名字里）',
+ok('每周必刷每档恰好一个勾（v5.9.2：一档三道题，数量写在名字里）',
    (function () {
      const m = hr.CFG.quizMin[0];
      return hr.TASKS.filter(t => t.min === m).length === 1;
@@ -1595,7 +1595,7 @@ section('休息稍后的优先级与标题（v5.7.1）');
 /* ══════════ 38. v5.9.0：按星期日程 + 同刻合并 + 全局单卡 ══════════
    这一节是用户 2026-11-05 原话逐条的验收；期望值从用户点名的数字与 CFG 两处取，
    不抄界面文案（v3.28.0 的教训：逐字抄界面会让「界面在撒谎」也全绿）。 */
-section('v5.9.1 每档做题量 1 → 2 道（含 v5.9.0 按星期日程与提醒合并）');
+section('v5.9.2 每档做题量 2 → 3 道（含 v5.9.0 按星期日程与提醒合并）');
 (function () {
   const cfg = hr.CFG;
   const WED = (H, M, S) => D(10, 14, H, M, S);
@@ -1606,11 +1606,11 @@ section('v5.9.1 每档做题量 1 → 2 道（含 v5.9.0 按星期日程与提�
   ok('做题档全是整点', cfg.quizMin.every(m => m % 60 === 0));
   eq('眼操在 20:00', cfg.eyeMin.join(','), '1200');
   eq('清单 9 行 = 8 格题 + 1 眼操', hr.TOTAL, 9);
-  /* v5.9.1：名字里那个「2」必须字面钉住 —— 只验「所有档共用一个名字」的话，
-     配置被改回「*1道题」这条仍然全绿。 */
-  ok('题档名字就是每周必刷*2道题（字面校验「2」）',
+  /* v5.9.2：名字里那个「3」必须字面钉住 —— 只验「所有档共用一个名字」的话，
+     配置被改回「*2道题」这条仍然全绿。 */
+  ok('题档名字就是每周必刷*3道题（字面校验「3」）',
      hr.TASKS.filter(t => t.type === 'quiz').every(t => t.gname === cfg.quizName) &&
-     cfg.quizName === '每周必刷*2道题', cfg.quizName);
+     cfg.quizName === '每周必刷*3道题', cfg.quizName);
   eq('专题日仍是周三 / 周六', cfg.offDays.join(','), '3,6');
   eq('专题日休息从 12:00 起', cfg.topicRestFrom, 720);
   eq('专题日休息到 21:00', cfg.topicRestTo, 1260);
@@ -1691,7 +1691,7 @@ section('v5.9.1 每档做题量 1 → 2 道（含 v5.9.0 按星期日程与提�
   c.setNow(AT_MIN(QFIRST, 0) + 2000); c.tick();
   ok('工作日 10:00 合并卡片只弹一次',
      !dc.getElementById('restAsk').hidden && dc.getElementById('alert').hidden);
-  ok('合并副行写每周必刷*2道题',
+  ok('合并副行写每周必刷*3道题',
      dc.getElementById('restKey').textContent.indexOf(c.CFG.quizName) >= 0,
      dc.getElementById('restKey').textContent);
   ok('题档已记 fired（关窗后不补弹）',
