@@ -114,7 +114,7 @@ eq('任务按时刻升序', hr.TASKS.map(t => t.min).join(','),
 eq('任务 id 唯一', new Set(hr.TASKS.map(t => t.id)).size, hr.TOTAL);
 eq('每组 gid 连续且同分钟',
    hr.TASKS.every(t => hr.groupOf(t).every(g => g.min === t.min && g.gid === t.gid)), true);
-ok('每周必刷每档恰好一个勾（v5.9.2：一档三道题，数量写在名字里）',
+ok('每周必刷每档恰好一个勾（v5.9.3：一档一篇，数量写在名字里）',
    (function () {
      const m = hr.CFG.quizMin[0];
      return hr.TASKS.filter(t => t.min === m).length === 1;
@@ -1232,22 +1232,22 @@ section('收工线可调 + 深夜另色');
 section('打勾与计时互相取证');
 (function () {
   const note = () => doc.getElementById('taskNote') || {hidden: true, textContent: '缺 #taskNote'};
-  const B13 = hr.TASKS.find(x => x.min === 780 && x.n === 1);
+  const B13 = hr.TASKS.find(x => x.min === 600 && x.n === 1);
   const B15 = hr.TASKS.find(x => x.min === 900 && x.n === 1);
   hr.st.alertTask = null; hr.closeAlert(); hr.st.fired = {};
   hr.st.cfg.winEndH = hr.CFG.winEnd;
 
-  /* ① 勾了 13:00 那档，但那个钟点没有任何计时 ⇒ 提示，且点名是哪一档 */
+  /* ① 勾了 10:00 那档，但那个钟点没有任何计时 ⇒ 提示，且点名是哪一档 */
   hr.st.done = {}; hr.st.done['2026-10-15|' + B13.id] = 1;
   hr.st.sess = [];
-  hr.setNow(THU(15, 30, 0)); hr.tick();
+  hr.setNow(THU(12, 30, 0)); hr.tick();
   ok('勾了却没计时 ⇒ 提示可见', note().hidden === false);
-  ok('点名是哪一档', note().textContent.indexOf(HHMM(780)) >= 0, note().textContent);
+  ok('点名是哪一档', note().textContent.indexOf(HHMM(600)) >= 0, note().textContent);
   ok('补记步长取自 CFG（不写死 ±15）',
      note().textContent.indexOf('±' + hr.CFG.adjMin) >= 0, note().textContent);
 
   /* ② 那个钟点确实有计时 ⇒ 提示必须收起（否则就是狼来了） */
-  hr.st.sess = [[THU(13, 0, 0), THU(13, 40, 0), THU(13, 40, 0)]];
+  hr.st.sess = [[THU(10, 0, 0), THU(10, 40, 0), THU(10, 40, 0)]];
   hr.tick();
   ok('有计时覆盖 ⇒ 提示收起', note().hidden === true, note().textContent);
 
@@ -1595,22 +1595,22 @@ section('休息稍后的优先级与标题（v5.7.1）');
 /* ══════════ 38. v5.9.0：按星期日程 + 同刻合并 + 全局单卡 ══════════
    这一节是用户 2026-11-05 原话逐条的验收；期望值从用户点名的数字与 CFG 两处取，
    不抄界面文案（v3.28.0 的教训：逐字抄界面会让「界面在撒谎」也全绿）。 */
-section('v5.9.2 每档做题量 2 → 3 道（含 v5.9.0 按星期日程与提醒合并）');
+section('v5.9.3 作息收窄 4 档 + 眼操挪 19:00（含 v5.9.0 按星期日程与提醒合并）');
 (function () {
   const cfg = hr.CFG;
   const WED = (H, M, S) => D(10, 14, H, M, S);
   /* ① 配置真源：用户点名的数字逐条钉住，防止「配置被改坏而结构性断言仍绿」 */
-  eq('做题档 8 个', cfg.quizMin.length, 8);
-  eq('做题时刻 = 10/11/13/14/15/16/17/19 点', cfg.quizMin.join(','),
-     '600,660,780,840,900,960,1020,1140');
+  eq('做题档 4 个', cfg.quizMin.length, 4);
+  eq('做题时刻 = 10/11/15/16 点', cfg.quizMin.join(','),
+     '600,660,900,960');
   ok('做题档全是整点', cfg.quizMin.every(m => m % 60 === 0));
-  eq('眼操在 20:00', cfg.eyeMin.join(','), '1200');
-  eq('清单 9 行 = 8 格题 + 1 眼操', hr.TOTAL, 9);
-  /* v5.9.2：名字里那个「3」必须字面钉住 —— 只验「所有档共用一个名字」的话，
-     配置被改回「*2道题」这条仍然全绿。 */
-  ok('题档名字就是每周必刷*3道题（字面校验「3」）',
+  eq('眼操在 19:00', cfg.eyeMin.join(','), '1140');
+  eq('清单 5 行 = 4 格题 + 1 眼操', hr.TOTAL, 5);
+  /* v5.9.3：名字里那个「1篇」必须字面钉住 —— 只验「所有档共用一个名字」的话，
+     配置被改回「*3道题」这条仍然全绿。 */
+  ok('题档名字就是每周必刷1篇（字面校验「1篇」）',
      hr.TASKS.filter(t => t.type === 'quiz').every(t => t.gname === cfg.quizName) &&
-     cfg.quizName === '每周必刷*3道题', cfg.quizName);
+     cfg.quizName === '每周必刷1篇', cfg.quizName);
   eq('专题日仍是周三 / 周六', cfg.offDays.join(','), '3,6');
   eq('专题日休息从 12:00 起', cfg.topicRestFrom, 720);
   eq('专题日休息到 21:00', cfg.topicRestTo, 1260);
@@ -1681,7 +1681,7 @@ section('v5.9.2 每档做题量 2 → 3 道（含 v5.9.0 按星期日程与提�
      db.getElementById('restKey').textContent.indexOf('阅读60分钟,本周所有未完成任务补做') >= 0,
      db.getElementById('restKey').textContent);
 
-  /* ⑤ 工作日 8 档题 + 20 点眼操：同刻只弹一次，关闭后不接力 */
+  /* ⑤ 工作日 4 档题 + 19 点眼操：同刻只弹一次，关闭后不接力 */
   const dC = mkDom();
   const c = dC.window.__hr4, dc = dC.window.document;
   c.st.done = {}; c.st.fired = {}; c.st.lastRest = '';
@@ -1691,7 +1691,7 @@ section('v5.9.2 每档做题量 2 → 3 道（含 v5.9.0 按星期日程与提�
   c.setNow(AT_MIN(QFIRST, 0) + 2000); c.tick();
   ok('工作日 10:00 合并卡片只弹一次',
      !dc.getElementById('restAsk').hidden && dc.getElementById('alert').hidden);
-  ok('合并副行写每周必刷*3道题',
+  ok('合并副行写每周必刷1篇',
      dc.getElementById('restKey').textContent.indexOf(c.CFG.quizName) >= 0,
      dc.getElementById('restKey').textContent);
   ok('题档已记 fired（关窗后不补弹）',
@@ -1700,8 +1700,8 @@ section('v5.9.2 每档做题量 2 → 3 道（含 v5.9.0 按星期日程与提�
   c.closeRestAsk(false);
   c.setNow(AT_MIN(QFIRST, 0) + 62000); c.tick();
   ok('关掉休息窗后不再接力弹任务窗', dc.getElementById('alert').hidden);
-  c.setNow(THU(20, 0, 2)); c.tick();
-  ok('20:00 眼保健操也合并进同一个休息窗',
+  c.setNow(THU(19, 0, 2)); c.tick();
+  ok('19:00 眼保健操也合并进同一个休息窗',
      !dc.getElementById('restAsk').hidden &&
      dc.getElementById('restKey').textContent.indexOf('眼保健操 一组') >= 0,
      dc.getElementById('restKey').textContent);
