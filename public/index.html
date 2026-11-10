@@ -770,14 +770,14 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.6',
+  version: '5.9.7',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 10:00 档管 10:00–12:00，
-     15:00 档管 15:00–17:00，一档一篇一个勾（不是每个整点一档）。 */
+  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 10:00 档管 10:00–15:00，
+     15:00 档管 15:00–19:00，一档一篇一个勾（不是每个整点一档）。 */
   quizMin: [600, 900],
-  quizSpan: 120,            /* 每个题档管的时段长度（分钟）：10:00 档管到 12:00，15:00 档管到 17:00。
+  quizSpan: [300, 240],     /* 与 quizMin 逐项平行的时段长度（分钟）：10:00 档管到 15:00，15:00 档管到 19:00。
                                到点只响「开始做」，打勾闸门 = 时段结束（开始就打勾 = 没做就记完成） */
   quizName: '每周必刷*1篇',
   eyeMin: [1140],                                  /* 19:00 眼保健操一组（从 20:00 挪来） */
@@ -807,9 +807,9 @@ var TASKS = (function(){
   var out = [], i, m;
   for(i = 0; i < CFG.quizMin.length; i++){
     m = CFG.quizMin[i];
-    out.push({ id:'quiz' + m, gid:'quiz' + m, type:'quiz', min:m, n:1,
+    out.push({ id:'quiz' + m, gid:'quiz' + m, type:'quiz', min:m, n:1, span:CFG.quizSpan[i],
       name: CFG.quizName, gname: CFG.quizName, tag:'篇',
-      hint:'每周必刷一篇：' + mmLabel(m) + '–' + mmLabel(m + CFG.quizSpan) +
+      hint:'每周必刷一篇：' + mmLabel(m) + '–' + mmLabel(m + CFG.quizSpan[i]) +
            ' 时段内整篇刷完，时段结束后打勾。' });
   }
   for(i = 0; i < CFG.eyeMin.length; i++){
@@ -918,9 +918,9 @@ function nextOpenDay(t){
 }
 
 /* ── 执行窗口：该档时刻 + doMin 分钟之前不许打勾；
-   题档例外 —— 打勾闸门 = 时段结束（min + quizSpan），开始时人刚坐下，不可能已经做完一篇 ── */
+   题档例外 —— 打勾闸门 = 时段结束（min + 该档 span），开始时人刚坐下，不可能已经做完一篇 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
-function taskHoldMin(task){ return (task.type === 'quiz' && CFG.quizSpan) ? CFG.quizSpan : CFG.doMin; }
+function taskHoldMin(task){ return (task.type === 'quiz' && task.span) ? task.span : CFG.doMin; }
 function unlockTs(task, t){ return taskStartTs(task, t) + taskHoldMin(task)*60000; }
 function waitLeftSec(task, t){ var x = unlockTs(task, t) - t; return x > 0 ? Math.ceil(x/1000) : 0; }
 function canFinish(task, t){ return waitLeftSec(task, t) <= 0; }
@@ -1993,9 +1993,9 @@ function renderTasks(t){
     for(i = 0; i < TASKS.length; i++){
     var cont = (TASKS[i].min === prevMin);
     prevMin = TASKS[i].min;
-    /* 题档是「时段」：清单上直接写 10:00~12:00，不写起点单独一个 10:00 */
-    var tlbl = (TASKS[i].type === 'quiz' && CFG.quizSpan)
-      ? mmLabel(TASKS[i].min) + '~' + mmLabel(TASKS[i].min + CFG.quizSpan)
+    /* 题档是「时段」：清单上直接写 10:00~15:00，不写起点单独一个 10:00 */
+    var tlbl = (TASKS[i].type === 'quiz' && TASKS[i].span)
+      ? mmLabel(TASKS[i].min) + '~' + mmLabel(TASKS[i].min + TASKS[i].span)
       : mmLabel(TASKS[i].min);
     html += '<button class="trow' + (cont ? ' t-cont' : '') + '" data-id="' + TASKS[i].id + '" type="button">' +
                 '<span class="tt">' + tlbl + '</span>' +
@@ -2028,11 +2028,11 @@ function renderTasks(t){
     if(wait){
       row.setAttribute('aria-disabled', 'true');
       row.setAttribute('title', nm < task.min
-        ? (task.type === 'quiz' && CFG.quizSpan
-            ? mmLabel(task.min) + '~' + mmLabel(task.min + CFG.quizSpan) + ' 时段结束后才能打勾'
+        ? (task.type === 'quiz' && task.span
+            ? mmLabel(task.min) + '~' + mmLabel(task.min + task.span) + ' 时段结束后才能打勾'
             : mmLabel(task.min) + ' 到点后才能打勾')
-        : (task.type === 'quiz' && CFG.quizSpan
-            ? '先去做 · ' + mmLabel(task.min) + '~' + mmLabel(task.min + CFG.quizSpan) +
+        : (task.type === 'quiz' && task.span
+            ? '先去做 · ' + mmLabel(task.min) + '~' + mmLabel(task.min + task.span) +
               ' 时段结束后才能打勾（还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟）'
             : '先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾'));
     }else{
@@ -2481,6 +2481,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.7', d:'11-10', n:'两个做题时段各往后延：10:00~12:00 改成 10:00~15:00，15:00~17:00 改成 15:00~19:00。起点（10:00 / 15:00）、每档一篇一个勾、清单 3 格都没动，只是时段变长：打勾闸门跟着推到 15:00 与 19:00，清单时间列、悬停提示、弹窗说明、设置里的作息说明与分享卡片描述全部现场重算。两个时段现在首尾相接，工作日不再有 12:00–15:00 那段空档；15:00 那档 19:00 收摊，正好接上 19:00 的眼保健操。眼操、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
   { v:'v5.9.6', d:'11-10', n:'修两处「时段化」漏改的地方。① 清单时间列只有 42px 宽，「10:00~12:00」被截成「10:00~12:」—— 列宽放宽到 84px，时段完整显示。② 「此刻」卡原来按「起点已过」找当前档：13 点时 10:00~12:00 那档早收摊了，卡上却还挂着「每周必刷*1篇 01:57:27」（其实是到 15 点的倒计时），读起来像那篇要一直做到 15 点。现在按「起点已过且时段没结束」判：时段内写正在做 / 已完成，倒计时到时段结束；时段外如实写「空档 · 下一档 15:00」，倒计时到下一档。' },
   { v:'v5.9.5', d:'11-10', n:'题档打勾闸门改成「时段结束」：10 点、15 点只是开始做，刚开始当然打不了勾 —— 10:00 档要等 12:00 才解锁，15:00 档等 17:00。清单行的时间从「10:00」改成整个时段「10:00~12:00」，悬停提示与弹窗里的「做完了」倒计时跟着走（未解锁时显示还要等多久）；过点变琥珀色的判定也从「起点 + 30 分钟」改成「时段结束 + 30 分钟」。眼操与休息打勾闸门不变（仍是到点后满 10 分钟）。' },
   { v:'v5.9.4', d:'11-10', n:'做题档按时段归并：上一版把 10:00–12:00 和 15:00–17:00 拆成了 10/11/15/16 四个整点各一档，理解错了 —— 实际是**每个时段只排一档、一个勾**：10:00 那档管 10:00–12:00，15:00 那档管 15:00–17:00，到点各刷每周必刷*1 篇。清单从 5 格降到 3 格（2 篇 + 1 组眼操），名字改回「每周必刷*1篇」。眼操 19:00 不变。' },
@@ -2800,8 +2801,8 @@ function syncDerived(){
   var el = $('schedNote');
   if(el){
     /* 作息由 quizMin / quizSpan / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
-    var quiz = CFG.quizMin.map(function(m){
-      return mmLabel(m).replace(/:00$/, '') + '~' + mmLabel(m + CFG.quizSpan).replace(/:00$/, '');
+    var quiz = CFG.quizMin.map(function(m, i){
+      return mmLabel(m).replace(/:00$/, '') + '~' + mmLabel(m + CFG.quizSpan[i]).replace(/:00$/, '');
     }).join(' 与 ');
     var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 各做' + CFG.quizName +
       '（时段结束才能打勾），' +
