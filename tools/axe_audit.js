@@ -118,9 +118,9 @@ const STATES = [
          这一格才会被扫到；其余时刻跑 16 个状态都看不见它。现在假时钟钉死。 */
       var a=document.getElementById('alert'), b=document.getElementById('alertDone'), h=window.__hr4;
       if(!a || !b || !h) return {ok:false,why:'no #alert / #alertDone / __hr4'};
-      var t0=h.TASKS[0]; if(!t0) return {ok:false,why:'no TASKS'};
+      var t0=h.TASKS.find(function(x){return x.type==='eye';}); if(!t0) return {ok:false,why:'no eye TASK'};
       var day=new Date(); day.setHours(0,0,0,0);
-      var t=day.getTime() + t0.min*60000 + 4*60000;      // 到点 +4 分钟 < CFG.doMin
+      var t=day.getTime() + t0.min*60000 + 4*60000;      // 到点 +4 分钟 < CFG.doMin（v5.9.8：题档时段内已可勾，倒计时态改用眼操档）
       h.setNow(t); h.st.done={}; h.st.fired={}; h.st.alertTask=null;
       h.fireTask(t0, t);
       var cs=getComputedStyle(a), r=b.getBoundingClientRect();
