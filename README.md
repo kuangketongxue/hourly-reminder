@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.9.2 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.9.3 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -41,8 +41,8 @@ No framework, no build step, no external requests — it runs offline.
 
 | Item | Value | Notes |
 |---|---|---|
-| Weekly quiz | **10:00 / 11:00 / 13:00 / 14:00 / 15:00 / 16:00 / 17:00 / 19:00** (8 slots · 8 checkboxes, three questions each) | Normal days only; modal + desktop card + checkbox |
-| Eye exercises | **20:00** (1 slot) | Same, green |
+| Weekly quiz | **10:00 / 11:00 / 15:00 / 16:00** (4 slots · 4 checkboxes, one article each — windows 10:00–12:00 and 15:00–17:00) | Normal days only; modal + desktop card + checkbox |
+| Eye exercises | **19:00** (1 slot) | Same, green |
 | Break reminder | **every 20 min, 09:00–21:00 on normal days; 12:00–21:00 on Wednesday / Saturday**, 20 s each | **A dialog pops up** (not a 20-second pill that disappears while you are in another window): it says which slot this is, how many are left, and offers “start the 20 s break” / “+5 min” / “skip this one”. When a break and a task (or a topic-hour reminder) land on the same minute, **only one dialog and one desktop card** are sent — both items are written into it. All reminders share one notification tag, so there is never more than one card on the desktop. |
 | Topic days | **Wednesday / Saturday** | No longer silent: breaks from 12:00–21:00, plus one reminder at every full hour 13:00–21:00. Wednesday: reading 60 min + catch up on unfinished weekly tasks. Saturday: cleaning, laundry, stretching + reading 60 min. Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
@@ -50,7 +50,7 @@ No framework, no build step, no external requests — it runs offline.
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
-- **Today's tasks**: 9 rows, tap to tick; slots you missed turn amber.
+- **Today's tasks**: 5 rows, tap to tick; slots you missed turn amber.
 - **Last 14 days** bar chart: dashed target line, bars above it turn gold, today is outlined.
 - Tap the version in the footer to open the changelog.
 
