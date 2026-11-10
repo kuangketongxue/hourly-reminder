@@ -250,8 +250,9 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   font-family:var(--cjk);font-size:13px;text-align:left;cursor:pointer;transition:.16s}
 .trow:last-child{border-bottom:0}
 .trow:hover{background:rgba(238,226,203,.022)}
-.trow .tt{font-family:var(--mono);font-size:11.5px;color:var(--muted);width:42px;flex:0 0 42px;
-  letter-spacing:.01em}
+/* v5.9.6：42px 装不下题档的时段写法「10:00~12:00」（实测截成 10:00~12:），放宽到 84px */
+.trow .tt{font-family:var(--mono);font-size:11.5px;color:var(--muted);width:84px;flex:0 0 84px;
+  letter-spacing:.01em;white-space:nowrap}
 /* 多类型档（同分钟 N 行）：时刻只落在第一行，续行留空位（不是 display:none，
    否则后面的列会左移，复选框就对不齐了） */
 .trow.t-cont .tt{visibility:hidden}
@@ -769,7 +770,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.5',
+  version: '5.9.6',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -1948,17 +1949,26 @@ function renderNow(t){
     box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t).from) + ' 见', cd:'',
             next:mmLabel(winEndH()*60) + ' 之后不再提醒' };
   }else{
-    var started = [], nextTask = null;
+    /* v5.9.6：「此刻」按**时段**判，不再按「起点已过」判 ——
+       题档起点过了但时段没结束才算正在做；时段收摊后进空档，
+       不让已收摊的档挂着到下一档的倒计时占一整个空档。 */
+    var cur = null, nextTask = null, tk, end;
     for(i = 0; i < TASKS.length; i++){
-      if(TASKS[i].min <= nm) started.push(TASKS[i]);
-      else if(!nextTask) nextTask = TASKS[i];
+      tk = TASKS[i]; end = tk.min + taskHoldMin(tk);
+      if(tk.min <= nm && nm < end) cur = tk;
+      if(tk.min > nm && !nextTask) nextTask = tk;
     }
-    var cur = started.length ? started[started.length-1] : null;
-    var target = nextTask ? nextTask.min : winEndH()*60;
+    var target = cur ? (cur.min + taskHoldMin(cur))
+                     : (nextTask ? nextTask.min : winEndH()*60);
     var left = target*60 - (d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds());
-    var nextLbl = nextTask ? (mmLabel(nextTask.min) + ' · ' + nextTask.gname) : (mmLabel(winEndH()*60) + ' 收工');
+    var nextLbl = nextTask ? (mmLabel(nextTask.min) + ' · ' + nextTask.gname)
+                           : (mmLabel(winEndH()*60) + ' 收工');
     if(!cur){
-      box = { state:'还没开工', cls:'amber', name:'第一档 ' + mmLabel(TASKS[0].min), cd:fmtHMS(left), next:'下一档 ' + nextLbl };
+      box = nextTask
+        ? { state:'空档', cls:'off', name:'下一档 ' + mmLabel(nextTask.min), cd:fmtHMS(left),
+            next:nextTask.gname }
+        : { state:'空档', cls:'off', name:'今天排完了', cd:fmtHMS(left),
+            next:mmLabel(winEndH()*60) + ' 收工' };
     }else if(groupDone(cur, t)){
       box = { state:'已完成', cls:'off', name:cur.gname, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
     }else{
@@ -2471,6 +2481,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.6', d:'11-10', n:'修两处「时段化」漏改的地方。① 清单时间列只有 42px 宽，「10:00~12:00」被截成「10:00~12:」—— 列宽放宽到 84px，时段完整显示。② 「此刻」卡原来按「起点已过」找当前档：13 点时 10:00~12:00 那档早收摊了，卡上却还挂着「每周必刷*1篇 01:57:27」（其实是到 15 点的倒计时），读起来像那篇要一直做到 15 点。现在按「起点已过且时段没结束」判：时段内写正在做 / 已完成，倒计时到时段结束；时段外如实写「空档 · 下一档 15:00」，倒计时到下一档。' },
   { v:'v5.9.5', d:'11-10', n:'题档打勾闸门改成「时段结束」：10 点、15 点只是开始做，刚开始当然打不了勾 —— 10:00 档要等 12:00 才解锁，15:00 档等 17:00。清单行的时间从「10:00」改成整个时段「10:00~12:00」，悬停提示与弹窗里的「做完了」倒计时跟着走（未解锁时显示还要等多久）；过点变琥珀色的判定也从「起点 + 30 分钟」改成「时段结束 + 30 分钟」。眼操与休息打勾闸门不变（仍是到点后满 10 分钟）。' },
   { v:'v5.9.4', d:'11-10', n:'做题档按时段归并：上一版把 10:00–12:00 和 15:00–17:00 拆成了 10/11/15/16 四个整点各一档，理解错了 —— 实际是**每个时段只排一档、一个勾**：10:00 那档管 10:00–12:00，15:00 那档管 15:00–17:00，到点各刷每周必刷*1 篇。清单从 5 格降到 3 格（2 篇 + 1 组眼操），名字改回「每周必刷*1篇」。眼操 19:00 不变。' },
   { v:'v5.9.3', d:'11-10', n:'作息收窄 + 眼操前移。非周三周六的做题档从 8 个整点（10、11、13、14、15、16、17、19 点，每档 3 道题）改成两个时段共 4 档：10:00–12:00 里 10、11 点各刷每周必刷 1 篇，15:00–17:00 里 15、16 点各刷 1 篇，旧的「每档 3 道题」整条作废；眼保健操一组从 20:00 挪到 19:00。清单分母从 9 格降到 5 格，弹窗里的说明、清单角标（题 → 篇）、设置里的作息说明、分享卡片描述都跟着现场重算，没有地方还写着「三道题」。到点、补响、休息网格、打勾方式一条没动。' },
