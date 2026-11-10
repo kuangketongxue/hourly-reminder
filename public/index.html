@@ -769,13 +769,15 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.4',
+  version: '5.9.5',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
   /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 10:00 档管 10:00–12:00，
      15:00 档管 15:00–17:00，一档一篇一个勾（不是每个整点一档）。 */
   quizMin: [600, 900],
+  quizSpan: 120,            /* 每个题档管的时段长度（分钟）：10:00 档管到 12:00，15:00 档管到 17:00。
+                               到点只响「开始做」，打勾闸门 = 时段结束（开始就打勾 = 没做就记完成） */
   quizName: '每周必刷*1篇',
   eyeMin: [1140],                                  /* 19:00 眼保健操一组（从 20:00 挪来） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
@@ -806,7 +808,8 @@ var TASKS = (function(){
     m = CFG.quizMin[i];
     out.push({ id:'quiz' + m, gid:'quiz' + m, type:'quiz', min:m, n:1,
       name: CFG.quizName, gname: CFG.quizName, tag:'篇',
-      hint:'每周必刷一篇：整篇刷完，做好摘记订正。' });
+      hint:'每周必刷一篇：' + mmLabel(m) + '–' + mmLabel(m + CFG.quizSpan) +
+           ' 时段内整篇刷完，时段结束后打勾。' });
   }
   for(i = 0; i < CFG.eyeMin.length; i++){
     out.push({ id:'eye' + CFG.eyeMin[i], gid:'eye' + CFG.eyeMin[i], type:'eye',
@@ -913,9 +916,11 @@ function nextOpenDay(t){
   return null;
 }
 
-/* ── 执行窗口：该档时刻 + doMin 分钟之前不许打勾 ── */
+/* ── 执行窗口：该档时刻 + doMin 分钟之前不许打勾；
+   题档例外 —— 打勾闸门 = 时段结束（min + quizSpan），开始时人刚坐下，不可能已经做完一篇 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
-function unlockTs(task, t){ return taskStartTs(task, t) + CFG.doMin*60000; }
+function taskHoldMin(task){ return (task.type === 'quiz' && CFG.quizSpan) ? CFG.quizSpan : CFG.doMin; }
+function unlockTs(task, t){ return taskStartTs(task, t) + taskHoldMin(task)*60000; }
 function waitLeftSec(task, t){ var x = unlockTs(task, t) - t; return x > 0 ? Math.ceil(x/1000) : 0; }
 function canFinish(task, t){ return waitLeftSec(task, t) <= 0; }
 /* 秒 → 「9h 17m」 */
@@ -1976,10 +1981,14 @@ function renderTasks(t){
     var html = '', i;
     var prevMin = -1;
     for(i = 0; i < TASKS.length; i++){
-      var cont = (TASKS[i].min === prevMin);
-      prevMin = TASKS[i].min;
-      html += '<button class="trow' + (cont ? ' t-cont' : '') + '" data-id="' + TASKS[i].id + '" type="button">' +
-                '<span class="tt">' + mmLabel(TASKS[i].min) + '</span>' +
+    var cont = (TASKS[i].min === prevMin);
+    prevMin = TASKS[i].min;
+    /* 题档是「时段」：清单上直接写 10:00~12:00，不写起点单独一个 10:00 */
+    var tlbl = (TASKS[i].type === 'quiz' && CFG.quizSpan)
+      ? mmLabel(TASKS[i].min) + '~' + mmLabel(TASKS[i].min + CFG.quizSpan)
+      : mmLabel(TASKS[i].min);
+    html += '<button class="trow' + (cont ? ' t-cont' : '') + '" data-id="' + TASKS[i].id + '" type="button">' +
+                '<span class="tt">' + tlbl + '</span>' +
                 '<span class="tn">' + TASKS[i].name + '</span>' +
                 '<span class="wait"></span>' +
                 '<span class="tag">' + TASKS[i].tag + '</span>' +
@@ -2000,7 +2009,7 @@ function renderTasks(t){
     if(d) doneN++;
     row.classList.toggle('done', d);
     row.classList.toggle('off', off);
-    row.classList.toggle('past', !d && nm > task.min + CFG.catchMin);
+    row.classList.toggle('past', !d && nm > task.min + taskHoldMin(task) + CFG.catchMin);
     var wait = !d && !canFinish(task, t);          /* 专题日同样受「到点 + 执行窗口」约束，不再特殊 */
     row.classList.toggle('wait', wait);
     var wl = row.querySelector('.wait');
@@ -2009,8 +2018,13 @@ function renderTasks(t){
     if(wait){
       row.setAttribute('aria-disabled', 'true');
       row.setAttribute('title', nm < task.min
-        ? (mmLabel(task.min) + ' 到点后才能打勾')
-        : ('先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾'));
+        ? (task.type === 'quiz' && CFG.quizSpan
+            ? mmLabel(task.min) + '~' + mmLabel(task.min + CFG.quizSpan) + ' 时段结束后才能打勾'
+            : mmLabel(task.min) + ' 到点后才能打勾')
+        : (task.type === 'quiz' && CFG.quizSpan
+            ? '先去做 · ' + mmLabel(task.min) + '~' + mmLabel(task.min + CFG.quizSpan) +
+              ' 时段结束后才能打勾（还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟）'
+            : '先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾'));
     }else{
       row.removeAttribute('aria-disabled');
       row.removeAttribute('title');
@@ -2457,6 +2471,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.5', d:'11-10', n:'题档打勾闸门改成「时段结束」：10 点、15 点只是开始做，刚开始当然打不了勾 —— 10:00 档要等 12:00 才解锁，15:00 档等 17:00。清单行的时间从「10:00」改成整个时段「10:00~12:00」，悬停提示与弹窗里的「做完了」倒计时跟着走（未解锁时显示还要等多久）；过点变琥珀色的判定也从「起点 + 30 分钟」改成「时段结束 + 30 分钟」。眼操与休息打勾闸门不变（仍是到点后满 10 分钟）。' },
   { v:'v5.9.4', d:'11-10', n:'做题档按时段归并：上一版把 10:00–12:00 和 15:00–17:00 拆成了 10/11/15/16 四个整点各一档，理解错了 —— 实际是**每个时段只排一档、一个勾**：10:00 那档管 10:00–12:00，15:00 那档管 15:00–17:00，到点各刷每周必刷*1 篇。清单从 5 格降到 3 格（2 篇 + 1 组眼操），名字改回「每周必刷*1篇」。眼操 19:00 不变。' },
   { v:'v5.9.3', d:'11-10', n:'作息收窄 + 眼操前移。非周三周六的做题档从 8 个整点（10、11、13、14、15、16、17、19 点，每档 3 道题）改成两个时段共 4 档：10:00–12:00 里 10、11 点各刷每周必刷 1 篇，15:00–17:00 里 15、16 点各刷 1 篇，旧的「每档 3 道题」整条作废；眼保健操一组从 20:00 挪到 19:00。清单分母从 9 格降到 5 格，弹窗里的说明、清单角标（题 → 篇）、设置里的作息说明、分享卡片描述都跟着现场重算，没有地方还写着「三道题」。到点、补响、休息网格、打勾方式一条没动。' },
   { v:'v5.9.2', d:'11-08', n:'做题量从每周必刷两道题改成三道题。非周三周六那 8 个整点（10、11、13、14、15、16、17、19 点）每档要刷 3 道，一天合计 24 道；到点弹窗、桌面卡、打勾方式都不变，还是每档一个勾。页面上所有写题量的地方（弹窗里的说明、分享卡片的描述）跟着一起改，不再有地方还写着「两道」。' },
@@ -2773,9 +2788,12 @@ function syncDerived(){
   $('restLaterBtn').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
   var el = $('schedNote');
   if(el){
-    /* 作息由 quizMin / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
-    var quiz = CFG.quizMin.map(function(m){ return mmLabel(m).replace(/:00$/, ''); }).join('、');
-    var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 点提醒' + CFG.quizName + '，' +
+    /* 作息由 quizMin / quizSpan / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
+    var quiz = CFG.quizMin.map(function(m){
+      return mmLabel(m).replace(/:00$/, '') + '~' + mmLabel(m + CFG.quizSpan).replace(/:00$/, '');
+    }).join(' 与 ');
+    var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 各做' + CFG.quizName +
+      '（时段结束才能打勾），' +
       mmLabel(CFG.eyeMin[0]).replace(/:00$/, '') + ' 点做一组眼保健操；' +
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step + ' 分钟一次。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
@@ -2826,7 +2844,7 @@ window.__hr4 = {
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
-  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs,
+  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,
   mergeSess: mergeSess, addManualSec: addManualSec, coveredIn: coveredIn,
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   syncDerived: syncDerived, offDayNames: offDayNames, nextOpenDay: nextOpenDay,
