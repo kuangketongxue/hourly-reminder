@@ -55,6 +55,14 @@ html,body{min-height:100%}
 body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
   padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px)}
+/* 滚动条也是仪器的一部分：墨色轨道 + 黄铜滑块，不用浏览器默认灰。
+   抽屉 / 分段明细是内部滚动容器，同一条规则覆盖。 */
+html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:rgba(10,7,5,.6)}
+::-webkit-scrollbar-thumb{background:rgba(198,161,91,.35);border-radius:99px;
+  border:2px solid rgba(10,7,5,.6)}
+::-webkit-scrollbar-thumb:hover{background:rgba(233,211,160,.55)}
 /* 所有读数：等宽数字 + 直立体，跳秒时宽度不变 */
 .tnum,#workBig,#nowCd,#segNow,.seg,.big,.dv,.dv b,.tt,#pillNum,#chartSum,
 #goalLbl,#progLbl,.wpct b,.hdr .date{font-variant-numeric:tabular-nums lining-nums;
@@ -110,10 +118,11 @@ body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
 .mark{width:30px;height:30px;flex:0 0 30px;display:block;
   filter:drop-shadow(0 1px 3px rgba(0,0,0,.55));transition:.2s}
 .mark:hover{filter:drop-shadow(0 1px 7px rgba(233,211,160,.45))}
-.brand-tx{display:flex;flex-direction:column;gap:3px;min-width:0}
+.brand-tx{display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
 .brand-tx b{font-family:var(--display);font-size:15.5px;font-weight:400;letter-spacing:.18em;
-  color:var(--brass-lt);white-space:nowrap}
-.brand-tx span{font-size:9.5px;letter-spacing:.16em;color:var(--muted-2);white-space:nowrap}
+  color:var(--brass-lt);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.brand-tx span{font-size:9.5px;letter-spacing:.16em;color:var(--muted-2);white-space:nowrap;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .hdr-r{display:flex;align-items:center;gap:10px}
 .hdr .date{font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
 .icon-btn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);
@@ -776,7 +785,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.8',
+  version: '5.9.9',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -1513,7 +1522,7 @@ function fireRest(t, ex){
   st.restAskAt = NOW();
   $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal(t) + ' 档';
   $('restKey').textContent = '今天还剩 ' + Math.max(0, restTotal(t) - restIndex(t)) + ' 档 · ' +
-    mmLabel(win.to) + ' 收工' + (ex && ex.text ? ' · ' + ex.text : '');
+    mmLabel(win.to) + ' 休息排完' + (ex && ex.text ? ' · ' + ex.text : '');
   /* 抽屉开着时先收起来：它是 140 层、遮罩是 120 层，叠在遮罩上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
@@ -1613,7 +1622,7 @@ var _notifByTag = {};
 function notifyRest(t, ex){
   return notify('该休息了 · ' + st.cfg.sec + ' 秒',
     '今天第 ' + restIndex(t) + '/' + restTotal(t) + ' 档 · 还有 ' +
-    Math.max(0, restTotal(t) - restIndex(t)) + ' 档到收工' +
+    Math.max(0, restTotal(t) - restIndex(t)) + ' 档休息' +
     (ex && ex.text ? ' · ' + ex.text : ''),
     CARD_TAG, true, true);
 }
@@ -1670,9 +1679,9 @@ function syncNotifUI(){
   var perm = haveNotif ? Notification.permission : 'unsupported';
   $('sNotif').textContent = on ? '已开启' : (perm === 'denied' ? '被浏览器拒绝' : (perm === 'unsupported' ? '浏览器不支持' : '未开启'));
   $('sNotifBtn').textContent = on ? '已开启' : (perm === 'denied' ? '怎么恢复' : '开启桌面通知');
-  $('notifHint').textContent = on ? '桌面通知已开启' : (perm === 'denied' ? '桌面通知被拒绝' : '桌面通知未开启');
+  $('notifHint').textContent = on ? '桌面通知已开启' : (perm === 'denied' ? '桌面通知被拒绝' : (perm === 'unsupported' ? '浏览器不支持桌面通知' : '桌面通知未开启'));
   $('notifBtn').textContent = on ? '已开启' : (perm === 'denied' ? '怎么恢复' : '开启');
-  $('notifBtn').hidden = !!on;
+  $('notifBtn').hidden = !!on || perm === 'unsupported';
   if($('sNotifNote')) $('sNotifNote').textContent = notifPermText();
   if($('sNotifTest')) $('sNotifTest').hidden = (perm === 'unsupported');
   syncPermBar();
@@ -1964,8 +1973,12 @@ function renderNow(t){
                  ' 分钟休息 · ' + CFG.planHours[0] + '–' +
                  CFG.planHours[CFG.planHours.length - 1] + ' 点整点：' + planTextFor(t) };
   }else if(nm >= winEndH()*60){
-    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t).from) + ' 见', cd:'',
-            next:mmLabel(winEndH()*60) + ' 之后不再提醒' };
+    /* 「明天见」的时刻要看**明天**的窗口：明天若是专题日，第一档是 12:00 不是 09:00。
+       「之后不再提醒」是谎话：收工时刻可调到 18 点，而休息网格固定到 restTo、眼操仍会到点响。
+       只如实说休息提醒到几点，或排完了。 */
+    var wEnd = restWindow(t);
+    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t + 86400000).from) + ' 见', cd:'',
+            next: nm < wEnd.to ? ('休息提醒照常到 ' + mmLabel(wEnd.to)) : '今天排完了' };
   }else{
     /* v5.9.6：「此刻」按**时段**判，不再按「起点已过」判 ——
        题档起点过了但时段没结束才算正在做；时段收摊后进空档，
@@ -2471,11 +2484,7 @@ $('restStart').addEventListener('click', function(){
 });
 $('restLaterBtn').addEventListener('click', function(){
   closeRestAsk(false);
-  st.restSnoozeAt = NOW() + CFG.snoozeMin*60000;
-  /* 当场重算：卡上那句「下次 HH:MM」必须立刻变成「已延后」，标签页标题也必须立刻离开
-     「该休息了」—— 两者都挂在渲染上，等下一拍 tick 就有最长 1 秒的自相矛盾。 */
-  renderRest(NOW()); renderTimer();
-  toast(CFG.snoozeMin + ' 分钟后再提醒你休息');
+  snoozeRest();
 });
 $('restSkipBtn').addEventListener('click', function(){
   closeRestAsk(false);
@@ -2489,10 +2498,20 @@ $('pillDone').addEventListener('click', function(){
 });
 $('pillLater').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
-  st.restSnoozeAt = NOW() + CFG.snoozeMin*60000;
-  renderRest(NOW()); renderTimer();
-  toast(CFG.snoozeMin + ' 分钟后再提醒');
+  snoozeRest();
 });
+/* 「稍后」的统一落点：到点若已出休息窗口，就不许再挂一个永远不响的约定
+   （checkDue 到点会把它清掉、什么都不弹）—— 当场如实说今天不再提醒休息。 */
+function snoozeRest(){
+  var t = NOW(), at = t + CFG.snoozeMin*60000, w = restWindow(t);
+  var inWin = dayMin(at) >= w.from && dayMin(at) < w.to;
+  st.restSnoozeAt = inWin ? at : 0;
+  /* 当场重算：卡上那句「下次 HH:MM」必须立刻变成「已延后」，标签页标题也必须立刻离开
+     「该休息了」—— 两者都挂在渲染上，等下一拍 tick 就有最长 1 秒的自相矛盾。 */
+  renderRest(t); renderTimer();
+  toast(inWin ? (CFG.snoozeMin + ' 分钟后再提醒你休息')
+              : ('休息窗口 ' + mmLabel(w.to) + ' 结束 · 今天不再提醒休息'));
+}
 
 $('weekRow').addEventListener('click', function(){ toggleDetail('week'); });
 $('monthRow').addEventListener('click', function(){ toggleDetail('month'); });
@@ -2506,6 +2525,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.9', d:'11-11', n:'全量扫描修五处「界面说的和真值不一致」+ 滚动条配色。① 表盘弧的「已过」判据改跟清单同源：题档在整个时段内弧都满亮，时段收摊 + 补响之后才半亮（旧写法 10:40 就把 10:00~15:00 那档的弧压暗，而清单那时还写着可勾）。② 收工时刻早于休息窗口结束时（比如把收工调到 18 点），「此刻」卡不再谎称「之后不再提醒」——休息网格与眼操仍会到点响，现在如实写「休息提醒照常到 21:00」；休息窗口结束后只说「今天排完了」。③ 「明天见」的时刻改看明天的窗口：明天若是周三/周六专题日，写 12:00 而不是 09:00。④ 休息弹窗与桌面卡不再把休息窗口结束叫「收工」（收工时刻是可调的另一个数），改说「休息排完 / 还有 N 档休息」。⑤ 「稍后」到点若已出休息窗口，不再挂一个永远不响的约定，当场如实说「今天不再提醒休息」；浏览器不支持桌面通知时页脚不再摆「开启」按钮。另：页面与抽屉/明细的滚动条换成墨色轨道 + 黄铜滑块。到点、补响、休息网格、打勾闸门这些判定一条没动。' },
   { v:'v5.9.8', d:'11-10', n:'第二档收摊从 19:00 改回 18:00（10:00~15:00 不变），打勾规则整个反过来：每档只能在自己的时段里打勾 —— 10:00~15:00 那档只在 10:00~15:00 能勾，15:00~18:00 那档只在 15:00~18:00 能勾；时段外（不管更早还是已过）一律勾不上，清单如实显示「没做」。原来「时段结束才解锁」的闸门作废，到点弹窗的「做完了」在时段内直接可点。清单时间列、悬停提示、设置里的作息说明跟着现场重算；18:00~19:00 重新成为空档（眼操仍 19:00）。眼操与休息的打勾闸门（到点满 10 分钟）、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
   { v:'v5.9.7', d:'11-10', n:'两个做题时段各往后延：10:00~12:00 改成 10:00~15:00，15:00~17:00 改成 15:00~19:00。起点（10:00 / 15:00）、每档一篇一个勾、清单 3 格都没动，只是时段变长：打勾闸门跟着推到 15:00 与 19:00，清单时间列、悬停提示、弹窗说明、设置里的作息说明与分享卡片描述全部现场重算。两个时段现在首尾相接，工作日不再有 12:00–15:00 那段空档；15:00 那档 19:00 收摊，正好接上 19:00 的眼保健操。眼操、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
   { v:'v5.9.6', d:'11-10', n:'修两处「时段化」漏改的地方。① 清单时间列只有 42px 宽，「10:00~12:00」被截成「10:00~12:」—— 列宽放宽到 84px，时段完整显示。② 「此刻」卡原来按「起点已过」找当前档：13 点时 10:00~12:00 那档早收摊了，卡上却还挂着「每周必刷*1篇 01:57:27」（其实是到 15 点的倒计时），读起来像那篇要一直做到 15 点。现在按「起点已过且时段没结束」判：时段内写正在做 / 已完成，倒计时到时段结束；时段外如实写「空档 · 下一档 15:00」，倒计时到下一档。' },
@@ -2718,7 +2738,7 @@ function paintDial(t){
     if(!g) continue;
     v = groupDone(g, t) ? '.24'                   /* 先判做完：专题日勾了也得看得出来 */
       : off ? '.30'
-      : (nm > g.min + CFG.catchMin ? '.45' : '.92');
+      : (nm > g.min + taskHoldMin(g) + CFG.catchMin ? '.45' : '.92');
     if(DIAL_ARCS[gid].getAttribute('opacity') !== v) DIAL_ARCS[gid].setAttribute('opacity', v);
   }
 }
