@@ -1800,6 +1800,54 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
   dA.window.close(); dB.window.close(); dC.window.close();
 })();
 
+/* ══════════ v5.9.9：表盘弧按时段 / 收工文案 / 稍后越窗 / 不支持通知 ══════════ */
+section('v5.9.9 扫描修复');
+(function () {
+  /* ① 表盘弧的「已过」判据必须跟清单同源（时段收摊 + 补响），不是「起点 + 补响」。
+     旧写法在题档时段内（10:40）就把弧压暗，而清单那时还写着可勾 —— 两个界面互相撒谎。 */
+  const t0 = hr.TASKS[0], hold = hr.taskHoldMin(t0);
+  hr.st.done = {}; hr.st.fired = {};
+  hr.TASKS.forEach(t => { hr.st.fired['2026-10-15|' + t.gid] = 1; });
+  hr.st.alertTask = null; hr.closeAlert(); hr.closeRestAsk(false);
+  restDone(hr, t0.min + hr.CFG.catchMin + 10);
+  hr.setNow(AT_MIN(t0.min, hr.CFG.catchMin + 10)); hr.tick();
+  eq('题档时段内过了补响窗，弧仍满亮（与清单可勾同源）',
+     doc.querySelectorAll('#dialArcs path')[0].getAttribute('opacity'), '.92');
+  restDone(hr, t0.min + hold + hr.CFG.catchMin + 10);
+  hr.setNow(AT_MIN(t0.min, hold + hr.CFG.catchMin + 10)); hr.tick();
+  eq('题档时段收摊 + 补响之后弧才半亮',
+     doc.querySelectorAll('#dialArcs path')[0].getAttribute('opacity'), '.45');
+
+  /* ② 收工早于休息窗口结束时，不许说「之后不再提醒」（休息网格与眼操仍会到点响）。 */
+  hr.st.cfg.winEndH = 18;
+  hr.setNow(THU(19, 0, 0)); hr.tick();
+  ok('收工 18 点但休息到 21 点时如实说休息仍到点',
+     doc.getElementById('nowNext').textContent.indexOf('休息提醒照常到') >= 0 &&
+     doc.getElementById('nowNext').textContent.indexOf('不再提醒') < 0,
+     doc.getElementById('nowNext').textContent);
+  hr.setNow(THU(21, 30, 0)); hr.tick();
+  eq('休息窗口结束后只说排完了', doc.getElementById('nowNext').textContent, '今天排完了');
+  hr.st.cfg.winEndH = hr.CFG.winEnd;
+  /* 明天是专题日时，「明天见」的时刻是明天窗口的起点（12:00），不是今天的 09:00。 */
+  hr.setNow(D(10, 13, 21, 30, 0)); hr.tick();   // 周二晚 → 明天周三专题
+  ok('明天是专题日时「明天见」写明天窗口起点',
+     doc.getElementById('nowName').textContent.indexOf(HHMM(hr.CFG.topicRestFrom)) >= 0,
+     doc.getElementById('nowName').textContent);
+
+  /* ③ 「稍后」到点若已出休息窗口，不挂一个永远不响的约定，当场如实说今天不再提醒。 */
+  hr.setNow(THU(20, 58, 0)); RA('restLaterBtn').click();
+  eq('越窗的稍后不留在状态里', hr.st.restSnoozeAt, 0);
+  ok('越窗稍后如实回执', RA('toast').textContent.indexOf('不再提醒休息') >= 0, RA('toast').textContent);
+  hr.setNow(THU(10, 0, 0)); RA('restLaterBtn').click();
+  eq('窗口内稍后仍按 snoozeMin 定时', hr.st.restSnoozeAt, AT_MIN(hr.CFG.quizMin[0], hr.CFG.snoozeMin));
+  hr.st.restSnoozeAt = 0;
+
+  /* ④ 浏览器不支持通知时，页脚不再摆一个点了只说「不支持」的「开启」按钮。 */
+  eq('不支持通知时页脚隐藏开启按钮', RA('notifBtn').hidden, true);
+  ok('不支持通知时页脚如实说', RA('notifHint').textContent.indexOf('不支持') >= 0,
+     RA('notifHint').textContent);
+})();
+
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
 if (fail) {
