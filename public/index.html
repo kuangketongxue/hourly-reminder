@@ -284,7 +284,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .trow.wait .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
 .trow.wait .wait{display:block}
 .trow.wait .tag{display:none}
-/* 题档时段外未勾（v5.9.8）：锁住 + 如实写「没做」，琥珀色提示这一档没做 */
+/* 题档时段已过未勾（v5.9.8 建 / 本次收紧）：锁住 + 如实写「没做」，琥珀色提示这一档没做；
+   没到点的行落到 .wait，显示「未到点」 */
 .trow.miss{cursor:not-allowed}
 .trow.miss .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
 .trow.miss .tt{color:var(--muted-2)}
@@ -785,7 +786,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.9',
+  version: '5.9.10',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -793,7 +794,8 @@ var CFG = {
      15:00 档管 15:00–18:00，一档一篇一个勾（不是每个整点一档）。 */
   quizMin: [600, 900],
   quizSpan: [300, 180],     /* 与 quizMin 逐项平行的时段长度（分钟）：10:00 档管到 15:00，15:00 档管到 18:00。
-                               到点只响「开始做」；打勾闸门 = 时段内（起点 ≤ t < 起点+span），时段外显示「没做」 */
+                               到点只响「开始做」；打勾闸门 = 时段内（起点 ≤ t < 起点+span），
+                               时段已过显示「没做」，没到点显示「未到点」 */
   quizName: '每周必刷*1篇',
   eyeMin: [1140],                                  /* 19:00 眼保健操一组（从 20:00 挪来） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
@@ -934,7 +936,7 @@ function nextOpenDay(t){
 
 /* ── 执行窗口：常规档到点后满 doMin 分钟才允许打勾；
    题档例外（v5.9.8 反转）—— 只能在自己的时段 [起点, 起点+span) 内打勾，
-   时段外（无论更早还是已过）一律不许勾，清单如实显示「没做」。 ── */
+   时段外一律不许勾。🔴 本次修：没到点显示「未到点」，只有时段已过且未勾才显示「没做」。 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
 function taskHoldMin(task){ return (task.type === 'quiz' && task.span) ? task.span : CFG.doMin; }
 function unlockTs(task, t){ return taskStartTs(task, t) + taskHoldMin(task)*60000; }
@@ -1460,8 +1462,14 @@ function renderAlertGate(t){
        （"Text inside the element is not included in the accessible name"），
        换成「做完了 还差 6:00」才过 —— 肉眼看着是子串，机器不认。 */
     if(task.type === 'quiz' && task.span){
-      btn.textContent = '没做';                       /* 题档时段外：如实写没做，不许勾 */
-      btn.setAttribute('aria-label', '没做 时段外不能打勾');
+      /* 本次修：弹窗与清单同口径。aria-label 必须以可见文本为子串（WCAG 2.5.3） */
+      if(t < taskStartTs(task, t)){
+        btn.textContent = '未到点';
+        btn.setAttribute('aria-label', '未到点 到点后才能打勾');
+      }else{
+        btn.textContent = '没做';
+        btn.setAttribute('aria-label', '没做 时段外不能打勾');
+      }
     }else{
       var left = waitLeftSec(task, t);
       var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
@@ -2051,7 +2059,10 @@ function renderTasks(t){
     row.classList.toggle('done', d);
     row.classList.toggle('off', off);
     var quizWin = task.type === 'quiz' && task.span;
-    var miss = quizWin && !d && !canFinish(task, t);   /* 题档时段外未勾：显示「没做」并锁定 */
+    /* 本次修：没到点 ≠ 没做。题档只有「时段已结束且未打勾」才判没做；
+       时段尚未开始时落到 wait 分支，与常规档同样显示「未到点」。
+       canFinish 把「还没到起点」与「已经过终点」都返回 false，旧版据此一律写没做 —— 这就是误报根因。 */
+    var miss = quizWin && !d && !canFinish(task, t) && waitLeftSec(task, t) <= 0;
     row.classList.toggle('miss', miss);
     row.classList.toggle('past', !d && !miss && nm > task.min + taskHoldMin(task) + CFG.catchMin);
     var wait = !d && !miss && !canFinish(task, t);     /* 常规档到点未满 doMin 的等待态（题档走 miss，不走这里） */
@@ -2525,6 +2536,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.10', d:'11-12', n:'「没到点」和「没做」分开了。以前只要不在能打勾的时段里，不管还没开始还是已经错过，清单一律写「没做」——12:40 看 15:00~18:00 那档明明还没轮到，也被说成没做。现在只有时段已过且没勾才写「没做」，还没到点写「未到点」；弹窗按钮同口径。时段内可勾、常规档等待提示、已打勾状态全部照旧。' },
   { v:'v5.9.9', d:'11-11', n:'全量扫描修五处「界面说的和真值不一致」+ 滚动条配色。① 表盘弧的「已过」判据改跟清单同源：题档在整个时段内弧都满亮，时段收摊 + 补响之后才半亮（旧写法 10:40 就把 10:00~15:00 那档的弧压暗，而清单那时还写着可勾）。② 收工时刻早于休息窗口结束时（比如把收工调到 18 点），「此刻」卡不再谎称「之后不再提醒」——休息网格与眼操仍会到点响，现在如实写「休息提醒照常到 21:00」；休息窗口结束后只说「今天排完了」。③ 「明天见」的时刻改看明天的窗口：明天若是周三/周六专题日，写 12:00 而不是 09:00。④ 休息弹窗与桌面卡不再把休息窗口结束叫「收工」（收工时刻是可调的另一个数），改说「休息排完 / 还有 N 档休息」。⑤ 「稍后」到点若已出休息窗口，不再挂一个永远不响的约定，当场如实说「今天不再提醒休息」；浏览器不支持桌面通知时页脚不再摆「开启」按钮。另：页面与抽屉/明细的滚动条换成墨色轨道 + 黄铜滑块。到点、补响、休息网格、打勾闸门这些判定一条没动。' },
   { v:'v5.9.8', d:'11-10', n:'第二档收摊从 19:00 改回 18:00（10:00~15:00 不变），打勾规则整个反过来：每档只能在自己的时段里打勾 —— 10:00~15:00 那档只在 10:00~15:00 能勾，15:00~18:00 那档只在 15:00~18:00 能勾；时段外（不管更早还是已过）一律勾不上，清单如实显示「没做」。原来「时段结束才解锁」的闸门作废，到点弹窗的「做完了」在时段内直接可点。清单时间列、悬停提示、设置里的作息说明跟着现场重算；18:00~19:00 重新成为空档（眼操仍 19:00）。眼操与休息的打勾闸门（到点满 10 分钟）、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
   { v:'v5.9.7', d:'11-10', n:'两个做题时段各往后延：10:00~12:00 改成 10:00~15:00，15:00~17:00 改成 15:00~19:00。起点（10:00 / 15:00）、每档一篇一个勾、清单 3 格都没动，只是时段变长：打勾闸门跟着推到 15:00 与 19:00，清单时间列、悬停提示、弹窗说明、设置里的作息说明与分享卡片描述全部现场重算。两个时段现在首尾相接，工作日不再有 12:00–15:00 那段空档；15:00 那档 19:00 收摊，正好接上 19:00 的眼保健操。眼操、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
