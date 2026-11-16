@@ -196,14 +196,19 @@ eq('第二档用自己的时段长度（不共用第一档的）',
    hr.CFG.quizSpan[1]);
 const QSTART = probe.min, QEND = probe.min + HOLD;   /* 题档时段 = [起点, 终点) */
 
-/* ① 时段之前（08:50）：题档勾不上，清单如实显示「没做」（不是旧的「未到点」wait 态） */
+/* ① 时段之前（08:50）：提前做完也能勾 —— 记补做（v5.9.11 放开），行显示「未到点」提示 */
 hr.setNow(AT_MIN(QSTART, -10)); hr.tick();
-ok('时段之前 canFinish=false', !hr.canFinish(probe, AT_MIN(QSTART, -10)));
+ok('时段之前 canFinish=true（v5.9.11 放开）', hr.canFinish(probe, AT_MIN(QSTART, -10)));
+ok('时段之前 quizInWin=false', !hr.quizInWin(probe, AT_MIN(QSTART, -10)));
+ok('行进入 wait 态（不是 miss）', row0.classList.contains('wait') && !row0.classList.contains('miss'));
+eq('行如实写「未到点」', row0.querySelector('.wait').textContent, '未到点');
+eq('未到点行不标 aria-disabled（可点，点了记补做）', row0.getAttribute('aria-disabled'), null);
 row0.click();
-eq('08:50 点第一档那一行被拒（仍 ' + P0 + '）', doc.getElementById('progLbl').textContent, P0);
-ok('行进入 miss 态（不是 wait）', row0.classList.contains('miss') && !row0.classList.contains('wait'));
-eq('miss 行标了 aria-disabled（读屏能感知）', row0.getAttribute('aria-disabled'), 'true');
-eq('miss 行如实写「没做」', row0.querySelector('.wait').textContent, '没做');
+eq('08:50 点行 = 补做勾（prog ' + PG + '）', doc.getElementById('progLbl').textContent, PG);
+eq('补做勾存 done=2', JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|' + probe.id], 2);
+ok('行标 makeup（琥珀「补做」小字）', row0.classList.contains('makeup'));
+row0.click();                                   /* 撤勾，复位给下一用例 */
+eq('撤勾回到 ' + P0, doc.getElementById('progLbl').textContent, P0);
 
 /* ② 时段内（10:05）：题档可勾，清单行不再是 miss/wait */
 restDone(hr, QSTART);                            /* 10:00 撞休息网格，先压掉休息再驱动 */
@@ -230,14 +235,19 @@ ok('打勾状态落盘', JSON.parse(win.localStorage.getItem('hr4_done') || '{}'
 hr.closeAlert();
 hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
 
-/* ④ 时段结束（15:00）起：题档重新锁住、显示「没做」。边界是 nm < end，结束这一刻已不可勾。 */
+/* ④ 时段结束（15:00）起：行显示「补做」提示，点击记补做（v5.9.11 放开，不再锁行）。 */
 restDone(hr, QEND);
 hr.setNow(AT_MIN(QSTART, HOLD)); hr.tick();
-ok('时段结束这一刻 canFinish=false（边界 nm < end）', !hr.canFinish(probe, AT_MIN(QSTART, HOLD)));
+ok('时段结束这一刻可勾（记补做）', hr.canFinish(probe, AT_MIN(QSTART, HOLD)));
+ok('时段结束 quizInWin=false（边界 nm < end）', !hr.quizInWin(probe, AT_MIN(QSTART, HOLD)));
+ok('时段结束后行进入 miss 态（补做提示，可点）', row0.classList.contains('miss') && !row0.classList.contains('wait'));
+eq('补做提示如实写「补做」', row0.querySelector('.wait').textContent, '补做');
+eq('补做提示行不标 aria-disabled（可点）', row0.getAttribute('aria-disabled'), null);
 row0.click();
-eq('15:00 点第一档被拒（仍 ' + P0 + '）', doc.getElementById('progLbl').textContent, P0);
-ok('时段结束后行回到 miss 态', row0.classList.contains('miss'));
-eq('时段结束后如实写「没做」', row0.querySelector('.wait').textContent, '没做');
+eq('15:00 点行 = 补做勾（prog ' + PG + '）', doc.getElementById('progLbl').textContent, PG);
+eq('补做勾存 done=2', JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-15|' + probe.id], 2);
+row0.click();                                   /* 撤勾，复位给下一用例 */
+eq('撤勾回到 ' + P0, doc.getElementById('progLbl').textContent, P0);
 
 /* ⑤ 常规档（眼操）仍走 doMin 闸门 —— 反转只动题档，负对照确认没误伤眼操 */
 const eyeTask = hr.TASKS.find(t => t.type === 'eye');
@@ -336,20 +346,22 @@ ok('休息日 09:00 不推休息', RA('restAsk').hidden && doc.getElementById('p
 ok('休息日 09:00 不弹任务', doc.getElementById('alert').hidden);
 
 /* v5.9.0 用户定序：同一分钟既有休息又有做题时**只弹一次**，
-   任务内容并进休息弹窗副行并记 fired —— 不再「休息弹窗 → 任务弹窗」接力两次。 */
+   任务内容并进休息弹窗副行并记 fired —— 不再「休息弹窗 → 任务弹窗」接力两次。
+   ⚠️ v5.9.11：探针改用第一档（9:00）—— 它在休息网格上（9:00 起每 20 分钟）；
+   第二档 13:30 不在网格上（13:20 / 13:40 才是），旧版拿第二档是因 15:00 正好在网格。 */
 hr.st.lastRest = ''; hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
 hr.st.pendingRestAt = 0; hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0;
-hr.groupOf(hr.TASKS[0]).forEach(t => { hr.st.done['2026-10-15|' + t.id] = 1; });
-hr.setNow(AT(EN2, 2)); hr.tick();
+const MQ = hr.CFG.quizMin[0];   /* 9:00，落在休息网格上 */
+hr.setNow(AT(MQ, 2)); hr.tick();
 ok('同刻只弹休息这一个窗口', !RA('restAsk').hidden);
 ok('任务不再接力弹第二个窗口', doc.getElementById('alert').hidden);
 ok('合并已记账：同刻题档写进 fired（不是丢档）',
-   Object.keys(hr.st.fired).some(k => k.indexOf('quiz' + EN2) >= 0),
+   Object.keys(hr.st.fired).some(k => k.indexOf('quiz' + MQ) >= 0),
    JSON.stringify(Object.keys(hr.st.fired)));
 ok('弹窗副行带上了同刻要做的事',
    RA('restKey').textContent.indexOf(hr.CFG.quizName) >= 0, RA('restKey').textContent);
 RA('restStart').click();
-hr.setNow(AT(EN2, 2) + (hr.st.cfg.sec + 2) * 1000);
+hr.setNow(AT(MQ, 2) + (hr.st.cfg.sec + 2) * 1000);
 hr.tick();
 ok('休息收掉后不再弹任务窗（同刻已合并完成）', doc.getElementById('alert').hidden);
 doc.getElementById('pillDone').click();
@@ -585,23 +597,28 @@ section('休息日界面');
   eq('休息日进度 0 / ' + hr.TOTAL, doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
   /* 🔴 v5.4.0：休息日只静音，不再禁止打勾 —— 那天真做了就得记得下来。
      （反例就是真数据：10-28 是标着「休馆」的周六，实际学了 17h14m，旧行为等于把这一天抹掉。）
-     ⚠️ v5.9.8：题档闸门反转成「只能在自己时段内勾」。钟拨到「第一档收摊 + 1 分钟」：
-     第一档已出时段（勾不上）、第二档刚进时段（勾得上）—— 休息日同样受这条闸门约束，不开后门。
-     探针由 canFinish 现场挑，不写死哪一档。 */
-  const QEND0 = hr.CFG.quizMin[0] + hr.CFG.quizSpan[0];
-  const satTs = SAT(Math.floor(QEND0 / 60), QEND0 % 60 + 1, 0);
+     ⚠️ v5.9.11：题档时段外不再拦 —— 提前 / 过点都能勾，记「补做」（done = 2）。
+     探针由 quizInWin 现场挑，不写死哪一档。 */
+  /* 探针取第一档时段内的一点（起点 +10 分钟）。旧版取「第一档结束 +1 分钟」，
+     旧时段首尾相接时正好落进第二档；v5.9.11 两档之间多了空档（10:30–13:30），
+     那个点两档都不在，INWIN 落空 ⇒ 直接崩在 .click()。 */
+  const QIN0 = hr.CFG.quizMin[0] + 10;
+  const satTs = SAT(Math.floor(QIN0 / 60), QIN0 % 60, 0);
   hr.setNow(satTs); hr.tick();
   hr.closeRestAsk(false);   /* 这个整点可能撞上休息档，关掉再点清单行 */
-  const INWIN = hr.TASKS.find(t => t.type === 'quiz' && hr.canFinish(t, satTs));    /* 时段内的那一档 */
-  const OUTWIN = hr.TASKS.find(t => t.type === 'quiz' && !hr.canFinish(t, satTs));  /* 时段外的那一档 */
+  const INWIN = hr.TASKS.find(t => t.type === 'quiz' && hr.quizInWin(t, satTs));    /* 时段内的那一档 */
+  const OUTWIN = hr.TASKS.find(t => t.type === 'quiz' && !hr.quizInWin(t, satTs));  /* 时段外的那一档 */
   ok('休息日探针：恰好一档在时段内、一档在时段外', !!INWIN && !!OUTWIN && INWIN !== OUTWIN);
   doc.querySelector('.trow[data-id="' + INWIN.id + '"]').click();
   eq('休息日也记打勾：时段内的那一档勾得上', doc.getElementById('progLbl').textContent, '1 / ' + hr.TOTAL);
-  /* ⚠️ v5.5.0：原来按 `t.n === 1` 找「另一档」，第一个 n===1 可能就是自己 ⇒ 点成了「撤勾」。
-     判据改成明说「时段外的那一档」（由 canFinish 挑出，与 INWIN 必不同）。 */
+  /* ⚠️ v5.9.11：原来按 canFinish 挑「时段外」档并断言勾不上；现在时段外照样能勾，
+     但存的是补做标记。判据改成明说「时段外的那一档」（由 quizInWin 挑出，与 INWIN 必不同）。 */
   doc.querySelector('.trow[data-id="' + OUTWIN.id + '"]').click();
-  eq('但「时段外」的闸门不给休息日开后门', doc.getElementById('progLbl').textContent, '1 / ' + hr.TOTAL);
+  eq('休息日时段外那一档照样能勾', doc.getElementById('progLbl').textContent, '2 / ' + hr.TOTAL);
+  eq('时段外勾存的是补做标记（done=2）',
+     JSON.parse(win.localStorage.getItem('hr4_done') || '{}')['2026-10-17|' + OUTWIN.id], 2);
   doc.querySelector('.trow[data-id="' + INWIN.id + '"]').click();   /* 撤勾，别污染后面的节 */
+  doc.querySelector('.trow[data-id="' + OUTWIN.id + '"]').click();  /* 补做勾也撤掉 */
 })();
 
 /* ══════════ 14. 收工后状态 ══════════ */
@@ -1263,8 +1280,8 @@ section('收工线可调 + 深夜另色');
 section('打勾与计时互相取证');
 (function () {
   const note = () => doc.getElementById('taskNote') || {hidden: true, textContent: '缺 #taskNote'};
-  const B13 = hr.TASKS.find(x => x.min === 600 && x.n === 1);
-  const B15 = hr.TASKS.find(x => x.min === 900 && x.n === 1);
+  const B13 = hr.TASKS.find(x => x.min === hr.CFG.quizMin[0] && x.n === 1);
+  const B15 = hr.TASKS.find(x => x.min === hr.CFG.quizMin[1] && x.n === 1);
   hr.st.alertTask = null; hr.closeAlert(); hr.st.fired = {};
   hr.st.cfg.winEndH = hr.CFG.winEnd;
 
@@ -1273,12 +1290,14 @@ section('打勾与计时互相取证');
   hr.st.sess = [];
   hr.setNow(THU(12, 30, 0)); hr.tick();
   ok('勾了却没计时 ⇒ 提示可见', note().hidden === false);
-  ok('点名是哪一档', note().textContent.indexOf(HHMM(600)) >= 0, note().textContent);
+  ok('点名是哪一档', note().textContent.indexOf(HHMM(hr.CFG.quizMin[0])) >= 0, note().textContent);
   ok('补记步长取自 CFG（不写死 ±15）',
      note().textContent.indexOf('±' + hr.CFG.adjMin) >= 0, note().textContent);
 
-  /* ② 那个钟点确实有计时 ⇒ 提示必须收起（否则就是狼来了） */
-  hr.st.sess = [[THU(10, 0, 0), THU(10, 40, 0), THU(10, 40, 0)]];
+  /* ② 那个钟点确实有计时 ⇒ 提示必须收起（否则就是狼来了）。
+     ⚠️ v5.9.11：覆盖段跟着第一档取证窗口 [起点, 起点+60min) 现场派生。 */
+  const QFA = hr.CFG.quizMin[0];
+  hr.st.sess = [[AT(QFA, 0), AT(QFA, 40 * 60), AT(QFA, 40 * 60)]];
   hr.tick();
   ok('有计时覆盖 ⇒ 提示收起', note().hidden === true, note().textContent);
 
@@ -1292,11 +1311,13 @@ section('打勾与计时互相取证');
   hr.setNow(SAT(15, 30, 0)); hr.tick();
   ok('休息日不催打勾', note().textContent.indexOf('却一档没勾') < 0, note().textContent);
 
-  /* ⑤ 刚过点不满一分钟 ⇒ 窗口太短，不作判据（防误报） */
-  hr.setNow(THU(15, 0, 30));
+  /* ⑤ 刚过点不满一分钟 ⇒ 窗口太短，不作判据（防误报）。
+     ⚠️ v5.9.11：探针由「第二档起点 + 30 秒」现场派生（旧配置第二档 15:00 起，
+     新配置 13:30 起，写死 15:00 会探到别的语义）。 */
+  hr.setNow(AT(hr.CFG.quizMin[1], 30));
   hr.st.done = {}; hr.st.done['2026-10-15|' + B15.id] = 1; hr.st.sess = [];
   hr.tick();
-  ok('取证窗口不满一分钟时不误报', note().textContent.indexOf(HHMM(900)) < 0, note().textContent);
+  ok('取证窗口不满一分钟时不误报', note().textContent.indexOf(HHMM(hr.CFG.quizMin[1])) < 0, note().textContent);
 
   hr.st.done = {}; hr.st.sess = [];
   hr.setNow(THU(15, 0, 0)); hr.tick();
@@ -1325,22 +1346,31 @@ section('可变真值不许抄成第二份（v5.4.1）');
   d.window.close();
 })();
 (function () {
-  /* v5.9.8 新增：题档时段外，弹窗按钮锁住并如实写「没做」，读屏名同样要含可见文字。
-     钟拨到第一档收摊之后（时段外），fireTask 仍会置 alertTask ⇒ renderAlertGate 走 miss 分支。 */
+  /* v5.9.11 改（原 v5.9.8 探针）：题档时段外，弹窗按钮不再锁「没做」，改写「补做」且可点。
+     钟拨到第一档收摊之后（时段外），fireTask 仍会置 alertTask ⇒ renderAlertGate 走补做分支。 */
   const d = mkDom(), dc = d.window.document, h = d.window.__hr4;
   const btn = dc.getElementById('alertDone');
   const q0 = h.TASKS.find(t => t.type === 'quiz');
-  ok('找到题档（没做态探针）', !!q0);
+  ok('找到题档（补做态探针）', !!q0);
   h.st.done = {}; h.st.fired = {}; h.st.alertTask = null;
   const day = new Date(); day.setHours(0, 0, 0, 0);
   const t = day.getTime() + (q0.min + h.taskHoldMin(q0) + 10) * 60000;   // 时段结束 +10 分钟（时段外）
   h.setNow(t); h.fireTask(q0, t);
-  ok('时段外题档 canFinish=false', !h.canFinish(q0, t));
+  ok('时段外题档可勾（canFinish=true）', h.canFinish(q0, t));
+  ok('时段外 quizInWin=false', !h.quizInWin(q0, t));
   const vis = btn.textContent, name = btn.getAttribute('aria-label') || '';
-  eq('时段外弹窗按钮如实写「没做」', vis, '没做');
-  eq('没做按钮标了 aria-disabled', btn.getAttribute('aria-disabled'), 'true');
-  ok('没做按钮读屏名包含可见文字（2.5.3）', name.indexOf(vis) >= 0, name + ' / ' + vis);
-  ok('没做按钮读屏名不用全角括号', name.indexOf('（') < 0 && name.indexOf('）') < 0, name);
+  eq('时段外弹窗按钮如实写「补做」', vis, '补做');
+  eq('补做按钮不标 aria-disabled（可点）', btn.getAttribute('aria-disabled'), null);
+  ok('补做按钮读屏名包含可见文字（2.5.3）', name.indexOf(vis) >= 0, name + ' / ' + vis);
+  ok('补做按钮读屏名不用全角括号', name.indexOf('（') < 0 && name.indexOf('）') < 0, name);
+  /* 点「补做」整组记 done=2，toast 报「已补做」 */
+  btn.click();
+  const dk = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' +
+             String(day.getDate()).padStart(2, '0');
+  eq('弹窗补做勾存 done=2', JSON.parse(d.window.localStorage.getItem('hr4_done') || '{}')[dk + '|' + q0.id], 2);
+  ok('补做 toast 如实说「已补做」',
+     dc.getElementById('toast').textContent.indexOf('已补做') >= 0,
+     dc.getElementById('toast').textContent);
   d.window.close();
 })();
 (function () {
@@ -1655,14 +1685,15 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
   const WED = (H, M, S) => D(10, 14, H, M, S);
   /* ① 配置真源：用户点名的数字逐条钉住，防止「配置被改坏而结构性断言仍绿」 */
   eq('做题档 2 个（每时段一档）', cfg.quizMin.length, 2);
-  eq('做题时刻 = 10/15 点（时段起点）', cfg.quizMin.join(','),
-     '600,900');
-  ok('做题档全是整点', cfg.quizMin.every(m => m % 60 === 0));
-  /* v5.9.8：用户点名的时段逐条钉住（10:00~15:00 不变；15:00~19:00 改回 15:00~18:00） */
-  eq('题档时段长度 = 300 / 180 分钟', cfg.quizSpan.join(','), '300,180');
-  eq('第一档管到 15:00', cfg.quizMin[0] + cfg.quizSpan[0], 900);
-  eq('第二档管到 18:00', cfg.quizMin[1] + cfg.quizSpan[1], 1080);
-  ok('第二档 18:00 收摊早于 19:00 眼操（中间留一小时空档，不再首尾相接）',
+  /* v5.9.11：用户点名的时段逐条钉住（9:00~10:30 / 13:30~15:00）
+     —— 期望值写死字面量、不抄 CFG，配置被改坏时才报得出红。 */
+  eq('做题时刻 = 9:00 / 13:30（时段起点）', cfg.quizMin.join(','),
+     '540,810');
+  ok('做题档起点都是 30 分钟边界', cfg.quizMin.every(m => m % 30 === 0));
+  eq('题档时段长度 = 90 / 90 分钟', cfg.quizSpan.join(','), '90,90');
+  eq('第一档管到 10:30', cfg.quizMin[0] + cfg.quizSpan[0], 630);
+  eq('第二档管到 15:00', cfg.quizMin[1] + cfg.quizSpan[1], 900);
+  ok('第二档 15:00 收摊早于 19:00 眼操（中间留空档）',
      cfg.quizMin[1] + cfg.quizSpan[1] < cfg.eyeMin[0]);
   eq('眼操在 19:00', cfg.eyeMin.join(','), '1140');
   eq('清单 3 行 = 2 格题 + 1 眼操', hr.TOTAL, 3);
@@ -1673,35 +1704,35 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
      cfg.quizName === '每周必刷*1篇', cfg.quizName);
 
   /* ② v5.9.6：此刻卡按时段判 + 清单行写整个时段（截图实测的两处漏改）。
-     v5.9.8：时段为 10:00~15:00 与 15:00~18:00 ⇒ 13:05 落在第一档时段**内**；
-     第二档 18:00 收摊后到 19:00 眼操之间是空档（v5.9.7 曾首尾相接，现在改回留缝）。 */
+     v5.9.11：时段为 9:00~10:30 与 13:30~15:00，中间 10:30~13:30 是空档；
+     第二档 15:00 收摊后到 19:00 眼操之间也是空档（两档不再首尾相接）。 */
   const d96 = mkDom(), c96 = d96.window.document, h96 = d96.window.__hr4;
   h96.st.done = {}; h96.st.fired = {}; h96.st.alertTask = null;
   h96.closeAlert(); h96.closeRestAsk(false);
-  h96.setNow(THU(10, 30, 0)); h96.tick();
-  eq('10:30 时段内此刻卡写正在做', c96.getElementById('nowState').textContent, '正在做');
-  eq('倒计时指向时段结束 15:00（不是下一档起点）',
-     c96.getElementById('nowCd').textContent, '04:30:00');
-  h96.setNow(THU(13, 5, 0)); h96.tick();
-  eq('13:05 仍在 10:00~15:00 时段内，写正在做',
-     c96.getElementById('nowState').textContent, '正在做');
-  eq('13:05 倒计时指向 15:00', c96.getElementById('nowCd').textContent, '01:55:00');
-  /* 15:00 两档交接：倒计时必须换成第二档的收摊时刻 18:00，
-     还写着 15:00 就说明第一档收摊后没让位。 */
-  h96.setNow(THU(15, 30, 0)); h96.tick();
-  eq('15:30 已交接给第二档，仍在时段内', c96.getElementById('nowState').textContent, '正在做');
-  eq('第二档倒计时指向时段结束 18:00', c96.getElementById('nowCd').textContent, '02:30:00');
-  /* 18:00 收摊后 → 19:00 眼操前：如实写空档，倒计时指向下一档眼操 19:00。 */
-  h96.setNow(THU(18, 30, 0)); h96.tick();
-  eq('18:30（第二档收摊后）此刻卡如实写空档', c96.getElementById('nowState').textContent, '空档');
-  eq('空档倒计时指向下一档眼操 19:00', c96.getElementById('nowCd').textContent, '00:30:00');
   h96.setNow(THU(9, 30, 0)); h96.tick();
-  eq('09:30（第一档之前）此刻卡如实写空档',
+  eq('9:30 第一档时段内此刻卡写正在做', c96.getElementById('nowState').textContent, '正在做');
+  eq('倒计时指向第一档收摊 10:30（不是下一档起点）',
+     c96.getElementById('nowCd').textContent, '01:00:00');
+  h96.setNow(THU(14, 0, 0)); h96.tick();
+  eq('14:00 在第二档 13:30~15:00 时段内，写正在做',
+     c96.getElementById('nowState').textContent, '正在做');
+  eq('14:00 倒计时指向 15:00', c96.getElementById('nowCd').textContent, '01:00:00');
+  /* 10:30~13:30 两档之间：如实写空档，倒计时指向下一档 13:30。 */
+  h96.setNow(THU(10, 45, 0)); h96.tick();
+  eq('10:45（两档之间空档）此刻卡如实写空档',
      c96.getElementById('nowState').textContent, '空档');
-  eq('空档倒计时指向下一档 10:00', c96.getElementById('nowCd').textContent, '00:30:00');
-  eq('清单行时间列写整个时段（42px 时代被截成 10:00~12:）',
-     c96.querySelector('.trow .tt').textContent, '10:00~15:00');
-  eq('清单第二行写第二个时段', c96.querySelectorAll('.trow .tt')[1].textContent, '15:00~18:00');
+  eq('空档倒计时指向下一档 13:30', c96.getElementById('nowCd').textContent, '02:45:00');
+  /* 15:00 第二档收摊后 → 19:00 眼操前：如实写空档，倒计时指向下一档眼操 19:00。 */
+  h96.setNow(THU(15, 30, 0)); h96.tick();
+  eq('15:30（第二档收摊后）此刻卡如实写空档', c96.getElementById('nowState').textContent, '空档');
+  eq('空档倒计时指向下一档眼操 19:00', c96.getElementById('nowCd').textContent, '03:30:00');
+  h96.setNow(THU(8, 30, 0)); h96.tick();
+  eq('08:30（第一档之前）此刻卡如实写空档',
+     c96.getElementById('nowState').textContent, '空档');
+  eq('空档倒计时指向下一档 9:00', c96.getElementById('nowCd').textContent, '00:30:00');
+  eq('清单行时间列写整个时段',
+     c96.querySelector('.trow .tt').textContent, '09:00~10:30');
+  eq('清单第二行写第二个时段', c96.querySelectorAll('.trow .tt')[1].textContent, '13:30~15:00');
   d96.window.close();
   eq('专题日仍是周三 / 周六', cfg.offDays.join(','), '3,6');
   eq('专题日休息从 12:00 起', cfg.topicRestFrom, 720);
@@ -1838,14 +1869,57 @@ section('v5.9.9 扫描修复');
   hr.setNow(THU(20, 58, 0)); RA('restLaterBtn').click();
   eq('越窗的稍后不留在状态里', hr.st.restSnoozeAt, 0);
   ok('越窗稍后如实回执', RA('toast').textContent.indexOf('不再提醒休息') >= 0, RA('toast').textContent);
-  hr.setNow(THU(10, 0, 0)); RA('restLaterBtn').click();
-  eq('窗口内稍后仍按 snoozeMin 定时', hr.st.restSnoozeAt, AT_MIN(hr.CFG.quizMin[0], hr.CFG.snoozeMin));
+  /* 稍后 = 当前时刻 + snoozeMin（当前是 THU 10:00 这个休息档），不写死成第一档起点。 */
+  const LATER_NOW = THU(10, 0, 0);
+  hr.setNow(LATER_NOW); RA('restLaterBtn').click();
+  eq('窗口内稍后仍按 snoozeMin 定时', hr.st.restSnoozeAt, LATER_NOW + hr.CFG.snoozeMin * 60000);
   hr.st.restSnoozeAt = 0;
 
   /* ④ 浏览器不支持通知时，页脚不再摆一个点了只说「不支持」的「开启」按钮。 */
   eq('不支持通知时页脚隐藏开启按钮', RA('notifBtn').hidden, true);
   ok('不支持通知时页脚如实说', RA('notifHint').textContent.indexOf('不支持') >= 0,
      RA('notifHint').textContent);
+})();
+
+/* ══════════ v5.9.11：时段前移 + 时段外补做（用户 2026-11-16 定稿逐条验收） ══════════ */
+section('v5.9.11 时段前移与补做可勾');
+(function () {
+  const cfg = hr.CFG;
+  /* ① 配置真源：用户点名的时刻逐条钉住（10:00~15:00→9:00~10:30，15:00~18:00→13:30~15:00） */
+  eq('第一档起点 = 9:00（540）', cfg.quizMin[0], 540);
+  eq('第一档收摊 = 10:30（540+90）', cfg.quizMin[0] + cfg.quizSpan[0], 630);
+  eq('第二档起点 = 13:30（810）', cfg.quizMin[1], 810);
+  eq('第二档收摊 = 15:00（810+90）', cfg.quizMin[1] + cfg.quizSpan[1], 900);
+  eq('两档各 90 分钟', cfg.quizSpan.join(','), '90,90');
+  ok('清单行数没变（2 题档 + 1 眼操）', hr.TOTAL === cfg.quizMin.length + cfg.eyeMin.length,
+     'TOTAL=' + hr.TOTAL);
+  /* ② quizInWin 边界：起点含、终点不含（与旧 canFinish 同一边界语义） */
+  const q0 = hr.TASKS.find(t => t.type === 'quiz' && t.min === cfg.quizMin[0]);
+  ok('起点这一刻在窗口内', hr.quizInWin(q0, AT(cfg.quizMin[0], 0)));
+  ok('收摊前 1 秒在窗口内', hr.quizInWin(q0, AT(cfg.quizMin[0], 0) + cfg.quizSpan[0] * 60000 - 1));
+  ok('收摊这一刻已出窗口', !hr.quizInWin(q0, AT(cfg.quizMin[0] + cfg.quizSpan[0], 0)));
+  ok('起点前在窗口外', !hr.quizInWin(q0, AT_MIN(cfg.quizMin[0], -1)));
+  /* ③ 清单路径补做 toast：时段外点行 → 「已补做 · 名字」，撤勾后复位 */
+  hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
+  restDone(hr, cfg.quizMin[0]);
+  const tOut = AT_MIN(cfg.quizMin[0], cfg.quizSpan[0] + 5);   /* 收摊 +5 分钟 */
+  hr.setNow(tOut); hr.tick();
+  const r0 = doc.querySelector('.trow[data-id="' + q0.id + '"]');
+  ok('收摊后行显示「补做」提示', r0.querySelector('.wait').textContent === '补做',
+     r0.querySelector('.wait').textContent);
+  r0.click();
+  ok('清单补做 toast 如实说「已补做」',
+     doc.getElementById('toast').textContent.indexOf('已补做') >= 0,
+     doc.getElementById('toast').textContent);
+  eq('补做勾计入进度（' + (hr.groupOf(q0).length) + ' / ' + hr.TOTAL + '）',
+     doc.getElementById('progLbl').textContent, hr.groupOf(q0).length + ' / ' + hr.TOTAL);
+  r0.click();
+  eq('撤勾复位', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
+  /* ④ 时段内弹窗按钮照旧「做完了」（补做只发生在时段外） */
+  hr.setNow(AT_MIN(cfg.quizMin[0], 5)); hr.tick();
+  eq('时段内弹窗按钮仍写「做完了」', doc.getElementById('alertDone').textContent, '做完了');
+  hr.closeAlert();
+  hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
 })();
 
 /* ── 结果 ───────────────────────────────────────────────── */
