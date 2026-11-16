@@ -284,13 +284,16 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .trow.wait .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
 .trow.wait .wait{display:block}
 .trow.wait .tag{display:none}
-/* 题档时段已过未勾（v5.9.8 建 / 本次收紧）：锁住 + 如实写「没做」，琥珀色提示这一档没做；
-   没到点的行落到 .wait，显示「未到点」 */
-.trow.miss{cursor:not-allowed}
+/* 题档时段已过未勾（v5.9.11 改）：不再锁行，琥珀「补做」提示 + 可点，
+   点了记补做；没到点的行落到 .wait 显示「未到点」，同样可点（提前做记补做） */
+.trow.miss{cursor:pointer}
 .trow.miss .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
 .trow.miss .tt{color:var(--muted-2)}
 .trow.miss .wait{display:block;color:var(--amber)}
 .trow.miss .tag{display:none}
+/* 补做勾（done = 2）：勾上后琥珀「补做」小字留着，一眼看出这次是时段外补的 */
+.trow.makeup .wait{display:block;color:var(--amber)}
+.trow.makeup .tag{display:none}
 .tnote{margin-top:9px;font-size:11px;line-height:1.6;color:var(--muted);
   border-top:1px solid rgba(238,226,203,.08);padding-top:8px}
 .trow.off .tn{color:var(--muted)}
@@ -786,16 +789,16 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.10',
+  version: '5.9.11',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 10:00 档管 10:00–15:00，
-     15:00 档管 15:00–18:00，一档一篇一个勾（不是每个整点一档）。 */
-  quizMin: [600, 900],
-  quizSpan: [300, 180],     /* 与 quizMin 逐项平行的时段长度（分钟）：10:00 档管到 15:00，15:00 档管到 18:00。
-                               到点只响「开始做」；打勾闸门 = 时段内（起点 ≤ t < 起点+span），
-                               时段已过显示「没做」，没到点显示「未到点」 */
+  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 9:00 档管 9:00–10:30，
+     13:30 档管 13:30–15:00，一档一篇一个勾（不是每个整点一档）。 */
+  quizMin: [540, 810],
+  quizSpan: [90, 90],       /* 与 quizMin 逐项平行的时段长度（分钟）：9:00 档管到 10:30，13:30 档管到 15:00。
+                               到点只响「开始做」；时段内打勾 = 正常记，时段外打勾 = 记「补做」（v5.9.11 起不再拦截），
+                               时段已过未勾的行如实写「补做」提示，没到点写「未到点」 */
   quizName: '每周必刷*1篇',
   eyeMin: [1140],                                  /* 19:00 眼保健操一组（从 20:00 挪来） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
@@ -827,7 +830,7 @@ var TASKS = (function(){
     out.push({ id:'quiz' + m, gid:'quiz' + m, type:'quiz', min:m, n:1, span:CFG.quizSpan[i],
       name: CFG.quizName, gname: CFG.quizName, tag:'篇',
       hint:'每周必刷一篇：' + mmLabel(m) + '–' + mmLabel(m + CFG.quizSpan[i]) +
-           ' 时段内整篇刷完并打勾，时段外不能打勾。' });
+           ' 时段内整篇刷完并打勾；时段外打勾记为补做。' });
   }
   for(i = 0; i < CFG.eyeMin.length; i++){
     out.push({ id:'eye' + CFG.eyeMin[i], gid:'eye' + CFG.eyeMin[i], type:'eye',
@@ -935,17 +938,20 @@ function nextOpenDay(t){
 }
 
 /* ── 执行窗口：常规档到点后满 doMin 分钟才允许打勾；
-   题档例外（v5.9.8 反转）—— 只能在自己的时段 [起点, 起点+span) 内打勾，
-   时段外一律不许勾。🔴 本次修：没到点显示「未到点」，只有时段已过且未勾才显示「没做」。 ── */
+   题档例外（v5.9.11 反转）—— 随时可勾：时段内勾 = 正常记，时段外勾 = 记「补做」。
+   时段外不再拦截（用户 2026-11-16 定：超出时段才打勾就显示补做，不是打不了勾）；
+   quizInWin 只供显示层区分「正常 / 补做」，不再参与能不能勾的判定。 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
 function taskHoldMin(task){ return (task.type === 'quiz' && task.span) ? task.span : CFG.doMin; }
 function unlockTs(task, t){ return taskStartTs(task, t) + taskHoldMin(task)*60000; }
 function waitLeftSec(task, t){ var x = unlockTs(task, t) - t; return x > 0 ? Math.ceil(x/1000) : 0; }
+function quizInWin(task, t){
+  if(!(task.type === 'quiz' && task.span)) return true;
+  var s = taskStartTs(task, t);
+  return t >= s && t < s + task.span*60000;
+}
 function canFinish(task, t){
-  if(task.type === 'quiz' && task.span){
-    var s = taskStartTs(task, t);
-    return t >= s && t < s + task.span*60000;
-  }
+  if(task.type === 'quiz' && task.span) return true;   /* v5.9.11：时段外也可勾，记补做 */
   return waitLeftSec(task, t) <= 0;
 }
 /* 秒 → 「9h 17m」 */
@@ -1461,25 +1467,20 @@ function renderAlertGate(t){
        ⚠️ 分隔用空格，**不要用全角括号**：实测 axe 对「做完了（还差 6:00）」判 serious 违规
        （"Text inside the element is not included in the accessible name"），
        换成「做完了 还差 6:00」才过 —— 肉眼看着是子串，机器不认。 */
-    if(task.type === 'quiz' && task.span){
-      /* 本次修：弹窗与清单同口径。aria-label 必须以可见文本为子串（WCAG 2.5.3） */
-      if(t < taskStartTs(task, t)){
-        btn.textContent = '未到点';
-        btn.setAttribute('aria-label', '未到点 到点后才能打勾');
-      }else{
-        btn.textContent = '没做';
-        btn.setAttribute('aria-label', '没做 时段外不能打勾');
-      }
-    }else{
-      var left = waitLeftSec(task, t);
-      var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
-      btn.textContent = vis;
-      btn.setAttribute('aria-label', '做完了 ' + vis);
-    }
+    var left = waitLeftSec(task, t);
+    var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
+    btn.textContent = vis;
+    btn.setAttribute('aria-label', '做完了 ' + vis);
   }else{
     btn.removeAttribute('aria-disabled');
-    btn.removeAttribute('aria-label');
-    btn.textContent = '做完了';
+    if(task.type === 'quiz' && task.span && !quizInWin(task, t)){
+      /* v5.9.11：时段外不再拦，按钮如实写「补做」，点了记补做 */
+      btn.setAttribute('aria-label', '补做 时段外打勾记为补做');
+      btn.textContent = '补做';
+    }else{
+      btn.removeAttribute('aria-label');
+      btn.textContent = '做完了';
+    }
   }
 }
 function fireTask(task, t){
@@ -2054,27 +2055,33 @@ function renderTasks(t){
   var rows = host.querySelectorAll('.trow'), pips = $('progBar').children;
   for(var j = 0; j < rows.length; j++){
     var row = rows[j], task = byId(row.getAttribute('data-id'));
-    var d = !!st.done[tkey(t, task.id)];
+    var dv = st.done[tkey(t, task.id)];                /* 1 = 正常勾，2 = 补做勾（v5.9.11） */
+    var d = !!dv;
     if(d) doneN++;
     row.classList.toggle('done', d);
+    row.classList.toggle('makeup', d && dv === 2);     /* 补做勾的行给琥珀「补做」小字 */
     row.classList.toggle('off', off);
     var quizWin = task.type === 'quiz' && task.span;
-    /* 本次修：没到点 ≠ 没做。题档只有「时段已结束且未打勾」才判没做；
-       时段尚未开始时落到 wait 分支，与常规档同样显示「未到点」。
-       canFinish 把「还没到起点」与「已经过终点」都返回 false，旧版据此一律写没做 —— 这就是误报根因。 */
-    var miss = quizWin && !d && !canFinish(task, t) && waitLeftSec(task, t) <= 0;
-    row.classList.toggle('miss', miss);
-    row.classList.toggle('past', !d && !miss && nm > task.min + taskHoldMin(task) + CFG.catchMin);
-    var wait = !d && !miss && !canFinish(task, t);     /* 常规档到点未满 doMin 的等待态（题档走 miss，不走这里） */
-    row.classList.toggle('wait', wait);
+    /* v5.9.11：题档时段外不再锁行 —— 已过未勾显示「补做」提示，未到点显示「未到点」，
+       两个态都可直接点行打勾；时段外打勾记为补做（done 值 = 2）。
+       旧版 miss = 锁死 + 「没做」，v5.9.10 的「未到点 / 没做」区分被「补做可勾」取代。 */
+    var makeupHint = quizWin && !d && !quizInWin(task, t) && waitLeftSec(task, t) <= 0;
+    var quizEarly = quizWin && !d && !quizInWin(task, t) && waitLeftSec(task, t) > 0;
+    row.classList.toggle('miss', makeupHint);
+    row.classList.toggle('past', !d && !makeupHint && nm > task.min + taskHoldMin(task) + CFG.catchMin);
+    var wait = !d && !makeupHint && !quizEarly && !canFinish(task, t);  /* 常规档等待态（题档已放开，不走这里） */
+    row.classList.toggle('wait', wait || quizEarly);
     var wl = row.querySelector('.wait');
-    if(wl) wl.textContent = miss ? '没做'
-      : (wait ? (nm < task.min ? '未到点'
-          : ('还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟')) : '');
-    if(miss){
-      row.setAttribute('aria-disabled', 'true');
+    if(wl) wl.textContent = makeupHint ? '补做'
+      : (quizEarly ? '未到点'
+        : (wait ? (nm < task.min ? '未到点'
+            : ('还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟'))
+          : (d && dv === 2 ? '补做' : '')));
+    if(makeupHint){
       row.setAttribute('title', mmLabel(task.min) + '~' + mmLabel(task.min + task.span) +
-        ' 时段外不能打勾（没做）');
+        ' 时段外打勾记为补做');
+    }else if(quizEarly){
+      row.setAttribute('title', mmLabel(task.min) + ' 到点前做完也行 · 打勾记为补做');
     }else if(wait){
       row.setAttribute('aria-disabled', 'true');
       row.setAttribute('title', nm < task.min
@@ -2434,18 +2441,17 @@ $('taskList').addEventListener('click', function(e){
   var row = e.target.closest ? e.target.closest('.trow') : null;
   if(!row) return;
   /* 专题日不拒绝打勾（v5.4.0）：那天真做了就得记得下来。
-     仍然走同一条「到点 + 满 doMin 分钟」的闸门，不给专题日开后门。 */
+     v5.9.11：题档时段外也不拦了 —— 时段外打勾记为补做（done = 2），不是打不了勾。 */
   var id = row.getAttribute('data-id'), k = tkey(NOW(), id), _task = byId(id);
   if(!st.done[k] && _task && !canFinish(_task, NOW())){
-    toast(_task.type === 'quiz' && _task.span
-      ? '只能在 ' + mmLabel(_task.min) + '~' + mmLabel(_task.min + _task.span) + ' 时段内打勾'
-      : '先去做 · 还要 ' + Math.ceil(waitLeftSec(_task, NOW())/60) + ' 分钟才能打勾');
+    toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(_task, NOW())/60) + ' 分钟才能打勾');
     return;
   }
-  if(st.done[k]) delete st.done[k]; else st.done[k] = 1;
+  var makeup = _task && _task.type === 'quiz' && _task.span && !quizInWin(_task, NOW());
+  if(st.done[k]) delete st.done[k]; else st.done[k] = makeup ? 2 : 1;
   saveDone();
   renderTasks(NOW());
-  if(st.done[k]) toast('已记下 · ' + byId(id).name);
+  if(st.done[k]) toast((makeup ? '已补做 · ' : '已记下 · ') + byId(id).name);
 });
 $('restDayToggle').addEventListener('click', function(){
   st.restListShut = !st.restListShut;
@@ -2455,21 +2461,22 @@ $('restDayToggle').addEventListener('click', function(){
 $('alertDone').addEventListener('click', function(){
   var task = st.alertTask;
   if(task && !canFinish(task, NOW())){
-    toast(task.type === 'quiz' && task.span
-      ? '只能在 ' + mmLabel(task.min) + '~' + mmLabel(task.min + task.span) + ' 时段内打勾'
-      : '还要 ' + Math.ceil(waitLeftSec(task, NOW())/60) + ' 分钟 · 先把这件事做完');
+    toast('还要 ' + Math.ceil(waitLeftSec(task, NOW())/60) + ' 分钟 · 先把这件事做完');
     return;
   }
   if(task){
     /* 多类型档「做完了」= 整组打勾（3 个类型是一口气做完的）；
-       只做了一部分的话，回清单把多勾的取消掉即可（行可反复点）。 */
+       只做了一部分的话，回清单把多勾的取消掉即可（行可反复点）。
+       v5.9.11：题档时段外点「补做」→ 整组记补做（done = 2），不是拦下。 */
+    var makeup = task.type === 'quiz' && task.span && !quizInWin(task, NOW());
     var g = groupOf(task), i;
-    for(i = 0; i < g.length; i++) st.done[tkey(NOW(), g[i].id)] = 1;
+    for(i = 0; i < g.length; i++) st.done[tkey(NOW(), g[i].id)] = makeup ? 2 : 1;
     saveDone();
   }
   closeAlert();
   renderTasks(NOW());
-  if(task) toast('已记下 · ' + task.gname);
+  if(task) toast((task.type === 'quiz' && task.span && !quizInWin(task, NOW())
+    ? '已补做 · ' : '已记下 · ') + task.gname);
 });
 $('alertLater').addEventListener('click', function(){
   var task = st.alertTask;
@@ -2536,6 +2543,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.11', d:'11-16', n:'做题时段改了 + 时段外能补做了。两个时段整体前移：10:00~15:00 改成 9:00~10:30，15:00~18:00 改成 13:30~15:00。打勾规则再反转一次：时段外不再勾不上 —— 提前做完或过了时段才点，照样能勾，只是记成「补做」（清单上琥珀色小字标着，弹窗按钮也写「补做」）；时段内打勾照旧算正常记。「没做 / 未到点」的锁行状态没了，时段已过未勾的行写「补做」提示，随时可以点。' },
   { v:'v5.9.10', d:'11-12', n:'「没到点」和「没做」分开了。以前只要不在能打勾的时段里，不管还没开始还是已经错过，清单一律写「没做」——12:40 看 15:00~18:00 那档明明还没轮到，也被说成没做。现在只有时段已过且没勾才写「没做」，还没到点写「未到点」；弹窗按钮同口径。时段内可勾、常规档等待提示、已打勾状态全部照旧。' },
   { v:'v5.9.9', d:'11-11', n:'全量扫描修五处「界面说的和真值不一致」+ 滚动条配色。① 表盘弧的「已过」判据改跟清单同源：题档在整个时段内弧都满亮，时段收摊 + 补响之后才半亮（旧写法 10:40 就把 10:00~15:00 那档的弧压暗，而清单那时还写着可勾）。② 收工时刻早于休息窗口结束时（比如把收工调到 18 点），「此刻」卡不再谎称「之后不再提醒」——休息网格与眼操仍会到点响，现在如实写「休息提醒照常到 21:00」；休息窗口结束后只说「今天排完了」。③ 「明天见」的时刻改看明天的窗口：明天若是周三/周六专题日，写 12:00 而不是 09:00。④ 休息弹窗与桌面卡不再把休息窗口结束叫「收工」（收工时刻是可调的另一个数），改说「休息排完 / 还有 N 档休息」。⑤ 「稍后」到点若已出休息窗口，不再挂一个永远不响的约定，当场如实说「今天不再提醒休息」；浏览器不支持桌面通知时页脚不再摆「开启」按钮。另：页面与抽屉/明细的滚动条换成墨色轨道 + 黄铜滑块。到点、补响、休息网格、打勾闸门这些判定一条没动。' },
   { v:'v5.9.8', d:'11-10', n:'第二档收摊从 19:00 改回 18:00（10:00~15:00 不变），打勾规则整个反过来：每档只能在自己的时段里打勾 —— 10:00~15:00 那档只在 10:00~15:00 能勾，15:00~18:00 那档只在 15:00~18:00 能勾；时段外（不管更早还是已过）一律勾不上，清单如实显示「没做」。原来「时段结束才解锁」的闸门作废，到点弹窗的「做完了」在时段内直接可点。清单时间列、悬停提示、设置里的作息说明跟着现场重算；18:00~19:00 重新成为空档（眼操仍 19:00）。眼操与休息的打勾闸门（到点满 10 分钟）、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
@@ -2863,7 +2871,7 @@ function syncDerived(){
       return mmLabel(m).replace(/:00$/, '') + '~' + mmLabel(m + CFG.quizSpan[i]).replace(/:00$/, '');
     }).join(' 与 ');
     var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 各做' + CFG.quizName +
-      '（时段内才能打勾），' +
+      '（时段外打勾记为补做），' +
       mmLabel(CFG.eyeMin[0]).replace(/:00$/, '') + ' 点做一组眼保健操；' +
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step + ' 分钟一次。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
@@ -2914,7 +2922,7 @@ window.__hr4 = {
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
-  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,
+  canFinish: canFinish, quizInWin: quizInWin, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,
   mergeSess: mergeSess, addManualSec: addManualSec, coveredIn: coveredIn,
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   syncDerived: syncDerived, offDayNames: offDayNames, nextOpenDay: nextOpenDay,
