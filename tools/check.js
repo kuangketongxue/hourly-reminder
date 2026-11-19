@@ -2020,8 +2020,16 @@ section('v5.9.13 挂起待办');
   clean();
   eq('弹窗那颗按钮改叫「挂起」', RA('alertLater').textContent, '挂起');
   ok('待办栏默认不显示（空的时候不占屏）', rail.hidden);
-  ok('CSS 里窄屏有托盘规则（没有右侧可用时落到底部）',
-     /@media \(max-width:899px\)\{[^}]*\.holdrail\{left:12px/.test(HTML), '查不到窄屏规则');
+  /* 定位分三档是实测出来的：第一版只有 fixed right:16px，1280 宽下压在「今日工时」卡右上角
+     （截图里正好盖住达标百分比）。这里把三件事钉住：默认落底部、≥1100 才上右栏、上右栏同时让宽。 */
+  ok('默认（窄屏）落到底部托盘', /\.holdrail\{position:fixed;left:12px;right:12px;bottom:12px/.test(HTML),
+     '查不到基础规则');
+  ok('≥1100 才切到右侧竖栏', /@media \(min-width:1100px\)\{[^@]*\.holdrail\{left:auto;right:16px/.test(HTML),
+     '查不到右栏规则');
+  ok('右侧竖栏出现时页面让出宽度（否则会压在工时卡上）',
+     /body\.has-hold \.wrap\{margin-left:auto;margin-right:288px\}/.test(HTML), '查不到让宽规则');
+  ok('渲染时同步 body.has-hold（收起时要还回来）',
+     /classList\.add\('has-hold'\)/.test(HTML) && /classList\.remove\('has-hold'\)/.test(HTML));
 
   /* ① 点「挂起」：弹窗收，待办出现，不再催 */
   hr.fireTask(q1, AT(q1.min, 0));
