@@ -99,7 +99,7 @@ cd hourly-reminder
 ## 开发
 
 ```bash
-# 行为断言（jsdom 真跑页面脚本，542 条断言，约 2s）
+# 行为断言（jsdom 真跑页面脚本，545 条断言，约 2s）
 NODE_PATH=<你的 node_modules> node tools/check.js
 
 # 无障碍（axe-core，两档视口 × 9 个状态，约 110s）
