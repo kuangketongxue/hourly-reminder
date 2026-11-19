@@ -169,7 +169,9 @@ const STATES = [
       if(rail.hidden) return {ok:false,why:'rail 没显示'};
       var cs=getComputedStyle(rail), r=rail.getBoundingClientRect();
       var doneN=list.querySelectorAll('.hrow.done').length;
-      return {ok: cs.visibility==='visible' && r.width>150 && doneN===1 &&
+      /* r.height<300：基础规则的 bottom:12px 会跟 top:78px 一起把竖栏拉成整屏高
+         （实测撞过：252x1270），这里用「两条待办的内容高度」把它钉住。 */
+      return {ok: cs.visibility==='visible' && r.width>150 && doneN===1 && r.height<300 &&
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)+
                   ' rows='+list.children.length+' done='+doneN};
