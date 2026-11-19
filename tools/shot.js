@@ -1,6 +1,6 @@
 /* tools/shot.js —— 截图探针（CDP，无 puppeteer 依赖）
    用法：node tools/shot.js <url> <out.png> [宽] [高] [dpr] [场景]
-   场景：empty（默认，清空数据）| live（注入计时会话 + 打勾）| sheet | alert | pill
+   场景：empty（默认，清空数据）| live（注入计时会话 + 打勾）| sheet | alert | pill | hold
    为什么不用 chrome --headless --screenshot：本机 DPI 125%、最小窗口 504px，
    那条路会得到「布局 504 / 截图 430」的半张图（CLAUDE.md §6 的教训）。CDP 的
    Emulation.setDeviceMetricsOverride 才是真的改视口。 */
@@ -130,7 +130,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     alert: `window.__hr4.fireTask(window.__hr4.TASKS[1], window.__hr4.now());`,
     pill: `window.__hr4.fireRest(window.__hr4.now());`,
     seg: `window.__hr4.openSegSheet(document.getElementById('dayStrip'));`,
-    week: `document.getElementById('weekRow').click(); document.getElementById('monthRow').click();`
+    week: `document.getElementById('weekRow').click(); document.getElementById('monthRow').click();`,
+    /* v5.9.13：挂起待办栏（一条已打勾 + 一条未做，两种行样式一起看） */
+    hold: `(function(){ var h=window.__hr4;
+      h.st.done={}; h.st.fired={}; h.st.hold={day:'',items:[]};
+      h.addHold(h.TASKS[0]); if(h.TASKS[2]) h.addHold(h.TASKS[2]);
+      h.finishHold(h.TASKS[0].id); return 1; })()`
   };
 
   if (scene !== 'raw') {
