@@ -144,9 +144,9 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
    同一个弹窗推迟 5 分钟再来一次。挂起 = 把这件事放进这张常驻清单，做完再打勾。
    位置：桌面贴右边缘（.wrap 最宽 560，两侧留白足够），窄屏落到底部托盘，两者同一个节点。
    层级 100 —— 低于遮罩 120：弹窗开着的时候不该被这栏挡住。 */
-.holdrail{position:fixed;right:16px;top:78px;width:252px;z-index:100;
+.holdrail{position:fixed;left:12px;right:12px;bottom:12px;top:auto;z-index:100;
   display:flex;flex-direction:column;gap:7px;padding:11px 12px 12px;border-radius:15px;
-  max-height:calc(100vh - 130px);overflow:auto;
+  max-height:30vh;overflow:auto;
   background:linear-gradient(180deg,rgba(32,25,18,.94),rgba(16,12,9,.96));
   border:1px solid rgba(198,161,91,.30);
   box-shadow:inset 0 1px 0 rgba(255,246,228,.05),0 22px 54px -30px #000;
@@ -171,9 +171,20 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
   font-size:14px;line-height:1;cursor:pointer;border-radius:6px}
 .hdel:hover{color:var(--parch);background:rgba(198,161,91,.14)}
 .hr-empty{font-size:11px;color:var(--muted-2);padding:4px 0}
-@media (max-width:899px){
-  /* 窄屏没有「右侧」可用：同一条清单落到底部托盘，高度封顶，不整页遮住 */
-  .holdrail{left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:34vh}
+/* 🔴 定位分三档，别用一套 fixed 打天下（v5.9.13 第一版实测撞了）：
+   ≥1100px 才配「右侧竖栏」——低于这个宽度 .wrap 的 1010 上限 + 两侧留白塞不下 252 的栏，
+   固定住就会压在「今日工时」卡的右上角（截图里正好盖住达标百分比）。
+   ⇒ 1100 以下一律落到底部托盘；1100 以上同时给页面让出 288px，靠 margin 而不是 padding，
+     这样超宽屏时 wrap 会贴着竖栏，而不是被推到左边贴边。 */
+/* 底部托盘出现时，轻提示（bottom:84px）会正好压在第一条待办上 —— 同一句「已挂起」
+   被待办栏盖掉一半，等于没提示。托盘在场时把 toast 抬到托盘上方。 */
+@media (max-width:1099px){
+  body.has-hold .toast{bottom:calc(30vh + 26px)}
+}
+@media (min-width:1100px){
+  /* bottom:auto 不能漏：基础规则里的 bottom:12px 会跟 top:78px 一起把竖栏拉成整屏高 */
+  .holdrail{left:auto;right:16px;top:78px;bottom:auto;width:252px;max-height:calc(100vh - 130px)}
+  body.has-hold .wrap{margin-left:auto;margin-right:288px}
 }
 .pb-x{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:15px;
   cursor:pointer;line-height:1;flex:0 0 26px}
@@ -2469,10 +2480,15 @@ var _holdSig = '';
 function renderHold(t){
   var rail = $('holdRail'), list = $('holdList'), items = heldNow(t), i, html = '', sig;
   for(i = items.length - 1; i >= 0; i--) if(!byId(items[i].gid)) items.splice(i, 1);  /* 作息改过：失效条目丢掉 */
-  if(!items.length){ rail.hidden = true; _holdSig = ''; return; }
+  if(!items.length){
+    rail.hidden = true; _holdSig = '';
+    document.body.classList.remove('has-hold');    /* 栏收了就把让出去的那块宽度还回来 */
+    return;
+  }
   sig = dayKey(t) + '|';
   for(i = 0; i < items.length; i++) sig += items[i].gid + (st.done[tkey(t, items[i].gid)] ? '1' : '0') + ',';
   rail.hidden = false;
+  document.body.classList.add('has-hold');
   if(sig === _holdSig) return;          /* 签名不变就不重建：每秒 tick 会调它 */
   _holdSig = sig;
   for(i = 0; i < items.length; i++){
