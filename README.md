@@ -102,7 +102,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 542 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 545 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
