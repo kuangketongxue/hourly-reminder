@@ -1922,6 +1922,171 @@ section('v5.9.11 时段前移与补做可勾');
   hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
 })();
 
+section('v5.9.12 跑步模式');
+(function () {
+  const cfg = hr.CFG, btn = doc.getElementById('runBtn');
+  const restAsk = doc.getElementById('restAsk'), alertEl = doc.getElementById('alert');
+  const pill = doc.getElementById('pill');
+  const stStep = () => hr.st.cfg.step;      /* 间隔读现场值：不写第二份 20 */
+  const clean = () => {
+    hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null;
+    hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.pendingRestAt = 0; hr.st.lastRest = '';
+    hr.st.runUntil = 0; hr.closeAlert(); hr.closeRestAsk(false); pill.hidden = true;
+  };
+  ok('休息那一行有「正在跑步」按钮', !!btn && !!btn.closest('.now-rest'));
+  eq('上限只有一处真源（CFG.runMax）', cfg.runMax, 60);
+
+  /* ① 默认态：未按 */
+  clean(); hr.setNow(THU(10, 15)); hr.tick();
+  eq('默认文案', btn.textContent, '🏃 正在跑步');
+  eq('默认 aria-pressed=false', btn.getAttribute('aria-pressed'), 'false');
+  ok('默认不在跑步模式', !hr.isRunMode(THU(10, 15)));
+
+  /* ② 按下去：进入跑步模式，界面当场改口 */
+  btn.click();
+  ok('按下后进入跑步模式', hr.isRunMode(THU(10, 15)));
+  eq('按下后 aria-pressed=true', btn.getAttribute('aria-pressed'), 'true');
+  eq('按钮文案写剩余时间', btn.textContent, '🏃 跑完了 · ' + cfg.runMax + ':00');
+  ok('#restNext 如实写「跑步中 · 已暂停」',
+     doc.getElementById('restNext').textContent.indexOf('跑步中') >= 0,
+     doc.getElementById('restNext').textContent);
+  eq('按钮状态已落盘', JSON.parse(win.localStorage.getItem('hr6_run')) > 0, true);
+
+  /* ③ 跑步中到休息档：不弹窗、不开浮条 */
+  const slot1 = cfg.restFrom + stStep() * 5;                 /* 10:40，网格上的一档 */
+  hr.setNow(AT(slot1, 0)); hr.tick();
+  ok('跑步中到休息档不弹窗', restAsk.hidden, 'slot=' + HHMM(slot1));
+  ok('跑步中不开 20 秒浮条', pill.hidden);
+  ok('跑步中休息不占位（否则任务段会被一起堵住）', hr.restHolds(AT(slot1, 0)) === false);
+
+  /* ④ 跑步中不补响：刚错过的档不追 */
+  hr.st.lastRest = '';
+  hr.setNow(AT(slot1, 0) + 5 * 60000); hr.restCatchUp(AT(slot1, 0) + 5 * 60000);
+  ok('跑步中不补响错过的档', restAsk.hidden);
+
+  /* ⑤ 跑步中任务照旧：9:00 那档（同刻也是休息档）照样弹任务 */
+  clean(); hr.setNow(THU(10, 15)); btn.click();              /* 重新进入跑步 */
+  hr.st.runUntil = AT(cfg.quizMin[0], 0) + cfg.runMax * 60000;   /* 挪到 9:00 仍在跑步窗口内 */
+  hr.setNow(AT(cfg.quizMin[0], 0)); hr.tick();
+  ok('跑步中做题档照旧弹窗（只停休息）', !alertEl.hidden);
+  hr.closeAlert(); hr.st.alertTask = null;
+
+  /* ⑥ 再按一下：结束，文案与状态一起复位 */
+  clean(); hr.setNow(THU(10, 15)); btn.click(); btn.click();
+  ok('再按一下退出跑步模式', !hr.isRunMode(THU(10, 15)));
+  eq('退出后文案复位', btn.textContent, '🏃 正在跑步');
+  eq('退出后 aria-pressed=false', btn.getAttribute('aria-pressed'), 'false');
+  ok('退出时如实告知「跑步结束」',
+     doc.getElementById('toast').textContent.indexOf('跑步结束') >= 0,
+     doc.getElementById('toast').textContent);
+
+  /* ⑦ 退出后不立刻补响「起来走走」，从下一档开始 */
+  clean(); hr.setNow(AT(cfg.restFrom + stStep() * 2 + 3, 0));  /* 10:20 那档之后 3 分钟 */
+  btn.click(); btn.click();
+  hr.tick();
+  ok('跑完回来不会立刻弹一档休息', restAsk.hidden);
+
+  /* ⑧ 到点自动结束（忘了按回来也不至于全天静默） */
+  clean(); hr.setNow(THU(11, 0)); btn.click();
+  hr.setNow(THU(11, 0) + cfg.runMax * 60000); hr.tick();
+  ok('满 runMax 分钟自动结束', !hr.isRunMode(THU(11, 0) + cfg.runMax * 60000));
+  ok('自动结束会说明原因',
+     doc.getElementById('toast').textContent.indexOf('自动恢复') >= 0,
+     doc.getElementById('toast').textContent);
+  eq('自动结束后落盘值清零', JSON.parse(win.localStorage.getItem('hr6_run')), 0);
+
+  /* ⑨ 刷新保留 / 脏值消毒（跨天忘了关 = 一整天不提醒休息，必须清掉） */
+  const domLive = mkDom({ hr6_run: JSON.stringify(Date.now() + 600000) });
+  ok('刷新后跑步状态还在', domLive.window.__hr4.isRunMode(Date.now()));
+  const domOld = mkDom({ hr6_run: JSON.stringify(Date.now() - 600000) });
+  eq('过期值当场清掉', domOld.window.__hr4.st.runUntil, 0);
+  const domBad = mkDom({ hr6_run: '"abc"' });
+  eq('脏值当场清掉', domBad.window.__hr4.st.runUntil, 0);
+  const domFar = mkDom({ hr6_run: JSON.stringify(Date.now() + 5 * 3600000) });
+  eq('超出 3 小时上限的值清掉', domFar.window.__hr4.st.runUntil, 0);
+  clean();
+})();
+
+section('v5.9.13 挂起待办');
+(function () {
+  const rail = doc.getElementById('holdRail'), list = doc.getElementById('holdList');
+  const alertEl = doc.getElementById('alert'), q1 = hr.TASKS.find(t => t.type === 'quiz');
+  const clean = () => {
+    hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
+    hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.hold = { day: '', items: [] };
+    hr.closeAlert(); hr.closeRestAsk(false); doc.getElementById('pill').hidden = true;
+    hr.setNow(AT(q1.min, 0)); hr.renderHold(AT(q1.min, 0));
+  };
+  clean();
+  eq('弹窗那颗按钮改叫「挂起」', RA('alertLater').textContent, '挂起');
+  ok('待办栏默认不显示（空的时候不占屏）', rail.hidden);
+  ok('CSS 里窄屏有托盘规则（没有右侧可用时落到底部）',
+     /@media \(max-width:899px\)\{[^}]*\.holdrail\{left:12px/.test(HTML), '查不到窄屏规则');
+
+  /* ① 点「挂起」：弹窗收，待办出现，不再催 */
+  hr.fireTask(q1, AT(q1.min, 0));
+  ok('到点弹窗已开', !alertEl.hidden);
+  RA('alertLater').click();
+  ok('点挂起后弹窗收起', alertEl.hidden);
+  ok('挂起后待办栏出现', rail.hidden === false);
+  eq('待办里 1 条', list.children.length, 1);
+  /* 空对象兜底：负对照（把挂起退回稍后）时这里拿到 null，断言要报红而不是把整套打哑 */
+  const _hn = list.querySelector('.hname');
+  ok('待办行写的是任务名', !!_hn && _hn.textContent === q1.gname, _hn ? _hn.textContent : '(没有行)');
+  eq('待办落盘', JSON.parse(win.localStorage.getItem('hr7_hold')).items.length, 1);
+  hr.setNow(AT_MIN(q1.min, 5)); hr.tick();
+  ok('挂起后 5 分钟不再弹同一条（不是把 5 分钟硬等一遍）', alertEl.hidden);
+
+  /* ② 重复挂同一条不叠加 */
+  hr.addHold(q1);
+  eq('同一件事不会挂两条', hr.heldNow(AT(q1.min, 0)).length, 1);
+
+  /* ③ 在待办上打勾 = 与清单同一套判定 */
+  list.querySelector('.hchk').click();
+  eq('待办打勾写入 done=1', hr.st.done['2026-10-15|' + q1.id], 1);
+  eq('打勾行标成完成', list.querySelector('.hrow').className, 'hrow done');
+  eq('进度条同步（与清单同源）',
+     doc.getElementById('progLbl').textContent, hr.groupOf(q1).length + ' / ' + hr.TOTAL);
+  eq('清单那一行也勾上了',
+     doc.querySelector('.trow[data-id="' + q1.id + '"]').getAttribute('aria-pressed'), 'true');
+
+  /* ④ 再点一次 = 撤销 */
+  list.querySelector('.hchk').click();
+  ok('再点一次撤销打勾', !hr.st.done['2026-10-15|' + q1.id]);
+  eq('进度回零', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
+
+  /* ⑤ × = 不做了，移除但不打勾 */
+  list.querySelector('.hdel').click();
+  eq('× 移除后待办空', hr.heldNow(AT(q1.min, 0)).length, 0);
+  ok('空之后待办栏收起', rail.hidden);
+
+  /* ⑥ 跨天自动清空（打勾键带日期，昨天的待办不能算到今天头上） */
+  hr.addHold(q1);
+  eq('重新挂一条', hr.heldNow(AT(q1.min, 0)).length, 1);
+  const nextDay = D(10, 16, 9, 0);
+  eq('跨天读不到昨天的待办', hr.heldNow(nextDay).length, 0);
+  hr.renderHold(nextDay);
+  ok('跨天后待办栏收起', rail.hidden);
+
+  /* ⑦ 作息改过之后失效的条目自动丢掉（gid 不在 TASKS 里） */
+  hr.setNow(AT(q1.min, 0));
+  hr.st.hold = { day: '2026-10-15', items: [{ gid: 'not-a-task', name: '旧任务', at: AT(q1.min, 0) }] };
+  hr.renderHold(AT(q1.min, 0));
+  eq('失效条目被丢掉', hr.st.hold.items.length, 0);
+  ok('无效条目不会撑着待办栏', rail.hidden);
+
+  /* ⑧ 脏数据消毒：不是数组 / 缺 gid 的条目不许进来 */
+  /* 种子必须写「今天」：跨天的待办在启动第一拍就会被判作废（那正是 ⑥ 的行为），
+     写成固定日期会让这条断言测到的是「跨天清空」而不是「消毒」。 */
+  const _d = new Date(), _dk = _d.getFullYear() + '-' + String(_d.getMonth() + 1).padStart(2, '0') +
+    '-' + String(_d.getDate()).padStart(2, '0');
+  const domJunk = mkDom({ hr7_hold: JSON.stringify({ day: _dk, items: [
+    { name: '没有 gid' }, { gid: 'quiz540', name: '每周必刷' }] }) });
+  eq('缺 gid 的条目被丢、合法条目保留', domJunk.window.__hr4.st.hold.items.length, 1);
+  eq('合法条目的 gid 原样保留', domJunk.window.__hr4.st.hold.items[0].gid, 'quiz540');
+  clean();
+})();
+
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
 if (fail) {
