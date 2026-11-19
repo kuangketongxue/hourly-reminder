@@ -8,7 +8,7 @@
 > 做完在上面打勾（与清单同一套判定）。上一条 v5.9.11（2026-11-16）做题时段整体前移 + 时段外可补做：两段改为 09:00~10:30 与 13:30~15:00
 > （`quizMin [540,810]` / `quizSpan [90,90]`）；打勾闸门反转 —— 题档 `canFinish` 恒 true，时段外也勾得上，
 > 记 `done=2` 补做（清单留琥珀「补做」小字、弹窗按钮写「补做」）；`quizInWin` 只供显示层区分正常/补做。
-> 「没做 / 未到点」锁行态取消，改为「补做提示 / 未到点」两种可点态。check.js 542 条。
+> 「没做 / 未到点」锁行态取消，改为「补做提示 / 未到点」两种可点态。check.js 545 条。
 > v5.9.10（2026-11-12）「没到点」与「没做」拆开：题档 `miss` 判据加 `waitLeftSec(task,t) <= 0`，
 > 未到点落 `wait` 显示「未到点」，弹窗按钮同口径；其余打勾闸门与状态一律不动。
 > v5.9.9（2026-11-11）全量扫描修五处界面撒谎：表盘弧「已过」改跟清单同源（时段收摊+补响才半亮）；
@@ -243,7 +243,7 @@ public/index.html
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 2s，jsdom 真跑页面脚本，542 条）
+# ① 行为断言（约 2s，jsdom 真跑页面脚本，545 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
