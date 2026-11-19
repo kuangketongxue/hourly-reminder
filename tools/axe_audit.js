@@ -62,9 +62,11 @@ const RESET = `(function(){
     /* v5.7.0：休息改弹窗之后多了一个模态层，不清它，后面每个状态都继承着「休息弹窗开着」。 */
     if (h.closeRestAsk) h.closeRestAsk(false);
   }
-  ['alert','mask','pill','sheet','segSheet','toast','restAsk'].forEach(function(i){
+  ['alert','mask','pill','sheet','segSheet','toast','restAsk','holdRail'].forEach(function(i){
     var e = document.getElementById(i); if (e) e.hidden = true;
   });
+  /* v5.9.13：挂起栏是常驻浮层，光 hidden 不够 —— 不清空列表，下一个状态一渲染就又冒出来。 */
+  if (window.__hr4 && window.__hr4.st) { window.__hr4.st.hold = { day:'', items: [] }; }
   document.body.classList.remove('lock');
   document.body.classList.remove('is-rest','is-off');
   return 1;
@@ -118,9 +120,9 @@ const STATES = [
          这一格才会被扫到；其余时刻跑 16 个状态都看不见它。现在假时钟钉死。 */
       var a=document.getElementById('alert'), b=document.getElementById('alertDone'), h=window.__hr4;
       if(!a || !b || !h) return {ok:false,why:'no #alert / #alertDone / __hr4'};
-      var t0=h.TASKS.find(function(x){return x.type==='eye';}); if(!t0) return {ok:false,why:'no eye TASK'};
+      var t0=h.TASKS[0]; if(!t0) return {ok:false,why:'no TASKS'};
       var day=new Date(); day.setHours(0,0,0,0);
-      var t=day.getTime() + t0.min*60000 + 4*60000;      // 到点 +4 分钟 < CFG.doMin（v5.9.8：题档时段内已可勾，倒计时态改用眼操档）
+      var t=day.getTime() + t0.min*60000 + 4*60000;      // 到点 +4 分钟 < CFG.doMin
       h.setNow(t); h.st.done={}; h.st.fired={}; h.st.alertTask=null;
       h.fireTask(t0, t);
       var cs=getComputedStyle(a), r=b.getBoundingClientRect();
@@ -153,6 +155,24 @@ const STATES = [
       return {ok: cs.visibility==='visible' && r.width>0 && r.height>0 &&
                     r.right<=window.innerWidth+1 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' rect='+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['挂起待办（v5.9.13）', `(function(){
+      var h=window.__hr4, rail=document.getElementById('holdRail'), list=document.getElementById('holdList');
+      if(!h || !rail || !list) return {ok:false,why:'no #holdRail / __hr4'};
+      var q=h.TASKS.filter(function(t){ return t.type==='quiz'; })[0];
+      var e=h.TASKS.filter(function(t){ return t.type==='eye'; })[0];
+      if(!q) return {ok:false,why:'no quiz task'};
+      h.st.done={}; h.st.fired={}; h.st.alertTask=null; h.st.hold={day:'',items:[]};
+      h.addHold(q); if(e) h.addHold(e);
+      /* 一条打勾、一条未做：两种行样式（划线灰字 / 正常）都要被扫到 */
+      h.finishHold(q.id);
+      if(rail.hidden) return {ok:false,why:'rail 没显示'};
+      var cs=getComputedStyle(rail), r=rail.getBoundingClientRect();
+      var doneN=list.querySelectorAll('.hrow.done').length;
+      return {ok: cs.visibility==='visible' && r.width>150 && doneN===1 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)+
+                  ' rows='+list.children.length+' done='+doneN};
     })()`, false],
   ['本周明细展开', `(function(){
       var b=document.getElementById('weekRow'), d=document.getElementById('weekDetail');
