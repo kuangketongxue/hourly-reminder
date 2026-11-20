@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.9.13 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.9.14 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -102,7 +102,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 545 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 564 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
