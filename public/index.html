@@ -765,7 +765,7 @@ body.lock{overflow:hidden}
   <div class="acts">
     <button class="btn primary" id="restStart">开始休息</button>
     <div class="minor">
-      <button class="btn" id="restHoldBtn" hidden>挂起这件事</button>
+      <button class="btn" id="restHoldBtn">挂起</button>
       <button class="btn" id="restLaterBtn">稍后 5 分钟</button>
       <button class="btn" id="restSkipBtn">这一档跳过</button>
     </div>
@@ -858,7 +858,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.14',
+  version: '5.9.15',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -1087,7 +1087,7 @@ var st = {
   pendingRestAt: 0,
   restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
   restAskAt: 0,
-  restAskTask: null,      /* v5.9.14：休息弹窗此刻合并进来的任务（有它才显示「挂起」）。不落盘 */
+  restAskTask: null,      /* v5.9.14：休息弹窗此刻合并进来的任务（挂起时连它一起挂）。不落盘 */
   restListShut: false     /* 专题日清单默认展开；这条只是「用户主动收起」的开关（不落盘） */
 };
 /* 配置兜底：外部可能导入过坏数据，逐字段消毒 */
@@ -1106,15 +1106,24 @@ var st = {
   };
 })();
 /* 挂起待办消毒（v5.9.13）：只留结构完整的条目；跨天的整份作废。
-   为什么按天作废：打勾是「日期|任务id」，昨天的待办今天补勾会把今天那条也标成做完。 */
+   为什么按天作废：打勾是「日期|任务id」，昨天的待办今天补勾会把今天那条也标成做完。
+   v5.9.15：多一种条目 —— 挂起的「休息档」不是 TASKS 里的人，没有 done 格可写，
+   完成状态只能落在这条记录自己身上（done）。消毒不认这两个字段的话，
+   刷新一次页面挂起的休息就退回「没做」，等于白挂。 */
 (function(){
-  var h = st.hold, arr = [], i, it;
+  var h = st.hold, arr = [], i, it, row;
   var day = (h && typeof h === 'object' && typeof h.day === 'string') ? h.day : '';
   if(h && Array.isArray(h.items)){
     for(i = 0; i < h.items.length; i++){
       it = h.items[i];
       if(!it || typeof it.gid !== 'string' || !it.gid) continue;
-      arr.push({ gid: it.gid, name: String(it.name || ''), at: Number(it.at) || 0 });
+      row = { gid: it.gid, name: String(it.name || ''), at: Number(it.at) || 0 };
+      if(it.kind === 'rest'){
+        row.kind = 'rest';
+        row.slot = clampInt(it.slot, 0, 1439, 0);
+        row.done = it.done ? 1 : 0;
+      }
+      arr.push(row);
     }
   }
   st.hold = { day: day, items: arr };
@@ -1694,10 +1703,12 @@ function fireRest(t, ex){
   $('restKey').textContent = restKeyText(t, ex);
   /* v5.9.14：同刻合并进来的任务在这个弹窗里也能挂起 —— 09:00 的每周必刷、19:00 的眼保健操
      正好落在休息网格上，按 v5.9.0 合并规则只弹这一个窗（markMerged 之后不再接力弹任务窗），
-     而「挂起」原本只装在任务弹窗上 ⇒ 这两档永远看不到挂起。挂起 ≠ 关弹窗：
-     休息本身仍要本人选开始 / 稍后 / 跳过。 */
+     而「挂起」原本只装在任务弹窗上 ⇒ 这两档永远看不到挂起。
+     v5.9.15：挂起从「只在合并时出现」改成**每档都有**（用户原话「每 20 分钟休息 20 秒的
+     没有挂起的按钮」）—— 一天 36 档里只有 2 档带任务，按旧写法另外 34 档永远只有
+     开始 / 稍后 / 跳过：稍后 5 分钟马上又弹，跳过等于这一档白丢，中间没有第三条路。
+     现在挂起 = 把这档休息记进右侧待办，回来想休息时点掉；合并了任务就一起挂。 */
   st.restAskTask = (ex && ex.task) ? ex.task : null;
-  $('restHoldBtn').hidden = !st.restAskTask;
   /* 抽屉开着时先收起来：它是 140 层、遮罩是 120 层，叠在遮罩上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
@@ -1731,7 +1742,6 @@ function closeRestAsk(start){
   st.restAsk = 0;
   st.restAskAt = 0;
   st.restAskTask = null;
-  $('restHoldBtn').hidden = true;
   hide('restAsk');
   relockBody();
   if(start && t) startRestPill(t);
@@ -2457,7 +2467,9 @@ function nextRestMin(t){
    · 打勾复用清单同一套判定（canFinish 闸门 + 题档时段外记补做 done=2），
      所以从这条路打勾与从清单打勾结果完全一致，不存在两套真相。
    · 挂起后不催：任务那条 90 秒催办只在弹窗开着时跑，弹窗一关就停；
-     清单行也不锁，随时可以去点。 */
+     清单行也不锁，随时可以去点。
+   · v5.9.15 起多一种条目 kind:'rest'（挂起的休息档）：它不在 TASKS 里、不占分母、
+     也不进 done 表（休息不是打卡项，混进去会把「今日分母」撑大），完成状态写在条目自己身上。 */
 function saveHold(){ lsSet(K.hold, st.hold); }
 function heldNow(t){
   if(st.hold.day !== dayKey(t)){ st.hold = { day: dayKey(t), items: [] }; saveHold(); }
@@ -2470,49 +2482,74 @@ function addHold(task){
   saveHold(); renderHold(t);
   return true;
 }
+/* 挂起一档休息（v5.9.15）。gid 带档次而不是时刻戳：同一档被连点两次只会有一条。
+   name 里写清秒数 = 记下「当时约好休息多久」，之后改设置也不会把这条待办的语义改掉。 */
+function holdRestSlot(t){
+  var now = NOW(), items = heldNow(now), slot = dayMin(t), gid = 'rest@' + slot, i;
+  for(i = 0; i < items.length; i++) if(items[i].gid === gid) return false;
+  items.push({ gid: gid, kind: 'rest', name: '休息 ' + st.cfg.sec + ' 秒', at: now, slot: slot, done: 0 });
+  saveHold(); renderHold(now);
+  return true;
+}
 function dropHold(gid){
   var t = NOW(), items = heldNow(t), i;
   for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); break; }
   saveHold(); renderHold(t);
   toast('已从待办移除（没打勾）');
 }
+/* 条目是否已完成：任务看 done 表，休息档看条目自己 —— 两种来源必须收在一个函数里，
+   否则签名、渲染、打勾三处会各写一遍，改一处漏两处（v5.7.1 那轮的教训）。 */
+function holdItemDone(it, t){
+  return it.kind === 'rest' ? !!it.done : !!st.done[tkey(t, it.gid)];
+}
 /* 打勾 / 撤销：与清单行点击同一套语义，别在这里另写一份判定。 */
 function finishHold(gid){
-  var t = NOW(), task = byId(gid), k;
+  var t = NOW(), items = heldNow(t), it = null, i, task, k, makeup;
+  for(i = 0; i < items.length; i++) if(items[i].gid === gid){ it = items[i]; break; }
+  if(it && it.kind === 'rest'){
+    it.done = it.done ? 0 : 1;
+    saveHold(); renderHold(t);
+    toast(it.done ? '休息过了 · ' + it.name : '已撤销 · ' + it.name);
+    return;
+  }
+  task = byId(gid);
   if(!task) { dropHold(gid); return; }
   k = tkey(t, gid);
   if(!st.done[k] && !canFinish(task, t)){
     toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾');
     return;
   }
-  var makeup = task.type === 'quiz' && task.span && !quizInWin(task, t);
+  makeup = task.type === 'quiz' && task.span && !quizInWin(task, t);
   if(st.done[k]) delete st.done[k]; else st.done[k] = makeup ? 2 : 1;
   saveDone(); renderTasks(t); renderHold(t);
   toast(st.done[k] ? ((makeup ? '已补做 · ' : '已记下 · ') + task.name) : ('已撤销 · ' + task.name));
 }
 var _holdSig = '';
 function renderHold(t){
-  var rail = $('holdRail'), list = $('holdList'), items = heldNow(t), i, html = '', sig;
-  for(i = items.length - 1; i >= 0; i--) if(!byId(items[i].gid)) items.splice(i, 1);  /* 作息改过：失效条目丢掉 */
+  var rail = $('holdRail'), list = $('holdList'), items = heldNow(t), i, html = '', sig, done, atMin;
+  /* 作息改过：失效条目丢掉。休息档没有 byId，不能被这条清理吞掉。 */
+  for(i = items.length - 1; i >= 0; i--) if(items[i].kind !== 'rest' && !byId(items[i].gid)) items.splice(i, 1);
   if(!items.length){
     rail.hidden = true; _holdSig = '';
     document.body.classList.remove('has-hold');    /* 栏收了就把让出去的那块宽度还回来 */
     return;
   }
   sig = dayKey(t) + '|';
-  for(i = 0; i < items.length; i++) sig += items[i].gid + (st.done[tkey(t, items[i].gid)] ? '1' : '0') + ',';
+  for(i = 0; i < items.length; i++) sig += items[i].gid + (holdItemDone(items[i], t) ? '1' : '0') + ',';
   rail.hidden = false;
   document.body.classList.add('has-hold');
   if(sig === _holdSig) return;          /* 签名不变就不重建：每秒 tick 会调它 */
   _holdSig = sig;
   for(i = 0; i < items.length; i++){
-    var done = !!st.done[tkey(t, items[i].gid)];
+    done = holdItemDone(items[i], t);
+    /* 时间列：任务写「挂起的时刻」，休息档写「它本来属于哪一档」—— 后者才是能对上的信息。 */
+    atMin = items[i].kind === 'rest' ? items[i].slot : dayMin(items[i].at);
     html += '<div class="hrow' + (done ? ' done' : '') + '">' +
       '<button class="hchk" type="button" data-gid="' + items[i].gid + '" aria-pressed="' + (done ? 'true' : 'false') + '">' +
         '<span class="hbox" aria-hidden="true">' + (done ? '✓' : '') + '</span>' +
         '<span class="hname">' + items[i].name + '</span>' +
       '</button>' +
-      '<span class="htime">' + mmLabel(dayMin(items[i].at)) + '</span>' +
+      '<span class="htime">' + mmLabel(atMin) + '</span>' +
       '<button class="hdel" type="button" data-gid="' + items[i].gid + '" aria-label="× 从待办移除">×</button>' +
     '</div>';
   }
@@ -2757,15 +2794,18 @@ $('restSkipBtn').addEventListener('click', function(){
   var n = nextRestMin(NOW());
   toast('这一档跳过' + (n === null ? ' · 今天到这儿了' : ' · 下一档 ' + mmLabel(n)));
 });
-/* v5.9.14：休息弹窗上的「挂起」。任务被合并进这个弹窗时才有这颗键（st.restAskTask）。
-   挂起 ≠ 关弹窗：休息还要本人选；挂完把副行改口、按钮收掉防连点出两条 toast。 */
+/* v5.9.15：休息弹窗上的「挂起」—— 每档都有（v5.9.14 只在合并任务时给，一天 36 档里 34 档没有）。
+   语义 = 把这档休息记进右侧待办、弹窗当场收掉、不再为这一档催；想休息时在待办里点掉。
+   合并了任务就一起挂（挂起本来就是「这一件事先放着」，同刻两件事没理由只放一件）。
+   挂起之后不许再弹：lastRest 在 fireRest 已经记过这一档，补响判据是「已响过的档不再翻」，两边不用额外开关。 */
 $('restHoldBtn').addEventListener('click', function(){
-  var task = st.restAskTask, t = st.restAsk;
-  if(!task || !t){ return; }
-  var added = addHold(task);
-  toast(added ? ('已挂起 · ' + task.gname + ' 在右侧待办里') : (task.gname + ' 已在待办里'));
-  this.hidden = true;
-  $('restKey').textContent = restKeyText(t, { text: task.gname + ' 已挂起（右侧待办）' });
+  var t = st.restAsk, task = st.restAskTask, parts = [];
+  if(!t) return;
+  if(holdRestSlot(t)) parts.push('这档休息');
+  if(task && addHold(task)) parts.push(task.gname);
+  closeRestAsk(false);
+  renderRest(NOW()); renderTimer();      /* 当场改口：卡上「下次」与标签页标题都别停在「该休息了」 */
+  toast(parts.length ? ('已挂起 · ' + parts.join(' + ') + ' 在右侧待办里') : '这一档已经在待办里了');
 });
 $('pillDone').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
@@ -2814,6 +2854,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.15', d:'11-20', n:'休息弹窗的「挂起」不再挑档。v5.9.14 只在「同一分钟还压着一件事」的档（09:00 的每周必刷、19:00 的眼保健操）给挂起键，一天三十多档普通休息仍然只有三个选择：开始 / 稍后 5 分钟 / 这一档跳过 —— 稍后马上又弹，跳过等于这一档白丢。现在每一档都有「挂起」：按下去这档休息进右侧待办（写清是哪一档、约好休息多久），弹窗当场收掉、不再为它催；想补的时候在待办里点掉、打勾就算休息过了，也可以点 × 直接不做。同一分钟压着任务的档，按一次把休息和这件事一起挂进待办。挂起的休息不占今日清单的分母，也不会串到别的一天。' },
   { v:'v5.9.14', d:'11-20', n:'「挂起」补全到休息弹窗。09:00 的每周必刷和 19:00 的眼保健操正好落在 20 分钟休息网格上，这两档的提醒只会以「该休息了」弹窗出现（任务被合并进同一次提醒、不再单独弹窗），而「挂起」按钮只装在任务弹窗上 —— 一天三个提醒里两个永远看不到挂起。现在弹窗里合并了任务时就多一颗「挂起这件事」：按下去任务进右侧待办、休息弹窗保持打开，休息本身照旧要选开始 / 稍后 / 跳过。' },
   { v:'v5.9.13', d:'11-19', n:'提醒弹窗的「稍后 5 分钟」换成「挂起」。5 分钟做不完一件事，按下去只是让同一个弹窗 5 分钟后再来一次 —— 现在按「挂起」就把这件事放进网站右侧的「挂起待办」栏，什么时候做完什么时候在上面打勾，弹窗当场收掉、不再催。待办行左边打勾（和今日任务清单同一套判定，题档时段外打勾照样记补做），右边「×」是不做了、直接移除。待办按天有效，过了零点自动清空（打勾是按日期记的，跨天补勾会串格）。窄屏没有右侧可用，这条清单落到底部，高度封顶三成屏，不整页遮住内容。' },
   { v:'v5.9.12', d:'11-19', n:'加了一个「正在跑步」按钮，按一下暂停休息提醒。它长在座钟卡「休息」那一行右边：没在跑时写「正在跑步」，按下去变成「跑完了 · 还剩 38:12」，再按一下恢复。跑步期间只停**休息**提醒，做题档与专题整点的提醒照旧 —— 出门跑步不影响今天还要刷的卷子。暂停最长 60 分钟，到点自己收，避免忘了按回来导致一整天都不提醒休息；结束后不会立刻补一档「起来走走」，从下一个整 20 分钟档开始算。顺便修一处连带：跑步期间休息不再「占位」，否则任务提醒会被那档没响的休息一起堵住。按钮状态存在本机，刷新页面不会丢。' },
