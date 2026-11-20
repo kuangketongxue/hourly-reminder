@@ -765,6 +765,7 @@ body.lock{overflow:hidden}
   <div class="acts">
     <button class="btn primary" id="restStart">开始休息</button>
     <div class="minor">
+      <button class="btn" id="restHoldBtn" hidden>挂起这件事</button>
       <button class="btn" id="restLaterBtn">稍后 5 分钟</button>
       <button class="btn" id="restSkipBtn">这一档跳过</button>
     </div>
@@ -857,7 +858,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.13',
+  version: '5.9.14',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
@@ -1086,6 +1087,7 @@ var st = {
   pendingRestAt: 0,
   restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
   restAskAt: 0,
+  restAskTask: null,      /* v5.9.14：休息弹窗此刻合并进来的任务（有它才显示「挂起」）。不落盘 */
   restListShut: false     /* 专题日清单默认展开；这条只是「用户主动收起」的开关（不落盘） */
 };
 /* 配置兜底：外部可能导入过坏数据，逐字段消毒 */
@@ -1673,6 +1675,11 @@ function closeAlert(){
     var ex = dueExtras(at); markMerged(at, ex); fireRest(at, ex);
   }
 }
+function restKeyText(t, ex){
+  var win = restWindow(t);
+  return '今天还剩 ' + Math.max(0, restTotal(t) - restIndex(t)) + ' 档 · ' +
+    mmLabel(win.to) + ' 休息排完' + (ex && ex.text ? ' · ' + ex.text : '');
+}
 function fireRest(t, ex){
   var win = restWindow(t);
   st.lastRest = dayKey(t) + '|' + dayMin(t);
@@ -1684,8 +1691,13 @@ function fireRest(t, ex){
   st.restAsk = t;
   st.restAskAt = NOW();
   $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal(t) + ' 档';
-  $('restKey').textContent = '今天还剩 ' + Math.max(0, restTotal(t) - restIndex(t)) + ' 档 · ' +
-    mmLabel(win.to) + ' 休息排完' + (ex && ex.text ? ' · ' + ex.text : '');
+  $('restKey').textContent = restKeyText(t, ex);
+  /* v5.9.14：同刻合并进来的任务在这个弹窗里也能挂起 —— 09:00 的每周必刷、19:00 的眼保健操
+     正好落在休息网格上，按 v5.9.0 合并规则只弹这一个窗（markMerged 之后不再接力弹任务窗），
+     而「挂起」原本只装在任务弹窗上 ⇒ 这两档永远看不到挂起。挂起 ≠ 关弹窗：
+     休息本身仍要本人选开始 / 稍后 / 跳过。 */
+  st.restAskTask = (ex && ex.task) ? ex.task : null;
+  $('restHoldBtn').hidden = !st.restAskTask;
   /* 抽屉开着时先收起来：它是 140 层、遮罩是 120 层，叠在遮罩上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
@@ -1718,6 +1730,8 @@ function closeRestAsk(start){
   var t = st.restAsk;
   st.restAsk = 0;
   st.restAskAt = 0;
+  st.restAskTask = null;
+  $('restHoldBtn').hidden = true;
   hide('restAsk');
   relockBody();
   if(start && t) startRestPill(t);
@@ -2743,6 +2757,16 @@ $('restSkipBtn').addEventListener('click', function(){
   var n = nextRestMin(NOW());
   toast('这一档跳过' + (n === null ? ' · 今天到这儿了' : ' · 下一档 ' + mmLabel(n)));
 });
+/* v5.9.14：休息弹窗上的「挂起」。任务被合并进这个弹窗时才有这颗键（st.restAskTask）。
+   挂起 ≠ 关弹窗：休息还要本人选；挂完把副行改口、按钮收掉防连点出两条 toast。 */
+$('restHoldBtn').addEventListener('click', function(){
+  var task = st.restAskTask, t = st.restAsk;
+  if(!task || !t){ return; }
+  var added = addHold(task);
+  toast(added ? ('已挂起 · ' + task.gname + ' 在右侧待办里') : (task.gname + ' 已在待办里'));
+  this.hidden = true;
+  $('restKey').textContent = restKeyText(t, { text: task.gname + ' 已挂起（右侧待办）' });
+});
 $('pillDone').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
   toast('休息结束 · 继续');
@@ -2790,6 +2814,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.14', d:'11-20', n:'「挂起」补全到休息弹窗。09:00 的每周必刷和 19:00 的眼保健操正好落在 20 分钟休息网格上，这两档的提醒只会以「该休息了」弹窗出现（任务被合并进同一次提醒、不再单独弹窗），而「挂起」按钮只装在任务弹窗上 —— 一天三个提醒里两个永远看不到挂起。现在弹窗里合并了任务时就多一颗「挂起这件事」：按下去任务进右侧待办、休息弹窗保持打开，休息本身照旧要选开始 / 稍后 / 跳过。' },
   { v:'v5.9.13', d:'11-19', n:'提醒弹窗的「稍后 5 分钟」换成「挂起」。5 分钟做不完一件事，按下去只是让同一个弹窗 5 分钟后再来一次 —— 现在按「挂起」就把这件事放进网站右侧的「挂起待办」栏，什么时候做完什么时候在上面打勾，弹窗当场收掉、不再催。待办行左边打勾（和今日任务清单同一套判定，题档时段外打勾照样记补做），右边「×」是不做了、直接移除。待办按天有效，过了零点自动清空（打勾是按日期记的，跨天补勾会串格）。窄屏没有右侧可用，这条清单落到底部，高度封顶三成屏，不整页遮住内容。' },
   { v:'v5.9.12', d:'11-19', n:'加了一个「正在跑步」按钮，按一下暂停休息提醒。它长在座钟卡「休息」那一行右边：没在跑时写「正在跑步」，按下去变成「跑完了 · 还剩 38:12」，再按一下恢复。跑步期间只停**休息**提醒，做题档与专题整点的提醒照旧 —— 出门跑步不影响今天还要刷的卷子。暂停最长 60 分钟，到点自己收，避免忘了按回来导致一整天都不提醒休息；结束后不会立刻补一档「起来走走」，从下一个整 20 分钟档开始算。顺便修一处连带：跑步期间休息不再「占位」，否则任务提醒会被那档没响的休息一起堵住。按钮状态存在本机，刷新页面不会丢。' },
   { v:'v5.9.11', d:'11-16', n:'做题时段改了 + 时段外能补做了。两个时段整体前移：10:00~15:00 改成 9:00~10:30，15:00~18:00 改成 13:30~15:00。打勾规则再反转一次：时段外不再勾不上 —— 提前做完或过了时段才点，照样能勾，只是记成「补做」（清单上琥珀色小字标着，弹窗按钮也写「补做」）；时段内打勾照旧算正常记。「没做 / 未到点」的锁行状态没了，时段已过未勾的行写「补做」提示，随时可以点。' },
