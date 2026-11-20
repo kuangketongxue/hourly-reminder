@@ -182,7 +182,7 @@ hr.closeAlert();
    常规档期望值从 hr.CFG.doMin 现场取；题档时段从 task.span / quizSpan 现场取，不写第二份字面量。 */
 section('执行窗口');
 hr.st.fired = {}; hr.st.done = {}; hr.st.alertTask = null;
-const probe = hr.TASKS[0];                      /* 第一档（题档 10:00，时段 10:00~15:00） */
+const probe = hr.TASKS[0];                      /* 第一档（题档 09:00，时段 09:00~10:30） */
 const GROUP = hr.groupOf(probe).length;         /* 这一档展开成几个复选框 */
 const P0 = '0 / ' + hr.TOTAL, PG = GROUP + ' / ' + hr.TOTAL;
 const row0 = doc.querySelector('.trow[data-id="' + probe.id + '"]');
@@ -2092,6 +2092,75 @@ section('v5.9.13 挂起待办');
     { name: '没有 gid' }, { gid: 'quiz540', name: '每周必刷' }] }) });
   eq('缺 gid 的条目被丢、合法条目保留', domJunk.window.__hr4.st.hold.items.length, 1);
   eq('合法条目的 gid 原样保留', domJunk.window.__hr4.st.hold.items[0].gid, 'quiz540');
+  clean();
+})();
+
+/* v5.9.14：休息弹窗也能挂起。09:00 题档与 19:00 眼操落在休息网格上，提醒只会以
+   #restAsk 出现（v5.9.0 合并 + markMerged）——「挂起」只装在 #alert 上 = 这两档永远
+   看不到挂起。修法：restAsk 里合并了任务时多一颗 #restHoldBtn，按了任务进待办、
+   休息弹窗保持打开（休息本身仍要选开始 / 稍后 / 跳过）。 */
+section('v5.9.14 休息弹窗也能挂起');
+(function () {
+  const rail = doc.getElementById('holdRail'), q1 = hr.TASKS.find(t => t.type === 'quiz');
+  const eye = hr.TASKS.find(t => t.type === 'eye');
+  const holdBtn = doc.getElementById('restHoldBtn'), restAsk = doc.getElementById('restAsk');
+  const clean = () => {
+    hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
+    hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.hold = { day: '', items: [] };
+    hr.closeAlert(); hr.closeRestAsk(false); doc.getElementById('pill').hidden = true;
+    hr.setNow(AT(q1.min, 0));
+  };
+  clean();
+  ok('休息弹窗里有「挂起这件事」按钮', !!holdBtn);
+  ok('默认隐藏（没合并任务不占位）', holdBtn.hidden);
+
+  /* ① 09:00 合并路径：restAsk 带 task 打开 → 按钮出现 */
+  hr.setNow(AT(q1.min, 0));
+  hr.fireRest(AT(q1.min, 0), { task: q1, text: '顺带 · 到点了 ' + q1.gname });
+  ok('合并路径：休息弹窗已开', !restAsk.hidden);
+  ok('合并任务时「挂起这件事」出现', !holdBtn.hidden);
+  ok('副行写明顺带的任务', doc.getElementById('restKey').textContent.indexOf('顺带 · 到点了 ' + q1.gname) >= 0,
+     doc.getElementById('restKey').textContent);
+
+  /* ② 按挂起：任务进待办，弹窗保持打开让本人继续选休息动作 */
+  holdBtn.click();
+  eq('任务进了待办', hr.heldNow(AT(q1.min, 0)).length, 1);
+  ok('待办栏出现', rail.hidden === false);
+  ok('挂起后弹窗仍然开着（休息还要本人选）', !restAsk.hidden);
+  ok('按钮收掉防连点', holdBtn.hidden);
+  ok('副行改口为已挂起', doc.getElementById('restKey').textContent.indexOf('已挂起') >= 0,
+     doc.getElementById('restKey').textContent);
+
+  /* ③ 关弹窗后：按钮复位、待办保留 */
+  hr.closeRestAsk(false);
+  ok('关闭后按钮复位为隐藏', holdBtn.hidden);
+  eq('关闭后合并任务清空', hr.st.restAskTask, null);
+  eq('待办不因关弹窗丢失', hr.heldNow(AT(q1.min, 0)).length, 1);
+  ok('待办栏仍在', rail.hidden === false);
+
+  /* ④ 纯休息档（没合并任务）：按钮不出现 */
+  hr.st.hold = { day: '', items: [] }; hr.st.lastRest = '';
+  hr.setNow(AT(600, 0));
+  hr.fireRest(AT(600, 0), null);
+  ok('纯休息档不显示挂起键', holdBtn.hidden);
+  hr.closeRestAsk(false);
+
+  /* ⑤ 眼操 19:00 同样在网格上 → 同样有挂起键（修的就是这两档） */
+  hr.setNow(AT(eye.min, 0));
+  hr.fireRest(AT(eye.min, 0), { task: eye, text: '顺带 · 到点了 ' + eye.gname });
+  ok('19:00 眼操合并路径也有挂起键', !holdBtn.hidden);
+  holdBtn.click();
+  eq('眼操也能挂进待办', hr.heldNow(AT(eye.min, 0)).length, 1);
+  hr.closeRestAsk(false);
+
+  /* ⑥ 真实到点入口：checkDue 的合并分支也必须带出挂起键（不是只有手动 fireRest 才有） */
+  hr.st.hold = { day: '', items: [] }; hr.st.fired = {}; hr.st.done = {};
+  hr.st.lastRest = ''; hr.st.alertTask = null; hr.closeRestAsk(false);
+  hr.setNow(AT(q1.min, 0));
+  hr.checkDue(hr.now());
+  ok('checkDue 合并路径弹的是休息窗', !restAsk.hidden);
+  ok('checkDue 合并路径带出挂起键', !holdBtn.hidden);
+  hr.closeRestAsk(false);
   clean();
 })();
 
