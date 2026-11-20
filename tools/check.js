@@ -2095,15 +2095,16 @@ section('v5.9.13 挂起待办');
   clean();
 })();
 
-/* v5.9.14：休息弹窗也能挂起。09:00 题档与 19:00 眼操落在休息网格上，提醒只会以
-   #restAsk 出现（v5.9.0 合并 + markMerged）——「挂起」只装在 #alert 上 = 这两档永远
-   看不到挂起。修法：restAsk 里合并了任务时多一颗 #restHoldBtn，按了任务进待办、
-   休息弹窗保持打开（休息本身仍要选开始 / 稍后 / 跳过）。 */
-section('v5.9.14 休息弹窗也能挂起');
+/* v5.9.15：每档休息都能挂起。v5.9.14 只给「合并了任务」的档（09:00 / 19:00）装了挂起键，
+   一天 36 档里另外 34 档只有 开始 / 稍后 5 分钟 / 跳过 —— 稍后马上又弹，跳过等于丢，
+   中间没有第三条路（用户原话「每 20 分钟休息 20 秒的没有挂起的按钮」）。
+   现在：每档都有挂起，按了这档休息进右侧待办、弹窗当场收掉；合并了任务就一起挂。 */
+section('v5.9.15 每档休息都能挂起');
 (function () {
   const rail = doc.getElementById('holdRail'), q1 = hr.TASKS.find(t => t.type === 'quiz');
   const eye = hr.TASKS.find(t => t.type === 'eye');
   const holdBtn = doc.getElementById('restHoldBtn'), restAsk = doc.getElementById('restAsk');
+  const toastEl = doc.getElementById('toast');
   const clean = () => {
     hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
     hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.hold = { day: '', items: [] };
@@ -2111,55 +2112,120 @@ section('v5.9.14 休息弹窗也能挂起');
     hr.setNow(AT(q1.min, 0));
   };
   clean();
-  ok('休息弹窗里有「挂起这件事」按钮', !!holdBtn);
-  ok('默认隐藏（没合并任务不占位）', holdBtn.hidden);
+  ok('休息弹窗里有「挂起」按钮', !!holdBtn);
+  ok('按钮不再靠 hidden 开关（默认就在）', !holdBtn.hasAttribute('hidden'));
 
-  /* ① 09:00 合并路径：restAsk 带 task 打开 → 按钮出现 */
+  /* ① 纯休息档：10:00 没有任何任务合并 → 仍然有挂起键（这就是本轮修的） */
+  clean();
+  hr.setNow(AT(600, 0));
+  hr.fireRest(AT(600, 0), null);
+  ok('纯休息档：弹窗已开', !restAsk.hidden);
+  ok('纯休息档也有挂起键', !holdBtn.hidden);
+
+  /* ② 按挂起：这档休息进待办，弹窗当场收掉
+     🔴 一律走 `|| {}` / `hrowOf()` 兜底：负对照要跑旧产物，旧产物没有这条待办，
+     直接 plain[0].kind 会抛异常 → 整套只输出一条 TypeError，看不出另外几条也红（§3k 的教训）。 */
+  const hrowOf = () => doc.querySelector('#holdList .hrow') || {
+    classList: { contains: () => false },
+    querySelector: () => ({ textContent: null, getAttribute: () => null, click() {} }), click() {} };
+  holdBtn.click();
+  ok('挂起后弹窗关掉（不再为这一档纠缠）', restAsk.hidden);
+  const plain = hr.heldNow(AT(600, 0)), p0 = plain[0] || {};
+  eq('待办里多了一条', plain.length, 1);
+  eq('条目 kind 标成 rest', p0.kind, 'rest');
+  eq('gid 按档次去重', p0.gid, 'rest@600');
+  eq('条目名带秒数', p0.name, '休息 20 秒');
+  eq('时间列记的是它本来属于哪一档', p0.slot, 600);
+  ok('待办栏出现', rail.hidden === false);
+  ok('回执说清挂了什么', toastEl.textContent.indexOf('已挂起') >= 0 && toastEl.textContent.indexOf('这档休息') >= 0,
+     toastEl.textContent);
+  ok('待办行渲染出来', !!doc.querySelector('#holdList .hrow'));
+  ok('待办行时间是 10:00', hrowOf().querySelector('.htime').textContent === '10:00',
+     String(hrowOf().querySelector('.htime').textContent));
+  ok('待办行名字是「休息 20 秒」', hrowOf().querySelector('.hname').textContent === '休息 20 秒',
+     String(hrowOf().querySelector('.hname').textContent));
+
+  /* ③ 打勾：完成状态写在条目自己身上，不污染 done 表（休息不占今日分母） */
+  hrowOf().querySelector('.hchk').click();
+  eq('打勾后条目 done=1', (hr.heldNow(AT(600, 0))[0] || {}).done, 1);
+  eq('打勾不写 done 表（休息不是打卡项）', Object.keys(hr.st.done).length, 0);
+  ok('打勾后行变 done 态', hrowOf().classList.contains('done'));
+  ok('打勾后 aria-pressed=true',
+     hrowOf().querySelector('.hchk').getAttribute('aria-pressed') === 'true');
+  ok('打勾回执写「休息过了」', toastEl.textContent.indexOf('休息过了') >= 0, toastEl.textContent);
+  hrowOf().querySelector('.hchk').click();
+  eq('再点一次撤销', (hr.heldNow(AT(600, 0))[0] || {}).done, 0);
+  ok('撤销后行离开 done 态', !hrowOf().classList.contains('done'));
+
+  /* ④ 同一档挂两次不产生第二条 */
+  hr.setNow(AT(600, 0));
+  hr.fireRest(AT(600, 0), null);
+  holdBtn.click();
+  eq('同一档重复挂只有一条', hr.heldNow(AT(600, 0)).length, 1);
+  ok('重复挂的回执不说谎（不报新增）', toastEl.textContent.indexOf('已经在待办里') >= 0, toastEl.textContent);
+
+  /* ⑤ 合并路径：09:00 题档 → 休息与任务一起挂，弹窗同样收掉 */
+  hr.st.hold = { day: '', items: [] }; hr.st.lastRest = ''; hr.closeRestAsk(false);
   hr.setNow(AT(q1.min, 0));
   hr.fireRest(AT(q1.min, 0), { task: q1, text: '顺带 · 到点了 ' + q1.gname });
   ok('合并路径：休息弹窗已开', !restAsk.hidden);
-  ok('合并任务时「挂起这件事」出现', !holdBtn.hidden);
+  ok('合并路径也有挂起键', !holdBtn.hidden);
   ok('副行写明顺带的任务', doc.getElementById('restKey').textContent.indexOf('顺带 · 到点了 ' + q1.gname) >= 0,
      doc.getElementById('restKey').textContent);
-
-  /* ② 按挂起：任务进待办，弹窗保持打开让本人继续选休息动作 */
   holdBtn.click();
-  eq('任务进了待办', hr.heldNow(AT(q1.min, 0)).length, 1);
-  ok('待办栏出现', rail.hidden === false);
-  ok('挂起后弹窗仍然开着（休息还要本人选）', !restAsk.hidden);
-  ok('按钮收掉防连点', holdBtn.hidden);
-  ok('副行改口为已挂起', doc.getElementById('restKey').textContent.indexOf('已挂起') >= 0,
-     doc.getElementById('restKey').textContent);
+  eq('合并路径：休息 + 任务各一条', hr.heldNow(AT(q1.min, 0)).length, 2);
+  ok('合并路径：弹窗也关掉', restAsk.hidden);
+  eq('合并路径：合并任务清空', hr.st.restAskTask, null);
+  ok('回执两样都报', toastEl.textContent.indexOf('这档休息') >= 0 && toastEl.textContent.indexOf(q1.gname) >= 0,
+     toastEl.textContent);
 
-  /* ③ 关弹窗后：按钮复位、待办保留 */
-  hr.closeRestAsk(false);
-  ok('关闭后按钮复位为隐藏', holdBtn.hidden);
-  eq('关闭后合并任务清空', hr.st.restAskTask, null);
-  eq('待办不因关弹窗丢失', hr.heldNow(AT(q1.min, 0)).length, 1);
-  ok('待办栏仍在', rail.hidden === false);
-
-  /* ④ 纯休息档（没合并任务）：按钮不出现 */
-  hr.st.hold = { day: '', items: [] }; hr.st.lastRest = '';
-  hr.setNow(AT(600, 0));
-  hr.fireRest(AT(600, 0), null);
-  ok('纯休息档不显示挂起键', holdBtn.hidden);
-  hr.closeRestAsk(false);
-
-  /* ⑤ 眼操 19:00 同样在网格上 → 同样有挂起键（修的就是这两档） */
+  /* ⑥ 19:00 眼操同款 */
+  hr.st.hold = { day: '', items: [] }; hr.st.lastRest = ''; hr.closeRestAsk(false);
   hr.setNow(AT(eye.min, 0));
   hr.fireRest(AT(eye.min, 0), { task: eye, text: '顺带 · 到点了 ' + eye.gname });
-  ok('19:00 眼操合并路径也有挂起键', !holdBtn.hidden);
   holdBtn.click();
-  eq('眼操也能挂进待办', hr.heldNow(AT(eye.min, 0)).length, 1);
-  hr.closeRestAsk(false);
+  eq('19:00 眼操路径：休息 + 眼操各一条', hr.heldNow(AT(eye.min, 0)).length, 2);
 
-  /* ⑥ 真实到点入口：checkDue 的合并分支也必须带出挂起键（不是只有手动 fireRest 才有） */
+  /* ⑦ × 移除：休息条目点 × 直接消失（不要求先打勾） */
+  hr.st.hold = { day: '', items: [] }; hr.st.lastRest = ''; hr.closeRestAsk(false);
+  hr.setNow(AT(600, 0));
+  hr.fireRest(AT(600, 0), null);
+  holdBtn.click();
+  hrowOf().querySelector('.hdel').click();
+  eq('× 移除后待办清空', hr.heldNow(AT(600, 0)).length, 0);
+  ok('待办清空后整栏收起', rail.hidden === true);
+
+  /* ⑧ 刷新消毒：kind / slot / done 三个字段缺一个，挂起的休息就退回「没做」。
+     ⚠️ seed 的 day 必须用**真实今天**：页面初始化时 tick 用墙钟跑一拍，
+     day 对不上会把整份待办清空（那不是消毒的锅，是「按天作废」在生效）。 */
+  const _d2 = new Date();
+  const _dk2 = _d2.getFullYear() + '-' + String(_d2.getMonth() + 1).padStart(2, '0') +
+    '-' + String(_d2.getDate()).padStart(2, '0');
+  const dRest = mkDom({ hr7_hold: JSON.stringify({ day: _dk2, items: [
+    { gid: 'rest@600', kind: 'rest', name: '休息 20 秒', at: AT(600, 0), slot: 600, done: 1 },
+    { gid: q1.gid, name: q1.gname, at: AT(600, 0) }] }) });
+  const kept = dRest.window.__hr4.st.hold.items;
+  eq('两条都留着（休息档不被 byId 清理吞掉）', kept.length, 2);
+  eq('kind 保留', (kept[0] || {}).kind, 'rest');
+  eq('slot 保留', (kept[0] || {}).slot, 600);
+  eq('done 保留（刷新后仍是打过勾的）', (kept[0] || {}).done, 1);
+  eq('任务条目没有 kind 字段（两种条目各有各的完成判据）', (kept[1] || {}).kind, undefined);
+
+  /* ⑨ 真实到点入口：checkDue 的合并分支必须带出挂起键（不是只有手动 fireRest 才有） */
   hr.st.hold = { day: '', items: [] }; hr.st.fired = {}; hr.st.done = {};
   hr.st.lastRest = ''; hr.st.alertTask = null; hr.closeRestAsk(false);
   hr.setNow(AT(q1.min, 0));
   hr.checkDue(hr.now());
   ok('checkDue 合并路径弹的是休息窗', !restAsk.hidden);
   ok('checkDue 合并路径带出挂起键', !holdBtn.hidden);
+  hr.closeRestAsk(false);
+
+  /* ⑩ 真实到点入口的纯休息档：10:00 没人合并任务，挂起键照样在 */
+  hr.st.fired = {}; hr.st.done = {}; hr.st.lastRest = ''; hr.st.hold = { day: '', items: [] };
+  hr.setNow(AT(600, 0));
+  hr.checkDue(hr.now());
+  ok('checkDue 纯休息档弹的是休息窗', !restAsk.hidden);
+  ok('checkDue 纯休息档也有挂起键', !holdBtn.hidden);
   hr.closeRestAsk(false);
   clean();
 })();
