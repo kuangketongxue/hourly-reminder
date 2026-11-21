@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="深夜自习室 · 核心提醒：每周必刷一篇、眼保健操、定时休息、周三周六专题日程与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
+<meta name="description" content="自习座钟 · 核心提醒：每周必刷一篇、眼保健操、定时休息、周三周六专题日程与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
 <meta name="theme-color" content="#0a0705">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,10 +12,10 @@
 <meta name="apple-mobile-web-app-title" content="自习室">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjkiIGZpbGw9IiMxMzBmMGEiIHN0cm9rZT0iI2M2YTE1YiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzZhMTViIiBzdHJva2Utd2lkdGg9Ii42IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyLjYiIGZpbGw9IiNlOWQzYTAiLz48bGluZSB4MT0iMzIiIHkxPSIzMiIgeDI9IjMyIiB5Mj0iMTYuNSIgc3Ryb2tlPSIjZjFlOGQ2IiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGxpbmUgeDE9IjMyIiB5MT0iMzIiIHgyPSI0MyIgeTI9IjM4LjYiIHN0cm9rZT0iI2YxZThkNiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==">
-<title>复习提醒 · 深夜自习室</title>
+<title>复习提醒 · 自习座钟</title>
 <style>
 /* ═══════════════════════════════════════════════════════════════════════════
-   深夜自习室 v5.0.0 —— 视觉层
+   自习座钟 v5.0.0 —— 视觉层
    设计口径：一件「摆在桌上的黄铜仪器」，不是一块仪表盘。
    · 只用三种材质色：墨（近黑的暖灰）· 羊皮纸（字）· 黄铜（强调）。
      每周必刷 / 眼操各有自己的色，但都压到 60% 明度以下，不许抢黄铜的位。
@@ -581,7 +581,7 @@ body.lock{overflow:hidden}
       <!-- 品牌标 = 生成的黄铜印玺（logo.png，128px 带真 alpha）。
            favicon 仍用内联 SVG：16px 下矢量比位图锐，而且不额外发请求。 -->
       <img class="mark" src="logo.png" alt="" width="30" height="30">
-      <div class="brand-tx"><b>深夜自习室</b><span>自修课表 · 每小时一档</span></div>
+      <div class="brand-tx"><b id="brandName">自习座钟</b><span>自修课表 · 到点提醒</span></div>
     </div>
     <div class="hdr-r">
       <span class="date" id="dayLabel">—</span>
@@ -858,14 +858,20 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.15',
+  version: '5.9.16',
+  /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
+     meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
+     是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
+  brand: '自习座钟',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 9:00 档管 9:00–10:30，
-     13:30 档管 13:30–15:00，一档一篇一个勾（不是每个整点一档）。 */
-  quizMin: [540, 810],
-  quizSpan: [90, 90],       /* 与 quizMin 逐项平行的时段长度（分钟）：9:00 档管到 10:30，13:30 档管到 15:00。
+  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 13:00 档管 13:00–13:30，
+     17:30 档管 17:30–18:00，一档一篇一个勾（不是每个整点一档）。
+     v5.9.16（2026-11-21 用户定稿）：9:00–10:30 → 13:00–13:30、13:30–15:00 → 17:30–18:00，
+     两个时段都收窄到 30 分钟；第一档仍落在休息网格上（同刻先休息后任务的前提）。 */
+  quizMin: [780, 1050],
+  quizSpan: [30, 30],       /* 与 quizMin 逐项平行的时段长度（分钟）：13:00 档管到 13:30，17:30 档管到 18:00。
                                到点只响「开始做」；时段内打勾 = 正常记，时段外打勾 = 记「补做」（v5.9.11 起不再拦截），
                                时段已过未勾的行如实写「补做」提示，没到点写「未到点」 */
   quizName: '每周必刷*1篇',
@@ -2396,7 +2402,7 @@ function renderTimer(){
     ? ('到点了 · ' + st.alertTask.gname)
     : (st.restAsk
         ? ('该休息了 · 第 ' + restIndex(st.restAsk) + '/' + restTotal() + ' 档')
-        : ((run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒'));
+        : ((run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 ' + CFG.brand));
   if(document.title !== title) document.title = title;
   $('weekVal').textContent  = fmtShort(sumRange(startOfWeek(NOW()), NOW() + 1000));
   $('monthVal').textContent = fmtShort(sumRange(startOfMonth(NOW()), NOW() + 1000));
@@ -2854,6 +2860,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.16', d:'11-21', n:'作息挪到下午 + 换名字。两个做题时段改到 13:00~13:30 与 17:30~18:00（原来 9:00~10:30 与 13:30~15:00，各 90 分钟，现在各 30 分钟）—— 到点、补响、休息网格、打勾与补做判定一条没动，清单仍是 3 行。名字从「深夜自习室」改成「自习座钟」：作息早就不在深夜，那个名字只是在撒谎；副标题也从「每小时一档」改成「到点提醒」（一天只有两档做题，不是每小时一档）。页头品牌、浏览器标签、分享卡片的描述三处一起改，作息说明里的时段改成两端都写分钟。' },
   { v:'v5.9.15', d:'11-20', n:'休息弹窗的「挂起」不再挑档。v5.9.14 只在「同一分钟还压着一件事」的档（09:00 的每周必刷、19:00 的眼保健操）给挂起键，一天三十多档普通休息仍然只有三个选择：开始 / 稍后 5 分钟 / 这一档跳过 —— 稍后马上又弹，跳过等于这一档白丢。现在每一档都有「挂起」：按下去这档休息进右侧待办（写清是哪一档、约好休息多久），弹窗当场收掉、不再为它催；想补的时候在待办里点掉、打勾就算休息过了，也可以点 × 直接不做。同一分钟压着任务的档，按一次把休息和这件事一起挂进待办。挂起的休息不占今日清单的分母，也不会串到别的一天。' },
   { v:'v5.9.14', d:'11-20', n:'「挂起」补全到休息弹窗。09:00 的每周必刷和 19:00 的眼保健操正好落在 20 分钟休息网格上，这两档的提醒只会以「该休息了」弹窗出现（任务被合并进同一次提醒、不再单独弹窗），而「挂起」按钮只装在任务弹窗上 —— 一天三个提醒里两个永远看不到挂起。现在弹窗里合并了任务时就多一颗「挂起这件事」：按下去任务进右侧待办、休息弹窗保持打开，休息本身照旧要选开始 / 稍后 / 跳过。' },
   { v:'v5.9.13', d:'11-19', n:'提醒弹窗的「稍后 5 分钟」换成「挂起」。5 分钟做不完一件事，按下去只是让同一个弹窗 5 分钟后再来一次 —— 现在按「挂起」就把这件事放进网站右侧的「挂起待办」栏，什么时候做完什么时候在上面打勾，弹窗当场收掉、不再催。待办行左边打勾（和今日任务清单同一套判定，题档时段外打勾照样记补做），右边「×」是不做了、直接移除。待办按天有效，过了零点自动清空（打勾是按日期记的，跨天补勾会串格）。窄屏没有右侧可用，这条清单落到底部，高度封顶三成屏，不整页遮住内容。' },
@@ -3180,11 +3187,15 @@ function syncDerived(){
   $('restStart').textContent = '开始 ' + st.cfg.sec + ' 秒休息';
   $('restBig').innerHTML = st.cfg.sec + '<small>秒</small>';
   $('restLaterBtn').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
+  /* 品牌名同理：页头这一处也由 CFG.brand 现场写，名字只有一份真源。 */
+  var bn = $('brandName');
+  if(bn) bn.textContent = CFG.brand;
   var el = $('schedNote');
   if(el){
     /* 作息由 quizMin / quizSpan / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
     var quiz = CFG.quizMin.map(function(m, i){
-      return mmLabel(m).replace(/:00$/, '') + '~' + mmLabel(m + CFG.quizSpan[i]).replace(/:00$/, '');
+      /* v5.9.16：不再省 :00 —— 省掉会印成「13~13:30 与 17:30~18」，两端一边有分钟一边没有。 */
+      return mmLabel(m) + '~' + mmLabel(m + CFG.quizSpan[i]);
     }).join(' 与 ');
     var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 各做' + CFG.quizName +
       '（时段外打勾记为补做），' +
@@ -3198,7 +3209,7 @@ function syncDerived(){
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
     var md = document.querySelector('meta[name="description"]');
-    if(md) md.setAttribute('content', '深夜自习室 · ' + sched);
+    if(md) md.setAttribute('content', CFG.brand + ' · ' + sched);
   }
 }
 syncDerived();
