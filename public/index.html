@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="自习座钟 · 核心提醒：每周必刷一篇、眼保健操、定时休息、周三周六专题日程与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
+<meta name="description" content="深夜自习室 · 核心提醒：每周必刷一篇、眼保健操、定时休息、周三周六专题日程与今日工时累计；具体作息时刻由页面现场生成，见设置页说明。">
 <meta name="theme-color" content="#0a0705">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,10 +12,10 @@
 <meta name="apple-mobile-web-app-title" content="自习室">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjkiIGZpbGw9IiMxMzBmMGEiIHN0cm9rZT0iI2M2YTE1YiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzZhMTViIiBzdHJva2Utd2lkdGg9Ii42IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyLjYiIGZpbGw9IiNlOWQzYTAiLz48bGluZSB4MT0iMzIiIHkxPSIzMiIgeDI9IjMyIiB5Mj0iMTYuNSIgc3Ryb2tlPSIjZjFlOGQ2IiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGxpbmUgeDE9IjMyIiB5MT0iMzIiIHgyPSI0MyIgeTI9IjM4LjYiIHN0cm9rZT0iI2YxZThkNiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==">
-<title>复习提醒 · 自习座钟</title>
+<title>复习提醒 · 深夜自习室</title>
 <style>
 /* ═══════════════════════════════════════════════════════════════════════════
-   自习座钟 v5.0.0 —— 视觉层
+   深夜自习室 v5.0.0 —— 视觉层
    设计口径：一件「摆在桌上的黄铜仪器」，不是一块仪表盘。
    · 只用三种材质色：墨（近黑的暖灰）· 羊皮纸（字）· 黄铜（强调）。
      每周必刷 / 眼操各有自己的色，但都压到 60% 明度以下，不许抢黄铜的位。
@@ -55,14 +55,6 @@ html,body{min-height:100%}
 body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
   padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px)}
-/* 滚动条也是仪器的一部分：墨色轨道 + 黄铜滑块，不用浏览器默认灰。
-   抽屉 / 分段明细是内部滚动容器，同一条规则覆盖。 */
-html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:rgba(10,7,5,.6)}
-::-webkit-scrollbar-thumb{background:rgba(198,161,91,.35);border-radius:99px;
-  border:2px solid rgba(10,7,5,.6)}
-::-webkit-scrollbar-thumb:hover{background:rgba(233,211,160,.55)}
 /* 所有读数：等宽数字 + 直立体，跳秒时宽度不变 */
 .tnum,#workBig,#nowCd,#segNow,.seg,.big,.dv,.dv b,.tt,#pillNum,#chartSum,
 #goalLbl,#progLbl,.wpct b,.hdr .date{font-variant-numeric:tabular-nums lining-nums;
@@ -118,11 +110,10 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .mark{width:30px;height:30px;flex:0 0 30px;display:block;
   filter:drop-shadow(0 1px 3px rgba(0,0,0,.55));transition:.2s}
 .mark:hover{filter:drop-shadow(0 1px 7px rgba(233,211,160,.45))}
-.brand-tx{display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
+.brand-tx{display:flex;flex-direction:column;gap:3px;min-width:0}
 .brand-tx b{font-family:var(--display);font-size:15.5px;font-weight:400;letter-spacing:.18em;
-  color:var(--brass-lt);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.brand-tx span{font-size:9.5px;letter-spacing:.16em;color:var(--muted-2);white-space:nowrap;
-  max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  color:var(--brass-lt);white-space:nowrap}
+.brand-tx span{font-size:9.5px;letter-spacing:.16em;color:var(--muted-2);white-space:nowrap}
 .hdr-r{display:flex;align-items:center;gap:10px}
 .hdr .date{font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
 .icon-btn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);
@@ -139,53 +130,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .pb-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid rgba(198,161,91,.5);
   background:rgba(198,161,91,.16);color:var(--brass-lt);font-family:var(--cjk);font-size:11.5px;
   letter-spacing:.04em;cursor:pointer;white-space:nowrap}
-/* ════════════ 挂起待办（v5.9.13） ════════════
-   提醒弹窗的「稍后 5 分钟」在这版被「挂起」取代：5 分钟做不完一件事，用户按下去只是把
-   同一个弹窗推迟 5 分钟再来一次。挂起 = 把这件事放进这张常驻清单，做完再打勾。
-   位置：桌面贴右边缘（.wrap 最宽 560，两侧留白足够），窄屏落到底部托盘，两者同一个节点。
-   层级 100 —— 低于遮罩 120：弹窗开着的时候不该被这栏挡住。 */
-.holdrail{position:fixed;left:12px;right:12px;bottom:12px;top:auto;z-index:100;
-  display:flex;flex-direction:column;gap:7px;padding:11px 12px 12px;border-radius:15px;
-  max-height:30vh;overflow:auto;
-  background:linear-gradient(180deg,rgba(32,25,18,.94),rgba(16,12,9,.96));
-  border:1px solid rgba(198,161,91,.30);
-  box-shadow:inset 0 1px 0 rgba(255,246,228,.05),0 22px 54px -30px #000;
-  backdrop-filter:blur(16px) saturate(1.04);-webkit-backdrop-filter:blur(16px) saturate(1.04)}
-.hr-top{display:flex;align-items:baseline;gap:7px;padding-bottom:7px;border-bottom:1px solid var(--line-2)}
-.hr-top .tnum{margin-left:auto;color:var(--brass-lt)}
-.hr-list{display:flex;flex-direction:column;gap:2px}
-.hrow{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--line-2)}
-.hrow:last-child{border-bottom:0}
-.hchk{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 2px;border:0;
-  background:none;cursor:pointer;text-align:left;color:var(--parch);font-family:var(--cjk);
-  font-size:12px;line-height:1.35;border-radius:8px}
-.hchk:hover{background:rgba(198,161,91,.10)}
-.hbox{flex:0 0 16px;width:16px;height:16px;border-radius:5px;display:inline-flex;
-  align-items:center;justify-content:center;font-size:10px;color:var(--ink);
-  border:1px solid rgba(233,211,160,.45);background:transparent;transition:.2s}
-.hrow.done .hbox{background:var(--brass-lt);border-color:var(--brass-lt)}
-.hrow.done .hname{color:var(--muted-2);text-decoration:line-through}
-.hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.htime{flex:0 0 auto;font-size:10px;color:var(--muted-2);font-variant-numeric:tabular-nums}
-.hdel{flex:0 0 22px;width:22px;height:22px;border:0;background:none;color:var(--muted-2);
-  font-size:14px;line-height:1;cursor:pointer;border-radius:6px}
-.hdel:hover{color:var(--parch);background:rgba(198,161,91,.14)}
-.hr-empty{font-size:11px;color:var(--muted-2);padding:4px 0}
-/* 🔴 定位分三档，别用一套 fixed 打天下（v5.9.13 第一版实测撞了）：
-   ≥1100px 才配「右侧竖栏」——低于这个宽度 .wrap 的 1010 上限 + 两侧留白塞不下 252 的栏，
-   固定住就会压在「今日工时」卡的右上角（截图里正好盖住达标百分比）。
-   ⇒ 1100 以下一律落到底部托盘；1100 以上同时给页面让出 288px，靠 margin 而不是 padding，
-     这样超宽屏时 wrap 会贴着竖栏，而不是被推到左边贴边。 */
-/* 底部托盘出现时，轻提示（bottom:84px）会正好压在第一条待办上 —— 同一句「已挂起」
-   被待办栏盖掉一半，等于没提示。托盘在场时把 toast 抬到托盘上方。 */
-@media (max-width:1099px){
-  body.has-hold .toast{bottom:calc(30vh + 26px)}
-}
-@media (min-width:1100px){
-  /* bottom:auto 不能漏：基础规则里的 bottom:12px 会跟 top:78px 一起把竖栏拉成整屏高 */
-  .holdrail{left:auto;right:16px;top:78px;bottom:auto;width:252px;max-height:calc(100vh - 130px)}
-  body.has-hold .wrap{margin-left:auto;margin-right:288px}
-}
 .pb-x{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:15px;
   cursor:pointer;line-height:1;flex:0 0 26px}
 
@@ -217,17 +161,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .nr-next{font-size:11.5px;color:var(--parch);font-variant-numeric:tabular-nums}
 .nr-next span{color:var(--muted-2);margin-left:5px;font-size:10px}
 .nr-note{font-size:9.5px;color:var(--muted-2);letter-spacing:.04em}
-/* 「正在跑步」= 休息这一行的现场开关（v5.9.12）。做成 26px 胶囊而不是 44px 主按钮：
-   它长在座钟卡的窄列里，主按钮尺寸会把这一列压成两屏，也会跟「开始计时」抢主操作的位置。 */
-.runbtn{margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;
-  border-radius:999px;cursor:pointer;white-space:nowrap;font-family:var(--cjk);font-size:10.5px;
-  letter-spacing:.04em;font-variant-numeric:tabular-nums;
-  border:1px solid rgba(198,161,91,.30);background:rgba(198,161,91,.06);color:var(--brass-lt);
-  transition:background .25s,border-color .25s,color .25s}
-.runbtn:hover{background:rgba(198,161,91,.14);border-color:rgba(198,161,91,.46)}
-.runbtn:focus-visible{outline:2px solid var(--brass-lt);outline-offset:2px}
-.runbtn[aria-pressed="true"]{background:rgba(198,161,91,.20);border-color:rgba(233,211,160,.52);
-  color:var(--parch)}
 
 /* ════════════ 工时卡 ════════════ */
 .work{display:flex;flex-direction:column}
@@ -279,6 +212,36 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .daystrip::after{content:"";position:absolute;left:var(--now,0%);top:0;bottom:0;width:1px;
   background:rgba(233,211,160,.5);box-shadow:0 0 7px rgba(233,211,160,.55);
   pointer-events:none;transition:left 1s linear}
+
+/* 复盘工具时间轴（v5.9.9）：09:00–21:00 一条轴，两段标注用哪个工具做哪种复盘。
+   沿用墨底 / 黄铜 / 蓝钢三色，分类色压到低明度，不做高饱和色块。 */
+.tlcard{margin-top:0}
+.tlhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tlhd .eb{margin:0}
+.tlwrap{margin-top:13px}
+.tlbar{position:relative;height:26px;border-radius:7px;border:1px solid var(--line-2);
+  background:rgba(238,226,203,.035);overflow:hidden}
+.tlseg{position:absolute;top:4px;bottom:4px;border-radius:3px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10.5px;letter-spacing:.02em;white-space:nowrap;overflow:hidden}
+.tlseg.a{left:0;width:83.333%;background:linear-gradient(180deg,rgba(198,161,91,.42),rgba(125,95,36,.34));color:var(--brass-lt)}
+.tlseg.b{left:83.333%;width:15.278%;background:linear-gradient(180deg,rgba(125,147,168,.4),rgba(79,98,115,.32));color:#b9cbd8}
+.tlgap{position:absolute;top:0;bottom:0;width:1px;background:rgba(238,226,203,.07)}
+.tlnow{position:absolute;top:-1px;bottom:-1px;width:1px;left:var(--tl-now,0%);
+  background:rgba(233,211,160,.55);box-shadow:0 0 6px rgba(233,211,160,.45);
+  pointer-events:none;transition:left 1s linear}
+.tlticks{display:flex;justify-content:space-between;margin-top:6px;
+  font:10.5px var(--mono);color:var(--muted-2);tabular-nums}
+.tllegend{margin-top:11px;display:flex;flex-direction:column;gap:7px}
+.tlrow{display:flex;gap:9px;align-items:flex-start;font-size:11.5px;line-height:1.5;color:var(--parch)}
+.tlrow .sw{flex:0 0 9px;height:9px;border-radius:2px;margin-top:4px}
+.tlrow .sw.a{background:var(--brass)}
+.tlrow .sw.b{background:var(--steel)}
+.tlrow .tm{font:10.5px var(--mono);color:var(--muted);flex:0 0 82px;white-space:nowrap}
+.tlrow .tx{flex:1}
+.tlnote{margin-top:9px;font-size:10px;line-height:1.5;color:var(--muted-2)}
+@media(max-width:360px){.tlrow .tm{flex-basis:66px;font-size:9.5px}.tlseg{font-size:9px}}
+
 .wact{display:flex;gap:8px;margin-top:12px}
 .wact .btn{flex:1;margin-top:0}
 .adj{display:flex;gap:6px}
@@ -342,16 +305,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .trow.wait .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
 .trow.wait .wait{display:block}
 .trow.wait .tag{display:none}
-/* 题档时段已过未勾（v5.9.11 改）：不再锁行，琥珀「补做」提示 + 可点，
-   点了记补做；没到点的行落到 .wait 显示「未到点」，同样可点（提前做记补做） */
-.trow.miss{cursor:pointer}
+/* 题档时段外未勾（v5.9.8）：锁住 + 如实写「没做」，琥珀色提示这一档没做 */
+.trow.miss{cursor:not-allowed}
 .trow.miss .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
 .trow.miss .tt{color:var(--muted-2)}
 .trow.miss .wait{display:block;color:var(--amber)}
 .trow.miss .tag{display:none}
-/* 补做勾（done = 2）：勾上后琥珀「补做」小字留着，一眼看出这次是时段外补的 */
-.trow.makeup .wait{display:block;color:var(--amber)}
-.trow.makeup .tag{display:none}
 .tnote{margin-top:9px;font-size:11px;line-height:1.6;color:var(--muted);
   border-top:1px solid rgba(238,226,203,.08);padding-top:8px}
 .trow.off .tn{color:var(--muted)}
@@ -581,7 +540,7 @@ body.lock{overflow:hidden}
       <!-- 品牌标 = 生成的黄铜印玺（logo.png，128px 带真 alpha）。
            favicon 仍用内联 SVG：16px 下矢量比位图锐，而且不额外发请求。 -->
       <img class="mark" src="logo.png" alt="" width="30" height="30">
-      <div class="brand-tx"><b id="brandName">自习座钟</b><span>自修课表 · 到点提醒</span></div>
+      <div class="brand-tx"><b>深夜自习室</b><span>自修课表 · 每小时一档</span></div>
     </div>
     <div class="hdr-r">
       <span class="date" id="dayLabel">—</span>
@@ -646,7 +605,6 @@ body.lock{overflow:hidden}
           <span class="eb" style="letter-spacing:.16em">休息</span>
           <span class="nr-next" id="restNext">—</span>
           <span class="nr-note" id="restNote">—</span>
-          <button class="runbtn" id="runBtn" type="button" aria-pressed="false">🏃 正在跑步</button>
         </div>
       </div>
     </section>
@@ -675,6 +633,29 @@ body.lock{overflow:hidden}
       </div>
     </section>
   </div>
+
+  <!-- 复盘工具时间轴（v5.9.9）：纯展示 -->
+  <section class="card tlcard" aria-labelledby="tlTitle">
+    <div class="tlhd">
+      <span class="eb" id="tlTitle">复盘工具时间轴 <span class="cjk">REVIEW MAP</span></span>
+      <span class="eb" id="tlRange">09:00–21:00</span>
+    </div>
+    <div class="tlwrap">
+      <div class="tlbar" id="tlBar" role="img" aria-label="复盘工具时间轴">
+        <span class="tlseg a" id="tlSegA"></span>
+        <span class="tlseg b" id="tlSegB"></span>
+        <b class="tlgap" style="left:25%"></b><b class="tlgap" style="left:50%"></b>
+        <b class="tlgap" style="left:75%"></b><b class="tlgap" style="left:83.333%"></b>
+        <b class="tlnow"></b>
+      </div>
+      <div class="tlticks"><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span></div>
+    </div>
+    <div class="tllegend">
+      <div class="tlrow"><span class="sw a"></span><span class="tm" id="tlTimeA">09:00–19:00</span><span class="tx" id="tlTextA"></span></div>
+      <div class="tlrow"><span class="sw b"></span><span class="tm" id="tlTimeB">19:00–20:50</span><span class="tx" id="tlTextB"></span></div>
+    </div>
+    <div class="tlnote" id="tlNote"></div>
+  </section>
 
   <!-- 今日任务 -->
   <section class="card tasks" aria-labelledby="taskTitle">
@@ -717,16 +698,7 @@ body.lock{overflow:hidden}
     </div>
   </section>
 
-  <!-- 挂起待办（v5.9.13）：按「挂起」的提醒落在这里，做完再打勾 -->
-<aside class="holdrail" id="holdRail" aria-labelledby="holdTitle" hidden>
-  <div class="hr-top">
-    <span class="eb" id="holdTitle">挂起待办 <span class="cjk">HELD</span></span>
-    <span class="eb tnum" id="holdCount">0</span>
-  </div>
-  <div class="hr-list" id="holdList"></div>
-</aside>
-
-<footer class="foot">
+  <footer class="foot">
     <span id="notifHint">桌面通知未开启</span>
     <button class="link" id="notifBtn">开启</button>
     <span class="sep"></span>
@@ -765,7 +737,6 @@ body.lock{overflow:hidden}
   <div class="acts">
     <button class="btn primary" id="restStart">开始休息</button>
     <div class="minor">
-      <button class="btn" id="restHoldBtn">挂起</button>
       <button class="btn" id="restLaterBtn">稍后 5 分钟</button>
       <button class="btn" id="restSkipBtn">这一档跳过</button>
     </div>
@@ -858,21 +829,15 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.17',
-  /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
-     meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
-     是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
-  brand: '自习座钟',
+  version: '5.9.9',
   /* ⚠️ 这里没有 winStart：活跃窗口的左端点由 restFrom 表达（09:00），
      写第二份会在改作息时立刻撒谎。winEnd = 收工时刻，下面文案一律由它派生。 */
   winEnd: 21,
-  /* 做题档（每周必刷）：非周三周六一个整段 —— 10:00 档管 10:00–18:00，一档一篇一个勾。
-     v5.9.17（2026-11-27 用户定稿）：原来 13:00–13:30 与 17:30–18:00 两个 30 分钟时段
-     合并为 10:00–18:00 一个 8 小时整段，每天只写一篇；10:00 落在休息网格上（同刻先休息后任务的前提）。 */
-  quizMin: [600],
-  quizSpan: [480],          /* 与 quizMin 逐项平行的时段长度（分钟）：10:00 档管到 18:00。
-                               到点只响「开始做」；时段内打勾 = 正常记，时段外打勾 = 记「补做」（v5.9.11 起不再拦截），
-                               时段已过未勾的行如实写「补做」提示，没到点写「未到点」 */
+  /* 做题档（每周必刷）：非周三周六两个时段各一档 —— 10:00 档管 10:00–15:00，
+     15:00 档管 15:00–18:00，一档一篇一个勾（不是每个整点一档）。 */
+  quizMin: [600, 900],
+  quizSpan: [300, 180],     /* 与 quizMin 逐项平行的时段长度（分钟）：10:00 档管到 15:00，15:00 档管到 18:00。
+                               到点只响「开始做」；打勾闸门 = 时段内（起点 ≤ t < 起点+span），时段外显示「没做」 */
   quizName: '每周必刷*1篇',
   eyeMin: [1140],                                  /* 19:00 眼保健操一组（从 20:00 挪来） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
@@ -893,9 +858,12 @@ var CFG = {
   doMin: 10,               /* 到点后必须真的去做满这么多分钟才允许打勾 */
   nagMs: 90000,
   nagMax: 3,
-  /* 「正在跑步」的自动结束上限（分钟）。为什么必须有上限：忘了按回来 = 这一整天
-     休息提醒全部静默失效，正是本项目最忌讳的那类腐烂。宁可跑到 60 分钟多响一次。 */
-  runMax: 60
+  /* 复盘工具时间轴（v5.9.9）：纯展示层，标注各时段用哪个工具做什么复盘。
+     与打卡/计时零耦合；时刻集中在这里，渲染时统一派生，不写第二份。 */
+  replayFrom: 540, replayTo: 1260,          /* 09:00–21:00 */
+  replaySplit: 1140, replayEnd: 1250,       /* 19:00 分段点 / 20:50 结束点 */
+  replayA: 'WorkBuddy 免费模型 + 部分积分模型 · 遗复 / 错复 / 当复',
+  replayB: '豆包 · 每日复盘',
 };
 
 /* 任务表：时刻 + 类型。type 只决定颜色与文案，不参与判定。
@@ -907,7 +875,7 @@ var TASKS = (function(){
     out.push({ id:'quiz' + m, gid:'quiz' + m, type:'quiz', min:m, n:1, span:CFG.quizSpan[i],
       name: CFG.quizName, gname: CFG.quizName, tag:'篇',
       hint:'每周必刷一篇：' + mmLabel(m) + '–' + mmLabel(m + CFG.quizSpan[i]) +
-           ' 时段内整篇刷完并打勾；时段外打勾记为补做。' });
+           ' 时段内整篇刷完并打勾，时段外不能打勾。' });
   }
   for(i = 0; i < CFG.eyeMin.length; i++){
     out.push({ id:'eye' + CFG.eyeMin[i], gid:'eye' + CFG.eyeMin[i], type:'eye',
@@ -1015,20 +983,17 @@ function nextOpenDay(t){
 }
 
 /* ── 执行窗口：常规档到点后满 doMin 分钟才允许打勾；
-   题档例外（v5.9.11 反转）—— 随时可勾：时段内勾 = 正常记，时段外勾 = 记「补做」。
-   时段外不再拦截（用户 2026-11-16 定：超出时段才打勾就显示补做，不是打不了勾）；
-   quizInWin 只供显示层区分「正常 / 补做」，不再参与能不能勾的判定。 ── */
+   题档例外（v5.9.8 反转）—— 只能在自己的时段 [起点, 起点+span) 内打勾，
+   时段外（无论更早还是已过）一律不许勾，清单如实显示「没做」。 ── */
 function taskStartTs(task, t){ var d = new Date(t); d.setHours(0,0,0,0); return d.getTime() + task.min*60000; }
 function taskHoldMin(task){ return (task.type === 'quiz' && task.span) ? task.span : CFG.doMin; }
 function unlockTs(task, t){ return taskStartTs(task, t) + taskHoldMin(task)*60000; }
 function waitLeftSec(task, t){ var x = unlockTs(task, t) - t; return x > 0 ? Math.ceil(x/1000) : 0; }
-function quizInWin(task, t){
-  if(!(task.type === 'quiz' && task.span)) return true;
-  var s = taskStartTs(task, t);
-  return t >= s && t < s + task.span*60000;
-}
 function canFinish(task, t){
-  if(task.type === 'quiz' && task.span) return true;   /* v5.9.11：时段外也可勾，记补做 */
+  if(task.type === 'quiz' && task.span){
+    var s = taskStartTs(task, t);
+    return t >= s && t < s + task.span*60000;
+  }
   return waitLeftSec(task, t) <= 0;
 }
 /* 秒 → 「9h 17m」 */
@@ -1058,8 +1023,7 @@ function $(id){ return document.getElementById(id); }
    v5.0.0 新增 hr5_goal（达标纪念，一天只庆祝一次）—— 用新前缀是为了让
    「清空数据」这类旧入口不会误伤，也不需要给旧结构写迁移。 */
 var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
-          lastRest:'hr4_last_rest', goal:'hr5_goal', run:'hr6_run',
-          hold:'hr7_hold' };
+          lastRest:'hr4_last_rest', goal:'hr5_goal' };
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -1080,8 +1044,6 @@ var st = {
   sess: lsGet(K.sess, []),
   cfg: lsGet(K.cfg, { goalH:12, winEndH:CFG.winEnd, restOn:true, step:CFG.restStep, sec:20, sound:false }),
   lastRest: lsGet(K.lastRest, ''),
-  runUntil: lsGet(K.run, 0),   /* v5.9.12 跑步模式：到这个时刻自动结束，0 = 没在跑 */
-  hold: lsGet(K.hold, { day: '', items: [] }),   /* v5.9.13 挂起待办（按天有效） */
   snooze: {},             /* 任务 id → 重新提醒的时刻（不落盘，刷新即失效） */
   restSnoozeAt: 0,
   alertTask: null,
@@ -1092,7 +1054,6 @@ var st = {
   pendingRestAt: 0,
   restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
   restAskAt: 0,
-  restAskTask: null,      /* v5.9.14：休息弹窗此刻合并进来的任务（挂起时连它一起挂）。不落盘 */
   restListShut: false     /* 专题日清单默认展开；这条只是「用户主动收起」的开关（不落盘） */
 };
 /* 配置兜底：外部可能导入过坏数据，逐字段消毒 */
@@ -1109,38 +1070,6 @@ var st = {
     sec:    clampInt(c.sec, 10, 60, 20),
     sound:  c.sound === true
   };
-})();
-/* 挂起待办消毒（v5.9.13）：只留结构完整的条目；跨天的整份作废。
-   为什么按天作废：打勾是「日期|任务id」，昨天的待办今天补勾会把今天那条也标成做完。
-   v5.9.15：多一种条目 —— 挂起的「休息档」不是 TASKS 里的人，没有 done 格可写，
-   完成状态只能落在这条记录自己身上（done）。消毒不认这两个字段的话，
-   刷新一次页面挂起的休息就退回「没做」，等于白挂。 */
-(function(){
-  var h = st.hold, arr = [], i, it, row;
-  var day = (h && typeof h === 'object' && typeof h.day === 'string') ? h.day : '';
-  if(h && Array.isArray(h.items)){
-    for(i = 0; i < h.items.length; i++){
-      it = h.items[i];
-      if(!it || typeof it.gid !== 'string' || !it.gid) continue;
-      row = { gid: it.gid, name: String(it.name || ''), at: Number(it.at) || 0 };
-      if(it.kind === 'rest'){
-        row.kind = 'rest';
-        row.slot = clampInt(it.slot, 0, 1439, 0);
-        row.done = it.done ? 1 : 0;
-      }
-      arr.push(row);
-    }
-  }
-  st.hold = { day: day, items: arr };
-})();
-/* 跑步模式消毒（v5.9.12）：只接受「现在之后 3 小时内」的数字戳。
-   为什么必须消毒：这个值只要恒为真，checkDue 的两段休息判定就永久跳过 ⇒
-   一整天不提醒休息，而界面上没有任何异常（典型静默失效）。
-   关掉页面期间到点的，静默清掉而不 toast —— 那次跑步的现场已经不在了，弹个提示只会莫名其妙。 */
-(function(){
-  var r = Number(st.runUntil), now = NOW(), live = isFinite(r) && r > now && r < now + 3*3600000;
-  st.runUntil = live ? r : 0;
-  if(!live && r) lsSet(K.run, 0);
 })();
 /* 会话消毒：起点必须是有意义的数字；终点必须 ≥ 起点；**只有最后一条**允许未结束。
    为什么必须做：sumRange 把每条 null 结尾的会话都算「到现在」，一条坏数据就能让今日工时长出 8 小时；
@@ -1329,6 +1258,27 @@ function stripLabel(n, lateSec){
     (lateSec >= 60 ? ('，其中收工后 ' + fmtSpan(lateSec)) : '') + '，点开看明细')
     : '今天还没有计时记录';
 }
+
+/* 复盘工具时间轴：纯展示，秒级更新「现在」针；分段标注从 CFG 派生（不写第二份真值）。 */
+function renderReplayMap(t){
+  var bar = $('tlBar'); if(!bar) return;
+  var from = CFG.replayFrom, to = CFG.replayTo, span = to - from;
+  var pct = function(m){ return ((m - from) / span * 100).toFixed(3) + '%'; };
+  var a = $('tlSegA'), b = $('tlSegB');
+  if(a){ a.style.left = '0'; a.style.width = pct(CFG.replaySplit); }
+  if(b){ b.style.left = pct(CFG.replaySplit);
+         b.style.width = ((CFG.replayEnd - CFG.replaySplit) / span * 100).toFixed(3) + '%'; }
+  bar.style.setProperty('--tl-now',
+    Math.max(0, Math.min(100, (dayMin(t) - from) / span * 100)).toFixed(3) + '%');
+  var ta = $('tlTimeA'), tb = $('tlTimeB'), xa = $('tlTextA'), xb = $('tlTextB');
+  if(ta) ta.textContent = mmLabel(from) + '–' + mmLabel(CFG.replaySplit);
+  if(tb) tb.textContent = mmLabel(CFG.replaySplit) + '–' + mmLabel(CFG.replayEnd);
+  if(xa) xa.textContent = CFG.replayA;
+  if(xb) xb.textContent = CFG.replayB;
+  var nt = $('tlNote');
+  if(nt) nt.textContent = '20:50 后收尾，21:00 收工；本时间轴只标注各时段用哪个工具做哪种复盘，不影响计时与打卡。';
+}
+
 function renderDayStrip(t){
   var host = $('dayStrip');
   if(!host) return;
@@ -1424,62 +1374,9 @@ function normalizeSess(){
    一个 tick 每秒跑一次。判据全部用 dayMin（距午夜分钟），不用时间戳取模，
    否则跨午夜、跨时区会算错。页面被后台节流后靠 visibilitychange / Worker 补一次。 */
 var _lastTickAt = 0;
-/* ═════════════════════════ 跑步模式（v5.9.12） ═════════════════════════
-   用户 2026-11-19 点名：「增加一个正在跑步的按钮，按了就暂停提醒休息」。
-   语义**只含休息**：题档与专题整点照旧 —— 出门跑步不影响今天还要刷的卷子和补做。
-   · 进入：记 runUntil = now + CFG.runMax，并当场关掉已弹的休息窗 / 收掉浮条 / 清「稍后」。
-     不关的话「稍后 5 分钟」会在跑步中途照响 —— 用户按的是「跑步」，不是「5 分钟后再叫我起身」。
-   · 期间：checkDue 的 ①（稍后到点）与 ②（休息档）整段跳过，restCatchUp 直接 return
-     （这是**主动**关掉的，不是没听见；回来不该补一档「起来走走」）。
-     restHolds() 也必须返回 false —— 它那句「本分钟这档还没响」会把任务段一起堵住，
-     否则跑步半小时里一个任务提醒都发不出来。
-   · 退出（手动或到点）：把「刚过去的那个网格档」记进 lastRest，恢复后从下一档开始算。
-   暂停时长有上限（CFG.runMax）：忘了按回来的代价是全天不提醒休息，宁可多响一次。 */
-function isRunMode(t){ return !!(st.runUntil && t < st.runUntil); }
-function lastGridSlot(t){
-  var w = restWindow(t), rn = dayMin(t);
-  if(rn < w.from) return -1;
-  var slot = w.from + Math.floor((rn - w.from) / st.cfg.step) * st.cfg.step;
-  return slot >= w.to ? -1 : slot;
-}
-function renderRun(t){
-  var b = $('runBtn');
-  if(!b) return;
-  if(isRunMode(t)){
-    var left = Math.max(0, Math.ceil((st.runUntil - t)/1000));
-    b.textContent = '🏃 跑完了 · ' + Math.floor(left/60) + ':' + pad(left % 60);
-    b.setAttribute('aria-pressed', 'true');
-    b.title = '跑步中 · 休息提醒已暂停，还剩 ' + Math.ceil(left/60) + ' 分钟；按一下结束';
-  }else{
-    b.textContent = '🏃 正在跑步';
-    b.setAttribute('aria-pressed', 'false');
-    b.title = '按一下暂停休息提醒（最长 ' + CFG.runMax + ' 分钟 · 再按一下恢复）';
-  }
-}
-function startRun(){
-  var t = NOW();
-  st.runUntil = t + CFG.runMax*60000;
-  lsSet(K.run, st.runUntil);
-  st.restSnoozeAt = 0;
-  st.pendingRestAt = 0;
-  if(st.restAsk) closeRestAsk(false);
-  if(!$('pill').hidden){ st.pillEnd = 0; hide('pill'); }
-  renderRest(t); renderTimer(); renderRun(t);
-  toast('跑步模式 · 休息提醒暂停 ' + CFG.runMax + ' 分钟，回来按一下「跑完了」');
-}
-function endRun(msg){
-  var t = NOW(), was = !!st.runUntil, slot = was ? lastGridSlot(t) : -1;
-  st.runUntil = 0;
-  lsSet(K.run, 0);
-  if(slot >= 0) st.lastRest = dayKey(t) + '|' + slot;   /* 跑步期间那几档算处理过，不补响 */
-  renderRest(t); renderTimer(); renderRun(t);
-  if(msg) toast(msg);
-}
 function tick(){
   _lastTickAt = Date.now();      /* 真实墙钟戳，Worker 补拍判活用 */
   var t = NOW();
-  /* 跑步模式到点必须自己收：一个人跑完回来常常忘了按，而「一直暂停」等于没有休息提醒。 */
-  if(st.runUntil && t >= st.runUntil) endRun('跑步模式已满 ' + CFG.runMax + ' 分钟 · 休息提醒自动恢复');
   checkDue(t);
   /* v5.7.0：补响从「只在 visibilitychange 时跑一次」改成每秒随 tick 跑。
      后台标签页被 Chrome 冻结后 Worker 也会停摆，回来时 visibilitychange 不一定触发
@@ -1491,8 +1388,6 @@ function tick(){
   renderNow(t);
   renderTimer();
   renderRest(t);
-  renderRun(t);
-  renderHold(t);
   renderChart(t);
   renderPill();
   renderAlertGate(t);
@@ -1511,7 +1406,6 @@ function tick(){
    所以弹窗会顺延 sec 秒。顺延不等于丢档：fired 只在真的弹出时才写，30 分钟补响窗口兜着。 */
 function restHolds(t){
   if(!st.cfg.restOn) return false;
-  if(isRunMode(t)) return false;   /* 跑步中：休息不占位，否则任务段也一起被堵住 */
   if(st.restAsk) return true;                                /* 休息弹窗还开着 = 这一刻仍被占用 */
   /* 「稍后」窗口内整段都算被休息占用：这几分钟谁都别来，不是换一件事来。 */
   if(st.restSnoozeAt && t < st.restSnoozeAt) return true;
@@ -1529,8 +1423,7 @@ function checkDue(t){
   var win = restWindow(t), rn = dayMin(t), i, task, ex, h, atMin;
 
   /* ① 「稍后」到点：用户亲手定的时刻，优先级最高；到点即作废，窗口外也清掉。 */
-  if(!isRunMode(t) && !st.alertTask && !st.restAsk && st.cfg.restOn &&
-     st.restSnoozeAt && t >= st.restSnoozeAt){
+  if(!st.alertTask && !st.restAsk && st.cfg.restOn && st.restSnoozeAt && t >= st.restSnoozeAt){
     st.restSnoozeAt = 0;
     if(rn >= win.from && rn < win.to) return fireRest(t, dueExtras(t));
   }
@@ -1539,7 +1432,7 @@ function checkDue(t){
      🔴 同刻合并（2026-11-05）：这一分钟若还有任务或专题整点内容，一起写进**这一个**
         弹窗与**这一张**桌面卡，并把它们记成 fired —— 关闭休息弹窗后不再接力弹第二次。
         旧实现是「先弹休息、处理完下一拍再弹任务」，一天 9 次到点变 18 个窗口 + 三种 tag 的卡片。 */
-  if(!isRunMode(t) && st.cfg.restOn && rn >= win.from && rn < win.to &&
+  if(st.cfg.restOn && rn >= win.from && rn < win.to &&
      (rn - win.from) % st.cfg.step === 0 && st.lastRest !== dayKey(t) + '|' + rn){
     if(st.alertTask){ st.pendingRestAt = t; }        /* 任务弹窗开着：排队，不叠模态 */
     else if(!st.restAsk){
@@ -1637,20 +1530,19 @@ function renderAlertGate(t){
        ⚠️ 分隔用空格，**不要用全角括号**：实测 axe 对「做完了（还差 6:00）」判 serious 违规
        （"Text inside the element is not included in the accessible name"），
        换成「做完了 还差 6:00」才过 —— 肉眼看着是子串，机器不认。 */
-    var left = waitLeftSec(task, t);
-    var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
-    btn.textContent = vis;
-    btn.setAttribute('aria-label', '做完了 ' + vis);
+    if(task.type === 'quiz' && task.span){
+      btn.textContent = '没做';                       /* 题档时段外：如实写没做，不许勾 */
+      btn.setAttribute('aria-label', '没做 时段外不能打勾');
+    }else{
+      var left = waitLeftSec(task, t);
+      var vis = '还差 ' + Math.floor(left/60) + ':' + pad(left%60);
+      btn.textContent = vis;
+      btn.setAttribute('aria-label', '做完了 ' + vis);
+    }
   }else{
     btn.removeAttribute('aria-disabled');
-    if(task.type === 'quiz' && task.span && !quizInWin(task, t)){
-      /* v5.9.11：时段外不再拦，按钮如实写「补做」，点了记补做 */
-      btn.setAttribute('aria-label', '补做 时段外打勾记为补做');
-      btn.textContent = '补做';
-    }else{
-      btn.removeAttribute('aria-label');
-      btn.textContent = '做完了';
-    }
+    btn.removeAttribute('aria-label');
+    btn.textContent = '做完了';
   }
 }
 function fireTask(task, t){
@@ -1689,11 +1581,6 @@ function closeAlert(){
     var ex = dueExtras(at); markMerged(at, ex); fireRest(at, ex);
   }
 }
-function restKeyText(t, ex){
-  var win = restWindow(t);
-  return '今天还剩 ' + Math.max(0, restTotal(t) - restIndex(t)) + ' 档 · ' +
-    mmLabel(win.to) + ' 休息排完' + (ex && ex.text ? ' · ' + ex.text : '');
-}
 function fireRest(t, ex){
   var win = restWindow(t);
   st.lastRest = dayKey(t) + '|' + dayMin(t);
@@ -1705,15 +1592,8 @@ function fireRest(t, ex){
   st.restAsk = t;
   st.restAskAt = NOW();
   $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal(t) + ' 档';
-  $('restKey').textContent = restKeyText(t, ex);
-  /* v5.9.14：同刻合并进来的任务在这个弹窗里也能挂起 —— 09:00 的每周必刷、19:00 的眼保健操
-     正好落在休息网格上，按 v5.9.0 合并规则只弹这一个窗（markMerged 之后不再接力弹任务窗），
-     而「挂起」原本只装在任务弹窗上 ⇒ 这两档永远看不到挂起。
-     v5.9.15：挂起从「只在合并时出现」改成**每档都有**（用户原话「每 20 分钟休息 20 秒的
-     没有挂起的按钮」）—— 一天 36 档里只有 2 档带任务，按旧写法另外 34 档永远只有
-     开始 / 稍后 / 跳过：稍后 5 分钟马上又弹，跳过等于这一档白丢，中间没有第三条路。
-     现在挂起 = 把这档休息记进右侧待办，回来想休息时点掉；合并了任务就一起挂。 */
-  st.restAskTask = (ex && ex.task) ? ex.task : null;
+  $('restKey').textContent = '今天还剩 ' + Math.max(0, restTotal(t) - restIndex(t)) + ' 档 · ' +
+    mmLabel(win.to) + ' 收工' + (ex && ex.text ? ' · ' + ex.text : '');
   /* 抽屉开着时先收起来：它是 140 层、遮罩是 120 层，叠在遮罩上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
@@ -1746,7 +1626,6 @@ function closeRestAsk(start){
   var t = st.restAsk;
   st.restAsk = 0;
   st.restAskAt = 0;
-  st.restAskTask = null;
   hide('restAsk');
   relockBody();
   if(start && t) startRestPill(t);
@@ -1814,7 +1693,7 @@ var _notifByTag = {};
 function notifyRest(t, ex){
   return notify('该休息了 · ' + st.cfg.sec + ' 秒',
     '今天第 ' + restIndex(t) + '/' + restTotal(t) + ' 档 · 还有 ' +
-    Math.max(0, restTotal(t) - restIndex(t)) + ' 档休息' +
+    Math.max(0, restTotal(t) - restIndex(t)) + ' 档到收工' +
     (ex && ex.text ? ' · ' + ex.text : ''),
     CARD_TAG, true, true);
 }
@@ -1871,9 +1750,9 @@ function syncNotifUI(){
   var perm = haveNotif ? Notification.permission : 'unsupported';
   $('sNotif').textContent = on ? '已开启' : (perm === 'denied' ? '被浏览器拒绝' : (perm === 'unsupported' ? '浏览器不支持' : '未开启'));
   $('sNotifBtn').textContent = on ? '已开启' : (perm === 'denied' ? '怎么恢复' : '开启桌面通知');
-  $('notifHint').textContent = on ? '桌面通知已开启' : (perm === 'denied' ? '桌面通知被拒绝' : (perm === 'unsupported' ? '浏览器不支持桌面通知' : '桌面通知未开启'));
+  $('notifHint').textContent = on ? '桌面通知已开启' : (perm === 'denied' ? '桌面通知被拒绝' : '桌面通知未开启');
   $('notifBtn').textContent = on ? '已开启' : (perm === 'denied' ? '怎么恢复' : '开启');
-  $('notifBtn').hidden = !!on || perm === 'unsupported';
+  $('notifBtn').hidden = !!on;
   if($('sNotifNote')) $('sNotifNote').textContent = notifPermText();
   if($('sNotifTest')) $('sNotifTest').hidden = (perm === 'unsupported');
   syncPermBar();
@@ -2165,12 +2044,8 @@ function renderNow(t){
                  ' 分钟休息 · ' + CFG.planHours[0] + '–' +
                  CFG.planHours[CFG.planHours.length - 1] + ' 点整点：' + planTextFor(t) };
   }else if(nm >= winEndH()*60){
-    /* 「明天见」的时刻要看**明天**的窗口：明天若是专题日，第一档是 12:00 不是 09:00。
-       「之后不再提醒」是谎话：收工时刻可调到 18 点，而休息网格固定到 restTo、眼操仍会到点响。
-       只如实说休息提醒到几点，或排完了。 */
-    var wEnd = restWindow(t);
-    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t + 86400000).from) + ' 见', cd:'',
-            next: nm < wEnd.to ? ('休息提醒照常到 ' + mmLabel(wEnd.to)) : '今天排完了' };
+    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t).from) + ' 见', cd:'',
+            next:mmLabel(winEndH()*60) + ' 之后不再提醒' };
   }else{
     /* v5.9.6：「此刻」按**时段**判，不再按「起点已过」判 ——
        题档起点过了但时段没结束才算正在做；时段收摊后进空档，
@@ -2238,33 +2113,24 @@ function renderTasks(t){
   var rows = host.querySelectorAll('.trow'), pips = $('progBar').children;
   for(var j = 0; j < rows.length; j++){
     var row = rows[j], task = byId(row.getAttribute('data-id'));
-    var dv = st.done[tkey(t, task.id)];                /* 1 = 正常勾，2 = 补做勾（v5.9.11） */
-    var d = !!dv;
+    var d = !!st.done[tkey(t, task.id)];
     if(d) doneN++;
     row.classList.toggle('done', d);
-    row.classList.toggle('makeup', d && dv === 2);     /* 补做勾的行给琥珀「补做」小字 */
     row.classList.toggle('off', off);
     var quizWin = task.type === 'quiz' && task.span;
-    /* v5.9.11：题档时段外不再锁行 —— 已过未勾显示「补做」提示，未到点显示「未到点」，
-       两个态都可直接点行打勾；时段外打勾记为补做（done 值 = 2）。
-       旧版 miss = 锁死 + 「没做」，v5.9.10 的「未到点 / 没做」区分被「补做可勾」取代。 */
-    var makeupHint = quizWin && !d && !quizInWin(task, t) && waitLeftSec(task, t) <= 0;
-    var quizEarly = quizWin && !d && !quizInWin(task, t) && waitLeftSec(task, t) > 0;
-    row.classList.toggle('miss', makeupHint);
-    row.classList.toggle('past', !d && !makeupHint && nm > task.min + taskHoldMin(task) + CFG.catchMin);
-    var wait = !d && !makeupHint && !quizEarly && !canFinish(task, t);  /* 常规档等待态（题档已放开，不走这里） */
-    row.classList.toggle('wait', wait || quizEarly);
+    var miss = quizWin && !d && !canFinish(task, t);   /* 题档时段外未勾：显示「没做」并锁定 */
+    row.classList.toggle('miss', miss);
+    row.classList.toggle('past', !d && !miss && nm > task.min + taskHoldMin(task) + CFG.catchMin);
+    var wait = !d && !miss && !canFinish(task, t);     /* 常规档到点未满 doMin 的等待态（题档走 miss，不走这里） */
+    row.classList.toggle('wait', wait);
     var wl = row.querySelector('.wait');
-    if(wl) wl.textContent = makeupHint ? '补做'
-      : (quizEarly ? '未到点'
-        : (wait ? (nm < task.min ? '未到点'
-            : ('还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟'))
-          : (d && dv === 2 ? '补做' : '')));
-    if(makeupHint){
+    if(wl) wl.textContent = miss ? '没做'
+      : (wait ? (nm < task.min ? '未到点'
+          : ('还差 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟')) : '');
+    if(miss){
+      row.setAttribute('aria-disabled', 'true');
       row.setAttribute('title', mmLabel(task.min) + '~' + mmLabel(task.min + task.span) +
-        ' 时段外打勾记为补做');
-    }else if(quizEarly){
-      row.setAttribute('title', mmLabel(task.min) + ' 到点前做完也行 · 打勾记为补做');
+        ' 时段外不能打勾（没做）');
     }else if(wait){
       row.setAttribute('aria-disabled', 'true');
       row.setAttribute('title', nm < task.min
@@ -2377,7 +2243,7 @@ function renderTimer(){
     $('togBtn').textContent = '开始计时';
     $('togBtn').classList.remove('running');
   }
-  renderDayStrip(now);
+  renderDayStrip(now); renderReplayMap(now);
   /* 达标：数字换成黄铜色（每帧都该是），但庆祝只发生一次 —— 不是撒花，
      是让「12 小时」有一个到达的瞬间。刷新页面不该再庆祝一遍。 */
   var reached = goal > 0 && sec >= goal;
@@ -2401,7 +2267,7 @@ function renderTimer(){
     ? ('到点了 · ' + st.alertTask.gname)
     : (st.restAsk
         ? ('该休息了 · 第 ' + restIndex(st.restAsk) + '/' + restTotal() + ' 档')
-        : ((run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 ' + CFG.brand));
+        : ((run ? '\u25b6 ' : '') + fmtSpan(sec) + ' \u00b7 复习提醒'));
   if(document.title !== title) document.title = title;
   $('weekVal').textContent  = fmtShort(sumRange(startOfWeek(NOW()), NOW() + 1000));
   $('monthVal').textContent = fmtShort(sumRange(startOfMonth(NOW()), NOW() + 1000));
@@ -2464,113 +2330,11 @@ function nextRestMin(t){
   if(n === nm && st.lastRest === dayKey(t) + '|' + nm) n = nm + st.cfg.step;
   return n >= w.to ? null : n;
 }
-/* ══════════════════════ 挂起待办（v5.9.13） ══════════════════════
-   用户原话：「点击就可以在这个网站右侧挂起一个待办，什么时候完成就什么时候打勾，
-   而不是稍后 5 分钟，因为 5 分钟根本完不成」。
-   · 数据：st.hold = { day:'YYYY-MM-DD', items:[{gid,name,at}] }，落盘 hr7_hold。
-     按天有效 —— 打勾键是「日期|任务id」，跨天补勾会串到今天的格子上。
-   · 打勾复用清单同一套判定（canFinish 闸门 + 题档时段外记补做 done=2），
-     所以从这条路打勾与从清单打勾结果完全一致，不存在两套真相。
-   · 挂起后不催：任务那条 90 秒催办只在弹窗开着时跑，弹窗一关就停；
-     清单行也不锁，随时可以去点。
-   · v5.9.15 起多一种条目 kind:'rest'（挂起的休息档）：它不在 TASKS 里、不占分母、
-     也不进 done 表（休息不是打卡项，混进去会把「今日分母」撑大），完成状态写在条目自己身上。 */
-function saveHold(){ lsSet(K.hold, st.hold); }
-function heldNow(t){
-  if(st.hold.day !== dayKey(t)){ st.hold = { day: dayKey(t), items: [] }; saveHold(); }
-  return st.hold.items;
-}
-function addHold(task){
-  var t = NOW(), items = heldNow(t), i;
-  for(i = 0; i < items.length; i++) if(items[i].gid === task.gid) return false;
-  items.push({ gid: task.gid, name: task.gname, at: t });
-  saveHold(); renderHold(t);
-  return true;
-}
-/* 挂起一档休息（v5.9.15）。gid 带档次而不是时刻戳：同一档被连点两次只会有一条。
-   name 里写清秒数 = 记下「当时约好休息多久」，之后改设置也不会把这条待办的语义改掉。 */
-function holdRestSlot(t){
-  var now = NOW(), items = heldNow(now), slot = dayMin(t), gid = 'rest@' + slot, i;
-  for(i = 0; i < items.length; i++) if(items[i].gid === gid) return false;
-  items.push({ gid: gid, kind: 'rest', name: '休息 ' + st.cfg.sec + ' 秒', at: now, slot: slot, done: 0 });
-  saveHold(); renderHold(now);
-  return true;
-}
-function dropHold(gid){
-  var t = NOW(), items = heldNow(t), i;
-  for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); break; }
-  saveHold(); renderHold(t);
-  toast('已从待办移除（没打勾）');
-}
-/* 条目是否已完成：任务看 done 表，休息档看条目自己 —— 两种来源必须收在一个函数里，
-   否则签名、渲染、打勾三处会各写一遍，改一处漏两处（v5.7.1 那轮的教训）。 */
-function holdItemDone(it, t){
-  return it.kind === 'rest' ? !!it.done : !!st.done[tkey(t, it.gid)];
-}
-/* 打勾 / 撤销：与清单行点击同一套语义，别在这里另写一份判定。 */
-function finishHold(gid){
-  var t = NOW(), items = heldNow(t), it = null, i, task, k, makeup;
-  for(i = 0; i < items.length; i++) if(items[i].gid === gid){ it = items[i]; break; }
-  if(it && it.kind === 'rest'){
-    it.done = it.done ? 0 : 1;
-    saveHold(); renderHold(t);
-    toast(it.done ? '休息过了 · ' + it.name : '已撤销 · ' + it.name);
-    return;
-  }
-  task = byId(gid);
-  if(!task) { dropHold(gid); return; }
-  k = tkey(t, gid);
-  if(!st.done[k] && !canFinish(task, t)){
-    toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾');
-    return;
-  }
-  makeup = task.type === 'quiz' && task.span && !quizInWin(task, t);
-  if(st.done[k]) delete st.done[k]; else st.done[k] = makeup ? 2 : 1;
-  saveDone(); renderTasks(t); renderHold(t);
-  toast(st.done[k] ? ((makeup ? '已补做 · ' : '已记下 · ') + task.name) : ('已撤销 · ' + task.name));
-}
-var _holdSig = '';
-function renderHold(t){
-  var rail = $('holdRail'), list = $('holdList'), items = heldNow(t), i, html = '', sig, done, atMin;
-  /* 作息改过：失效条目丢掉。休息档没有 byId，不能被这条清理吞掉。 */
-  for(i = items.length - 1; i >= 0; i--) if(items[i].kind !== 'rest' && !byId(items[i].gid)) items.splice(i, 1);
-  if(!items.length){
-    rail.hidden = true; _holdSig = '';
-    document.body.classList.remove('has-hold');    /* 栏收了就把让出去的那块宽度还回来 */
-    return;
-  }
-  sig = dayKey(t) + '|';
-  for(i = 0; i < items.length; i++) sig += items[i].gid + (holdItemDone(items[i], t) ? '1' : '0') + ',';
-  rail.hidden = false;
-  document.body.classList.add('has-hold');
-  if(sig === _holdSig) return;          /* 签名不变就不重建：每秒 tick 会调它 */
-  _holdSig = sig;
-  for(i = 0; i < items.length; i++){
-    done = holdItemDone(items[i], t);
-    /* 时间列：任务写「挂起的时刻」，休息档写「它本来属于哪一档」—— 后者才是能对上的信息。 */
-    atMin = items[i].kind === 'rest' ? items[i].slot : dayMin(items[i].at);
-    html += '<div class="hrow' + (done ? ' done' : '') + '">' +
-      '<button class="hchk" type="button" data-gid="' + items[i].gid + '" aria-pressed="' + (done ? 'true' : 'false') + '">' +
-        '<span class="hbox" aria-hidden="true">' + (done ? '✓' : '') + '</span>' +
-        '<span class="hname">' + items[i].name + '</span>' +
-      '</button>' +
-      '<span class="htime">' + mmLabel(atMin) + '</span>' +
-      '<button class="hdel" type="button" data-gid="' + items[i].gid + '" aria-label="× 从待办移除">×</button>' +
-    '</div>';
-  }
-  list.innerHTML = html;
-  $('holdCount').textContent = items.length;
-}
 function renderRest(t){
   var w = restWindow(t);
   if(!st.cfg.restOn){
     $('restNext').textContent = '已关闭';
     $('restNote').textContent = '设置里可以重开';
-    return;
-  }
-  if(isRunMode(t)){
-    $('restNext').textContent = '跑步中 · 已暂停';
-    $('restNote').textContent = '还剩 ' + Math.ceil((st.runUntil - t)/60000) + ' 分钟 · 结束后从下一档继续';
     return;
   }
   var nm = dayMin(t), nextMin = nextRestMin(t);
@@ -2726,17 +2490,18 @@ $('taskList').addEventListener('click', function(e){
   var row = e.target.closest ? e.target.closest('.trow') : null;
   if(!row) return;
   /* 专题日不拒绝打勾（v5.4.0）：那天真做了就得记得下来。
-     v5.9.11：题档时段外也不拦了 —— 时段外打勾记为补做（done = 2），不是打不了勾。 */
+     仍然走同一条「到点 + 满 doMin 分钟」的闸门，不给专题日开后门。 */
   var id = row.getAttribute('data-id'), k = tkey(NOW(), id), _task = byId(id);
   if(!st.done[k] && _task && !canFinish(_task, NOW())){
-    toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(_task, NOW())/60) + ' 分钟才能打勾');
+    toast(_task.type === 'quiz' && _task.span
+      ? '只能在 ' + mmLabel(_task.min) + '~' + mmLabel(_task.min + _task.span) + ' 时段内打勾'
+      : '先去做 · 还要 ' + Math.ceil(waitLeftSec(_task, NOW())/60) + ' 分钟才能打勾');
     return;
   }
-  var makeup = _task && _task.type === 'quiz' && _task.span && !quizInWin(_task, NOW());
-  if(st.done[k]) delete st.done[k]; else st.done[k] = makeup ? 2 : 1;
+  if(st.done[k]) delete st.done[k]; else st.done[k] = 1;
   saveDone();
   renderTasks(NOW());
-  if(st.done[k]) toast((makeup ? '已补做 · ' : '已记下 · ') + byId(id).name);
+  if(st.done[k]) toast('已记下 · ' + byId(id).name);
 });
 $('restDayToggle').addEventListener('click', function(){
   st.restListShut = !st.restListShut;
@@ -2746,32 +2511,27 @@ $('restDayToggle').addEventListener('click', function(){
 $('alertDone').addEventListener('click', function(){
   var task = st.alertTask;
   if(task && !canFinish(task, NOW())){
-    toast('还要 ' + Math.ceil(waitLeftSec(task, NOW())/60) + ' 分钟 · 先把这件事做完');
+    toast(task.type === 'quiz' && task.span
+      ? '只能在 ' + mmLabel(task.min) + '~' + mmLabel(task.min + task.span) + ' 时段内打勾'
+      : '还要 ' + Math.ceil(waitLeftSec(task, NOW())/60) + ' 分钟 · 先把这件事做完');
     return;
   }
   if(task){
     /* 多类型档「做完了」= 整组打勾（3 个类型是一口气做完的）；
-       只做了一部分的话，回清单把多勾的取消掉即可（行可反复点）。
-       v5.9.11：题档时段外点「补做」→ 整组记补做（done = 2），不是拦下。 */
-    var makeup = task.type === 'quiz' && task.span && !quizInWin(task, NOW());
+       只做了一部分的话，回清单把多勾的取消掉即可（行可反复点）。 */
     var g = groupOf(task), i;
-    for(i = 0; i < g.length; i++) st.done[tkey(NOW(), g[i].id)] = makeup ? 2 : 1;
+    for(i = 0; i < g.length; i++) st.done[tkey(NOW(), g[i].id)] = 1;
     saveDone();
   }
   closeAlert();
   renderTasks(NOW());
-  if(task) toast((task.type === 'quiz' && task.span && !quizInWin(task, NOW())
-    ? '已补做 · ' : '已记下 · ') + task.gname);
+  if(task) toast('已记下 · ' + task.gname);
 });
-/* v5.9.13：这颗按钮从「稍后 5 分钟」改成「挂起」。
-   5 分钟做不完一件事 —— 按下去只是让同一个弹窗 5 分钟后再来一次，人被催两遍还是没做。
-   现在按一下就把这件事放进右侧待办，做完回来打勾；弹窗当场收掉，不再催。 */
 $('alertLater').addEventListener('click', function(){
-  var task = st.alertTask, added = task ? addHold(task) : false;
+  var task = st.alertTask;
+  if(task) st.snooze[task.gid] = NOW() + CFG.snoozeMin*60000;
   closeAlert();
-  toast(task
-    ? (added ? ('已挂起 · ' + task.gname + ' 在右侧待办里') : (task.gname + ' 已在待办里'))
-    : '已收起');
+  toast(CFG.snoozeMin + ' 分钟后再提醒');
 });
 $('alertSkip').addEventListener('click', function(){
   closeAlert();
@@ -2791,7 +2551,11 @@ $('restStart').addEventListener('click', function(){
 });
 $('restLaterBtn').addEventListener('click', function(){
   closeRestAsk(false);
-  snoozeRest();
+  st.restSnoozeAt = NOW() + CFG.snoozeMin*60000;
+  /* 当场重算：卡上那句「下次 HH:MM」必须立刻变成「已延后」，标签页标题也必须立刻离开
+     「该休息了」—— 两者都挂在渲染上，等下一拍 tick 就有最长 1 秒的自相矛盾。 */
+  renderRest(NOW()); renderTimer();
+  toast(CFG.snoozeMin + ' 分钟后再提醒你休息');
 });
 $('restSkipBtn').addEventListener('click', function(){
   closeRestAsk(false);
@@ -2799,54 +2563,17 @@ $('restSkipBtn').addEventListener('click', function(){
   var n = nextRestMin(NOW());
   toast('这一档跳过' + (n === null ? ' · 今天到这儿了' : ' · 下一档 ' + mmLabel(n)));
 });
-/* v5.9.15：休息弹窗上的「挂起」—— 每档都有（v5.9.14 只在合并任务时给，一天 36 档里 34 档没有）。
-   语义 = 把这档休息记进右侧待办、弹窗当场收掉、不再为这一档催；想休息时在待办里点掉。
-   合并了任务就一起挂（挂起本来就是「这一件事先放着」，同刻两件事没理由只放一件）。
-   挂起之后不许再弹：lastRest 在 fireRest 已经记过这一档，补响判据是「已响过的档不再翻」，两边不用额外开关。 */
-$('restHoldBtn').addEventListener('click', function(){
-  var t = st.restAsk, task = st.restAskTask, parts = [];
-  if(!t) return;
-  if(holdRestSlot(t)) parts.push('这档休息');
-  if(task && addHold(task)) parts.push(task.gname);
-  closeRestAsk(false);
-  renderRest(NOW()); renderTimer();      /* 当场改口：卡上「下次」与标签页标题都别停在「该休息了」 */
-  toast(parts.length ? ('已挂起 · ' + parts.join(' + ') + ' 在右侧待办里') : '这一档已经在待办里了');
-});
 $('pillDone').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
   toast('休息结束 · 继续');
 });
 $('pillLater').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
-  snoozeRest();
+  st.restSnoozeAt = NOW() + CFG.snoozeMin*60000;
+  renderRest(NOW()); renderTimer();
+  toast(CFG.snoozeMin + ' 分钟后再提醒');
 });
-/* 「稍后」的统一落点：到点若已出休息窗口，就不许再挂一个永远不响的约定
-   （checkDue 到点会把它清掉、什么都不弹）—— 当场如实说今天不再提醒休息。 */
-function snoozeRest(){
-  var t = NOW(), at = t + CFG.snoozeMin*60000, w = restWindow(t);
-  var inWin = dayMin(at) >= w.from && dayMin(at) < w.to;
-  st.restSnoozeAt = inWin ? at : 0;
-  /* 当场重算：卡上那句「下次 HH:MM」必须立刻变成「已延后」，标签页标题也必须立刻离开
-     「该休息了」—— 两者都挂在渲染上，等下一拍 tick 就有最长 1 秒的自相矛盾。 */
-  renderRest(t); renderTimer();
-  toast(inWin ? (CFG.snoozeMin + ' 分钟后再提醒你休息')
-              : ('休息窗口 ' + mmLabel(w.to) + ' 结束 · 今天不再提醒休息'));
-}
 
-/* v5.9.12 跑步开关：一个按钮两个语义。没在跑 → 暂停休息；正在跑 → 结束并恢复。 */
-$('runBtn').addEventListener('click', function(){
-  if(isRunMode(NOW())) endRun('跑步结束 · 休息提醒恢复');
-  else startRun();
-});
-/* 挂起清单：勾 = 打勾（或撤销），× = 从待办移除但不打勾。事件委托，行是重建的。 */
-$('holdList').addEventListener('click', function(e){
-  var b = e.target && e.target.closest ? e.target.closest('button') : null;
-  if(!b) return;
-  var gid = b.getAttribute('data-gid');
-  if(!gid) return;
-  if(b.classList.contains('hdel')) dropHold(gid);
-  else finishHold(gid);
-});
 $('weekRow').addEventListener('click', function(){ toggleDetail('week'); });
 $('monthRow').addEventListener('click', function(){ toggleDetail('month'); });
 function toggleDetail(which){
@@ -2859,15 +2586,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v5.9.17', d:'11-27', n:'每周必刷合并成一个时段。原来 13:00~13:30 与 17:30~18:00 两个 30 分钟做题时段合并成 10:00~18:00 一个 8 小时整段，一天只写一篇（原来两个时段各一篇 = 两篇）。到点（10:00 起）、补响、休息网格、打勾与补做判定一条没动：时段内打勾算正常记，时段外打勾照样记「补做」，时段已过未勾的行照旧写「补做」提示。清单从 3 行降到 2 行（1 篇 + 1 组眼操），作息说明里的时段改成 10:00~18:00。' },
-  { v:'v5.9.16', d:'11-21', n:'作息挪到下午 + 换名字。两个做题时段改到 13:00~13:30 与 17:30~18:00（原来 9:00~10:30 与 13:30~15:00，各 90 分钟，现在各 30 分钟）—— 到点、补响、休息网格、打勾与补做判定一条没动，清单仍是 3 行。名字从「深夜自习室」改成「自习座钟」：作息早就不在深夜，那个名字只是在撒谎；副标题也从「每小时一档」改成「到点提醒」（一天只有两档做题，不是每小时一档）。页头品牌、浏览器标签、分享卡片的描述三处一起改，作息说明里的时段改成两端都写分钟。' },
-  { v:'v5.9.15', d:'11-20', n:'休息弹窗的「挂起」不再挑档。v5.9.14 只在「同一分钟还压着一件事」的档（09:00 的每周必刷、19:00 的眼保健操）给挂起键，一天三十多档普通休息仍然只有三个选择：开始 / 稍后 5 分钟 / 这一档跳过 —— 稍后马上又弹，跳过等于这一档白丢。现在每一档都有「挂起」：按下去这档休息进右侧待办（写清是哪一档、约好休息多久），弹窗当场收掉、不再为它催；想补的时候在待办里点掉、打勾就算休息过了，也可以点 × 直接不做。同一分钟压着任务的档，按一次把休息和这件事一起挂进待办。挂起的休息不占今日清单的分母，也不会串到别的一天。' },
-  { v:'v5.9.14', d:'11-20', n:'「挂起」补全到休息弹窗。09:00 的每周必刷和 19:00 的眼保健操正好落在 20 分钟休息网格上，这两档的提醒只会以「该休息了」弹窗出现（任务被合并进同一次提醒、不再单独弹窗），而「挂起」按钮只装在任务弹窗上 —— 一天三个提醒里两个永远看不到挂起。现在弹窗里合并了任务时就多一颗「挂起这件事」：按下去任务进右侧待办、休息弹窗保持打开，休息本身照旧要选开始 / 稍后 / 跳过。' },
-  { v:'v5.9.13', d:'11-19', n:'提醒弹窗的「稍后 5 分钟」换成「挂起」。5 分钟做不完一件事，按下去只是让同一个弹窗 5 分钟后再来一次 —— 现在按「挂起」就把这件事放进网站右侧的「挂起待办」栏，什么时候做完什么时候在上面打勾，弹窗当场收掉、不再催。待办行左边打勾（和今日任务清单同一套判定，题档时段外打勾照样记补做），右边「×」是不做了、直接移除。待办按天有效，过了零点自动清空（打勾是按日期记的，跨天补勾会串格）。窄屏没有右侧可用，这条清单落到底部，高度封顶三成屏，不整页遮住内容。' },
-  { v:'v5.9.12', d:'11-19', n:'加了一个「正在跑步」按钮，按一下暂停休息提醒。它长在座钟卡「休息」那一行右边：没在跑时写「正在跑步」，按下去变成「跑完了 · 还剩 38:12」，再按一下恢复。跑步期间只停**休息**提醒，做题档与专题整点的提醒照旧 —— 出门跑步不影响今天还要刷的卷子。暂停最长 60 分钟，到点自己收，避免忘了按回来导致一整天都不提醒休息；结束后不会立刻补一档「起来走走」，从下一个整 20 分钟档开始算。顺便修一处连带：跑步期间休息不再「占位」，否则任务提醒会被那档没响的休息一起堵住。按钮状态存在本机，刷新页面不会丢。' },
-  { v:'v5.9.11', d:'11-16', n:'做题时段改了 + 时段外能补做了。两个时段整体前移：10:00~15:00 改成 9:00~10:30，15:00~18:00 改成 13:30~15:00。打勾规则再反转一次：时段外不再勾不上 —— 提前做完或过了时段才点，照样能勾，只是记成「补做」（清单上琥珀色小字标着，弹窗按钮也写「补做」）；时段内打勾照旧算正常记。「没做 / 未到点」的锁行状态没了，时段已过未勾的行写「补做」提示，随时可以点。' },
-  { v:'v5.9.10', d:'11-12', n:'「没到点」和「没做」分开了。以前只要不在能打勾的时段里，不管还没开始还是已经错过，清单一律写「没做」——12:40 看 15:00~18:00 那档明明还没轮到，也被说成没做。现在只有时段已过且没勾才写「没做」，还没到点写「未到点」；弹窗按钮同口径。时段内可勾、常规档等待提示、已打勾状态全部照旧。' },
-  { v:'v5.9.9', d:'11-11', n:'全量扫描修五处「界面说的和真值不一致」+ 滚动条配色。① 表盘弧的「已过」判据改跟清单同源：题档在整个时段内弧都满亮，时段收摊 + 补响之后才半亮（旧写法 10:40 就把 10:00~15:00 那档的弧压暗，而清单那时还写着可勾）。② 收工时刻早于休息窗口结束时（比如把收工调到 18 点），「此刻」卡不再谎称「之后不再提醒」——休息网格与眼操仍会到点响，现在如实写「休息提醒照常到 21:00」；休息窗口结束后只说「今天排完了」。③ 「明天见」的时刻改看明天的窗口：明天若是周三/周六专题日，写 12:00 而不是 09:00。④ 休息弹窗与桌面卡不再把休息窗口结束叫「收工」（收工时刻是可调的另一个数），改说「休息排完 / 还有 N 档休息」。⑤ 「稍后」到点若已出休息窗口，不再挂一个永远不响的约定，当场如实说「今天不再提醒休息」；浏览器不支持桌面通知时页脚不再摆「开启」按钮。另：页面与抽屉/明细的滚动条换成墨色轨道 + 黄铜滑块。到点、补响、休息网格、打勾闸门这些判定一条没动。' },
+  { v:'v5.9.9', d:'11-29', n:'新增「复盘工具时间轴」：09:00–21:00 一条轴标出各时段用哪个工具做哪种复盘 —— 09:00–19:00 用 WorkBuddy（免费模型 + 部分积分模型）做遗复 / 错复 / 当复，19:00–20:50 用豆包做每日复盘，20:50 后收尾、21:00 收工。只标注、不改计时与打卡。' },
   { v:'v5.9.8', d:'11-10', n:'第二档收摊从 19:00 改回 18:00（10:00~15:00 不变），打勾规则整个反过来：每档只能在自己的时段里打勾 —— 10:00~15:00 那档只在 10:00~15:00 能勾，15:00~18:00 那档只在 15:00~18:00 能勾；时段外（不管更早还是已过）一律勾不上，清单如实显示「没做」。原来「时段结束才解锁」的闸门作废，到点弹窗的「做完了」在时段内直接可点。清单时间列、悬停提示、设置里的作息说明跟着现场重算；18:00~19:00 重新成为空档（眼操仍 19:00）。眼操与休息的打勾闸门（到点满 10 分钟）、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
   { v:'v5.9.7', d:'11-10', n:'两个做题时段各往后延：10:00~12:00 改成 10:00~15:00，15:00~17:00 改成 15:00~19:00。起点（10:00 / 15:00）、每档一篇一个勾、清单 3 格都没动，只是时段变长：打勾闸门跟着推到 15:00 与 19:00，清单时间列、悬停提示、弹窗说明、设置里的作息说明与分享卡片描述全部现场重算。两个时段现在首尾相接，工作日不再有 12:00–15:00 那段空档；15:00 那档 19:00 收摊，正好接上 19:00 的眼保健操。眼操、休息网格、到点 / 补响 / 合并去重、周三周六专题日程一律不变。' },
   { v:'v5.9.6', d:'11-10', n:'修两处「时段化」漏改的地方。① 清单时间列只有 42px 宽，「10:00~12:00」被截成「10:00~12:」—— 列宽放宽到 84px，时段完整显示。② 「此刻」卡原来按「起点已过」找当前档：13 点时 10:00~12:00 那档早收摊了，卡上却还挂着「每周必刷*1篇 01:57:27」（其实是到 15 点的倒计时），读起来像那篇要一直做到 15 点。现在按「起点已过且时段没结束」判：时段内写正在做 / 已完成，倒计时到时段结束；时段外如实写「空档 · 下一档 15:00」，倒计时到下一档。' },
@@ -3003,7 +2722,7 @@ function bump(key, delta, lo, hi){
   saveCfg(); syncSettings(); renderRest(NOW()); renderTimer(); _chartSig = '';
   renderChart(NOW());
   /* 收工时刻变了：分段条的冷色段与收工参考线、以及「已收工」那一格都要重画 */
-  _stripSig = ''; renderDayStrip(NOW()); renderNow(NOW());
+  _stripSig = ''; renderDayStrip(NOW()); renderReplayMap(NOW()); renderNow(NOW());
 }
 $('stepDown').addEventListener('click', function(){ bump('step', -5, 5, 60); });
 $('stepUp').addEventListener('click',   function(){ bump('step', +5, 5, 60); });
@@ -3039,7 +2758,6 @@ $('sClear').addEventListener('click', function(){
    这就是「休息提醒有时有有时没有」的根源。 */
 function restCatchUp(t){
   if(!st.cfg.restOn) return;
-  if(isRunMode(t)) return;         /* 跑步中不补响：那几档是主动关掉的，不是没听见 */
   var win = restWindow(t), rn = dayMin(t);
   if(rn < win.from || rn >= win.to) return;
   var missed = rn - ((rn - win.from) % st.cfg.step);   /* 最近一个已到的档（分钟数） */
@@ -3081,7 +2799,7 @@ function paintDial(t){
     if(!g) continue;
     v = groupDone(g, t) ? '.24'                   /* 先判做完：专题日勾了也得看得出来 */
       : off ? '.30'
-      : (nm > g.min + taskHoldMin(g) + CFG.catchMin ? '.45' : '.92');
+      : (nm > g.min + CFG.catchMin ? '.45' : '.92');
     if(DIAL_ARCS[gid].getAttribute('opacity') !== v) DIAL_ARCS[gid].setAttribute('opacity', v);
   }
 }
@@ -3181,25 +2899,20 @@ function syncDerived(){
   $('adjMinus').setAttribute('aria-label', '扣除 ' + CFG.adjMin + ' 分钟');
   $('adjPlus').textContent = '+' + CFG.adjMin;
   $('adjPlus').setAttribute('aria-label', '补记 ' + CFG.adjMin + ' 分钟');
-  $('alertLater').textContent = '挂起';
+  $('alertLater').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
   /* v5.7.0：休息弹窗上的秒数与「稍后」分钟数同样只能现场派生 ——
      设置里改完「每次休息」立刻重算，不在 HTML 里写死一份。 */
   $('restStart').textContent = '开始 ' + st.cfg.sec + ' 秒休息';
   $('restBig').innerHTML = st.cfg.sec + '<small>秒</small>';
   $('restLaterBtn').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
-  /* 品牌名同理：页头这一处也由 CFG.brand 现场写，名字只有一份真源。 */
-  var bn = $('brandName');
-  if(bn) bn.textContent = CFG.brand;
   var el = $('schedNote');
   if(el){
     /* 作息由 quizMin / quizSpan / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
     var quiz = CFG.quizMin.map(function(m, i){
-      /* v5.9.16：不再省 :00 —— 省掉会印成「13~13:30 与 17:30~18」，两端一边有分钟一边没有。
-         v5.9.17：合并成单档后同理，省掉会印成「10~18:00」。 */
-      return mmLabel(m) + '~' + mmLabel(m + CFG.quizSpan[i]);
+      return mmLabel(m).replace(/:00$/, '') + '~' + mmLabel(m + CFG.quizSpan[i]).replace(/:00$/, '');
     }).join(' 与 ');
     var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 各做' + CFG.quizName +
-      '（时段外打勾记为补做），' +
+      '（时段内才能打勾），' +
       mmLabel(CFG.eyeMin[0]).replace(/:00$/, '') + ' 点做一组眼保健操；' +
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step + ' 分钟一次。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
@@ -3210,7 +2923,7 @@ function syncDerived(){
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
     var md = document.querySelector('meta[name="description"]');
-    if(md) md.setAttribute('content', CFG.brand + ' · ' + sched);
+    if(md) md.setAttribute('content', '深夜自习室 · ' + sched);
   }
 }
 syncDerived();
@@ -3248,12 +2961,9 @@ window.__hr4 = {
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
   closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
-  isRunMode: isRunMode, startRun: startRun, endRun: endRun, renderRun: renderRun,
-  lastGridSlot: lastGridSlot, addHold: addHold, dropHold: dropHold, finishHold: finishHold,
-  renderHold: renderHold, heldNow: heldNow,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
-  canFinish: canFinish, quizInWin: quizInWin, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,
+  canFinish: canFinish, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,
   mergeSess: mergeSess, addManualSec: addManualSec, coveredIn: coveredIn,
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   syncDerived: syncDerived, offDayNames: offDayNames, nextOpenDay: nextOpenDay,
