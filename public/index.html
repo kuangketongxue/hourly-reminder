@@ -569,7 +569,14 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
 .btn.ghost{background:transparent}
 .small-note{font-size:10px;color:var(--muted-2);line-height:1.75;margin-top:9px;letter-spacing:.02em}
 .loglist{margin-top:4px}
-.logrow{display:flex;gap:9px;font-size:10.5px;color:var(--muted);padding:6px 0;line-height:1.65;
+
+/* 数据备份（v5.9.20） */
+.bkin{width:100%;margin-top:9px;padding:8px 10px;border-radius:8px;
+  border:1px solid var(--line);background:rgba(238,226,203,.04);color:var(--parch);
+  font:12px var(--cjk);outline:none}
+.bkin:focus{border-color:rgba(198,161,91,.45)}
+.bkacts{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+.bkacts .btn{margin-top:0}.logrow{display:flex;gap:9px;font-size:10.5px;color:var(--muted);padding:6px 0;line-height:1.65;
   border-bottom:1px solid var(--line-2)}
 .logrow:last-child{border-bottom:0}
 .logrow b{color:var(--brass-lt);font-weight:400;font-family:var(--mono);flex:0 0 48px;font-size:10px}
@@ -887,6 +894,18 @@ body.lock{overflow:hidden}
   </div>
 
   <div class="sgrp">
+    <div class="eb">数据备份 <span class="cjk">BACKUP</span></div>
+    <div class="sdesc">打卡、计时和设置都存在这台电脑的浏览器里。填一个 GitHub 令牌后，数据会自动备份到你的私有仓库；电脑重置后点「从云端恢复」就能全部找回。令牌只保存在本机。</div>
+    <input class="bkin" id="bkToken" type="password" placeholder="GitHub 令牌（需要 Contents 读写权限）">
+    <div class="sdesc" id="bkStatus">—</div>
+    <div class="bkacts">
+      <button class="btn" id="bkSaveTok">保存令牌</button>
+      <button class="btn ghost" id="bkNow">立即备份</button>
+      <button class="btn ghost" id="bkRestore">从云端恢复</button>
+    </div>
+  </div>
+
+  <div class="sgrp">
     <div class="srow"><span class="sname">更新记录</span>
       <button class="link" id="logToggle" aria-expanded="false" style="font-size:11px">更新记录 ›</button></div>
     <div class="loglist" id="logList" hidden></div>
@@ -911,7 +930,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.19',
+  version: '5.9.20',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1408,6 +1427,95 @@ function renderReplayMap(t){
   if(xb) xb.textContent = CFG.replayB;
   var nt = $('tlNote');
   if(nt) nt.textContent = '20:50 后收尾，21:00 收工；本时间轴只标注各时段用哪个工具做哪种复盘，不影响计时与打卡。';
+}
+
+
+/* ═══════════ 数据备份（v5.9.20）═══════════
+   localStorage 全部 hr* 键 → 私有仓库 hourly-reminder/data-backup/backup.json。
+   令牌只存本机（hr_backup_token），页面每次打开可从云端一键恢复。 */
+var BK = { repo:'kuangketongxue/hourly-reminder', path:'data-backup/backup.json',
+           tokKey:'hr_backup_token', timeKey:'hr_backup_at', lastSig:'' };
+function bkToken(){ try{ return localStorage.getItem(BK.tokKey) || ''; }catch(e){ return ''; } }
+function bkCollect(){
+  var o = {};
+  try{
+    for(var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if(/^hr/.test(k)) o[k] = localStorage.getItem(k);
+    }
+  }catch(e){}
+  return o;
+}
+function bkStatus(msg){ var el = $('bkStatus'); if(el) el.textContent = msg; }
+function bkBackup(manual){
+  var tok = bkToken();
+  if(!tok){ if(manual) bkStatus('还没有保存 GitHub 令牌'); return Promise.resolve(false); }
+  var payload = { saved_at:new Date().toISOString(), app:'hourly-reminder', version:CFG.version, data:bkCollect() };
+  var content = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  var hdrs = { 'Authorization':'Bearer '+tok, 'Accept':'application/vnd.github+json', 'User-Agent':'hourly-reminder' };
+  var url = 'https://api.github.com/repos/' + BK.repo + '/contents/' + BK.path;
+  bkStatus('备份中…');
+  return fetch(url, { headers:hdrs })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ return (r.ok && j && j.sha) ? j.sha : null; }); })
+    .catch(function(){ return null; })
+    .then(function(sha){
+      var body = { message:'backup '+payload.saved_at, content:content, branch:'main' };
+      if(sha) body.sha = sha;
+      return fetch(url, { method:'PUT', headers:Object.assign({'Content-Type':'application/json'}, hdrs), body:JSON.stringify(body) });
+    })
+    .then(function(r){
+      if(r.ok){
+        localStorage.setItem(BK.timeKey, payload.saved_at);
+        bkStatus('✓ 已备份 ' + payload.saved_at.replace('T',' ').slice(0,19) + '（打卡/计时变化后也会自动备份）');
+        return true;
+      }
+      return r.text().catch(function(){ return ''; }).then(function(t){
+        bkStatus('备份失败：HTTP ' + r.status + (t ? ' · ' + t.slice(0,140) : ''));
+        return false;
+      });
+    })
+    .catch(function(e){ bkStatus('备份失败：' + (e.message || e)); return false; });
+}
+function bkRestore(){
+  var tok = bkToken();
+  if(!tok){ bkStatus('还没有保存 GitHub 令牌'); return; }
+  bkStatus('读取云端备份…');
+  fetch('https://api.github.com/repos/' + BK.repo + '/contents/' + BK.path,
+        { headers:{ 'Authorization':'Bearer '+tok, 'Accept':'application/vnd.github.raw', 'User-Agent':'hourly-reminder' } })
+    .then(function(r){
+      if(!r.ok) throw new Error('HTTP ' + r.status + (r.status === 404 ? ' · 云端还没有备份' : ''));
+      return r.text();
+    })
+    .then(function(t){
+      var j = JSON.parse(t);
+      var n = (j && j.data) ? Object.keys(j.data).length : 0;
+      if(!n) throw new Error('云端备份内容为空');
+      var at = (j.saved_at || '').replace('T',' ').slice(0,19);
+      if(!confirm('用 ' + (at || '云端') + ' 的备份覆盖本机全部数据（共 ' + n + ' 项）？\n当前本机数据将被替换。')) return;
+      try{
+        for(var k in j.data) localStorage.setItem(k, j.data[k]);
+      }catch(e){ alert('恢复失败：' + e); return; }
+      alert('恢复完成，页面即将刷新');
+      location.reload();
+    })
+    .catch(function(e){ bkStatus('恢复失败：' + (e.message || e)); });
+}
+function bkAuto(){
+  if(!bkToken()) return;
+  var sig = doneCount(NOW()) + '|' + (st.sess || []).length + '|' + (st.cfg.winEnd || 0);
+  if(sig === BK.lastSig) return;
+  var at = Number(new Date(localStorage.getItem(BK.timeKey) || 0).getTime() || 0);
+  if(at && Date.now() - at < 90000) return;    /* 90 秒节流：连打多个勾只备一次 */
+  BK.lastSig = sig;
+  bkBackup(false);
+}
+function renderBackup(){
+  var tok = bkToken(), el = $('bkToken');
+  if(el && !el.value && tok) el.placeholder = '令牌已保存（输入新值可更换）';
+  var at = localStorage.getItem(BK.timeKey);
+  if(at && !$('bkStatus').textContent || $('bkStatus').textContent === '—'){
+    bkStatus(tok ? ('上次备份：' + (at ? at.replace('T',' ').slice(0,19) : '还没有备份过')) : '—');
+  }
 }
 
 function renderDayStrip(t){
@@ -2458,7 +2566,7 @@ function renderTimer(){
     $('togBtn').textContent = '开始计时';
     $('togBtn').classList.remove('running');
   }
-  renderDayStrip(now); renderReplayMap(now);
+  renderDayStrip(now); renderReplayMap(now); bkAuto();
   /* 达标：数字换成黄铜色（每帧都该是），但庆祝只发生一次 —— 不是撒花，
      是让「12 小时」有一个到达的瞬间。刷新页面不该再庆祝一遍。 */
   var reached = goal > 0 && sec >= goal;
@@ -2940,7 +3048,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v5.9.19', d:'11-29', n:'复盘工具时间轴重设计：卡片跨全宽、两段标注直接写进色块（轴即图例），去除独立图例区；黄铜段=WorkBuddy 复盘、蓝钢段=豆包复盘。v5.9.18：恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留时间轴——昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做。恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留「复盘工具时间轴」：09:00–19:00 用 WorkBuddy 做遗复 / 错复 / 当复，19:00–20:50 用豆包做每日复盘。昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做，另修 LOG 缺条问题。' },
+  { v:'v5.9.20', d:'11-29', n:'新增「数据备份」：设置里填 GitHub 令牌后，打卡、计时、设置自动备份到你的私有仓库（hourly-reminder 的 data-backup 目录），电脑重置后可一键从云端恢复。令牌只存本机，不上传任何第三方。v5.9.19：时间轴重设计——卡片跨全宽、标注写进色块（轴即图例）。复盘工具时间轴重设计：卡片跨全宽、两段标注直接写进色块（轴即图例），去除独立图例区；黄铜段=WorkBuddy 复盘、蓝钢段=豆包复盘。v5.9.18：恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留时间轴——昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做。恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留「复盘工具时间轴」：09:00–19:00 用 WorkBuddy 做遗复 / 错复 / 当复，19:00–20:50 用豆包做每日复盘。昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做，另修 LOG 缺条问题。' },
   { v:'v5.9.17', d:'11-27', n:'每周必刷合并成一个时段。原来 13:00~13:30 与 17:30~18:00 两个 30 分钟做题时段合并成 10:00~18:00 一个 8 小时整段，一天只写一篇（原来两个时段各一篇 = 两篇）。到点（10:00 起）、补响、休息网格、打勾与补做判定一条没动：时段内打勾算正常记，时段外打勾照样记「补做」，时段已过未勾的行照旧写「补做」提示。清单从 3 行降到 2 行（1 篇 + 1 组眼操），作息说明里的时段改成 10:00~18:00。' },
   { v:'v5.9.16', d:'11-21', n:'作息挪到下午 + 换名字。两个做题时段改到 13:00~13:30 与 17:30~18:00（原来 9:00~10:30 与 13:30~15:00，各 90 分钟，现在各 30 分钟）—— 到点、补响、休息网格、打勾与补做判定一条没动，清单仍是 3 行。名字从「深夜自习室」改成「自习座钟」：作息早就不在深夜，那个名字只是在撒谎；副标题也从「每小时一档」改成「到点提醒」（一天只有两档做题，不是每小时一档）。页头品牌、浏览器标签、分享卡片的描述三处一起改，作息说明里的时段改成两端都写分钟。' },
   { v:'v5.9.15', d:'11-20', n:'休息弹窗的「挂起」不再挑档。v5.9.14 只在「同一分钟还压着一件事」的档（09:00 的每周必刷、19:00 的眼保健操）给挂起键，一天三十多档普通休息仍然只有三个选择：开始 / 稍后 5 分钟 / 这一档跳过 —— 稍后马上又弹，跳过等于这一档白丢。现在每一档都有「挂起」：按下去这档休息进右侧待办（写清是哪一档、约好休息多久），弹窗当场收掉、不再为它催；想补的时候在待办里点掉、打勾就算休息过了，也可以点 × 直接不做。同一分钟压着任务的档，按一次把休息和这件事一起挂进待办。挂起的休息不占今日清单的分母，也不会串到别的一天。' },
@@ -3296,6 +3404,16 @@ function syncDerived(){
   }
 }
 syncDerived();
+  $('bkSaveTok').addEventListener('click', function(){
+    var v = ($('bkToken').value || '').trim();
+    if(!v){ bkStatus('请先粘贴 GitHub 令牌'); return; }
+    localStorage.setItem(BK.tokKey, v);
+    bkStatus('令牌已保存');
+    bkBackup(true);
+  });
+  $('bkNow').addEventListener('click', function(){ bkBackup(true); });
+  $('bkRestore').addEventListener('click', bkRestore);
+  renderBackup();
 $('logToggle').textContent = 'v' + CFG.version + ' \u203a';
 renderTasks(NOW());
 renderTimer();
