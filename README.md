@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.9.9 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.9.18 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -41,7 +41,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Item | Value | Notes |
 |---|---|---|
-| Weekly quiz | **10:00 / 15:00** (2 slots · 2 checkboxes, one article each — one slot per window: 10:00–15:00 and 15:00–18:00; a tick is only allowed inside its own window, otherwise the row shows 没做 / not done) | Normal days only; modal + desktop card + checkbox |
+| Weekly quiz | **10:00** (1 slots · 1 checkbox, one article — one 8-hour window: 10:00–18:00; you can tick any time — inside the window counts as normal, outside it is recorded as 补做 / made-up work) | Normal days only; modal + desktop card + checkbox |
 | Eye exercises | **19:00** (1 slot) | Same, green |
 | Break reminder | **every 20 min, 09:00–21:00 on normal days; 12:00–21:00 on Wednesday / Saturday**, 20 s each | **A dialog pops up** (not a 20-second pill that disappears while you are in another window): it says which slot this is, how many are left, and offers “start the 20 s break” / “+5 min” / “skip this one”. When a break and a task (or a topic-hour reminder) land on the same minute, **only one dialog and one desktop card** are sent — both items are written into it. All reminders share one notification tag, so there is never more than one card on the desktop. |
 | Topic days | **Wednesday / Saturday** | No longer silent: breaks from 12:00–21:00, plus one reminder at every full hour 13:00–21:00. Wednesday: reading 60 min + catch up on unfinished weekly tasks. Saturday: cleaning, laundry, stretching + reading 60 min. Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
@@ -50,7 +50,7 @@ No framework, no build step, no external requests — it runs offline.
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
-- **Today's tasks**: 3 rows, tap to tick; slots you missed turn amber.
+- **Today's tasks**: 2 rows, tap to tick; slots you missed turn amber.
 - **Last 14 days** bar chart: dashed target line, bars above it turn gold, today is outlined.
 - Tap the version in the footer to open the changelog.
 
@@ -102,7 +102,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 452 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 596 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
