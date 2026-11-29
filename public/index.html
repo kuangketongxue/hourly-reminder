@@ -280,33 +280,39 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
   background:rgba(233,211,160,.5);box-shadow:0 0 7px rgba(233,211,160,.55);
   pointer-events:none;transition:left 1s linear}
 
-/* 复盘工具时间轴（v5.9.18）：09:00–21:00 一条轴，两段标注用哪个工具做哪种复盘。 */
+/* 复盘工具时间轴（v5.9.19 重设计）：全宽卡片，标注直接写进色块（轴即图例，不再上下对照）。
+   视觉延续「墨底·黄铜·羊皮纸」：A 段黄铜=WorkBuddy 复盘，B 段蓝钢=豆包复盘（全页唯一冷色）。 */
 .tlcard{margin-top:0}
+@media(min-width:880px){.tlcard{grid-column:1/-1}}
 .tlhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tlhd .eb{margin:0}
-.tlwrap{margin-top:13px}
-.tlbar{position:relative;height:26px;border-radius:7px;border:1px solid var(--line-2);
+.tlwrap{margin-top:14px}
+.tlbar{position:relative;height:44px;border-radius:8px;border:1px solid var(--line-2);
   background:rgba(238,226,203,.035);overflow:hidden}
-.tlseg{position:absolute;top:4px;bottom:4px;border-radius:3px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:10.5px;letter-spacing:.02em;white-space:nowrap;overflow:hidden}
-.tlseg.a{left:0;width:83.333%;background:linear-gradient(180deg,rgba(198,161,91,.42),rgba(125,95,36,.34));color:var(--brass-lt)}
-.tlseg.b{left:83.333%;width:15.278%;background:linear-gradient(180deg,rgba(125,147,168,.4),rgba(79,98,115,.32));color:#b9cbd8}
+.tlseg{position:absolute;top:5px;bottom:5px;border-radius:4px;padding:0 12px;
+  display:flex;flex-direction:column;justify-content:center;gap:3px;overflow:hidden}
+.tlseg .tt{font:10.5px var(--mono);letter-spacing:.04em;opacity:.85;white-space:nowrap}
+.tlseg .tx{font-size:11px;line-height:1.25;letter-spacing:.02em;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.tlseg.a{left:0;width:83.333%;
+  background:linear-gradient(180deg,rgba(198,161,91,.40),rgba(125,95,36,.30));
+  color:var(--brass-lt);box-shadow:inset 0 1px 0 rgba(233,211,160,.14)}
+.tlseg.b{left:83.333%;width:15.278%;padding:0 9px;
+  background:linear-gradient(180deg,rgba(125,147,168,.38),rgba(79,98,115,.30));
+  color:#b9cbd8;box-shadow:inset 0 1px 0 rgba(185,203,216,.12)}
 .tlgap{position:absolute;top:0;bottom:0;width:1px;background:rgba(238,226,203,.07)}
 .tlnow{position:absolute;top:-1px;bottom:-1px;width:1px;left:var(--tl-now,0%);
   background:rgba(233,211,160,.55);box-shadow:0 0 6px rgba(233,211,160,.45);
   pointer-events:none;transition:left 1s linear}
 .tlticks{display:flex;justify-content:space-between;margin-top:6px;
   font:10.5px var(--mono);color:var(--muted-2);tabular-nums}
-.tllegend{margin-top:11px;display:flex;flex-direction:column;gap:7px}
-.tlrow{display:flex;gap:9px;align-items:flex-start;font-size:11.5px;line-height:1.5;color:var(--parch)}
-.tlrow .sw{flex:0 0 9px;height:9px;border-radius:2px;margin-top:4px}
-.tlrow .sw.a{background:var(--brass)}
-.tlrow .sw.b{background:var(--steel)}
-.tlrow .tm{font:10.5px var(--mono);color:var(--muted);flex:0 0 82px;white-space:nowrap}
-.tlrow .tx{flex:1}
-.tlnote{margin-top:9px;font-size:10px;line-height:1.5;color:var(--muted-2)}
-@media(max-width:360px){.tlrow .tm{flex-basis:66px;font-size:9.5px}.tlseg{font-size:9px}}
+.tlnote{margin-top:10px;font-size:10px;line-height:1.5;color:var(--muted-2)}
+@media(max-width:640px){
+  .tlseg{padding:0 8px}
+  .tlseg .tt{font-size:9px}
+  .tlseg .tx{font-size:9.5px}
+  .tlseg.b .tx{font-size:8.5px}
+}
 .wact{display:flex;gap:8px;margin-top:12px}
 .wact .btn{flex:1;margin-top:0}
 .adj{display:flex;gap:6px}
@@ -712,17 +718,13 @@ body.lock{overflow:hidden}
     </div>
     <div class="tlwrap">
       <div class="tlbar" id="tlBar" role="img" aria-label="复盘工具时间轴">
-        <span class="tlseg a" id="tlSegA"></span>
-        <span class="tlseg b" id="tlSegB"></span>
+        <span class="tlseg a" id="tlSegA"><b class="tt" id="tlTimeA">09:00–19:00</b><span class="tx" id="tlTextA"></span></span>
+        <span class="tlseg b" id="tlSegB"><b class="tt" id="tlTimeB">19:00–20:50</b><span class="tx" id="tlTextB"></span></span>
         <b class="tlgap" style="left:25%"></b><b class="tlgap" style="left:50%"></b>
-        <b class="tlgap" style="left:75%"></b><b class="tlgap" style="left:83.333%"></b>
+        <b class="tlgap" style="left:75%"></b>
         <b class="tlnow"></b>
       </div>
       <div class="tlticks"><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span></div>
-    </div>
-    <div class="tllegend">
-      <div class="tlrow"><span class="sw a"></span><span class="tm" id="tlTimeA">09:00–19:00</span><span class="tx" id="tlTextA"></span></div>
-      <div class="tlrow"><span class="sw b"></span><span class="tm" id="tlTimeB">19:00–20:50</span><span class="tx" id="tlTextB"></span></div>
     </div>
     <div class="tlnote" id="tlNote"></div>
   </section>
@@ -909,7 +911,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.18',
+  version: '5.9.19',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -2938,7 +2940,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v5.9.18', d:'11-29', n:'恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留「复盘工具时间轴」：09:00–19:00 用 WorkBuddy 做遗复 / 错复 / 当复，19:00–20:50 用豆包做每日复盘。昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做，另修 LOG 缺条问题。' },
+  { v:'v5.9.19', d:'11-29', n:'复盘工具时间轴重设计：卡片跨全宽、两段标注直接写进色块（轴即图例），去除独立图例区；黄铜段=WorkBuddy 复盘、蓝钢段=豆包复盘。v5.9.18：恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留时间轴——昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做。恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留「复盘工具时间轴」：09:00–19:00 用 WorkBuddy 做遗复 / 错复 / 当复，19:00–20:50 用豆包做每日复盘。昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做，另修 LOG 缺条问题。' },
   { v:'v5.9.17', d:'11-27', n:'每周必刷合并成一个时段。原来 13:00~13:30 与 17:30~18:00 两个 30 分钟做题时段合并成 10:00~18:00 一个 8 小时整段，一天只写一篇（原来两个时段各一篇 = 两篇）。到点（10:00 起）、补响、休息网格、打勾与补做判定一条没动：时段内打勾算正常记，时段外打勾照样记「补做」，时段已过未勾的行照旧写「补做」提示。清单从 3 行降到 2 行（1 篇 + 1 组眼操），作息说明里的时段改成 10:00~18:00。' },
   { v:'v5.9.16', d:'11-21', n:'作息挪到下午 + 换名字。两个做题时段改到 13:00~13:30 与 17:30~18:00（原来 9:00~10:30 与 13:30~15:00，各 90 分钟，现在各 30 分钟）—— 到点、补响、休息网格、打勾与补做判定一条没动，清单仍是 3 行。名字从「深夜自习室」改成「自习座钟」：作息早就不在深夜，那个名字只是在撒谎；副标题也从「每小时一档」改成「到点提醒」（一天只有两档做题，不是每小时一档）。页头品牌、浏览器标签、分享卡片的描述三处一起改，作息说明里的时段改成两端都写分钟。' },
   { v:'v5.9.15', d:'11-20', n:'休息弹窗的「挂起」不再挑档。v5.9.14 只在「同一分钟还压着一件事」的档（09:00 的每周必刷、19:00 的眼保健操）给挂起键，一天三十多档普通休息仍然只有三个选择：开始 / 稍后 5 分钟 / 这一档跳过 —— 稍后马上又弹，跳过等于这一档白丢。现在每一档都有「挂起」：按下去这档休息进右侧待办（写清是哪一档、约好休息多久），弹窗当场收掉、不再为它催；想补的时候在待办里点掉、打勾就算休息过了，也可以点 × 直接不做。同一分钟压着任务的档，按一次把休息和这件事一起挂进待办。挂起的休息不占今日清单的分母，也不会串到别的一天。' },
