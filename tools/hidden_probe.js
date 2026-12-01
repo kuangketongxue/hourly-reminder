@@ -99,8 +99,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         .observe(c, {attributes:true, attributeFilter:['transform']});
       var now = new Date();
       var rn = now.getHours()*60 + now.getMinutes();
-      var step = h.st.cfg.step, from = h.restWindow(h.now()).from;
-      var slot = rn - ((rn - from) % step); if(slot < rn) slot += step;
+      /* 🔴 v5.9.25：这里原来手算 rn-((rn-from)%step) —— 那是「整点也算一档」的旧公式。
+         新语义里整点不是休息档（isRestMinute 加 rn%60!==0 那条），手算会挑中 18:00 这种整点，
+         探针等 80 秒也等不到弹窗 ⇒ 门禁报「休息弹窗弹出 否」，是探针过时不是页面坏。
+         改走页面导出的 nextRestSlot()（唯一真源），并要求严格未来（+1 分钟起）。 */
+      var slot = h.nextRestSlot(rn + 1, h.restWindow(h.now()));
+      if(slot < 0) return 'no slot (窗口内已排完)';
       var ts = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0).getTime() + slot*60000;
       window.__slotTs = ts;
       h.setNow(ts);
