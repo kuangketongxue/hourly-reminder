@@ -280,36 +280,65 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
   background:rgba(233,211,160,.5);box-shadow:0 0 7px rgba(233,211,160,.55);
   pointer-events:none;transition:left 1s linear}
 
-/* 复盘工具时间轴（v5.9.21 重排成三段）：左轨 + 节点竖排，时间与工具写在同一行。
-   横向按比例画会出两个十几像素宽的色块，字全被压掉 —— 宁可竖排，也不让标签被截断。
-   视觉延续「墨底·黄铜·羊皮纸」：A 段黄铜=WorkBuddy，B/C 段蓝钢=豆包（全页唯一冷色）。 */
+/* 复盘工具时间轴（v5.9.22 重画）：轴负责「多久」，行负责「做什么」。
+   v5.9.21 是三段等间距竖排 —— 1 小时、10 小时、50 分钟看起来一样长，比例这件事被排版藏掉了；
+   v5.9.20 试过的「标签写进色块」在 20:50–21:00（10 分钟 ≈ 1.4% 宽）必然压掉。
+   ⇒ 现在一根按真实比例、带整点刻线的时间轴（像秒表的分钟轨），标签一律在轴外，
+   精确时刻交给下面每一行；色带只表达占比，不承担文字。
+   配色沿用全页口径：A 段黄铜 = WorkBuddy，B/C 段蓝钢 = 豆包（全页唯一冷色），D 段收尾用中性斜纹。 */
 .tlcard{margin-top:0}
 @media(min-width:880px){.tlcard{grid-column:1/-1}}
 .tlhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tlhd .eb{margin:0}
-.tlrail{list-style:none;margin:12px 0 0;padding:0;position:relative}
-.tlrail::before{content:"";position:absolute;left:5px;top:9px;bottom:9px;width:1px;
-  background:rgba(238,226,203,.10)}
-.tlrow{display:flex;align-items:baseline;gap:10px;padding:7px 0 7px 18px;position:relative;
-  font-size:11.5px}
-.tlrow .tldot{position:absolute;left:0;top:50%;width:11px;height:11px;border-radius:50%;
-  transform:translateY(-50%);border:1px solid rgba(238,226,203,.18);background:rgba(238,226,203,.08)}
-.tlrow .tlrange{flex:0 0 auto;font:10.5px var(--mono);letter-spacing:.02em;color:var(--muted-2);
-  font-variant-numeric:tabular-nums}
-.tlrow .tlwhat{flex:1;min-width:0;line-height:1.5}
-.tlrow .tlnowtag{flex:0 0 auto;font-size:9.5px;letter-spacing:.08em;padding:1px 6px;border-radius:99px}
-.tlrow.a .tldot{background:rgba(198,161,91,.45);border-color:rgba(233,211,160,.4)}
-.tlrow.a .tlwhat{color:var(--brass-lt)}
-.tlrow.b .tldot,.tlrow.c .tldot{background:rgba(125,147,168,.45);border-color:rgba(185,203,216,.35)}
-.tlrow.b .tlwhat,.tlrow.c .tlwhat{color:#b9cbd8}
+
+.tlaxis{position:relative;height:10px;margin:15px 0 0}
+.tlaxis-rail{position:absolute;inset:0;border-radius:2px;overflow:hidden;
+  background:rgba(238,226,203,.04);box-shadow:inset 0 0 0 1px rgba(238,226,203,.07)}
+.tlaxis-band{position:absolute;top:0;bottom:0}
+.tlaxis-band.a{background:linear-gradient(90deg,#7f6124,#c6a15b 62%,#dcc08a)}
+.tlaxis-band.b,.tlaxis-band.c{background:linear-gradient(180deg,rgba(139,160,180,.66),rgba(96,118,140,.42))}
+.tlaxis-band.d{background:repeating-linear-gradient(135deg,rgba(238,226,203,.26) 0 2px,rgba(238,226,203,.05) 2px 5px)}
+/* 每整点一道刻线：13 条，用重复渐变画，不加 DOM 元素 */
+.tlaxis-rail::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(10,7,5,.55) 0 1px,transparent 1px calc(100%/12))}
+/* 现在的针：只改 --tlNow / --tlOn 两个变量，不重建 DOM（重建会让 transition 断掉） */
+.tlaxis-now{position:absolute;top:-4px;bottom:-4px;left:var(--tlNow,0%);width:1px;z-index:3;
+  background:rgba(233,211,160,.9);box-shadow:0 0 10px rgba(233,211,160,.6);
+  opacity:var(--tlOn,1);transition:left 1s linear,opacity .3s;pointer-events:none}
+.tlaxis-now::before{content:"";position:absolute;left:-2.5px;top:0;width:6px;height:6px;
+  border-radius:50%;background:var(--brass-lt)}
+
+/* 行：左边那道 2px 色条是上面色带的延续 —— 轴与行是同一个对象，不是两张表 */
+.tlrail{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line-2)}
+.tlrow{display:grid;grid-template-columns:92px 76px minmax(0,1fr);align-items:baseline;
+  gap:0 12px;padding:10px 0 10px 12px;border-bottom:1px solid var(--line-2);
+  border-left:2px solid transparent;font-size:12px}
+.tlrow.a{border-left-color:rgba(198,161,91,.8)}
+.tlrow.b,.tlrow.c{border-left-color:rgba(125,147,168,.75)}
+.tlrow.d{border-left-color:rgba(238,226,203,.2)}
+.tlrow.is-now{background:linear-gradient(90deg,rgba(233,211,160,.06),transparent 72%)}
+.tlrow.is-now.a{border-left-color:var(--brass-lt)}
+.tlrow.is-now.b,.tlrow.is-now.c{border-left-color:#b9cbd8}
+.tlrange{font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:nowrap;
+  letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.tlwhen{font-family:var(--display);font-size:12px;letter-spacing:.05em;white-space:nowrap}
+.tlrow.a .tlwhen{color:var(--brass-lt)}
+.tlrow.b .tlwhen,.tlrow.c .tlwhen{color:#a9bccb}
+.tlrow.d .tlwhen{color:var(--muted-2)}
+.tlwhat{min-width:0;font-size:12px;line-height:1.55;color:var(--muted)}
 .tlrow.is-now .tlwhat{color:var(--parch)}
-.tlrow.is-now .tlnowtag{color:var(--brass-lt);border:1px solid rgba(233,211,160,.35);
-  background:rgba(198,161,91,.16)}
-.tlnote{margin-top:10px;font-size:10px;line-height:1.5;color:var(--muted-2)}
-@media(max-width:480px){
-  .tlrow{flex-wrap:wrap;gap:5px 10px}
-  .tlrow .tlrange{flex-basis:100%}
-  .tlrow .tlwhat{font-size:11px}
+.tlrow.d .tlwhat{color:var(--muted-2)}
+.tlnowtag{display:inline-block;margin-left:7px;font-size:9.5px;letter-spacing:.1em;padding:1px 6px;
+  border-radius:99px;white-space:nowrap;vertical-align:1px;
+  color:var(--brass-lt);border:1px solid rgba(233,211,160,.32);background:rgba(198,161,91,.14)}
+.tlnote{margin-top:11px;font-size:10.5px;line-height:1.55;color:var(--muted-2)}
+/* 窄屏：三列都压窄，时刻与工具各自一列 —— 竖着摊成三行的话，四段就要 460px 高，
+   而这只是张「查一下用哪个工具」的参考卡，不该比任务列表还占地方 */
+@media(max-width:559px){
+  .tlrow{grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:9px 0 9px 10px}
+  .tlrange{grid-row:1;grid-column:1;font-size:10px}
+  .tlwhen{grid-row:1;grid-column:2;font-size:11px;letter-spacing:.03em}
+  .tlwhat{grid-row:2;grid-column:1/-1;font-size:11.5px}
 }
 .wact{display:flex;gap:8px;margin-top:12px}
 .wact .btn{flex:1;margin-top:0}
@@ -609,6 +638,17 @@ body.lock{overflow:hidden}
   .dial{flex:0 0 108px;width:108px;height:108px}
   .now-name{font-size:17px}
 }
+
+/* ════════════ 版面统一（v5.9.22）════════════ */
+/* 四张卡（今日工时 / 时间轴 / 今日任务 / 记录）的眉标行收成同一条分格线：
+   眉标在上、内容在下，卡的起始基线从此一致，翻到第三张卡不用重新找标题在哪。
+   ⚠️ 只加线不下移内容：眉标行的内边距吃掉原来 .tasks 那句 2px 的紧贴。 */
+.card>.row-between{padding-bottom:9px;border-bottom:1px solid var(--line-2);margin-bottom:11px}
+.tasks .row-between{margin-bottom:11px}
+/* 眉标与最小的那几处说明抬一档：9~10px 在手机上是「看得见、读不动」 */
+.eb{font-size:10.5px;letter-spacing:.2em}
+.chart-labels span,.grid span{font-size:9px}
+.foot{font-size:10.5px}
 </style>
 </head>
 <body>
@@ -719,7 +759,12 @@ body.lock{overflow:hidden}
   <section class="card tlcard" aria-labelledby="tlTitle">
     <div class="tlhd">
       <span class="eb" id="tlTitle">复盘工具时间轴 <span class="cjk">REVIEW MAP</span></span>
-      <span class="eb" id="tlRange">09:00–21:00</span>
+      <span class="eb tnum" id="tlRange">09:00–21:00</span>
+    </div>
+    <!-- 轴：纯装饰（aria-hidden），屏读只读下面每一行的时刻；色带只表达占比，不承担文字 -->
+    <div class="tlaxis" id="tlAxis" aria-hidden="true">
+      <div class="tlaxis-rail" id="tlAxisRail"></div>
+      <i class="tlaxis-now" id="tlAxisNow"></i>
     </div>
     <ol class="tlrail" id="tlRail" aria-label="复盘工具时间轴"></ol>
     <div class="tlnote" id="tlNote"></div>
@@ -919,7 +964,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.21',
+  version: '5.9.22',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -961,7 +1006,8 @@ var CFG = {
   replaySegs: [
     { to: 600,  cls: 'a', tx: 'WorkBuddy · 签到领积分' },                            /* 09:00–10:00 */
     { to: 1200, cls: 'b', tx: '豆包 · 当复 / 遗复 / 错复（WorkBuddy 免费模型辅助）' },   /* 10:00–20:00 */
-    { to: 1250, cls: 'c', tx: '豆包 · 每日复盘' }                                     /* 20:00–20:50 */
+    { to: 1250, cls: 'c', tx: '豆包 · 每日复盘' },                                    /* 20:00–20:50 */
+    { to: 1260, cls: 'd', tx: '收尾' }                                               /* 20:50–21:00 */
   ],
 
   /* 「正在跑步」的自动结束上限（分钟）。为什么必须有上限：忘了按回来 = 这一整天
@@ -1401,30 +1447,48 @@ function stripLabel(n, lateSec){
     : '今天还没有计时记录';
 }
 
-/* 复盘工具时间轴：纯展示。时刻只在 CFG.replaySegs 一处，这里只负责派生与高亮，
-   现在所在的那一段标「现在」。结构只在「段数或当前段」变了才重建，秒级刷新不churn。 */
+/* 复盘工具时间轴：纯展示。时刻只在 CFG.replaySegs 一处，这里只负责派生与高亮。
+   v5.9.22 起分两层：上面一根按比例的时间轴（多久），下面逐段的行（做什么）。
+   · 轴块的位置与宽度按分钟占比算 —— 轴一旦按「段数」等分，就等于在撒谎；
+   · 行与轴只在「当前段 / 段数 / 日窗口」变了才重建；秒级刷新只挪那根针（--tlNow），不 churn；
+   · tx 用「工具 · 要做的事」写法拆成两列：工具是被选的那个，单独一列才扫得快。 */
 var _tlSig = '';
 function renderReplayMap(t){
   var host = $('tlRail'); if(!host) return;
   var segs = CFG.replaySegs, from = CFG.replayFrom, to = CFG.replayTo;
-  var m = dayMin(t), i, a, b, cur = -1, html = '';
+  var span = to - from, m = dayMin(t), i, a, b, cur = -1, html = '', bands = '';
+  if(!(span > 0)) return;
   for(i = 0; i < segs.length; i++){
     a = i ? segs[i - 1].to : from;
     b = segs[i].to;
     if(cur < 0 && m >= a && m < b) cur = i;
+    var tx = segs[i].tx, cut = tx.indexOf(' · ');
+    var when = cut > 0 ? tx.slice(0, cut) : '';
+    var what = cut > 0 ? tx.slice(cut + 3) : tx;
+    bands += '<i class="tlaxis-band ' + segs[i].cls + '" style="left:' +
+             ((a - from) / span * 100).toFixed(4) + '%;width:' +
+             ((b - a) / span * 100).toFixed(4) + '%"></i>';
     html += '<li class="tlrow ' + segs[i].cls + (i === cur ? ' is-now' : '') + '">' +
-            '<i class="tldot" aria-hidden="true"></i>' +
             '<span class="tlrange">' + mmLabel(a) + '–' + mmLabel(b) + '</span>' +
-            '<span class="tlwhat">' + segs[i].tx + '</span>' +
-            (i === cur ? '<span class="tlnowtag">现在</span>' : '') +
+            '<span class="tlwhen">' + when + '</span>' +
+            '<span class="tlwhat">' + what +
+              (i === cur ? '<span class="tlnowtag">现在</span>' : '') + '</span>' +
             '</li>';
   }
-  var sig = cur + '|' + segs.length;
-  if(sig !== _tlSig){ host.innerHTML = html; _tlSig = sig; }
+  var sig = cur + '|' + segs.length + '|' + from + '|' + to;
+  if(sig !== _tlSig){
+    host.innerHTML = html;
+    var rail = $('tlAxisRail'); if(rail) rail.innerHTML = bands;
+    _tlSig = sig;
+  }
+  var ax = $('tlAxis');
+  if(ax){
+    ax.style.setProperty('--tlNow', ((m - from) / span * 100).toFixed(3) + '%');
+    ax.style.setProperty('--tlOn', (m >= from && m <= to) ? '1' : '0');
+  }
   var rg = $('tlRange'); if(rg) rg.textContent = mmLabel(from) + '–' + mmLabel(to);
   var nt = $('tlNote');
-  if(nt) nt.textContent = '豆包为主，WorkBuddy 用免费模型辅助（免费额度用完才动积分模型）。' +
-    mmLabel(segs[segs.length - 1].to) + ' 起收尾，' + mmLabel(to) + ' 收工；' +
+  if(nt) nt.textContent = '豆包为主，WorkBuddy 用免费模型辅助（免费额度用完才动积分模型）；' +
     '本时间轴只标注各时段用哪个工具做哪种复盘，不影响计时与打卡。';
 }
 
@@ -3143,6 +3207,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.22', d:'12-01', n:'复盘工具时间轴重画：先用一根按真实比例的时间轴画出 09:00–21:00（每小时一道刻线），再在轴下逐段写清时刻、工具和要做的事 —— 轴负责「多久」，行负责「做什么」。20:50–21:00 的收尾补成独立一段，轴不再留缺口；现在所在的那段有针指着、整行提亮。今日工时、时间轴、今日任务、记录四张卡的标题行统一成一条分格线，手机上的小字整体放大一档。只动视觉层：计时、提醒、打卡、数据一条没变。' },
   { v:'v5.9.21', d:'11-30', n:'复盘工具时间轴重排成三段，按新作息：09:00~10:00 进 WorkBuddy 签到领积分；10:00~20:00 用豆包做当复 / 遗复 / 错复，WorkBuddy 用免费模型辅助（免费额度用完才动积分模型）；20:00~20:50 用豆包做每日复盘；20:50 后收尾，21:00 收工。现在所在的那段会高亮并标「现在」。三段竖排：横向按比例画会只剩十几像素宽的色块，字全被压掉，所以改成左轨 + 节点，时间和工具写在同一行，窄屏也不截断。数据备份修「误报」：只有 GitHub 明确回了提交才算写成，HTTP 200 本身不再算成功；撞上另一处刚写过、接口抖动或断网会先自动重试，不再一次失败就报「备份失败」；令牌和备份时间戳不再跟着上传（令牌只留在本机）；从云端恢复写到一半失败会回滚到恢复前，不再留下半套数据。' },
   { v:'v5.9.20', d:'11-29', n:'新增「数据备份」：设置里填 GitHub 令牌后，打卡、计时、设置自动备份到你的私有仓库（hourly-reminder 的 data-backup 目录），电脑重置后可一键从云端恢复。令牌只存本机，不上传任何第三方。v5.9.19：时间轴重设计——卡片跨全宽、标注写进色块（轴即图例）。复盘工具时间轴重设计：卡片跨全宽、两段标注直接写进色块（轴即图例），去除独立图例区；黄铜段=WorkBuddy 复盘、蓝钢段=豆包复盘。v5.9.18：恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留时间轴——昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做。恢复 v5.9.15~v5.9.17 全部功能（休息挂起、作息、每周必刷单档）并保留「复盘工具时间轴」：09:00–19:00 用 WorkBuddy 做遗复 / 错复 / 当复，19:00–20:50 用豆包做每日复盘。昨日发版误用旧基线导致功能回滚，本次以线上最新版为基线重做，另修 LOG 缺条问题。' },
   { v:'v5.9.17', d:'11-27', n:'每周必刷合并成一个时段。原来 13:00~13:30 与 17:30~18:00 两个 30 分钟做题时段合并成 10:00~18:00 一个 8 小时整段，一天只写一篇（原来两个时段各一篇 = 两篇）。到点（10:00 起）、补响、休息网格、打勾与补做判定一条没动：时段内打勾算正常记，时段外打勾照样记「补做」，时段已过未勾的行照旧写「补做」提示。清单从 3 行降到 2 行（1 篇 + 1 组眼操），作息说明里的时段改成 10:00~18:00。' },
@@ -3554,6 +3619,7 @@ window.__hr4 = {
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   syncDerived: syncDerived, offDayNames: offDayNames, nextOpenDay: nextOpenDay,
   groupOf: groupOf, groupDone: groupDone, renderDayStrip: renderDayStrip,
+  renderReplayMap: renderReplayMap,   /* v5.9.22：时间轴的门禁入口（纯读，不改状态） */
   nagCheck: nagCheck, alertPing: alertPing, vibrate: vibrate,
   testNotif: testNotif, notifErr: notifErr, notifPermText: notifPermText,
   chime: chime, buildBell: buildBell, renderVoice: renderVoice,
