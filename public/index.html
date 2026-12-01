@@ -966,7 +966,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.23',
+  version: '5.9.24',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -997,6 +997,13 @@ var CFG = {
   topicRestFrom: 720, topicRestTo: 1260,
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
+  /* v5.9.24（用户 2026-12-01 原话：「如果 1 分钟没有选择就自动挂起」）：
+     休息弹窗弹出后无人应答超过 restAutoHoldSec 秒 ⇒ 走「挂起」同一套动作，
+     不再像原来那样 10 分钟静默收掉（静默收起 = 这一档凭空消失，一天能丢十几档）。
+     关机 / 息屏时页面根本没在跑，只能下次打开补记 ⇒ restHoldBackMin 是补记窗口：
+     回来时把不超过这个时长的旧档按档挂进待办，再老的（含隔夜）不再补。 */
+  restAutoHoldSec: 60,
+  restHoldBackMin: 180,
   adjMin: 15,              /* ±补记的步长（分钟） */
   doMin: 10,               /* 到点后必须真的去做满这么多分钟才允许打勾 */
   nagMs: 90000,
@@ -1178,7 +1185,7 @@ function $(id){ return document.getElementById(id); }
    「清空数据」这类旧入口不会误伤，也不需要给旧结构写迁移。 */
 var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
           lastRest:'hr4_last_rest', goal:'hr5_goal', run:'hr6_run',
-          hold:'hr7_hold' };
+          hold:'hr7_hold', ans:'hr8_restans', seen:'hr9_restseen' };
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -1201,6 +1208,7 @@ var st = {
   lastRest: lsGet(K.lastRest, ''),
   runUntil: lsGet(K.run, 0),   /* v5.9.12 跑步模式：到这个时刻自动结束，0 = 没在跑 */
   hold: lsGet(K.hold, { day: '', items: [] }),   /* v5.9.13 挂起待办（按天有效） */
+  restAns: lsGet(K.ans, { day: '', m: {} }),     /* v5.9.24 每档休息的答复（start / later / skip / hold），按天有效 */
   snooze: {},             /* 任务 id → 重新提醒的时刻（不落盘，刷新即失效） */
   restSnoozeAt: 0,
   alertTask: null,
@@ -1251,6 +1259,29 @@ var st = {
     }
   }
   st.hold = { day: day, items: arr };
+})();
+/* 休息答复消毒（v5.9.24）：只接受当天的 {档位分钟: 牌子}，牌子四个值之外一律丢掉，
+   档位分钟必须是 0–1439。按天作废 —— 答复只回答「这一档当时有没有人管」。 */
+(function(){
+  var a = st.restAns, day = (a && typeof a === 'object' && typeof a.day === 'string') ? a.day : '', m = {}, k, v, s;
+  var OKV = { start: 1, later: 1, skip: 1, hold: 1 };
+  if(a && a.m && typeof a.m === 'object') for(k in a.m){
+    if(!a.m.hasOwnProperty(k)) continue;
+    v = a.m[k];
+    if(!OKV[v]) continue;
+    s = parseInt(k, 10);
+    if(!isFinite(s) || s < 0 || s > 1439) continue;   /* 越界要拒，不要夹到 1439 —— 夹 = 把 9999 记成 23:59 */
+    m[s] = v;
+  }
+  st.restAns = { day: day, m: m };
+})();
+/* 页面心跳（v5.9.24）：上一次「页面还活着」的时刻，补记的闸门就是这个。
+   为什么必须有它：补记的判据是「这一档没人管」，而「页面从没打开过」和「页面开着但人不在」
+   在数据上长得一模一样 —— 没有心跳就只能靠猜，猜的结果是每天第一次开页就把上午的档全补一遍。
+   有了它才问得出真问题：这些档是不是「上一拍心跳之后」漏的？ */
+var _seenAt = (function(){
+  var v = Number(lsGet(K.seen, 0)), now = NOW();
+  return (isFinite(v) && v > 0 && v <= now + 60000) ? v : 0;
 })();
 /* 跑步模式消毒（v5.9.12）：只接受「现在之后 3 小时内」的数字戳。
    为什么必须消毒：这个值只要恒为真，checkDue 的两段休息判定就永久跳过 ⇒
@@ -1854,6 +1885,9 @@ function tick(){
     }
     else if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
   }
+  /* v5.9.24：页面心跳（补记闸门）。15 秒一次，别每秒写盘；
+     restHoldBack 读的是**上一次**的值，所以这一行必须放在 tick 末尾。 */
+  if(t - _seenAt > 15000){ _seenAt = t; lsSet(K.seen, t); }
 }
 /* 「这一刻被休息占用」= 休息浮条还开着，或本分钟的墙钟档还没响过。
    网格算法只此一份（不变量 4 / 15），checkDue 的两段共用它。
@@ -1874,7 +1908,7 @@ function restHolds(t){
 function checkDue(t){
   /* 弹窗长期不关会堵死后面所有提醒：任务 15 分钟、休息 10 分钟自动收起。 */
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
-  if(restAskExpired(t)) closeRestAsk(false);
+  if(restAskExpired(t)) autoHoldRestAsk(t);        /* v5.9.24：超时 ≠ 丢掉，超时 = 自动挂起 */
 
   var win = restWindow(t), rn = dayMin(t), i, task, ex, h, atMin;
 
@@ -2101,10 +2135,12 @@ function closeRestAsk(start){
   relockBody();
   if(start && t) startRestPill(t);
 }
-/* 10 分钟后自动收起：不能让一个没人理的弹窗把后面的提醒全堵死（任务弹窗同理，15 分钟）。
-   收起 ≠ 记成「休息过了」，只是这一档不再纠缠；下一档照常。 */
+/* v5.9.24：判据从「10 分钟静默收起」改成「满 restAutoHoldSec（60 秒）无人应答」。
+   为什么不能静默：静默收起和「休息过了」在数据上完全一样（都是没记录），
+   关机 / 息屏一整天就是十几档凭空消失；现在超时 = 自动挂起（checkDue 里调 autoHoldRestAsk）。
+   任务弹窗仍走自己的 15 分钟收起 —— 它没有第二条路，挂起只装在任务弹窗上。 */
 function restAskExpired(t){
-  return !!st.restAsk && st.restAskAt && (t - st.restAskAt > 10*60000);
+  return !!st.restAsk && st.restAskAt && (t - st.restAskAt > CFG.restAutoHoldSec*1000);
 }
 
 /* ══════════════════════ 六、通知 / 声音 / 轻提示 ══════════════════════ */
@@ -2846,6 +2882,44 @@ function holdRestSlot(t){
   saveHold(); renderHold(now);
   return true;
 }
+/* ══════════════════ 无人应答 → 自动挂起（v5.9.24） ══════════════════
+   用户 2026-12-01 原话：「有时候电脑关机了或者息屏了导致没有点击休息/挂起，
+   如果 1 分钟没有选择就自动挂起」。
+   两件事在代码里根本不是一个问题，必须分开接：
+   · 页面在跑、人不在 → checkDue 每秒看一次，满 restAutoHoldSec 就走「挂起」同一套动作
+     （autoHoldRestAsk）——这条是实时接住的；
+   · 页面压根没在跑（关机 / 息屏 / 浏览器被杀）→ 那一刻没有任何 JS 能跑，
+     只能在下次打开时补记（restHoldBack）。这是能力边界，不是偷懒：
+     浏览器不提供后台闹钟，已关掉的页面写不了任何东西。补记的时刻写「那一档本来属于的时间」，
+     不是「补记发生的时间」，否则待办里会出现一堆同一时刻的条目。 */
+function markRestAns(slot, v, t){
+  t = t || NOW();
+  if(st.restAns.day !== dayKey(t)) st.restAns = { day: dayKey(t), m: {} };
+  st.restAns.m[slot] = v;
+  lsSet(K.ans, st.restAns);
+}
+function restAnswered(slot, t){
+  if(st.restAns.day !== dayKey(t)) return '';
+  return st.restAns.m[slot] || '';
+}
+/* 挂起一档休息（有合并任务就一起挂）—— 按钮与自动挂起共用这一处，别写第二份。 */
+function doHoldRest(t, task){
+  var parts = [];
+  if(!t) return parts;
+  if(holdRestSlot(t)) parts.push('这档休息');
+  if(task && addHold(task)) parts.push(task.gname);
+  markRestAns(dayMin(t), 'hold', t);
+  return parts;
+}
+/* 弹窗满 restAutoHoldSec 秒没人选：按「挂起」处理，并如实说一句（别静默）。 */
+function autoHoldRestAsk(t){
+  var slot = st.restAsk, parts;
+  if(!slot) return;
+  parts = doHoldRest(slot, st.restAskTask);
+  closeRestAsk(false);
+  renderRest(t); renderTimer();
+  toast(parts.length ? ('没人选 · 已自动挂起 ' + parts.join(' + ')) : '这一档已经在待办里了');
+}
 function dropHold(gid){
   var t = NOW(), items = heldNow(t), i;
   for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); break; }
@@ -3136,14 +3210,19 @@ $('alertTimer').addEventListener('click', function(){
 /* v5.7.0 休息弹窗三键。默认动作 = 开始休息（点遮罩、回车都走这里）。 */
 $('restStart').addEventListener('click', function(){
   var t = st.restAsk;
+  if(t) markRestAns(dayMin(t), 'start');
   closeRestAsk(true);
   if(t) toast('休息 ' + st.cfg.sec + ' 秒 · 站起来');
 });
 $('restLaterBtn').addEventListener('click', function(){
+  var t = st.restAsk;
+  if(t) markRestAns(dayMin(t), 'later');     /* 稍后到点会再弹；那时再无人理就走自动挂起 */
   closeRestAsk(false);
   snoozeRest();
 });
 $('restSkipBtn').addEventListener('click', function(){
+  var t = st.restAsk;
+  if(t) markRestAns(dayMin(t), 'skip');      /* 主动跳过：补记时不再把它翻出来 */
   closeRestAsk(false);
   renderRest(NOW()); renderTimer();
   var n = nextRestMin(NOW());
@@ -3154,10 +3233,9 @@ $('restSkipBtn').addEventListener('click', function(){
    合并了任务就一起挂（挂起本来就是「这一件事先放着」，同刻两件事没理由只放一件）。
    挂起之后不许再弹：lastRest 在 fireRest 已经记过这一档，补响判据是「已响过的档不再翻」，两边不用额外开关。 */
 $('restHoldBtn').addEventListener('click', function(){
-  var t = st.restAsk, task = st.restAskTask, parts = [];
+  var t = st.restAsk, parts = [];
   if(!t) return;
-  if(holdRestSlot(t)) parts.push('这档休息');
-  if(task && addHold(task)) parts.push(task.gname);
+  parts = doHoldRest(t, st.restAskTask);
   closeRestAsk(false);
   renderRest(NOW()); renderTimer();      /* 当场改口：卡上「下次」与标签页标题都别停在「该休息了」 */
   toast(parts.length ? ('已挂起 · ' + parts.join(' + ') + ' 在右侧待办里') : '这一档已经在待办里了');
@@ -3209,6 +3287,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.24', d:'12-01', n:'休息提醒不再「没人管就消失」。以前弹窗摆着没人点，10 分钟后自己收掉，这一档就当没发生过 —— 电脑息屏、出门、关机的时候，一天能这么丢掉十几档。现在两条都接住了：页面开着但人不在，弹出一分钟没人选就自动挂起（进右侧待办，回来点掉就算休息过）；页面根本没开（关机 / 息屏 / 浏览器被杀），下次打开时会把回来前 3 小时里没人管的档补挂进待办，补记的时刻写的是它本来那一档的时间，再老的（含隔夜）不再补。挂起仍然不占今日打卡分母、也不会催。' },
   { v:'v5.9.23', d:'12-01', n:'清理两条死样式：`.hr-empty`（挂起待办的空态从来没挂过这个类，空列表只剩计数 0）与 `.dot.amber`（「正在跑」那颗点只会 off / live，没有任何地方给它 amber）。删掉后页面像素与 v5.9.22 完全一致，逻辑一行没动。' },
   { v:'v5.9.22', d:'12-01', n:'复盘工具时间轴重画：先用一根按真实比例的时间轴画出 09:00–21:00（每小时一道刻线），再在轴下逐段写清时刻、工具和要做的事 —— 轴负责「多久」，行负责「做什么」。20:50–21:00 的收尾补成独立一段，轴不再留缺口；现在所在的那段有针指着、整行提亮。今日工时、时间轴、今日任务、记录四张卡的标题行统一成一条分格线，手机上的小字整体放大一档。只动视觉层：计时、提醒、打卡、数据一条没变。' },
   { v:'v5.9.21', d:'11-30', n:'复盘工具时间轴重排成三段，按新作息：09:00~10:00 进 WorkBuddy 签到领积分；10:00~20:00 用豆包做当复 / 遗复 / 错复，WorkBuddy 用免费模型辅助（免费额度用完才动积分模型）；20:00~20:50 用豆包做每日复盘；20:50 后收尾，21:00 收工。现在所在的那段会高亮并标「现在」。三段竖排：横向按比例画会只剩十几像素宽的色块，字全被压掉，所以改成左轨 + 节点，时间和工具写在同一行，窄屏也不截断。数据备份修「误报」：只有 GitHub 明确回了提交才算写成，HTTP 200 本身不再算成功；撞上另一处刚写过、接口抖动或断网会先自动重试，不再一次失败就报「备份失败」；令牌和备份时间戳不再跟着上传（令牌只留在本机）；从云端恢复写到一半失败会回滚到恢复前，不再留下半套数据。' },
@@ -3394,6 +3473,7 @@ $('sClear').addEventListener('click', function(){
 function restCatchUp(t){
   if(!st.cfg.restOn) return;
   if(isRunMode(t)) return;         /* 跑步中不补响：那几档是主动关掉的，不是没听见 */
+  restHoldBack(t);                 /* v5.9.24：更老的档（30 分钟 ~ 3 小时）不弹窗，直接补挂 */
   var win = restWindow(t), rn = dayMin(t);
   if(rn < win.from || rn >= win.to) return;
   var missed = rn - ((rn - win.from) % st.cfg.step);   /* 最近一个已到的档（分钟数） */
@@ -3406,6 +3486,30 @@ function restCatchUp(t){
   var at = startOfDay(t) + missed * 60000;
   var ex = dueExtras(at); markMerged(at, ex);
   fireRest(at, ex);
+}
+/* 回来后补记（v5.9.24）：关机 / 息屏期间没人能应答的档，必须在下次打开时有个下落 ——
+   否则它们和「真的休息过」在数据上完全一样（都没记录），等于静默丢档。
+   五条闸门：① 只在作息窗口内；② 只看最近 restHoldBackMin 分钟；③ 30 分钟内的档交给
+   restCatchUp 弹窗问一遍（不先替用户挂）；④ 已经答复过的不再动；⑤ 还在跑的不碰。
+   幂等：补出来的条目 gid = rest@<档>，重复 tick 只会命中已有条目；用户按 × 删掉之后
+   答复记录仍是 hold，下一秒不会被补回来。 */
+function restHoldBack(t){
+  if(!st.cfg.restOn || isRunMode(t)) return 0;
+  if(!_seenAt) return 0;                           /* 没有心跳：首次装 / 今天还没开过 ⇒ 不猜、不乱补 */
+  var win = restWindow(t), rn = dayMin(t);
+  if(rn < win.from || rn >= win.to) return 0;
+  var floorMin = Math.max(win.from, rn - CFG.restHoldBackMin);
+  var last = rn - ((rn - win.from) % st.cfg.step);
+  if(last >= rn) last -= st.cfg.step;              /* 本分钟就是档位：交给 checkDue 弹窗 */
+  var n = 0, m, at;
+  for(m = last; m >= floorMin; m -= st.cfg.step){
+    at = startOfDay(t) + m*60000;
+    if(at <= _seenAt) continue;                    /* 心跳还在跑的那些档：不是「漏」，不补 */
+    if(rn - m <= CFG.catchMin) continue;           /* 「最近这一档」由 restCatchUp 问，不代答 */
+    if(restAnswered(m, t)) continue;
+    if(doHoldRest(at, null).length) n++;
+  }
+  return n;                                        /* 不 toast：待办栏本身就是出口，别抢别的回执 */
 }
 /* 回来时告诉用户空档怎么处理的——照算了多久、还是隔夜收口了。
    静默是「自动暂停」最坑的一点：人回来看到少了一大截，还以为点开始没用。 */
@@ -3610,6 +3714,9 @@ window.__hr4 = {
   toggleTimer: toggleTimer, startOfWeek: startOfWeek, startOfMonth: startOfMonth,
   fmtHM: fmtHM, fmtSpan: fmtSpan, isDone: isDone, isOffDay: isOffDay,
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
+  doHoldRest: doHoldRest, autoHoldRestAsk: autoHoldRestAsk, restHoldBack: restHoldBack,
+  markRestAns: markRestAns, restAnswered: restAnswered,
+  setSeen: function(ts){ _seenAt = ts; }, getSeen: function(){ return _seenAt; },
   closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   isRunMode: isRunMode, startRun: startRun, endRun: endRun, renderRun: renderRun,
