@@ -978,7 +978,8 @@ var CFG = {
      v5.9.17（2026-11-27 用户定稿）：原来 13:00–13:30 与 17:30–18:00 两个 30 分钟时段
      合并为 10:00–18:00 一个 8 小时整段，每天只写一篇；10:00 落在休息网格上（同刻先休息后任务的前提）。 */
   quizMin: [],                                    /* v5.9.27：今日任务撤掉，不再排题档 */
-  quizSpan: [480],          /* 与 quizMin 逐项平行的时段长度（分钟）：10:00 档管到 18:00。
+  quizSpan: [],             /* v5.9.27：与空 quizMin 保持逐项平行（长度 0）。字段名保留给跨仓读契约。
+                               原值 [480] 是 10:00 档管到 18:00，任务撤掉后它只会在各处 join 出 "480"。
                                到点只响「开始做」；时段内打勾 = 正常记，时段外打勾 = 记「补做」（v5.9.11 起不再拦截），
                                时段已过未勾的行如实写「补做」提示，没到点写「未到点」 */
   quizName: '每周必刷*1篇',
@@ -2774,8 +2775,10 @@ function renderTaskAudit(t){
     parts.push('勾了但那个钟点没有计时：' + miss.slice(0, 3).join(' / ') +
                (miss.length > 3 ? (' 等 ' + miss.length + ' 档') : ''));
   }
-  /* 专题日不催打勾：那天不排常规打卡任务，一档没勾是常态（v5.4.0 之后仍然可以勾） */
-  if(!isOffDay(t) && todaySec() >= 2*3600 && doneCount(t) === 0){
+  /* 专题日不催打勾：那天不排常规打卡任务，一档没勾是常态（v5.4.0 之后仍然可以勾）。
+     v5.9.27：同理，TASKS 为空时「一档没勾」不是漏记 —— 没有档可勾。分母为 0 就不许催，
+     否则这句话会对一个真学了 3 小时的人说「却一档没勾」，是在撒谎。 */
+  if(TASKS.length && !isOffDay(t) && todaySec() >= 2*3600 && doneCount(t) === 0){
     parts.push('已经计了 ' + fmtShort(todaySec()) + ' 却一档没勾');
   }
   el.textContent = parts.length
@@ -3713,16 +3716,13 @@ function syncDerived(){
   if(bn) bn.textContent = CFG.brand;
   var el = $('schedNote');
   if(el){
-    /* 作息由 quizMin / quizSpan / eyeMin / planHours / restWindow 现场派生，不引第二份真值。 */
-    var quiz = CFG.quizMin.map(function(m, i){
-      /* v5.9.16：不再省 :00 —— 省掉会印成「13~13:30 与 17:30~18」，两端一边有分钟一边没有。
-         v5.9.17：合并成单档后同理，省掉会印成「10~18:00」。 */
-      return mmLabel(m) + '~' + mmLabel(m + CFG.quizSpan[i]);
-    }).join(' 与 ');
-    var sched = '作息固定：非' + offDayNames('') + ' ' + quiz + ' 各做' + CFG.quizName +
-      '（时段外打勾记为补做），' +
-      mmLabel(CFG.eyeMin[0]).replace(/:00$/, '') + ' 点做一组眼保健操；' +
-      '09–20 点每个整点提醒做常规任务（' + CFG.routineText + '）；' +
+    /* 作息由 routineHours / routineText / planHours / restWindow 现场派生，不引第二份真值。
+       v5.9.27：打卡任务（做题档 / 眼操）整层撤掉 —— 用户原话「原本的今日任务删了」，
+       所以这里不再拼 quizName / quizMin / eyeMin（它们为空，拼出来是「NaN 点做一组眼保健操」）。 */
+    var sched = '作息固定：' + CFG.routineHours[0] + '–' +
+      CFG.routineHours[CFG.routineHours.length - 1] + ' 点每个整点提醒做常规任务（' +
+      CFG.routineText + '）；' +
+      '今日任务卡已撤（不再有打卡清单，计时与休息照常）；' +
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次、整点除外。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
