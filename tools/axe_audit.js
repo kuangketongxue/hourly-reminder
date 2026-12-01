@@ -108,7 +108,11 @@ const STATES = [
       var h=window.__hr4;
       if(!h) return {ok:false,why:'no __hr4'};
       h.st.done={}; h.st.fired={}; h.st.alertTask=null;
-      h.fireTask(h.TASKS[0], h.now());
+      /* v5.9.27：TASKS 为空（打卡任务撤了）⇒ 用一枚合成任务打开这个弹窗。
+         扫的仍是页面里真实存在的 #alert 与它的样式；生产上这个状态不再出现。 */
+      var t0=h.TASKS[0] || {gid:'axe-probe', gname:h.CFG.quizName, type:'quiz', min:600, n:1,
+                            id:'axe-probe', hint:'', tag:''};
+      h.fireTask(t0, h.now());
       var cs=getComputedStyle(a), r=a.getBoundingClientRect();
       return {ok: cs.visibility==='visible' && r.width>200 && r.height>120 &&
                     r.top>=0 && r.bottom<=window.innerHeight+1,
@@ -120,7 +124,8 @@ const STATES = [
          这一格才会被扫到；其余时刻跑 16 个状态都看不见它。现在假时钟钉死。 */
       var a=document.getElementById('alert'), b=document.getElementById('alertDone'), h=window.__hr4;
       if(!a || !b || !h) return {ok:false,why:'no #alert / #alertDone / __hr4'};
-      var t0=h.TASKS[0]; if(!t0) return {ok:false,why:'no TASKS'};
+      var t0=h.TASKS[0] || {gid:'axe-probe', gname:h.CFG.quizName, type:'quiz', min:600, n:1,
+                            id:'axe-probe', hint:'', tag:''};   /* v5.9.27：合成任务，仅扫这一格 DOM */
       var day=new Date(); day.setHours(0,0,0,0);
       var t=day.getTime() + t0.min*60000 + 4*60000;      // 到点 +4 分钟 < CFG.doMin
       h.setNow(t); h.st.done={}; h.st.fired={}; h.st.alertTask=null;
@@ -159,13 +164,17 @@ const STATES = [
   ['挂起待办（v5.9.13）', `(function(){
       var h=window.__hr4, rail=document.getElementById('holdRail'), list=document.getElementById('holdList');
       if(!h || !rail || !list) return {ok:false,why:'no #holdRail / __hr4'};
-      var q=h.TASKS.filter(function(t){ return t.type==='quiz'; })[0];
-      var e=h.TASKS.filter(function(t){ return t.type==='eye'; })[0];
-      if(!q) return {ok:false,why:'no quiz task'};
-      h.st.done={}; h.st.fired={}; h.st.alertTask=null; h.st.hold={day:'',items:[]};
-      h.addHold(q); if(e) h.addHold(e);
-      /* 一条打勾、一条未做：两种行样式（划线灰字 / 正常）都要被扫到 */
-      h.finishHold(q.id);
+      /* v5.9.27：TASKS 为空，addHold 只收 TASKS 里的任务 ⇒ 用**休息档**把待办栏打开
+         —— 这是线上真实会进待办的东西（工作日 09:20 起每 20 分钟一档）。
+         一条打勾、一条未做：两种行样式（划线灰字 / 正常）都要被扫到。 */
+      var d=new Date(), pad=function(n){ return String(n).padStart(2,'0'); };
+      var key=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+      var t0=h.now();
+      h.st.done={}; h.st.fired={}; h.st.alertTask=null;
+      h.st.hold={day:key, items:[
+        {gid:'rest@600', kind:'rest', name:'休息 '+h.st.cfg.sec+' 秒', at:t0, slot:600, done:1},
+        {gid:'rest@620', kind:'rest', name:'休息 '+h.st.cfg.sec+' 秒', at:t0, slot:620, done:0}]};
+      h.renderHold(t0);
       if(rail.hidden) return {ok:false,why:'rail 没显示'};
       var cs=getComputedStyle(rail), r=rail.getBoundingClientRect();
       var doneN=list.querySelectorAll('.hrow.done').length;
