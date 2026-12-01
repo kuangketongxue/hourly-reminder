@@ -30,7 +30,7 @@
 
 | 状态 | 说明 |
 |---|---|
-| 当前版本 | v5.9.23（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
+| 当前版本 | v5.9.24（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
 | 开源协议 | MIT |
 | 部署方式 | Cloudflare Pages（GitHub Actions 自动部署） |
 | 数据 | 只存在本机 `localStorage`，没有后端 |
@@ -99,7 +99,7 @@ cd hourly-reminder
 ## 开发
 
 ```bash
-# 行为断言（jsdom 真跑页面脚本，616 条断言，约 2s）
+# 行为断言（jsdom 真跑页面脚本，656 条断言，约 2s）
 NODE_PATH=<你的 node_modules> node tools/check.js
 
 # 无障碍（axe-core，两档视口 × 9 个状态，约 110s）
