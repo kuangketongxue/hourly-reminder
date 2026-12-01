@@ -32,8 +32,26 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_PATH = os.path.join(ROOT, "public", "index.html")
 CHECK_JS = os.path.join(ROOT, "tools", "check.js")
 DOCS = ["README.md", "README_zh.md", "CLAUDE.md"]
-NODE = os.environ.get("HR_NODE", "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe")
-NODE_PATH = os.environ.get("NODE_PATH", "C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules")
+def _find_node():
+    """node 的位置不许写死一条路径：换机器 / 换版本 / 用系统 PATH 装 node 时，
+    写死会让 R8 永远「门禁没跑」—— 那和「文档没问题」是两件事，必须能区分。
+    顺序：环境变量 HR_NODE → 本机 binaries 下最新的 node.exe → PATH 里的 node。"""
+    env = os.environ.get("HR_NODE")
+    if env and os.path.exists(env):
+        return env
+    base = "C:/Users/kuang/.workbuddy/binaries/node/versions"
+    if os.path.isdir(base):
+        cands = sorted((os.path.join(base, d, "node.exe") for d in os.listdir(base)),
+                       key=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0, reverse=True)
+        for p in cands:
+            if os.path.exists(p):
+                return p
+    import shutil
+    return shutil.which("node") or "node"
+
+
+NODE = _find_node()
+NODE_PATH = os.environ.get("NODE_PATH") or "C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules"
 
 # 退役层：这些词在「讲现状」的文档里出现就是撒谎
 RETIRED = ["CYCLE_START", "SLOTS_BY_HOUR", "KIND_SEQ", "onlyDay", "BIG_TIPS", "YIFU",
