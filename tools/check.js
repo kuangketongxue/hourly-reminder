@@ -2336,6 +2336,71 @@ section('v5.9.16 作息挪到下午 + 品牌改名');
      (HTML.match(/<meta name="description" content="[^"]{0,14}/) || [''])[0]);
 })();
 
+/* ══════════ 复盘时间轴（v5.9.22 重画：轴按比例、行给时刻）══════════
+   v5.9.21 之前这个区块**一条断言都没有** —— 三段的时刻、配色、谁在「现在」全靠人眼。
+   这里的期望值一律从 CFG.replaySegs / replayFrom / replayTo 现场取，不抄第二份时刻表。 */
+section('复盘时间轴（v5.9.22）');
+{
+  const CP = hr.CFG, RM = CP.replaySegs, RF = CP.replayFrom, RT = CP.replayTo, SPAN = RT - RF;
+  ok('至少三段', RM.length >= 3, RM.length);
+  ok('终点严格递增，第一段从 replayFrom 起算',
+     RM.every((s, i) => s.to > (i ? RM[i - 1].to : RF)));
+  eq('最后一段终点 = replayTo：轴不留缺口', RM[RM.length - 1].to, RT);
+  ok('每段都有合法配色（a~d）与文案', RM.every(s => /^[a-d]$/.test(s.cls) && s.tx));
+
+  const tl = RA('tlRail');
+  eq('行的条数 = 段数', tl.children && tl.children.length, RM.length);
+
+  /* —— 轴：按分钟占比画，一旦改成「按段数等分」这里立刻红 —— */
+  const bands = Array.from(doc.querySelectorAll('#tlAxisRail .tlaxis-band'));
+  eq('轴块数 = 段数', bands.length, RM.length);
+  ok('每块宽度 = 该段分钟占比（误差 ≤ 0.01%）',
+     bands.every((b, i) => Math.abs(parseFloat(b.style.width) -
+       (RM[i].to - (i ? RM[i - 1].to : RF)) / SPAN * 100) <= 0.01),
+     bands.map(b => b.style.width).join(','));
+  ok('每块左偏移 = 前面几段累计（相邻段之间不留缝）',
+     bands.every((b, i) => Math.abs(parseFloat(b.style.left) -
+       ((i ? RM[i - 1].to : RF) - RF) / SPAN * 100) <= 0.01));
+  near('轴的宽度之和 = 100%', bands.reduce((a, b) => a + parseFloat(b.style.width), 0), 100, 0.05);
+  eq('轴上不放文字（标签一律由下面的行给，避免 10 分钟那段被压掉）',
+     (doc.getElementById('tlAxis') || { textContent: '' }).textContent.trim(), '');
+
+  /* —— 行为：换一个假时钟实例，看「现在」落在哪一行 —— */
+  const d2 = mkDom(), h2 = d2.window.__hr4, doc2 = d2.window.document;
+  const segIdx = m => RM.findIndex((s, i) => m >= (i ? RM[i - 1].to : RF) && m < s.to);
+  const midMin = Math.round((RM[0].to + RM[1].to) / 2);
+  h2.setNow(AT_MIN(midMin, 0)); h2.tick();
+  const rows2 = Array.from(doc2.querySelectorAll('#tlRail .tlrow'));
+  eq('窗口中间那个时刻落在第 2 段', segIdx(midMin), 1);
+  eq('只有一段标「现在」', rows2.filter(r => r.classList.contains('is-now')).length, 1);
+  ok('标「现在」的是第 2 行', rows2[1] && rows2[1].classList.contains('is-now'));
+  eq('「现在」那块标签挂在这一行里',
+     rows2[1] ? rows2[1].querySelectorAll('.tlnowtag').length : 0, 1);
+  ok('第 2 行的时刻 = 段表给的区间（不是手写文案）',
+     rows2[1] && rows2[1].querySelector('.tlrange').textContent ===
+       HHMM(RM[0].to) + '–' + HHMM(RM[1].to),
+     rows2[1] ? rows2[1].querySelector('.tlrange').textContent : '(第 2 行不存在)');
+  /* 元素缺失时一律返回空串/空对象：负对照要的是「红」，不是整份套件崩在第 20 条上 */
+  const sty = (id, p) => ((doc2.getElementById(id) || {}).style || { getPropertyValue: () => '' })
+    .getPropertyValue(p);
+  ok('针的位置 = 当前时刻在轴上的占比（±0.02%）',
+     Math.abs(parseFloat(sty('tlAxis', '--tlNow')) - (midMin - RF) / SPAN * 100) <= 0.02,
+     sty('tlAxis', '--tlNow'));
+  eq('日窗口内针可见', sty('tlAxis', '--tlOn'), '1');
+
+  /* 窗口外（开工前一小时）：不该有「现在」，针也必须收起来 */
+  h2.setNow(AT_MIN(RF - 60, 0)); h2.tick();
+  eq('窗口外没有任何行标「现在」',
+     Array.from(doc2.querySelectorAll('#tlRail .tlrow'))
+       .filter(r => r.classList.contains('is-now')).length, 0);
+  eq('窗口外针隐藏', sty('tlAxis', '--tlOn'), '0');
+
+  /* 说明栏不许再写第二份收工时刻：收尾段已经由段表给，两处写就迟早对不上 */
+  const note = doc.getElementById('tlNote') || { textContent: '' };
+  ok('说明里不再重复收工时刻（时刻只在段表一处）',
+     note.textContent.indexOf(HHMM(RT)) < 0, note.textContent.slice(0, 40));
+}
+
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
 if (fail) {
