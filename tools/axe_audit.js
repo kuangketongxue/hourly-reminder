@@ -59,10 +59,12 @@ const RESET = `(function(){
     if (h.clearNow) h.clearNow();
     h.st.alertTask = null; h.st.alertAt = 0; h.st.nagAt = 0; h.st.nagN = 0;
     h.st.pillEnd = 0; h.st.pendingRestAt = 0; h.st.restSnoozeAt = 0;
-    /* v5.7.0：休息改弹窗之后多了一个模态层，不清它，后面每个状态都继承着「休息弹窗开着」。 */
+    /* v5.7.0：休息改弹窗之后多了一个模态层，不清它，后面每个状态都继承着「休息弹窗开着」。
+       v5.9.28：整点弹窗同理 —— 它占着的时候 checkDue 会把休息排队，扫出来的状态就不真。 */
     if (h.closeRestAsk) h.closeRestAsk(false);
+    if (h.closePlanAsk) h.closePlanAsk(false);
   }
-  ['alert','mask','pill','sheet','segSheet','toast','restAsk','holdRail'].forEach(function(i){
+  ['alert','mask','pill','sheet','segSheet','toast','restAsk','planAsk','holdRail'].forEach(function(i){
     var e = document.getElementById(i); if (e) e.hidden = true;
   });
   /* v5.9.13：挂起栏是常驻浮层，光 hidden 不够 —— 不清空列表，下一个状态一渲染就又冒出来。 */
@@ -100,7 +102,7 @@ const STATES = [
       /* 🔴 原来这条只 remove('show')（v3 的显隐方式），既关不掉东西也永远返回 ok:true，
          于是「扫了 8 个状态」里有一条其实什么都没测。现在真的回查一遍。 */
       var left = ids.filter(function(i){ var e=document.getElementById(i); return e && !e.hidden; });
-      return {ok: left.length === 0, why: left.length ? ('收不起来: ' + left.join(',')) : '五层 hidden 全绿'};
+      return {ok: left.length === 0, why: left.length ? ('收不起来: ' + left.join(',')) : '全部 hidden 全绿'};
     })()`, false],
   ['到点弹窗', `(function(){
       var a=document.getElementById('alert');
@@ -143,6 +145,17 @@ const STATES = [
       if(q.hidden) return {ok:false,why:'restAsk 没打开'};
       var cs=getComputedStyle(q), r=q.getBoundingClientRect();
       return {ok: cs.visibility==='visible' && r.width>200 && r.height>150 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
+  ['整点弹窗（v5.9.28）', `(function(){
+      var q=document.getElementById('planAsk'), h=window.__hr4;
+      if(!q || !h) return {ok:false,why:'no #planAsk / __hr4'};
+      h.closeAlert(); h.closeRestAsk(false); h.st.pillEnd = 0;
+      h.firePlan(h.now(), h.CFG.routineText, h.CFG.routineHours[0] * 60);
+      if(q.hidden) return {ok:false,why:'planAsk 没打开'};
+      var cs=getComputedStyle(q), r=q.getBoundingClientRect();
+      return {ok: cs.visibility==='visible' && r.width>200 && r.height>120 &&
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
