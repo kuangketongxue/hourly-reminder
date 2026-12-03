@@ -56,6 +56,19 @@ def get_sha(path):
     return None   # 不存在或 404
 
 
+def read_back(path):
+    """取回远端该文件的实际字节。用来证明「真的落地了」，而不是「请求成功」。"""
+    code, out, err = run(['api', f'repos/{REPO}/contents/{path}',
+                          '--jq', '.content'])
+    if code != 0:
+        return None
+    b64 = out.strip().strip('"').replace('\n', '').replace('\r', '')
+    try:
+        return base64.b64decode(b64)
+    except Exception:
+        return None
+
+
 def put(path, message):
     full = os.path.join(ROOT, path.replace('/', os.sep))
     if not os.path.exists(full):
@@ -70,9 +83,16 @@ def put(path, message):
     sha = get_sha(path)
     if sha:
         body['sha'] = sha
+    # 🔴 2026-12-03：原来走 `--input -`（JSON 从 stdin 灌进去）——实测会**静默截断**：
+    #    gh 返回了 commit sha、脚本打了 ✓，但远端 blob 仍是上一版内容（240476B vs 本地 242409B）。
+    #    改成落一个临时 payload 文件再 `--input <file>`，并且**PUT 完立刻回读比对 md5**，
+    #    比对不上就当失败返回 False。返回状态码只证明请求发出去了，不证明内容落地。
+    payload = os.path.join(ROOT, '_gen', '_payload.json')
+    os.makedirs(os.path.dirname(payload), exist_ok=True)
+    with io.open(payload, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(body))
     code, out, err = run(
-        ['api', '-X', 'PUT', f'repos/{REPO}/contents/{path}', '--input', '-'],
-        stdin=json.dumps(body))
+        ['api', '-X', 'PUT', f'repos/{REPO}/contents/{path}', '--input', payload])
     if code != 0:
         print(f'  ✗ {path}  {err.strip()[:160]}')
         return False
@@ -80,8 +100,13 @@ def put(path, message):
         commit = json.loads(out)['commit']['sha'][:8]
     except Exception:
         commit = '?'
-    md5 = hashlib.md5(raw).hexdigest()[:8]
-    print(f'  ✓ {path}  {len(raw)/1024:.1f}KB  md5={md5}  commit={commit}')
+    md5 = hashlib.md5(raw).hexdigest()
+    back = read_back(path)
+    if back is None or hashlib.md5(back).hexdigest() != md5:
+        got = 'no-content' if back is None else f'{len(back)}B md5={hashlib.md5(back).hexdigest()[:8]}'
+        print(f'  ✗ {path}  远端没落地（本地 {len(raw)}B md5={md5[:8]} / 远端 {got}）commit={commit}')
+        return False
+    print(f'  ✓ {path}  {len(raw)/1024:.1f}KB  md5={md5[:8]}  commit={commit}  （已回读一致）')
     return True
 
 
