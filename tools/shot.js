@@ -143,6 +143,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       h.finishHold('plan@' + m);
       if(!document.getElementById('planAsk').hidden) h.closePlanAsk(false);
       h.renderHold(h.now()); return 1; })()`,
+    /* v6.0.0：只看版面 —— 关掉所有弹窗与浮条（截图里不该有遮罩糊住页头） */
+    /* v6.0.0：只看版面 —— 把弹窗 / 浮条全部按住（页面自己的 tick 会再把它们打开，所以挂一个
+       MutationObserver 持续压制），否则截图里永远是一张模糊遮罩 */
+    plain: `(function(){ var h=window.__hr4;
+      function hide(){
+        Array.prototype.forEach.call(document.querySelectorAll('.mask,.alert,.pill,#planAsk,#restAsk,[role="alertdialog"]'),
+          function(el){ if(!el.hidden) el.hidden = true; });
+        document.body.classList.remove('lock');
+      }
+      try{ h.closeAlert(); }catch(e){}
+      try{ if(h.closePlanAsk) h.closePlanAsk(false); }catch(e){}
+      hide();
+      new MutationObserver(hide).observe(document.body, {subtree:true, attributes:true, attributeFilter:['hidden'], childList:true});
+      return 1; })()`,
     /* v5.9.13：挂起待办栏（一条已打勾 + 一条未做，两种行样式一起看） */
     hold: `(function(){ var h=window.__hr4;
       h.st.done={}; h.st.fired={}; h.st.hold={day:'',items:[]};
