@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
   <h1>🕰️ Hourly Reminder</h1>
   <p><strong>Time-triggered study reminders + work-hour tracking · one HTML file, zero dependencies, works offline</strong></p>
 </div>
@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v5.9.28 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v5.9.29 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -51,7 +51,7 @@ No framework, no build step, no external requests — it runs offline.
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
-- **Today's tasks**: 0 rows — nothing to tick any more (v5.9.27). Breaks and work-hour tracking are untouched; the 10:00–20:00 full-hour nudges are pure reminders with no checkbox.
+- **Today's tasks**: 0 rows — nothing to tick any more (v5.9.27). Breaks and work-hour tracking are untouched; the 10:00–20:00 routine reminders are pure nudges. (v5.9.29 adds a separate **ROUTINE** checklist for 10:00–21:00 with its own ticks, makeup marks and hold-to-todo buttons — it does not feed the work-hour denominator.)
 - **Last 14 days** bar chart: dashed target line, bars above it turn gold, today is outlined.
 - Tap the version in the footer to open the changelog.
 
@@ -103,7 +103,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 635 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 659 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
