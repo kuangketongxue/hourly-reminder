@@ -137,7 +137,7 @@ eq('任务表为空', hr.TASKS.length, 0);
 eq('分母 = 任务数 = 0', hr.TOTAL, 0);
 eq('quizSpan 与 quizMin 逐项对齐（空对空）', hr.CFG.quizSpan.length, QUIZ.length);
 eq('工作日任务卡 #taskCard 整张隐藏', doc.getElementById('taskCard').hidden, true);
-eq('清单 0 行', doc.querySelectorAll('.trow').length, 0);
+eq('清单 0 行', doc.querySelectorAll('#taskList .trow').length, 0);
 eq('表盘 0 段弧', doc.querySelectorAll('#dialArcs path').length, 0);
 eq('进度读数 0 / 0', doc.getElementById('progLbl').textContent, '0 / 0');
 eq('休息窗口由 CFG 表达', hr.CFG.restFrom + '-' + hr.CFG.restTo, '540-1260');
@@ -570,7 +570,7 @@ section('删干净');
       ok('界面上不再出现「' + w + '」', body.indexOf(w) < 0);
     }
   });
-  eq('任务行数 = TOTAL（0 = 0）', doc.querySelectorAll('.trow').length, hr.TOTAL);
+  eq('任务行数 = TOTAL（0 = 0）', doc.querySelectorAll('#taskList .trow').length, hr.TOTAL);
   ok('工作日可见文本里不再出现「每周必刷」（打卡项已撤；CFG.quizName 字段本身保留给跨仓读契约）',
      body.indexOf('每周必刷') < 0,
      (body.match(/.{0,20}每周必刷.{0,20}/) || ['(无)'])[0]);
@@ -599,7 +599,7 @@ section('休息日界面');
   hr.setNow(SAT(13, 0, 0)); hr.tick(); hr.closeRestAsk(false);
   eq('专题日任务卡显示（装专题日程）', doc.getElementById('taskCard').hidden, false);
   eq('专题日横幅可见', doc.getElementById('restDay').hidden, false);
-  eq('专题日清单仍 0 行', doc.querySelectorAll('.trow').length, 0);
+  eq('专题日清单仍 0 行', doc.querySelectorAll('#taskList .trow').length, 0);
   ok('专题日说明仍写「打勾与计时照记」（那是给计时器说的，不是清单）',
      doc.getElementById('restDayNote').textContent.indexOf('打勾与计时照记') >= 0);
 })();
@@ -1136,7 +1136,7 @@ section('v5.0.0 新功能');
   ok('说明写清常规打卡今天不排', _rn.indexOf('常规打卡任务今天不排') >= 0, _rn);
   eq('专题日档位芯片 0 枚（打卡任务已撤）', doc.querySelectorAll('#restChips span').length, 0);
   eq('专题日任务卡显示（装专题日程）', doc.getElementById('taskCard').hidden, false);
-  eq('清单里仍是 TOTAL 行（0）', doc.querySelectorAll('.trow').length, 0);
+  eq('清单里仍是 TOTAL 行（0）', doc.querySelectorAll('#taskList .trow').length, 0);
   doc.getElementById('restDayToggle').click();
   eq('点一下可以主动收起', doc.getElementById('taskList').hidden, true);
   doc.getElementById('restDayToggle').click();
@@ -1623,7 +1623,7 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
   ok('下一档说明写收工时刻',
      c96.getElementById('nowNext').textContent.indexOf('21:00 收工') >= 0,
      c96.getElementById('nowNext').textContent);
-  eq('清单 0 行', c96.querySelectorAll('.trow').length, 0);
+  eq('清单 0 行', c96.querySelectorAll('#taskList .trow').length, 0);
   d96.window.close();
   eq('专题日仍是周三 / 周六', cfg.offDays.join(','), '3,6');
   eq('专题日休息从 12:00 起', cfg.topicRestFrom, 720);
@@ -2118,7 +2118,7 @@ section('v5.9.16 作息挪到下午 + 品牌改名');
      cfg.quizMin.length === 0);
 
   /* ⑤ 清单行的时间列写整段，不许只剩起点 */
-  eq('清单 0 行（没有时间列可写）', doc.querySelectorAll('.trow').length, 0);
+  eq('清单 0 行（没有时间列可写）', doc.querySelectorAll('#taskList .trow').length, 0);
 
   /* ⑥ 作息说明两端都写分钟（省 :00 会印成「10~18:00」，读着像漏字） */
   const note = doc.getElementById('schedNote');
@@ -2200,21 +2200,20 @@ section('整点挂起待办（v5.9.28）');
   eq('③ gid 按档去重', (i3[0] || {}).gid, 'plan@' + H0);
   eq('③ 时间列记的是本档', (i3[0] || {}).slot, H0);
   eq('③ 名字是「常规任务」', (i3[0] || {}).name, '常规任务');
-  eq('③ 条目初始未完成', (i3[0] || {}).done, 0);
+  eq('③ 清单里这一档还没打勾', hr.planDoneVal(AT(H0, 0), H0), 0);
   ok('③ 待办栏出现', rail.hidden === false);
   const row = doc.querySelector('#holdList .hrow');
   ok('③ 待办行时间是本档', row && row.querySelector('.htime').textContent === HHMM(H0),
      row ? row.querySelector('.htime').textContent : '(没有行)');
 
-  /* ④ 打勾确认做完：完成态写在条目自己身上，不污染 done 表 */
+  /* ④ 打勾确认做完：v5.9.29 起清单与待办栏共用一个勾（done 表 plan@<min>） */
   if (row) row.querySelector('.hchk').click();
-  eq('④ 打勾后条目 done=1', (hr.heldNow(AT(H0, 1))[0] || {}).done, 1);
-  eq('④ 不写 done 表（整点档不是打卡项）', Object.keys(hr.st.done).length, 0);
+  eq('④ 待办里打勾 = 清单同一格', hr.planDoneVal(AT(H0, 0), H0), 1);
   ok('④ 行变 done 态', !!doc.querySelector('#holdList .hrow.done'));
   ok('④ 回执说「已做完」', String(toastEl.textContent).indexOf('已做完') >= 0, toastEl.textContent);
   const row2 = doc.querySelector('#holdList .hchk');
   if (row2) row2.click();
-  eq('④ 再点一次撤销', (hr.heldNow(AT(H0, 1))[0] || {}).done, 0);
+  eq('④ 再点一次撤销', hr.planDoneVal(AT(H0, 0), H0), 0);
 
   /* ⑤ 无人应答满 autoAnsSec 秒 → 自动挂起（与手点同一套结果） */
   clean();
@@ -2233,6 +2232,83 @@ section('整点挂起待办（v5.9.28）');
 
   /* ⑦ 按天有效：明天读不到今天的待办 */
   eq('⑦ 明天读不到今天的待办', hr.heldNow(D(10, 16, 9, 0)).length, 0);
+}
+
+/* ══════════ 今日任务板块（v5.9.29）══════════
+   用户 2026-12-03：「应该有一个今日任务的板块，显示10点~21点整点做常规任务，
+   完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。
+   行集从真源派生（routineHours + restTo），不抄第二份时刻表。 */
+section('今日任务板块（v5.9.29）');
+{
+  const C = hr.CFG, DAY = '2026-10-15', list = doc.getElementById('routineList');
+  /* routineHours 存「钟点」（10…20），行上的 data-min / done 键 / 待办 slot 是「距午夜分钟」。
+     两种单位混用会渲染出「00:10」这种假时刻，所以这里两者都留一份，并单独断言换算正确。 */
+  const H0 = C.routineHours[0], M0 = H0 * 60;
+  const HH = n => (n < 10 ? '0' : '') + n;
+  const rows = () => Array.from(list.querySelectorAll('.prow'));
+  const rowOf = m => list.querySelector('.prow[data-min="' + m + '"]');
+  const reset = () => {
+    hr.st.done = {}; hr.st.fired = {}; hr.st.hold = { day: DAY, items: [] };
+    hr.st.lastRest = ''; hr.st.alertTask = null; hr.st.planAsk = 0; hr.st.planAskAt = 0;
+    hr.st.pendingRestAt = 0; hr.st.restAsk = 0;
+    hr.closePlanAsk(false);
+  };
+
+  /* ① 行集：10–20 点取 routineHours，21:00 收工单独一行 */
+  reset();
+  hr.setNow(AT(H0, 0)); hr.renderRoutine(AT(H0, 0));
+  eq('① 行数 = 整点档 + 收工一行', rows().length, C.routineHours.length + 1);
+  eq('① 第一行 = 第一档整点（钟点 ×60 换成分钟）', rows()[0].getAttribute('data-min'), String(M0));
+  eq('① 行标签写成 HH:MM', rows()[0].querySelector('.tt').textContent, HH(H0) + ':00');
+  ok('① 每一行都不早于 10:00（没有 00:10 这种假时刻）',
+     rows().every(r => +r.getAttribute('data-min') >= 600),
+     rows().map(r => r.getAttribute('data-min')).join(','));
+  eq('① 最后一行 = 收工线', rows()[rows().length - 1].getAttribute('data-min'), String(C.restTo));
+  eq('① 收工行名字', rowOf(C.restTo).querySelector('.tn').textContent, '收工');
+  eq('① 进度按「已做 / 总数」写', doc.getElementById('routineProg').textContent,
+     '0 / ' + (C.routineHours.length + 1));
+
+  /* ② 未到点：显示未到点、勾不动、也不许挂起 */
+  hr.setNow(AT(M0 - 1, 0)); hr.renderRoutine(AT(M0 - 1, 0));
+  ok('② 未到点的行标 wait', rowOf(M0).classList.contains('wait'));
+  eq('② 未到点的勾是禁用的', rowOf(M0).querySelector('.pchk').disabled, true);
+  eq('② 未到点不让挂起', rowOf(M0).querySelector('.phold').disabled, true);
+
+  /* ③ 到点打勾：写 done 表 = 1，再点撤销 */
+  hr.setNow(AT(M0, 0)); hr.renderRoutine(AT(M0, 0));
+  rowOf(M0).querySelector('.pchk').click();
+  eq('③ 勾上写 done=1', hr.st.done[DAY + '|plan@' + M0], 1);
+  ok('③ 行变 done', rowOf(M0).classList.contains('done'));
+  eq('③ 进度跟着走', doc.getElementById('routineProg').textContent,
+     '1 / ' + (C.routineHours.length + 1));
+  rowOf(M0).querySelector('.pchk').click();
+  eq('③ 再点撤销', hr.st.done[DAY + '|plan@' + M0], undefined);
+
+  /* ④ 过点未勾：标「补做」，补勾记 2 */
+  hr.setNow(AT(M0 + 61, 0)); hr.renderRoutine(AT(M0 + 61, 0));
+  ok('④ 过点未勾标补做', rowOf(M0).classList.contains('miss'));
+  eq('④ 补做小字写出来', rowOf(M0).querySelector('.wait').textContent, '补做');
+  rowOf(M0).querySelector('.pchk').click();
+  eq('④ 补勾记 2', hr.st.done[DAY + '|plan@' + M0], 2);
+  ok('④ 补勾后仍带补做小字', rowOf(M0).classList.contains('makeup'));
+
+  /* ⑤ 行上「挂起」：进右侧待办，按钮改口「已挂起」并禁用 */
+  hr.st.done = {};
+  hr.setNow(AT(M0, 0)); hr.renderRoutine(AT(M0, 0));
+  rowOf(M0).querySelector('.phold').click();
+  eq('⑤ 待办里多一条', hr.heldNow(AT(M0, 1)).length, 1);
+  eq('⑤ gid 对得上', hr.heldNow(AT(M0, 1))[0].gid, 'plan@' + M0);
+  eq('⑤ 行上按钮改口', rowOf(M0).querySelector('.phold').textContent, '已挂起');
+  eq('⑤ 已挂起的按钮禁用', rowOf(M0).querySelector('.phold').disabled, true);
+
+  /* ⑥ 两个入口同一个勾：待办栏打勾 ⇒ 清单行变 done */
+  const hrow = doc.querySelector('#holdList .hchk');
+  if (hrow) hrow.click();
+  eq('⑥ 待办打勾写的是同一格', hr.planDoneVal(AT(M0, 1), M0), 1);
+  ok('⑥ 清单行跟着变 done', rowOf(M0).classList.contains('done'));
+
+  /* ⑦ 按天清空：明天的勾不继承 */
+  eq('⑦ 明天读不到今天的勾', hr.planDoneVal(D(10, 16, 9, 0), M0), 0);
 }
 
 /* ══════════ 复盘时间轴（v5.9.22 重画：轴按比例、行给时刻）══════════
