@@ -70,6 +70,11 @@ def read_back(path):
 
 
 def put(path, message):
+    # 🔴 2026-12-03 实撞：在 Windows 上按习惯写 `public\index.html`，gh 会把反斜杠原样带进
+    #    Contents API 的路径 ⇒ 提交上去的不是 public/index.html，而是一个名叫 "public\index.html"
+    #    的野文件；因为「回读」也用同一个错路径，居然还能比对成功、打 ✓，线上则纹丝不动。
+    #    ⇒ 路径入口统一转成正斜杠，回读也用规范化后的路径。
+    path = path.replace('\\', '/')
     full = os.path.join(ROOT, path.replace('/', os.sep))
     if not os.path.exists(full):
         print(f'  ✗ 缺文件 {path}')
