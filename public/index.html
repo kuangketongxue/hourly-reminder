@@ -419,6 +419,21 @@ html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
   border-top:1px solid rgba(238,226,203,.08);padding-top:8px}
 .trow.off .tn{color:var(--muted)}
 .trow.off .box{border-color:rgba(238,226,203,.14)}
+/* ════════════ 今日任务（v5.9.29）：10–21 点每个整点一档 ════════════
+   复用 .trow 的行骨架（时刻 / 名称 / 状态 / 勾），只把「挂起」这颗按钮接在行尾。
+   行是 div 不是 button —— 一行里有两个可点目标（打勾 / 挂起），嵌套 button 是非法结构。 */
+.prow .tt{width:46px;flex:0 0 46px}
+.prow .tn{font-size:13px}
+.prow .pchk{background:none;border:0;padding:0;margin:0;display:flex;align-items:center;
+  cursor:pointer;flex:0 0 auto}
+.prow .pchk[disabled]{cursor:progress}
+.prow.wait .pchk .box{border-style:dashed;border-color:rgba(238,226,203,.16)}
+.prow .phold{font-family:var(--cjk);font-size:10px;line-height:1;color:var(--muted);
+  background:none;border:1px solid var(--line);border-radius:6px;padding:4px 7px;
+  cursor:pointer;flex:0 0 auto;transition:.16s}
+.prow .phold:hover{border-color:rgba(238,226,203,.4);color:var(--parch)}
+.prow .phold[disabled]{opacity:.45;cursor:default;border-color:var(--line-2)}
+.prow.done .phold{display:none}
 .restday{padding:6px 0 2px}
 .restday .rd-t{font-family:var(--display);font-size:17px;letter-spacing:.02em}
 .restday .rd-s{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.65}
@@ -757,6 +772,17 @@ body.lock{overflow:hidden}
     </section>
   </div>
 
+  <!-- 今日任务（v5.9.29）：10–21 点每个整点的常规任务，做完一档打一个勾；
+       过了点还没勾的标「补做」，照样能补勾；每一档都能挂进右侧待办 -->
+  <section class="card tasks" id="routineCard" aria-labelledby="routineTitle">
+    <div class="row-between">
+      <span class="eb" id="routineTitle">今日任务 <span class="cjk">ROUTINE</span></span>
+      <span class="eb tnum" id="routineProg">—</span>
+    </div>
+    <div class="tlist" id="routineList"></div>
+    <div class="tnote" id="routineNote">到点做一档、打一个勾；过了那个钟点没勾的显示「补做」，补上也算数。21:00 那一行是收工。</div>
+  </section>
+
   <!-- 复盘工具时间轴（v5.9.21）：纯展示，三段竖排 -->
   <section class="card tlcard" aria-labelledby="tlTitle">
     <div class="tlhd">
@@ -775,7 +801,7 @@ body.lock{overflow:hidden}
   <!-- 今日任务 -->
   <section class="card tasks" id="taskCard" aria-labelledby="taskTitle">
     <div class="row-between">
-      <span class="eb" id="taskTitle">今日任务 <span class="cjk">TASKS</span></span>
+      <span class="eb" id="taskTitle">专题日程 <span class="cjk">TOPIC</span></span>
       <span class="eb tnum" id="progLbl">—</span>
     </div>
     <div class="pips" id="progBar" aria-hidden="true"></div>
@@ -980,7 +1006,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.28',
+  version: '5.9.29',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -2707,6 +2733,7 @@ function renderNow(t){
 
   paintDial(t);
   renderTasks(t);
+  renderRoutine(t);
 }
 function renderTasks(t){
   var host = $('taskList');
@@ -2806,6 +2833,84 @@ function renderTasks(t){
     $('restDayToggle').setAttribute('aria-expanded', st.restListShut ? 'false' : 'true');
   }
 }
+/* ══════════ 今日任务（v5.9.29）══════════
+   用户 2026-12-03：「应该有一个今日任务的板块，显示 10 点~21 点整点做常规任务，
+   完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。
+   行集不是第二份时刻表：10–20 点取 CFG.routineHours（整点提醒的真源），
+   21:00 取 CFG.restTo（收工线），多出来的那行名字就叫「收工」。
+   完成态与打卡同一套：st.done[tkey(t, 'plan@<min>')]，1 = 当档勾，2 = 过点补勾。 */
+function planRowMins(){
+  var out = [], i;
+  /* routineHours 存的是「钟点」（10…20），这里统一换成「距午夜分钟」，跟 restTo / done 键 / 待办 slot 同一单位 */
+  for(i = 0; i < CFG.routineHours.length; i++) out.push(CFG.routineHours[i] * 60);
+  if(out.indexOf(CFG.restTo) < 0) out.push(CFG.restTo);      /* 21:00 收工 */
+  return out;
+}
+function planRowName(t, m){
+  if(m === CFG.restTo) return '收工';
+  return isOffDay(t) ? '专题日程' : '常规任务';
+}
+function planDoneVal(t, m){ return st.done[tkey(t, 'plan@' + m)] || 0; }
+function heldPlan(m){
+  var items = heldNow(NOW()), i;
+  for(i = 0; i < items.length; i++) if(items[i].kind && items[i].gid === 'plan@' + m) return items[i];
+  return null;
+}
+/* 打勾 / 撤销：过点之后才勾的记 2（补做），弹窗与待办栏都从这里改口。 */
+function togglePlanDone(t, m){
+  var k = tkey(t, 'plan@' + m), cur = st.done[k] || 0;
+  if(cur) delete st.done[k];
+  else st.done[k] = (dayMin(t) >= m + 60) ? 2 : 1;
+  saveDone(); renderRoutine(t); renderHold(t);
+  return !cur;
+}
+function renderRoutine(t){
+  var host = $('routineList');
+  if(!host) return;
+  var mins = planRowMins(), nm = dayMin(t), html = '', doneN = 0, i, m, dv, future, late, held, cls, name;
+  for(i = 0; i < mins.length; i++){
+    m = mins[i]; name = planRowName(t, m); dv = planDoneVal(t, m);
+    future = !dv && nm < m;
+    late = !dv && !future && nm >= m + 60;
+    held = !!heldPlan(m);
+    if(dv) doneN++;
+    cls = 'trow prow' + (dv ? ' done' : '') + (dv === 2 ? ' makeup' : '') +
+          (late ? ' miss' : '') + (future ? ' wait' : '');
+    html += '<div class="' + cls + '" data-min="' + m + '">' +
+      '<span class="tt">' + mmLabel(m) + '</span>' +
+      '<span class="tn">' + name + '</span>' +
+      '<span class="wait">' + (dv === 2 ? '补做' : (late ? '补做' : (future ? '未到点' : ''))) + '</span>' +
+      '<button class="pchk" type="button" data-min="' + m + '" aria-pressed="' + (dv ? 'true' : 'false') + '"' +
+        (future ? ' disabled' : '') +
+        ' aria-label="' + mmLabel(m) + ' ' + name + (dv ? '，已打勾，再点撤销' : '，打勾') + '">' +
+        '<span class="box" aria-hidden="true">✓</span></button>' +
+      '<button class="phold" type="button" data-min="' + m + '"' +
+        (dv || future || held ? ' disabled' : '') + '>' + (held ? '已挂起' : '挂起') + '</button>' +
+      '</div>';
+  }
+  host.innerHTML = html;
+  $('routineProg').textContent = doneN + ' / ' + mins.length;
+}
+$('routineList').addEventListener('click', function(e){
+  var t = NOW(), el = e.target;
+  var ck = el.closest ? el.closest('.pchk') : null;
+  if(ck && !ck.disabled){
+    var m = Number(ck.getAttribute('data-min'));
+    var on = togglePlanDone(t, m);
+    toast(on ? ('已打勾 · ' + mmLabel(m) + ' ' + planRowName(t, m))
+             : ('已撤销 · ' + mmLabel(m) + ' ' + planRowName(t, m)));
+    return;
+  }
+  var hb = el.closest ? el.closest('.phold') : null;
+  if(hb && !hb.disabled){
+    var m2 = Number(hb.getAttribute('data-min'));
+    var finish = (m2 === CFG.restTo);
+    var added = addHoldPlan(m2, finish ? '合上今天的账' : hourTextFor(t), finish,
+                            finish ? '收工' : '');
+    renderRoutine(t);
+    toast(added ? ('已挂起 · ' + mmLabel(m2) + ' 在右侧待办里') : (mmLabel(m2) + ' 已经在待办里了'));
+  }
+});
 /* 打勾与计时互相取证（v5.4.0）：两边都是人手工填的，谁都可能漏 ——
    勾了那一档却根本没开计时（数字好看但没依据），或计了几小时却一档没勾（今天做了事却没记下来）。
    判据一律走页面自带的 coveredIn / doneCount，不在这另数一遍 sess（那是第二份口径）。
@@ -2995,10 +3100,10 @@ function addHold(task){
 /* 挂起一档整点（v5.9.28）。gid 按「距午夜分钟」去重：同一档连点两次只会有一条。
    name 只写「常规任务 / 专题日程」—— 具体内容当天固定，时间列已经说明是哪一档；
    text 留一份原文，悬停 / 读屏还能读到当时约好要做什么。 */
-function addHoldPlan(atMin, text, off){
+function addHoldPlan(atMin, text, off, name){
   var t = NOW(), items = heldNow(t), gid = 'plan@' + atMin, i;
   for(i = 0; i < items.length; i++) if(items[i].gid === gid) return false;
-  items.push({ gid: gid, kind: 'plan', name: off ? '专题日程' : '常规任务',
+  items.push({ gid: gid, kind: 'plan', name: name || (off ? '专题日程' : '常规任务'),
                at: t, slot: atMin, done: 0, text: String(text || '') });
   saveHold(); renderHold(t);
   return true;
@@ -3027,19 +3132,18 @@ function dropHold(gid){
   saveHold(); renderHold(t);
   toast('已从待办移除（没打勾）');
 }
-/* 条目是否已完成：任务看 done 表，整点档看条目自己 —— 两种来源必须收在一个函数里，
-   否则签名、渲染、打勾三处会各写一遍，改一处漏两处（v5.7.1 那轮的教训）。 */
+/* 条目是否已完成：任务看 done 表，整点档看清单里同一格（v5.9.29）——
+   清单与待办栏打的是同一个勾，不是两套状态。 */
 function holdItemDone(it, t){
-  return it.kind ? !!it.done : !!st.done[tkey(t, it.gid)];
+  return it.kind ? !!st.done[tkey(t, 'plan@' + it.slot)] : !!st.done[tkey(t, it.gid)];
 }
 /* 打勾 / 撤销：与清单行点击同一套语义，别在这里另写一份判定。 */
 function finishHold(gid){
   var t = NOW(), items = heldNow(t), it = null, i, task, k, makeup;
   for(i = 0; i < items.length; i++) if(items[i].gid === gid){ it = items[i]; break; }
   if(it && it.kind){
-    it.done = it.done ? 0 : 1;
-    saveHold(); renderHold(t);
-    toast(it.done ? ('已做完 · ' + mmLabel(it.slot) + ' ' + it.name) : ('已撤销 · ' + it.name));
+    var on = togglePlanDone(t, it.slot);
+    toast(on ? ('已做完 · ' + mmLabel(it.slot) + ' ' + it.name) : ('已撤销 · ' + it.name));
     return;
   }
   task = byId(gid);
@@ -3394,6 +3498,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v5.9.29', d:'12-03', n:'今日任务板块回来了，这次装的是整点常规任务。用户原话「应该有一个今日任务的板块，显示10点~21点整点做常规任务，完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。清单从 10:00 排到 21:00（21:00 那行写「收工」，它不进整点提醒），没到点的行标「未到点」、勾不动；到点就能勾；过了那个钟点还没勾的标「补做」，补上照样算数，勾上后琥珀色「补做」小字留着。每行右侧一颗「挂起」，按下去把这档放进右侧挂起待办；清单与待办栏打的是同一个勾 —— 在哪边点都同步，整点弹窗也认这一份记录。' },
   { v:'v5.9.28', d:'12-03', n:'「挂起待办」只留给整点常规任务。用户原话「休息20秒不应该挂起待办，而是更重要的整点做常规任务才应该挂起待办，并且要打勾确认做完」。休息弹窗回到 开始 / 稍后 5 分钟 / 这一档跳过 三键，不再往右侧待办里堆条目 —— 一天 24 档堆满之后，真正要紧的事被挤到看不见的地方；没人应答满一分钟直接算这一档跳过。整点提醒从「一张桌面卡 + 一句轻提示」改成会等人处理的弹窗：按「挂起待办」把这一档放进右侧清单（行上写着是哪一点、哪一档），回来做完在行首打勾才算做完，打勾只记在这条待办上、不进打卡分母；「现在做」则当场收掉、这一档不再追。弹窗摆着一分钟没人选，自动挂起（与手点同一套结果），不再静默丢掉。页面没开（关机 / 息屏 / 浏览器被杀）时仍然没有后台闹钟可言，这一点没变。' },
   { v:'v5.9.27', d:'12-01', n:'「今日任务」那张卡撤了。用户原话「原本的今日任务删了」——卡里的两个打卡项（10:00~18:00 每周必刷*1篇、19:00 眼保健操）一起下线，不再到点弹窗、不再进分母；常规任务全部交给 10–20 点每个整点的轻提示。卡片本身只在周三/周六露出，用来显示专题日程。' },
   { v:'v5.9.26', d:'12-01', n:'整点常规任务从 09 点挪到 10 点起。用户原话「每日任务改成10点、11、12、13、14、15、16、17、18、19、20点进行常规任务」——09:00 那一档取消（早读另有安排），10–20 点每个整点仍然只发一条轻提示，不打卡、不占分母。休息网格（:20 / :40，整点除外）不变。' },
@@ -3812,6 +3917,8 @@ window.__hr4 = {
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
   addHoldPlan: addHoldPlan, autoHoldPlan: autoHoldPlan, planAskExpired: planAskExpired,
   closePlanAsk: closePlanAsk, autoSkipRest: autoSkipRest,
+  planRowMins: planRowMins, planDoneVal: planDoneVal, togglePlanDone: togglePlanDone,
+  renderRoutine: renderRoutine, heldPlan: heldPlan,
   markRestAns: markRestAns, restAnswered: restAnswered,
   closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
