@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -14,658 +14,642 @@
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjkiIGZpbGw9IiMxMzBmMGEiIHN0cm9rZT0iI2M2YTE1YiIgc3Ryb2tlLXdpZHRoPSI0Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzMiIgcj0iMjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzZhMTViIiBzdHJva2Utd2lkdGg9Ii42IiBvcGFjaXR5PSIuNTUiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyLjYiIGZpbGw9IiNlOWQzYTAiLz48bGluZSB4MT0iMzIiIHkxPSIzMiIgeDI9IjMyIiB5Mj0iMTYuNSIgc3Ryb2tlPSIjZjFlOGQ2IiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGxpbmUgeDE9IjMyIiB5MT0iMzIiIHgyPSI0MyIgeTI9IjM4LjYiIHN0cm9rZT0iI2YxZThkNiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==">
 <title>复习提醒 · 自习座钟</title>
 <style>
-/* ═══════════════════════════════════════════════════════════════════════════
-   自习座钟 v5.0.0 —— 视觉层
-   设计口径：一件「摆在桌上的黄铜仪器」，不是一块仪表盘。
-   · 只用三种材质色：墨（近黑的暖灰）· 羊皮纸（字）· 黄铜（强调）。
-     每周必刷 / 眼操各有自己的色，但都压到 60% 明度以下，不许抢黄铜的位。
-   · 所有的「线」都是 hairline（1px 且 ≤ 12% 白），靠明度差分层，不靠阴影堆叠。
-   · 数字全部 tabular + lining：读数跳动时不许抖宽度，这是仪器感的第一条。
-   · 圆角 20px / 内边距 18px：比仪表盘松，比卡片模板紧。
+﻿/* ═══════════════════════════════════════════════════════════════════════════
+   自习座钟 v6.0.0 · 视觉层 v6.0.0 ——「藤下夜课 Wisteria Hours」
+   ───────────────────────────────────────────────────────────────────────────
+   一句话：一张摊在暗处的日课册，右上角透进一片藤花的天光；读数像印上去的。
+   三条纪律：
+   · 只有一种彩色主角（藤紫）；竹青只给「做完」，陶土只给「补做」，
+     米白（象牙）只给一个按钮 —— 全页唯一的高光，用在"该按的那个键"上。
+   · 分割靠线，不靠盒子：1px、≤13% 冷白，只有一条竖线贯穿全页。
+   · 字号只有四档：读数（Palatino/Georgia 衬线）· 栏目（宋体）· 正文（苹方）· 注脚。
+     去掉一切"小号全大写英文眉标"，那是仪表盘的口音，不是册页的。
    ═══════════════════════════════════════════════════════════════════════════ */
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
-  /* —— 材质 —— */
-  --ink:#0a0705;
-  --card-top:rgba(32,25,18,.72);
-  --card-bot:rgba(18,14,10,.82);
-  --line:rgba(238,226,203,.105);
-  --line-2:rgba(238,226,203,.055);
+  /* —— 夜 —— */
+  --ink:#04060c;
+  --ink-2:#070b15;
+  --paper:linear-gradient(180deg,rgba(9,14,26,.84),rgba(4,8,16,.93));
+  --line:rgba(198,214,255,.13);
+  --line-2:rgba(198,214,255,.06);
   /* —— 字 —— */
-  --parch:#f1e8d6;
-  --muted:#a99d88;        /* 卡片底上 6.4:1 */
-  --muted-2:#918674;      /* 卡片底上 4.9:1，最小的那几处也不低于 AA */
-  /* —— 金属 —— */
-  --brass:#c6a15b;
-  --brass-lt:#e9d3a0;
-  --brass-dk:#7d5f24;
-  /* —— 分类色（压过明度，不抢黄铜）—— */
-  --jade:#87a184;
-  --steel:#7d93a8;        /* 蓝钢：全页唯一的冷色，给秒针与「收工后」那几段 */
-  --amber:#c08a52;
+  --text:#f3f1ea;           /* 微暖的白：天光打过的纸 */
+  --muted:#b4bac9;
+  --muted-2:#8f96a8;
+  /* —— 光 —— */
+  --iris:#b0a5ff;
+  --iris-2:#8375e8;
+  --iris-3:#5d51b0;
+  --sky:#93c8ee;
+  --jade:#8ccbaa;
+  --clay:#d8a67c;
+  --ivory:#f2ece0;
   /* —— 字体 —— */
-  --display:"Palatino Linotype","Iowan Old Style",Palatino,"Book Antiqua",Constantia,Georgia,
-            "Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC","SimSun",serif;
-  --cjk:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
-  --num:"Palatino Linotype",Palatino,Constantia,"Iowan Old Style",Georgia,
-        "Songti SC","STSong",serif;
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif SC","Noto Serif CJK SC",STSong,
+          "SimSun","宋体","Iowan Old Style",Georgia,serif;
+  --sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  --num:Georgia,"Palatino Linotype",Palatino,"Times New Roman",serif;
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Courier New",monospace;
 }
 html,body{min-height:100%}
-body{font-family:var(--cjk);background:var(--ink);color:var(--parch);
+body{font-family:var(--sans);background:var(--ink);color:var(--text);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-  padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 22px)}
-/* 滚动条也是仪器的一部分：墨色轨道 + 黄铜滑块，不用浏览器默认灰。
-   抽屉 / 分段明细是内部滚动容器，同一条规则覆盖。 */
-html{scrollbar-width:thin;scrollbar-color:rgba(198,161,91,.42) rgba(10,7,5,.6)}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:rgba(10,7,5,.6)}
-::-webkit-scrollbar-thumb{background:rgba(198,161,91,.35);border-radius:99px;
-  border:2px solid rgba(10,7,5,.6)}
-::-webkit-scrollbar-thumb:hover{background:rgba(233,211,160,.55)}
-/* 所有读数：等宽数字 + 直立体，跳秒时宽度不变 */
+  padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 26px)}
+html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-track{background:rgba(4,6,12,.8)}
+::-webkit-scrollbar-thumb{background:rgba(176,165,255,.26);border-radius:99px;
+  border:2px solid rgba(4,6,12,.8)}
+::-webkit-scrollbar-thumb:hover{background:rgba(206,199,255,.5)}
+/* 所有读数：等宽数字（Georgia 的数目字本身就是等宽），跳秒不抖 */
 .tnum,#workBig,#nowCd,#segNow,.seg,.big,.dv,.dv b,.tt,#pillNum,#chartSum,
-#goalLbl,#progLbl,.wpct b,.hdr .date{font-variant-numeric:tabular-nums lining-nums;
+#goalLbl,#progLbl,.wpct b,.hdr .date,#routineProg{font-variant-numeric:tabular-nums lining-nums;
   font-feature-settings:"tnum" 1,"lnum" 1}
 
-/* ════════════ 场景：一张被压到几乎看不见的桌面照片 + 颗粒 ════════════ */
-.scene{position:fixed;inset:0;z-index:-1;overflow:hidden;
-  background:
-    radial-gradient(110% 70% at 76% -8%, rgba(126,90,42,.30), transparent 58%),
-    radial-gradient(80% 55% at 6% 4%, rgba(38,48,40,.22), transparent 62%),
-    linear-gradient(180deg,#100c08 0%,#0b0805 58%,#070504 100%)}
-.scene .ph{position:absolute;inset:-5%;
-  background:url("背景图片.jpg") center 34%/cover no-repeat;
-  filter:blur(6px) saturate(.92) brightness(.62) contrast(1.06);transform:scale(1.08);opacity:1}
-/* 纱：上部留一点光（黄铜灯的余光），下部压死 —— 卡片区要能读，页头可以呼吸 */
+/* ════════════ 场：藤花与天光 ════════════
+   壁纸感的关键是「看得见」。上一版压到 brightness .62 + 三层罩子，等于把光掐灭了。
+   这一版让右上角那片藤花真的亮起来，越往下越沉，像夜里抬头。 */
+.scene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#05080f}
+.scene .ph{position:absolute;inset:-6%;
+  background:url("藤影.jpg") 86% 2%/cover no-repeat;
+  filter:blur(4px) saturate(1.20) brightness(.84) contrast(1.03);
+  transform:scale(1.05);opacity:1}
 .scene .veil{position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(10,8,6,.34) 0%,rgba(9,7,5,.62) 42%,rgba(7,5,4,.86) 100%)}
-/* 颗粒：高级感的来源之一是「没有一处是纯平滑的」。feTurbulence 一张图，约 0.3KB */
-.scene .grain{position:absolute;inset:0;opacity:.20;mix-blend-mode:overlay;
+  background:
+    radial-gradient(52% 38% at 92% 0%,rgba(158,146,255,.22),transparent 66%),
+    radial-gradient(40% 30% at 100% 34%,rgba(120,190,225,.12),transparent 70%),
+    radial-gradient(46% 34% at 4% 2%,rgba(3,6,12,.88),transparent 72%),
+    linear-gradient(180deg,rgba(4,7,14,.88) 0%,rgba(4,7,14,.74) 22%,rgba(3,6,12,.80) 62%,#03060b 100%)}
+.scene .grain{position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='.55'/></svg>")}
 
-/* ════════════ 骨架 ════════════ */
-.wrap{max-width:560px;margin:0 auto;padding:18px 15px 0;
-  display:flex;flex-direction:column;gap:13px}
-.card{position:relative;border-radius:20px;padding:17px 17px 16px;
-  background:linear-gradient(180deg,var(--card-top),var(--card-bot));
-  border:1px solid var(--line);
-  box-shadow:inset 0 1px 0 rgba(255,246,228,.045),0 26px 60px -46px #000,0 2px 8px -6px rgba(0,0,0,.8);
-  backdrop-filter:blur(20px) saturate(1.06);-webkit-backdrop-filter:blur(20px) saturate(1.06)}
-/* 卡片顶部一道极淡的金色天光：让每张卡都有「同一光源」的暗示 */
-.card::before{content:"";position:absolute;left:0;right:0;top:0;height:140px;border-radius:20px 20px 0 0;
-  background:radial-gradient(120% 100% at 50% 0%,rgba(233,211,160,.055),transparent 62%);
+/* ════════════ 骨架：刊头 + 一张册页 ════════════ */
+.wrap{max-width:1160px;margin:0 auto;padding:30px 22px 0;
+  display:flex;flex-direction:column;gap:20px}
+.book{position:relative;display:flex;flex-direction:column;
+  border:1px solid var(--line);border-radius:3px;background:var(--paper);
+  box-shadow:0 50px 120px -70px #000,inset 0 1px 0 rgba(214,222,255,.06);
+  backdrop-filter:blur(26px) saturate(1.06);-webkit-backdrop-filter:blur(26px) saturate(1.06);
+  overflow:hidden}
+/* 册页右上角一团藤色，很淡：让玻璃后面那点花色透上来，又不压字 */
+.book::after{content:"";position:absolute;right:-10%;top:-8%;width:58%;height:44%;
+  background:radial-gradient(closest-side,rgba(150,135,255,.10),transparent 78%);
   pointer-events:none}
-@media(min-width:880px){
-  .wrap{max-width:1010px;padding:26px 24px 0;gap:16px;
-    display:grid;grid-template-columns:1fr 1fr;align-items:start}
-  .hdr,.permbar,.console,.foot{grid-column:1/-1}
-  .console{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:stretch}
-}
+.colL,.colR{display:flex;flex-direction:column;min-width:0}
+.console{display:flex;flex-direction:column;min-width:0}
+.card{position:relative;border:0;background:none;border-radius:0;padding:26px 20px 24px}
+.card+.card,.console+.card,.colR>.card+.card{border-top:1px solid var(--line)}
 
-/* 小标 / 眉标 */
-.eb{font-size:10px;line-height:1;letter-spacing:.22em;color:var(--muted-2);
-  text-transform:uppercase;font-family:var(--cjk)}
-.eb .cjk{font-family:var(--cjk);letter-spacing:.16em}
-/* 眉标里的**数值**不参与大写：text-transform 是给标签用的，套到 "3h18" 上会变成 "3H18" */
-.eb.tnum{text-transform:none;letter-spacing:.06em;font-variant-numeric:tabular-nums}
-.eb.tnum .cjk{letter-spacing:.16em}
-.row-between{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+/* 栏目名：中文宋体、宽字距；西文小标一律不显示（册页没有 KPI 眉标） */
+.eb{display:inline-flex;align-items:baseline;gap:8px;
+  font-family:var(--serif);font-size:14.5px;line-height:1;letter-spacing:.26em;
+  color:var(--text)}
+.eb .cjk{display:none}
+.eb.tnum{font-family:var(--num);font-size:12.5px;letter-spacing:.08em;color:var(--muted-2);
+  font-variant-numeric:tabular-nums}
+.row-between{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 
-/* ════════════ 页头 ════════════ */
-.hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 3px 0}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}
-.mark{width:30px;height:30px;flex:0 0 30px;display:block;
-  filter:drop-shadow(0 1px 3px rgba(0,0,0,.55));transition:.2s}
-.mark:hover{filter:drop-shadow(0 1px 7px rgba(233,211,160,.45))}
-.brand-tx{display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
-.brand-tx b{font-family:var(--display);font-size:15.5px;font-weight:400;letter-spacing:.18em;
-  color:var(--brass-lt);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.brand-tx span{font-size:9.5px;letter-spacing:.16em;color:var(--muted-2);white-space:nowrap;
+/* ════════════ 刊头 ════════════ */
+.hdr{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;
+  padding:0 4px 15px;position:relative}
+/* 刊头下的一道极细暖光：全页唯一的"金线"，用来把页面托住 */
+.hdr::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+  background:linear-gradient(90deg,rgba(201,175,120,0),rgba(203,178,126,.42) 18%,
+    rgba(176,165,255,.34) 58%,rgba(201,175,120,0))}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.mark{width:32px;height:32px;flex:0 0 32px;display:block;border-radius:50%;
+  filter:drop-shadow(0 0 14px rgba(214,178,110,.30));transition:.3s}
+.mark:hover{filter:drop-shadow(0 0 22px rgba(230,196,130,.55))}
+.brand-tx{display:flex;flex-direction:column;gap:6px;min-width:0;overflow:hidden}
+.brand-tx b{font-family:var(--serif);font-size:21px;font-weight:400;letter-spacing:.34em;
+  color:var(--text);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.brand-tx span{font-size:9px;letter-spacing:.30em;color:var(--muted-2);white-space:nowrap;
   max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.hdr-r{display:flex;align-items:center;gap:10px}
-.hdr .date{font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
-.icon-btn{width:34px;height:34px;border-radius:11px;border:1px solid var(--line);
-  background:linear-gradient(180deg,rgba(38,30,21,.7),rgba(22,17,12,.7));color:var(--muted);
-  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.18s}
-.icon-btn:hover{color:var(--brass-lt);border-color:rgba(198,161,91,.42)}
-.icon-btn svg{width:15px;height:15px}
+.hdr-r{display:flex;align-items:center;gap:16px}
+.hdr .date{font-family:var(--serif);font-size:13px;letter-spacing:.14em;color:var(--muted);
+  white-space:nowrap}
+/* 设置：不要圆圈按钮，一枚裸的细线图标更像器物上的刻痕 */
+.icon-btn{width:30px;height:30px;border-radius:0;border:0;background:none;color:var(--muted-2);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.22s}
+.icon-btn:hover{color:var(--ivory)}
+.icon-btn svg{width:16px;height:16px}
 
-/* ════════════ 未授权提示条 ════════════ */
-.permbar{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:14px;
-  background:linear-gradient(180deg,rgba(192,138,82,.15),rgba(192,138,82,.08));
-  border:1px solid rgba(192,138,82,.34);font-size:11.5px}
-.permbar .pb-tx{flex:1;line-height:1.5;color:#f0e3cc}
-.pb-btn{height:28px;padding:0 12px;border-radius:8px;border:1px solid rgba(198,161,91,.5);
-  background:rgba(198,161,91,.16);color:var(--brass-lt);font-family:var(--cjk);font-size:11.5px;
-  letter-spacing:.04em;cursor:pointer;white-space:nowrap}
-/* ════════════ 挂起待办（v5.9.13） ════════════
-   提醒弹窗的「稍后 5 分钟」在这版被「挂起」取代：5 分钟做不完一件事，用户按下去只是把
-   同一个弹窗推迟 5 分钟再来一次。挂起 = 把这件事放进这张常驻清单，做完再打勾。
-   位置：桌面贴右边缘（.wrap 最宽 560，两侧留白足够），窄屏落到底部托盘，两者同一个节点。
-   层级 100 —— 低于遮罩 120：弹窗开着的时候不该被这栏挡住。 */
-.holdrail{position:fixed;left:12px;right:12px;bottom:12px;top:auto;z-index:100;
-  display:flex;flex-direction:column;gap:7px;padding:11px 12px 12px;border-radius:15px;
-  max-height:30vh;overflow:auto;
-  background:linear-gradient(180deg,rgba(32,25,18,.94),rgba(16,12,9,.96));
-  border:1px solid rgba(198,161,91,.30);
-  box-shadow:inset 0 1px 0 rgba(255,246,228,.05),0 22px 54px -30px #000;
-  backdrop-filter:blur(16px) saturate(1.04);-webkit-backdrop-filter:blur(16px) saturate(1.04)}
-.hr-top{display:flex;align-items:baseline;gap:7px;padding-bottom:7px;border-bottom:1px solid var(--line-2)}
-.hr-top .tnum{margin-left:auto;color:var(--brass-lt)}
-.hr-list{display:flex;flex-direction:column;gap:2px}
-.hrow{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid var(--line-2)}
+/* ════════════ 未授权提示：一行细字，不是告警条 ════════════ */
+.permbar{display:flex;align-items:center;gap:12px;padding:2px 4px;background:none;border:0;
+  font-size:11px;letter-spacing:.05em}
+.permbar .pb-tx{flex:1;line-height:1.5;color:var(--muted-2)}
+.pb-btn{height:24px;padding:0;border:0;border-bottom:1px solid rgba(176,165,255,.5);
+  background:none;color:#cfc7ff;font-family:var(--sans);font-size:11px;
+  letter-spacing:.14em;cursor:pointer;white-space:nowrap;transition:.2s}
+.pb-btn:hover{color:#f0ecff;border-bottom-color:#f0ecff}
+.pb-x{width:22px;height:22px;border:0;background:none;color:var(--muted-2);font-size:14px;
+  cursor:pointer;line-height:1;flex:0 0 22px}
+.pb-x:hover{color:var(--text)}
+
+/* ════════════ 挂起待办：手机是一只托盘；桌面落进右栏末尾 ════════════ */
+.holdrail{position:fixed;left:12px;right:12px;bottom:12px;z-index:100;
+  display:flex;flex-direction:column;gap:8px;padding:15px 16px 14px;border-radius:3px;
+  max-height:34vh;overflow:auto;
+  background:linear-gradient(180deg,rgba(16,22,38,.97),rgba(7,11,20,.99));
+  border:1px solid rgba(176,165,255,.30);
+  box-shadow:inset 0 1px 0 rgba(214,222,255,.07),0 40px 80px -40px #000;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.hr-top{display:flex;align-items:baseline;gap:8px;padding-bottom:10px;
+  border-bottom:1px solid var(--line-2)}
+.hr-top .tnum{margin-left:auto;color:var(--iris);font-size:13.5px}
+.hr-list{display:flex;flex-direction:column;gap:0}
+.hrow{display:flex;align-items:center;gap:9px;padding:5px 0;border-bottom:1px solid var(--line-2)}
 .hrow:last-child{border-bottom:0}
-.hchk{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 2px;border:0;
-  background:none;cursor:pointer;text-align:left;color:var(--parch);font-family:var(--cjk);
-  font-size:12px;line-height:1.35;border-radius:8px}
-.hchk:hover{background:rgba(198,161,91,.10)}
-.hbox{flex:0 0 16px;width:16px;height:16px;border-radius:5px;display:inline-flex;
-  align-items:center;justify-content:center;font-size:10px;color:var(--ink);
-  border:1px solid rgba(233,211,160,.45);background:transparent;transition:.2s}
-.hrow.done .hbox{background:var(--brass-lt);border-color:var(--brass-lt)}
+.hchk{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:7px 2px;border:0;
+  background:none;cursor:pointer;text-align:left;color:var(--text);font-family:var(--sans);
+  font-size:12.5px;line-height:1.45}
+.hchk:hover{color:var(--iris)}
+.hbox{flex:0 0 15px;width:15px;height:15px;border-radius:1px;display:inline-flex;
+  align-items:center;justify-content:center;font-size:9.5px;color:transparent;
+  border:1px solid rgba(198,214,255,.38);background:transparent;transition:.2s}
+.hrow.done .hbox{background:var(--jade);border-color:var(--jade);color:#07120c}
 .hrow.done .hname{color:var(--muted-2);text-decoration:line-through}
 .hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.htime{flex:0 0 auto;font-size:10px;color:var(--muted-2);font-variant-numeric:tabular-nums}
+.htime{flex:0 0 auto;font-size:10px;color:var(--muted-2);font-variant-numeric:tabular-nums;
+  letter-spacing:.06em}
 .hdel{flex:0 0 22px;width:22px;height:22px;border:0;background:none;color:var(--muted-2);
-  font-size:14px;line-height:1;cursor:pointer;border-radius:6px}
-.hdel:hover{color:var(--parch);background:rgba(198,161,91,.14)}
-/* v5.9.23：删掉 `.hr-empty` —— 挂起待办的空态从来没有这个元素（renderHold 直接写行，
-   空列表就只剩计数 0），这条规则自写下起零匹配。 */
-/* 🔴 定位分三档，别用一套 fixed 打天下（v5.9.13 第一版实测撞了）：
-   ≥1100px 才配「右侧竖栏」——低于这个宽度 .wrap 的 1010 上限 + 两侧留白塞不下 252 的栏，
-   固定住就会压在「今日工时」卡的右上角（截图里正好盖住达标百分比）。
-   ⇒ 1100 以下一律落到底部托盘；1100 以上同时给页面让出 288px，靠 margin 而不是 padding，
-     这样超宽屏时 wrap 会贴着竖栏，而不是被推到左边贴边。 */
-/* 底部托盘出现时，轻提示（bottom:84px）会正好压在第一条待办上 —— 同一句「已挂起」
-   被待办栏盖掉一半，等于没提示。托盘在场时把 toast 抬到托盘上方。 */
-@media (max-width:1099px){
-  body.has-hold .toast{bottom:calc(30vh + 26px)}
+  font-size:13px;line-height:1;cursor:pointer;border-radius:1px}
+.hdel:hover{color:var(--text)}
+@media (max-width:899px){
+  body.has-hold .toast{bottom:calc(34vh + 26px)}
 }
-@media (min-width:1100px){
-  /* bottom:auto 不能漏：基础规则里的 bottom:12px 会跟 top:78px 一起把竖栏拉成整屏高 */
-  .holdrail{left:auto;right:16px;top:78px;bottom:auto;width:252px;max-height:calc(100vh - 130px)}
-  body.has-hold .wrap{margin-left:auto;margin-right:288px}
+@media (min-width:900px){
+  .holdrail{position:static;left:auto;right:auto;top:auto;bottom:auto;width:auto;
+    max-height:none;margin:0 0 28px;flex:0 0 auto;
+    background:rgba(176,165,255,.04);border-color:rgba(176,165,255,.22);box-shadow:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
 }
-.pb-x{width:26px;height:26px;border:0;background:none;color:var(--muted);font-size:15px;
-  cursor:pointer;line-height:1;flex:0 0 26px}
 
-/* ════════════ 此刻（座钟卡） ════════════ */
-.now{display:flex;gap:15px;align-items:center}
-.dial{flex:0 0 132px;width:132px;height:132px;position:relative}
+/* ════════════ 此刻：时间就是主角 ════════════ */
+.now{display:flex;gap:20px;align-items:center;padding-top:30px;padding-bottom:26px}
+.dial{flex:0 0 176px;width:176px;height:176px;position:relative;order:2}
 .dial svg{width:100%;height:100%;display:block;overflow:visible}
-/* 秒针颜色走变量：那行 <line> 上的 stroke 只是没有 CSS 时的兜底，
-   两边各写一个十六进制就是两份真值（改一处、漏一处，秒针就悄悄换色）。 */
-#sHand{stroke:var(--steel)}
-.dial::after{content:"";position:absolute;inset:-6px;border-radius:50%;
-  background:radial-gradient(circle,rgba(233,211,160,.10),transparent 68%);pointer-events:none}
-.now-txt{min-width:0;flex:1;display:flex;flex-direction:column;gap:0}
-.now-state{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);
-  margin:8px 0 5px;letter-spacing:.06em}
-.dot{width:6px;height:6px;border-radius:50%;background:var(--brass-lt);display:inline-block;
-  flex:0 0 6px;transition:.3s}
+#sHand{stroke:var(--sky)}
+.dial::after{content:"";position:absolute;inset:-20px;border-radius:50%;
+  background:radial-gradient(circle,rgba(176,165,255,.13),transparent 64%);pointer-events:none}
+.now-txt{min-width:0;flex:1;order:1;display:flex;flex-direction:column}
+.now-state{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted-2);
+  margin:14px 0 0;letter-spacing:.18em}
+.dot{width:4px;height:4px;border-radius:50%;background:var(--iris);display:inline-block;
+  flex:0 0 4px;transition:.3s}
 .dot.off{background:var(--muted-2)}
-/* v5.9.23：删掉 `.dot.amber` —— 「正在跑」那颗点只会 .off / .live，没有任何地方加 amber，
-   与 --amber 那份「过点」语义无关（--amber 仍被 .tag 等用着，别跟着删）。 */
-.dot.live{animation:breathe 2.6s ease-in-out infinite}
-@keyframes breathe{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
-.now-name{font-family:var(--display);font-size:19px;line-height:1.3;letter-spacing:.01em;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.now-cd{font-family:var(--num);font-size:30px;line-height:1.1;margin-top:7px;letter-spacing:.01em}
-.now-next{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.now-rest{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;
-  margin-top:11px;padding-top:10px;border-top:1px solid var(--line-2)}
-.nr-next{font-size:11.5px;color:var(--parch);font-variant-numeric:tabular-nums}
-.nr-next span{color:var(--muted-2);margin-left:5px;font-size:10px}
-.nr-note{font-size:9.5px;color:var(--muted-2);letter-spacing:.04em}
-/* 「正在跑步」= 休息这一行的现场开关（v5.9.12）。做成 26px 胶囊而不是 44px 主按钮：
-   它长在座钟卡的窄列里，主按钮尺寸会把这一列压成两屏，也会跟「开始计时」抢主操作的位置。 */
-.runbtn{margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;
-  border-radius:999px;cursor:pointer;white-space:nowrap;font-family:var(--cjk);font-size:10.5px;
-  letter-spacing:.04em;font-variant-numeric:tabular-nums;
-  border:1px solid rgba(198,161,91,.30);background:rgba(198,161,91,.06);color:var(--brass-lt);
-  transition:background .25s,border-color .25s,color .25s}
-.runbtn:hover{background:rgba(198,161,91,.14);border-color:rgba(198,161,91,.46)}
-.runbtn:focus-visible{outline:2px solid var(--brass-lt);outline-offset:2px}
-.runbtn[aria-pressed="true"]{background:rgba(198,161,91,.20);border-color:rgba(233,211,160,.52);
-  color:var(--parch)}
+.dot.live{animation:breathe 2.8s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.35;transform:scale(.78)}50%{opacity:1;transform:scale(1)}}
+/* 状态句退成一行小字，把版面让给读数 */
+.now-name{font-family:var(--serif);font-size:15px;line-height:1.5;letter-spacing:.18em;
+  color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:8px}
+.now-cd{font-family:var(--num);font-weight:400;font-size:50px;line-height:.96;white-space:nowrap;
+  margin-top:12px;letter-spacing:-.005em;color:#f7f4ec;
+  text-shadow:0 0 46px rgba(176,165,255,.16)}
+.now-next{font-size:11px;color:var(--muted-2);margin-top:11px;line-height:1.6;
+  letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now-rest{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;
+  margin-top:16px;padding-top:12px;border-top:1px solid var(--line-2)}
+.now-rest .eb{font-size:10px;letter-spacing:.22em;color:var(--muted-2);font-family:var(--sans)}
+.nr-next{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.nr-next span{color:var(--muted-2);margin-left:6px;font-size:10px}
+.nr-note{font-size:9.5px;color:var(--muted-2);letter-spacing:.06em}
+.runbtn{margin-left:auto;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0;
+  border-radius:0;cursor:pointer;white-space:nowrap;font-family:var(--sans);font-size:10px;
+  letter-spacing:.14em;font-variant-numeric:tabular-nums;border:0;border-bottom:1px solid transparent;
+  background:none;color:var(--muted-2);transition:.2s}
+.runbtn:hover{color:var(--text);border-bottom-color:rgba(198,214,255,.4)}
+.runbtn[aria-pressed="true"]{background:none;border-bottom-color:rgba(176,165,255,.65);
+  color:#ded9ff}
 
-/* ════════════ 工时卡 ════════════ */
+/* ════════════ 今日工时 ════════════ */
 .work{display:flex;flex-direction:column}
-.wmain{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:11px}
-.big{font-family:var(--num);font-size:50px;line-height:.98;letter-spacing:-.015em;
-  transition:color .5s,text-shadow .5s}
-/* 达标：读数换成黄铜色并微微发光 —— 一天只有一次的「到达」瞬间，不是撒花 */
-.big.goal{color:var(--brass-lt);text-shadow:0 0 26px rgba(233,211,160,.42)}
-.big small{font-family:var(--num);font-size:15px;color:var(--muted);margin:0 4px 0 2px;
-  letter-spacing:.02em;vertical-align:baseline}
-.wpct{text-align:right;padding-bottom:6px;line-height:1.4}
-.wpct b{display:block;font-family:var(--num);font-size:16px;font-weight:400;
-  color:var(--brass-lt);letter-spacing:.02em}
-.wpct span{font-size:10px;color:var(--muted);letter-spacing:.04em}
-/* 量尺：12 段刻度 + 一根「针」，不是一根糖果条 */
-.bar{position:relative;height:6px;border-radius:99px;margin:13px 0 0;
-  background:rgba(238,226,203,.075);box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
-.bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:99px;
-  background:linear-gradient(90deg,#8a6a28,var(--brass),var(--brass-lt));
-  box-shadow:0 0 12px -2px rgba(233,211,160,.55);transition:width .45s cubic-bezier(.2,.7,.2,1)}
-.bar::after{content:"";position:absolute;inset:0;border-radius:99px;pointer-events:none;
+.wmain{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:20px}
+.big{font-family:var(--num);font-weight:400;font-size:74px;line-height:.86;letter-spacing:-.015em;
+  color:#f7f4ec;transition:color .6s,text-shadow .6s}
+/* 达标：读数染成藤紫并轻轻发光 —— 一天只有一次的「到达」，不撒花 */
+.big.goal{color:#d5cdff;text-shadow:0 0 46px rgba(176,165,255,.45)}
+.big small{font-family:var(--num);font-size:16px;color:var(--muted-2);margin:0 6px 0 3px;
+  letter-spacing:.06em;vertical-align:.2em}
+.wpct{text-align:right;padding-bottom:8px;line-height:1.55}
+.wpct b{display:block;font-family:var(--num);font-size:19px;font-weight:400;
+  color:var(--iris);letter-spacing:.04em}
+.wpct span{font-size:10px;color:var(--muted-2);letter-spacing:.10em}
+/* 量尺：12 段刻度 + 一根针，不是糖果条 */
+.bar{position:relative;height:2px;border-radius:0;margin:20px 0 0;
+  background:rgba(198,214,255,.11)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;
+  background:linear-gradient(90deg,var(--iris-3),var(--iris),#e6e1ff);
+  box-shadow:0 0 16px -1px rgba(176,165,255,.7);transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.bar::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(90deg,transparent 0 calc(100%/12 - 1px),
-    rgba(10,7,5,.5) calc(100%/12 - 1px) calc(100%/12))}
+    rgba(4,6,12,.9) calc(100%/12 - 1px) calc(100%/12))}
 .wrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin-top:9px;font-size:10.5px;color:var(--muted);letter-spacing:.04em}
-.wlive{display:flex;align-items:center;gap:6px;min-width:0}
-.seg{font-family:var(--mono);font-size:10.5px;color:var(--brass-lt);letter-spacing:0;white-space:nowrap}
+  margin-top:13px;font-size:10px;color:var(--muted-2);letter-spacing:.06em}
+.wlive{display:flex;align-items:center;gap:7px;min-width:0}
+.seg{font-family:var(--mono);font-size:10px;color:var(--sky);letter-spacing:0;white-space:nowrap}
 .seg.paused{color:var(--muted-2)}
-/* 今日分段条：24 小时一条轴，色块 = 真的在计时的区间。可点开逐段明细（v5.0.0） */
-.daystrip{position:relative;display:block;width:100%;height:24px;margin-top:11px;padding:0;
-  border-radius:6px;border:1px solid var(--line-2);cursor:pointer;
-  background:rgba(238,226,203,.035);overflow:hidden;
-  transition:border-color .18s}
-.daystrip:hover{border-color:rgba(198,161,91,.35)}
-/* 空档不许再单独缩成 12px：这条是手机上唯一能逐段核对工时的入口（没有 hover），
-   低于 24px 指尖点不中，就等于「记录存在但取不出来」。 */
-.daystrip i{position:absolute;top:4px;bottom:4px;min-width:2px;border-radius:2px;
-  background:linear-gradient(180deg,var(--brass-lt),#9a7626)}
-.daystrip.empty i{top:1px;bottom:1px}
-.daystrip .gapmark{position:absolute;top:0;bottom:0;width:1px;background:rgba(238,226,203,.07)}
-/* 收工之后学的段画成冷色：那不是「违约」，是「今天比计划长」。
-   没有旁边那条收工参考线，换个颜色就只是装饰，读不出「从哪儿开始算晚」。 */
-.daystrip i.late{background:linear-gradient(180deg,var(--steel),#4f6273);opacity:.92}
+.daystrip{position:relative;display:block;width:100%;height:20px;margin-top:16px;padding:0;
+  border-radius:0;border:0;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);
+  cursor:pointer;background:rgba(198,214,255,.025);overflow:hidden;transition:background .2s}
+.daystrip:hover{background:rgba(198,214,255,.05)}
+.daystrip i{position:absolute;top:4px;bottom:4px;min-width:2px;
+  background:linear-gradient(180deg,#d5cfff,var(--iris-3))}
+.daystrip.empty i{top:2px;bottom:2px}
+.daystrip .gapmark{position:absolute;top:0;bottom:0;width:1px;background:rgba(198,214,255,.07)}
+.daystrip i.late{background:linear-gradient(180deg,#c6e3f8,var(--sky));opacity:.9}
 .daystrip .winline{position:absolute;top:-1px;bottom:-1px;width:1px;
-  background:repeating-linear-gradient(180deg,rgba(198,161,91,.55) 0 2px,transparent 2px 4px)}
-/* 「现在」那根针：只改 CSS 变量，不重建 DOM（重建会把 hover 提示打断）
-   ⚠️ 它一直是这个 ::after；上面那条 .daystrip .nowmark 是更早的实现（元素版），
-      页面里没有任何地方产出 nowmark，v5.6.0 从修好的死类名门禁里查出来并删掉。 */
+  background:repeating-linear-gradient(180deg,rgba(176,165,255,.5) 0 2px,transparent 2px 4px)}
 .daystrip::after{content:"";position:absolute;left:var(--now,0%);top:0;bottom:0;width:1px;
-  background:rgba(233,211,160,.5);box-shadow:0 0 7px rgba(233,211,160,.55);
+  background:rgba(230,225,255,.9);box-shadow:0 0 10px rgba(176,165,255,.75);
   pointer-events:none;transition:left 1s linear}
-
-/* 复盘工具时间轴（v5.9.22 重画）：轴负责「多久」，行负责「做什么」。
-   v5.9.21 是三段等间距竖排 —— 1 小时、10 小时、50 分钟看起来一样长，比例这件事被排版藏掉了；
-   v5.9.20 试过的「标签写进色块」在 20:50–21:00（10 分钟 ≈ 1.4% 宽）必然压掉。
-   ⇒ 现在一根按真实比例、带整点刻线的时间轴（像秒表的分钟轨），标签一律在轴外，
-   精确时刻交给下面每一行；色带只表达占比，不承担文字。
-   配色沿用全页口径：A 段黄铜 = WorkBuddy，B/C 段蓝钢 = 豆包（全页唯一冷色），D 段收尾用中性斜纹。 */
-.tlcard{margin-top:0}
-@media(min-width:880px){.tlcard{grid-column:1/-1}}
-.tlhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.tlhd .eb{margin:0}
-
-.tlaxis{position:relative;height:10px;margin:15px 0 0}
-.tlaxis-rail{position:absolute;inset:0;border-radius:2px;overflow:hidden;
-  background:rgba(238,226,203,.04);box-shadow:inset 0 0 0 1px rgba(238,226,203,.07)}
-.tlaxis-band{position:absolute;top:0;bottom:0}
-.tlaxis-band.a{background:linear-gradient(90deg,#7f6124,#c6a15b 62%,#dcc08a)}
-.tlaxis-band.b,.tlaxis-band.c{background:linear-gradient(180deg,rgba(139,160,180,.66),rgba(96,118,140,.42))}
-.tlaxis-band.d{background:repeating-linear-gradient(135deg,rgba(238,226,203,.26) 0 2px,rgba(238,226,203,.05) 2px 5px)}
-/* 每整点一道刻线：13 条，用重复渐变画，不加 DOM 元素 */
-.tlaxis-rail::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:repeating-linear-gradient(90deg,rgba(10,7,5,.55) 0 1px,transparent 1px calc(100%/12))}
-/* 现在的针：只改 --tlNow / --tlOn 两个变量，不重建 DOM（重建会让 transition 断掉） */
-.tlaxis-now{position:absolute;top:-4px;bottom:-4px;left:var(--tlNow,0%);width:1px;z-index:3;
-  background:rgba(233,211,160,.9);box-shadow:0 0 10px rgba(233,211,160,.6);
-  opacity:var(--tlOn,1);transition:left 1s linear,opacity .3s;pointer-events:none}
-.tlaxis-now::before{content:"";position:absolute;left:-2.5px;top:0;width:6px;height:6px;
-  border-radius:50%;background:var(--brass-lt)}
-
-/* 行：左边那道 2px 色条是上面色带的延续 —— 轴与行是同一个对象，不是两张表 */
-.tlrail{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line-2)}
-.tlrow{display:grid;grid-template-columns:92px 76px minmax(0,1fr);align-items:baseline;
-  gap:0 12px;padding:10px 0 10px 12px;border-bottom:1px solid var(--line-2);
-  border-left:2px solid transparent;font-size:12px}
-.tlrow.a{border-left-color:rgba(198,161,91,.8)}
-.tlrow.b,.tlrow.c{border-left-color:rgba(125,147,168,.75)}
-.tlrow.d{border-left-color:rgba(238,226,203,.2)}
-.tlrow.is-now{background:linear-gradient(90deg,rgba(233,211,160,.06),transparent 72%)}
-.tlrow.is-now.a{border-left-color:var(--brass-lt)}
-.tlrow.is-now.b,.tlrow.is-now.c{border-left-color:#b9cbd8}
-.tlrange{font-family:var(--mono);font-size:10.5px;color:var(--muted);white-space:nowrap;
-  letter-spacing:.01em;font-variant-numeric:tabular-nums}
-.tlwhen{font-family:var(--display);font-size:12px;letter-spacing:.05em;white-space:nowrap}
-.tlrow.a .tlwhen{color:var(--brass-lt)}
-.tlrow.b .tlwhen,.tlrow.c .tlwhen{color:#a9bccb}
-.tlrow.d .tlwhen{color:var(--muted-2)}
-.tlwhat{min-width:0;font-size:12px;line-height:1.55;color:var(--muted)}
-.tlrow.is-now .tlwhat{color:var(--parch)}
-.tlrow.d .tlwhat{color:var(--muted-2)}
-.tlnowtag{display:inline-block;margin-left:7px;font-size:9.5px;letter-spacing:.1em;padding:1px 6px;
-  border-radius:99px;white-space:nowrap;vertical-align:1px;
-  color:var(--brass-lt);border:1px solid rgba(233,211,160,.32);background:rgba(198,161,91,.14)}
-.tlnote{margin-top:11px;font-size:10.5px;line-height:1.55;color:var(--muted-2)}
-/* 窄屏：三列都压窄，时刻与工具各自一列 —— 竖着摊成三行的话，四段就要 460px 高，
-   而这只是张「查一下用哪个工具」的参考卡，不该比任务列表还占地方 */
-@media(max-width:559px){
-  .tlrow{grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:9px 0 9px 10px}
-  .tlrange{grid-row:1;grid-column:1;font-size:10px}
-  .tlwhen{grid-row:1;grid-column:2;font-size:11px;letter-spacing:.03em}
-  .tlwhat{grid-row:2;grid-column:1/-1;font-size:11.5px}
-}
-.wact{display:flex;gap:8px;margin-top:12px}
+.wact{display:flex;gap:10px;margin-top:20px}
 .wact .btn{flex:1;margin-top:0}
-.adj{display:flex;gap:6px}
-/* 拨杆：一天点两次的东西，权重必须低于主按钮 */
-.adj button{width:46px;height:44px;border-radius:12px;border:1px solid var(--line);
-  background:rgba(34,27,19,.6);color:var(--muted);font-family:var(--mono);font-size:11.5px;
+.adj{display:flex;gap:8px}
+.adj button{width:46px;height:44px;border-radius:2px;border:1px solid var(--line);
+  background:transparent;color:var(--muted-2);font-family:var(--mono);font-size:11px;
   cursor:pointer;font-variant-numeric:tabular-nums;transition:.16s;letter-spacing:0}
-.adj button:hover{border-color:rgba(198,161,91,.45);color:var(--brass-lt)}
+.adj button:hover{border-color:rgba(176,165,255,.5);color:var(--iris)}
 .adj button:active{transform:translateY(1px)}
 
-/* ════════════ 按钮 ════════════ */
-.btn{width:100%;height:44px;border-radius:12px;cursor:pointer;position:relative;overflow:hidden;
-  border:1px solid var(--line);background:rgba(38,30,21,.6);color:var(--parch);
-  font-family:var(--cjk);font-size:14px;letter-spacing:.1em;transition:.16s}
-.btn:hover{border-color:rgba(198,161,91,.38);color:var(--brass-lt)}
-.btn.primary{border-color:rgba(233,211,160,.28);color:#231806;font-weight:600;letter-spacing:.12em;
-  background:linear-gradient(180deg,#f0dca8 0%,#d8b872 42%,#bd9648 100%);
-  box-shadow:inset 0 1px 0 rgba(255,250,235,.6),0 10px 24px -14px rgba(198,161,91,.7)}
-.btn.primary:hover{color:#231806;filter:brightness(1.04)}
+/* ════════════ 按钮：米白是唯一的高光 ════════════ */
+.btn{width:100%;height:44px;border-radius:2px;cursor:pointer;position:relative;overflow:hidden;
+  border:1px solid rgba(198,214,255,.20);background:transparent;color:var(--text);
+  font-family:var(--sans);font-size:12px;letter-spacing:.26em;transition:.2s}
+.btn:hover{border-color:rgba(198,214,255,.44);color:#fff}
+.btn.primary{border-color:#efe9dc;color:#15110a;font-weight:500;letter-spacing:.28em;
+  background:linear-gradient(180deg,#fbf7ee 0%,#efe7d6 52%,#ded3bd 100%);
+  box-shadow:0 18px 44px -26px rgba(246,238,220,.75)}
+.btn.primary:hover{color:#15110a;filter:brightness(1.03)}
 .btn.primary:active{transform:translateY(1px)}
-.btn.running{background:rgba(26,20,14,.5);color:var(--brass-lt);
-  border-color:rgba(198,161,91,.5);box-shadow:none;font-weight:400}
-.btn.running:hover{background:rgba(198,161,91,.10)}
+.btn.running{background:transparent;color:var(--text);border-color:rgba(198,214,255,.40);
+  box-shadow:none;font-weight:400;letter-spacing:.20em}
+.btn.running:hover{background:rgba(176,165,255,.08);color:var(--iris)}
 .btn[aria-disabled="true"]{cursor:progress}
-.btn.primary[aria-disabled="true"]{background:rgba(34,27,19,.6);color:var(--parch);
+.btn.primary[aria-disabled="true"]{background:transparent;color:var(--text);
   border-color:var(--line);font-weight:400;box-shadow:none;filter:none}
 
-/* ════════════ 任务清单 ════════════ */
-.tasks .row-between{margin-bottom:2px}
-.pips{display:flex;gap:3px;margin-top:11px}
-.pips i{flex:1;height:3px;border-radius:99px;background:rgba(238,226,203,.11);transition:.3s}
-.pips i.on{background:linear-gradient(90deg,var(--brass),var(--brass-lt))}
-.tlist{margin-top:9px}
-.trow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;
-  background:none;border:0;border-bottom:1px solid var(--line-2);color:var(--parch);
-  font-family:var(--cjk);font-size:13px;text-align:left;cursor:pointer;transition:.16s}
+/* ════════════ 今日任务：一张日课表 ════════════ */
+.tasks .row-between{margin-bottom:0}
+.pips{display:flex;gap:4px;margin-top:16px}
+.pips i{flex:1;height:2px;background:rgba(198,214,255,.10);transition:.3s}
+.pips i.on{background:linear-gradient(90deg,var(--iris-2),var(--iris))}
+.tlist{margin-top:10px}
+.trow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 2px;
+  background:none;border:0;border-bottom:1px solid var(--line-2);color:var(--text);
+  font-family:var(--sans);font-size:13px;text-align:left;cursor:pointer;transition:.18s}
 .trow:last-child{border-bottom:0}
-.trow:hover{background:rgba(238,226,203,.022)}
-/* v5.9.6：42px 装不下题档的时段写法「10:00~12:00」（实测截成 10:00~12:），放宽到 84px */
-.trow .tt{font-family:var(--mono);font-size:11.5px;color:var(--muted);width:84px;flex:0 0 84px;
-  letter-spacing:.01em;white-space:nowrap}
-/* 多类型档（同分钟 N 行）：时刻只落在第一行，续行留空位（不是 display:none，
-   否则后面的列会左移，复选框就对不齐了） */
+.trow:hover{background:rgba(198,214,255,.025)}
+.trow .tt{font-family:var(--mono);font-size:11px;color:var(--muted-2);width:84px;flex:0 0 84px;
+  letter-spacing:.02em;white-space:nowrap}
 .trow.t-cont .tt{visibility:hidden}
 .trow .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trow .tag{font-size:9.5px;color:var(--muted-2);border:1px solid var(--line);border-radius:5px;
-  padding:1px 5px;letter-spacing:.08em;flex:0 0 auto}
-.trow .box{width:19px;height:19px;flex:0 0 19px;border-radius:6px;border:1px solid rgba(238,226,203,.26);
-  display:flex;align-items:center;justify-content:center;font-size:10px;color:transparent;
+.trow .tag{font-size:9px;color:var(--muted-2);border:1px solid var(--line-2);border-radius:1px;
+  padding:1px 5px;letter-spacing:.12em;flex:0 0 auto}
+.trow .box{width:16px;height:16px;flex:0 0 16px;border-radius:1px;border:1px solid rgba(198,214,255,.28);
+  display:flex;align-items:center;justify-content:center;font-size:9.5px;color:transparent;
   transition:.18s}
-.trow:hover .box{border-color:rgba(238,226,203,.42)}
-.trow.done .box{background:linear-gradient(180deg,var(--brass-lt),var(--brass-dk));
-  border-color:transparent;color:#1d1403}
-.trow.done .tn{color:var(--muted-2);text-decoration:line-through;text-decoration-color:rgba(145,134,116,.6)}
+.trow:hover .box{border-color:rgba(198,214,255,.55)}
+/* 完成 = 竹青，不是紫色：紫色是「要做」，青绿是「做完了」 */
+.trow.done .box{background:var(--jade);border-color:var(--jade);color:#07120c}
+.trow.done .tn{color:var(--muted-2);text-decoration:line-through;
+  text-decoration-color:rgba(143,150,168,.5)}
 .trow.done .tt{color:var(--muted-2)}
-.trow .wait{display:none;font-size:9.5px;color:var(--muted-2);letter-spacing:.04em;
+.trow .wait{display:none;font-size:9px;color:var(--muted-2);letter-spacing:.08em;
   font-variant-numeric:tabular-nums}
-.trow.past .tt{color:var(--amber)}
-/* 执行窗口内：虚线框 + 灰字。不用父级 opacity（会一起压掉对比度） */
+.trow.past .tt{color:var(--clay)}
 .trow.wait{cursor:progress}
-.trow.wait .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
+.trow.wait .box{border-style:dashed;border-color:rgba(198,214,255,.16)}
 .trow.wait .wait{display:block}
 .trow.wait .tag{display:none}
-/* 题档时段已过未勾（v5.9.11 改）：不再锁行，琥珀「补做」提示 + 可点，
-   点了记补做；没到点的行落到 .wait 显示「未到点」，同样可点（提前做记补做） */
 .trow.miss{cursor:pointer}
-.trow.miss .box{border-style:dashed;border-color:rgba(238,226,203,.18)}
+.trow.miss .box{border-style:dashed;border-color:rgba(198,214,255,.16)}
 .trow.miss .tt{color:var(--muted-2)}
-.trow.miss .wait{display:block;color:var(--amber)}
+.trow.miss .wait{display:block;color:var(--clay)}
 .trow.miss .tag{display:none}
-/* 补做勾（done = 2）：勾上后琥珀「补做」小字留着，一眼看出这次是时段外补的 */
-.trow.makeup .wait{display:block;color:var(--amber)}
+.trow.makeup .wait{display:block;color:var(--clay)}
 .trow.makeup .tag{display:none}
-.tnote{margin-top:9px;font-size:11px;line-height:1.6;color:var(--muted);
-  border-top:1px solid rgba(238,226,203,.08);padding-top:8px}
+.tnote{margin-top:14px;font-size:10.5px;line-height:1.9;color:var(--muted-2);
+  letter-spacing:.04em;max-width:34em}
 .trow.off .tn{color:var(--muted)}
-.trow.off .box{border-color:rgba(238,226,203,.14)}
-/* ════════════ 今日任务（v5.9.29）：10–21 点每个整点一档 ════════════
-   复用 .trow 的行骨架（时刻 / 名称 / 状态 / 勾），只把「挂起」这颗按钮接在行尾。
-   行是 div 不是 button —— 一行里有两个可点目标（打勾 / 挂起），嵌套 button 是非法结构。 */
-.prow .tt{width:46px;flex:0 0 46px}
-.prow .tn{font-size:13px}
+.trow.off .box{border-color:rgba(198,214,255,.12)}
+
+/* 十二行同一件事：时刻是行的身份，任务名退成安静的说明 */
+.prow .tt{width:56px;flex:0 0 56px;font-family:var(--num);font-size:14.5px;color:#efece3;
+  letter-spacing:.01em}
+.prow .tn{display:flex;align-items:baseline;gap:12px;font-size:11px;color:var(--muted-2);
+  letter-spacing:.18em;overflow:hidden}
+.prow .tn::after{content:"";flex:1;min-width:16px;border-bottom:1px dotted rgba(198,214,255,.14);
+  transform:translateY(-.28em)}
+.prow.done .tt{color:var(--muted-2)}
 .prow .pchk{background:none;border:0;padding:0;margin:0;display:flex;align-items:center;
   cursor:pointer;flex:0 0 auto}
 .prow .pchk[disabled]{cursor:progress}
-.prow.wait .pchk .box{border-style:dashed;border-color:rgba(238,226,203,.16)}
-.prow .phold{font-family:var(--cjk);font-size:10px;line-height:1;color:var(--muted);
-  background:none;border:1px solid var(--line);border-radius:6px;padding:4px 7px;
-  cursor:pointer;flex:0 0 auto;transition:.16s}
-.prow .phold:hover{border-color:rgba(238,226,203,.4);color:var(--parch)}
-.prow .phold[disabled]{opacity:.45;cursor:default;border-color:var(--line-2)}
+.prow .pchk .box{width:18px;height:18px;flex:0 0 18px;border-radius:1px}
+.prow.wait .pchk .box{border-style:dashed;border-color:rgba(198,214,255,.14)}
+.prow .phold{font-family:var(--sans);font-size:9.5px;line-height:1;color:var(--muted-2);
+  background:none;border:0;border-bottom:1px solid transparent;padding:6px 2px;
+  cursor:pointer;flex:0 0 auto;transition:.16s;letter-spacing:.10em}
+.prow .phold:hover{border-bottom-color:rgba(198,214,255,.35);color:var(--text)}
+.prow .phold[disabled]{opacity:.35;cursor:default;border-color:transparent}
 .prow.done .phold{display:none}
-.restday{padding:6px 0 2px}
-.restday .rd-t{font-family:var(--display);font-size:17px;letter-spacing:.02em}
-.restday .rd-s{font-size:11px;color:var(--muted);margin-top:7px;line-height:1.65}
-.restday .rd-b{margin-top:11px}
-.rd-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.restday{padding:10px 0 2px}
+.restday .rd-t{font-family:var(--serif);font-size:20px;letter-spacing:.10em}
+.restday .rd-s{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.8}
+.restday .rd-b{margin-top:15px}
+.rd-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
 .rd-chips span{font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--muted);
-  border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-variant-numeric:tabular-nums}
-.rd-chips span.eye{color:var(--jade);border-color:rgba(135,161,132,.28)}
-.lnk{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:11px;
-  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 0;
-  display:inline-flex;align-items:center;min-height:26px;letter-spacing:.04em}
+  border:1px solid var(--line-2);border-radius:1px;padding:3px 7px;font-variant-numeric:tabular-nums}
+.rd-chips span.eye{color:var(--jade);border-color:rgba(140,203,170,.28)}
+.lnk{background:none;border:0;color:var(--iris);font-family:var(--sans);font-size:11px;
+  text-decoration:none;border-bottom:1px solid rgba(176,165,255,.35);cursor:pointer;padding:2px 0;
+  display:inline-flex;align-items:center;min-height:26px;letter-spacing:.10em}
+.lnk:hover{color:#e2dcff;border-bottom-color:rgba(226,220,255,.75)}
 
-/* ════════════ 记录 / 图表 ════════════ */
-.chart-wrap{position:relative;margin-top:13px;padding-top:4px;padding-left:26px}
-.chart-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:94px}
-.chart-bars.empty{height:44px}
+/* ════════════ 复盘工具时间轴 ════════════ */
+.tlcard{margin-top:0}
+.tlhd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tlhd .eb{margin:0}
+.tlaxis{position:relative;height:6px;margin:20px 0 0}
+.tlaxis-rail{position:absolute;inset:0;overflow:hidden;background:rgba(198,214,255,.035)}
+.tlaxis-band{position:absolute;top:0;bottom:0}
+.tlaxis-band.a{background:linear-gradient(90deg,var(--iris-3),var(--iris) 60%,#ded7ff)}
+.tlaxis-band.b,.tlaxis-band.c{background:linear-gradient(180deg,rgba(147,200,238,.7),rgba(90,140,180,.4))}
+.tlaxis-band.d{background:repeating-linear-gradient(135deg,rgba(198,214,255,.26) 0 2px,rgba(198,214,255,.05) 2px 5px)}
+.tlaxis-rail::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(4,6,12,.7) 0 1px,transparent 1px calc(100%/12))}
+.tlaxis-now{position:absolute;top:-5px;bottom:-5px;left:var(--tlNow,0%);width:1px;z-index:3;
+  background:rgba(230,225,255,.95);box-shadow:0 0 10px rgba(176,165,255,.8);
+  opacity:var(--tlOn,1);transition:left 1s linear,opacity .3s;pointer-events:none}
+.tlaxis-now::before{content:"";position:absolute;left:-2.5px;top:0;width:6px;height:6px;
+  border-radius:50%;background:#f0ecff}
+.tlrail{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--line-2)}
+.tlrow{display:grid;grid-template-columns:80px minmax(60px,max-content) minmax(0,1fr);align-items:baseline;
+  gap:0 14px;padding:12px 0 12px 14px;border-bottom:1px solid var(--line-2);
+  border-left:1px solid transparent;font-size:12px}
+.tlrow.a{border-left-color:var(--iris)}
+.tlrow.b,.tlrow.c{border-left-color:rgba(147,200,238,.75)}
+.tlrow.d{border-left-color:rgba(198,214,255,.18)}
+.tlrow.is-now{background:linear-gradient(90deg,rgba(176,165,255,.08),transparent 74%)}
+.tlrow.is-now.a{border-left-color:#ded7ff}
+.tlrow.is-now.b,.tlrow.is-now.c{border-left-color:#d3ecfb}
+.tlrange{font-family:var(--mono);font-size:10px;color:var(--muted-2);white-space:nowrap;
+  letter-spacing:.01em;font-variant-numeric:tabular-nums}
+.tlwhen{font-family:var(--serif);font-size:12.5px;letter-spacing:.06em;white-space:nowrap;min-width:0}
+.tlrow.a .tlwhen{color:#d8d1ff}
+.tlrow.b .tlwhen,.tlrow.c .tlwhen{color:#c6e2f7}
+.tlrow.d .tlwhen{color:var(--muted-2)}
+.tlwhat{min-width:0;font-size:11px;line-height:1.75;color:var(--muted);letter-spacing:.02em}
+.tlrow.is-now .tlwhat{color:var(--text)}
+.tlrow.d .tlwhat{color:var(--muted-2)}
+.tlnowtag{display:inline-block;margin-left:8px;font-size:9px;letter-spacing:.16em;padding:1px 6px;
+  border-radius:1px;white-space:nowrap;vertical-align:1px;
+  color:#ded9ff;border:1px solid rgba(176,165,255,.34);background:rgba(176,165,255,.12)}
+.tlnote{margin-top:15px;font-size:10px;line-height:1.8;color:var(--muted-2);letter-spacing:.04em}
+@media(max-width:599px){
+  .tlrow{grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:11px 0 11px 12px}
+  .tlrange{grid-row:1;grid-column:1;font-size:9.5px}
+  .tlwhen{grid-row:1;grid-column:2;font-size:11.5px;letter-spacing:.04em}
+  .tlwhat{grid-row:2;grid-column:1/-1;font-size:11px}
+}
+
+/* ════════════ 最近 14 天 ════════════ */
+.chart-wrap{position:relative;margin-top:20px;padding-top:4px;padding-left:26px}
+.chart-bars{position:relative;display:flex;align-items:flex-end;gap:4px;height:80px}
+.chart-bars.empty{height:40px}
 .chart-bars.empty .chart-goal,
 .chart-bars.empty .grid{display:none}
-.grid{position:absolute;left:0;right:0;border-top:1px solid rgba(238,226,203,.06);pointer-events:none}
-.grid span{position:absolute;left:-26px;top:-6px;width:21px;text-align:right;font-size:8.5px;
+.grid{position:absolute;left:0;right:0;border-top:1px solid rgba(198,214,255,.05);pointer-events:none}
+.grid span{position:absolute;left:-26px;top:-6px;width:21px;text-align:right;font-size:8px;
   color:var(--muted-2);letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.chart-goal{position:absolute;left:0;right:0;border-top:1px dashed rgba(198,161,91,.42);pointer-events:none}
-/* 目标标签放在线的**下方**、贴着左端：原来放在线上方（top:-13px），
-   line 到 100% 时标签整个跑到绘图区外，正好压住卡片标题（v5.0.0 修） */
-.chart-goal span{position:absolute;left:-26px;top:-6px;width:21px;text-align:right;font-size:8.5px;
-  color:var(--brass);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.chart-goal{position:absolute;left:0;right:0;border-top:1px dashed rgba(176,165,255,.4);pointer-events:none}
+.chart-goal span{position:absolute;left:-26px;top:-6px;width:21px;text-align:right;font-size:8px;
+  color:var(--iris);letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .cday{position:relative;flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center}
-.cbar{position:relative;width:100%;border-radius:2px 2px 0 0;background:rgba(198,161,91,.34);
-  transition:height .45s ease}
-.cbar.hit{background:linear-gradient(180deg,var(--brass-lt),#9d7728)}
-/* 零柱留 2px 基线：14 天里有一天没记录，图形还在，只是那根很矮 ——
-   高度 0 会让整张图看起来「坏了」，而且数不出画了几天 */
-.cbar.zero{background:rgba(238,226,203,.10);border-radius:1px;min-height:2px}
-/* 专题日（周三 / 周六）的柱子画成斜纹：那天的 0 是「不排常规打卡」，
-   和没学的 0 必须一眼分得开 —— 否则 14 根柱子里混着两根「摆烂」，趋势就在撒谎。 */
-.cbar.off{background:repeating-linear-gradient(135deg,rgba(135,161,132,.30) 0 2px,rgba(135,161,132,.06) 2px 5px)}
-.cbar.off.hit{background:repeating-linear-gradient(135deg,var(--brass-lt) 0 2px,rgba(157,119,40,.35) 2px 5px)}
-/* 零工时的专题日留一截可见的斜纹残桩：2px 的平线是「没学」，这一截是「专题日」。 */
-.cbar.off.zero{min-height:7px;border-radius:2px}
-/* 今天是「顶上一道亮线」，不是整圈描边 —— 描边在深色底上读起来像一个空的选择框 */
+.cbar{position:relative;width:100%;border-radius:0;background:rgba(176,165,255,.20);
+  transition:height .5s ease}
+.cbar.hit{background:linear-gradient(180deg,#e0daff,var(--iris-3))}
+.cbar.zero{background:rgba(198,214,255,.08);border-radius:0;min-height:2px}
+.cbar.off{background:repeating-linear-gradient(135deg,rgba(140,203,170,.26) 0 2px,rgba(140,203,170,.08) 2px 6px)}
+.cbar.off.hit{background:repeating-linear-gradient(135deg,#e0daff 0 2px,rgba(93,81,176,.35) 2px 5px)}
+.cbar.off.zero{min-height:6px}
 .cbar.today::after{content:"";position:absolute;left:-1px;right:-1px;top:-3px;height:2px;
-  background:var(--brass-lt);border-radius:2px;box-shadow:0 0 6px rgba(233,211,160,.5)}
-.chart-labels{display:flex;gap:3px;margin-top:6px;margin-left:26px}
-.chart-labels span{flex:1;text-align:center;font-size:8.5px;color:var(--muted-2);
+  background:#f0ecff;box-shadow:0 0 8px rgba(176,165,255,.65)}
+.chart-labels{display:flex;gap:4px;margin-top:8px;margin-left:26px}
+.chart-labels span{flex:1;text-align:center;font-size:8px;color:var(--muted-2);
   font-family:var(--mono);letter-spacing:0}
-.chart-labels span.today{color:var(--brass-lt)}
+.chart-labels span.today{color:#ded7ff}
 .chart-labels span.off{color:var(--jade)}
-.sub{font-size:10.5px;color:var(--muted);margin-top:9px;letter-spacing:.04em;
+.sub{font-size:10px;color:var(--muted-2);margin-top:13px;letter-spacing:.06em;
   font-variant-numeric:tabular-nums}
-/* 四个数：今天 / 日均 / 达标 / 最长。柱状图回答「有没有塌」，这一行回答「塌了多少」 */
-.stats{display:flex;margin-top:13px;border-top:1px solid var(--line-2);
-  border-bottom:1px solid var(--line-2)}
-.stats div{flex:1;padding:11px 0 10px;text-align:center;position:relative}
-.stats div+div::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:1px;
-  background:var(--line-2)}
-.stats b{display:block;font-family:var(--num);font-size:17px;font-weight:400;
-  color:var(--parch);font-variant-numeric:tabular-nums lining-nums;letter-spacing:.01em}
-.stats b.gold{color:var(--brass-lt)}
-.stats span{display:block;font-size:9px;color:var(--muted-2);margin-top:5px;letter-spacing:.1em}
-.rows{margin-top:10px;border-top:1px solid var(--line-2)}
+/* 底部四个数：去掉格子线，读成一句脚注 */
+.stats{display:flex;gap:26px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line-2)}
+.stats div{text-align:left;position:relative}
+.stats b{display:block;font-family:var(--num);font-size:17px;font-weight:400;color:var(--text);
+  font-variant-numeric:tabular-nums lining-nums;letter-spacing:.02em}
+.stats b.gold{color:var(--iris)}
+.stats span{display:block;font-size:8.5px;color:var(--muted-2);margin-top:6px;letter-spacing:.14em}
+.rows{margin-top:14px;border-top:1px solid var(--line-2)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
-  padding:11px 2px;background:none;border:0;border-bottom:1px solid var(--line-2);
-  color:var(--parch);font-family:var(--cjk);font-size:12.5px;cursor:pointer;letter-spacing:.04em}
+  padding:14px 2px;background:none;border:0;border-bottom:1px solid var(--line-2);
+  color:var(--text);font-family:var(--sans);font-size:12px;cursor:pointer;letter-spacing:.14em}
 .row:last-child{border-bottom:0}
-.row b{font-family:var(--num);font-size:14.5px;font-weight:400;font-variant-numeric:tabular-nums;
-  color:var(--brass-lt)}
-.chev{color:var(--muted-2);font-size:13px;transition:transform .2s;display:inline-block}
+.row b{font-family:var(--num);font-size:15px;font-weight:400;font-variant-numeric:tabular-nums;
+  color:var(--iris)}
+.chev{color:var(--muted-2);font-size:12px;transition:transform .2s;display:inline-block}
 .row[aria-expanded="true"] .chev{transform:rotate(90deg)}
-.detail{padding:2px 2px 8px}
-.drow{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted);padding:3px 0}
+.detail{padding:2px 2px 10px}
+.drow{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--muted);padding:4px 0}
 .drow .dn{width:34px;flex:0 0 34px;font-variant-numeric:tabular-nums}
-.drow .dbar{flex:1;height:3px;border-radius:99px;background:rgba(238,226,203,.06);overflow:hidden}
-.drow .dbar i{display:block;height:100%;background:rgba(198,161,91,.5);border-radius:99px}
-.drow .dv{width:52px;text-align:right;font-family:var(--mono);font-size:10px}
-.drow.today .dn,.drow.today .dv{color:var(--brass-lt)}
+.drow .dbar{flex:1;height:2px;background:rgba(198,214,255,.06);overflow:hidden}
+.drow .dbar i{display:block;height:100%;background:rgba(176,165,255,.5)}
+.drow .dv{width:52px;text-align:right;font-family:var(--mono);font-size:9.5px}
+.drow.today .dn,.drow.today .dv{color:var(--iris)}
 
 /* ════════════ 页脚 ════════════ */
-.foot{display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 4px 2px;
-  font-size:10px;color:var(--muted-2);letter-spacing:.08em;flex-wrap:wrap}
-.sep{width:1px;height:9px;background:var(--line);display:inline-block}
-.link{background:none;border:0;color:var(--brass);font-family:var(--cjk);font-size:10px;
-  text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 4px;
-  display:inline-flex;align-items:center;min-height:26px;letter-spacing:.06em}
+.foot{display:flex;align-items:center;justify-content:center;gap:12px;padding:18px 4px 2px;
+  font-size:9.5px;color:var(--muted-2);letter-spacing:.16em;flex-wrap:wrap}
+.sep{width:1px;height:8px;background:var(--line);display:inline-block}
+.link{background:none;border:0;color:var(--muted);font-family:var(--sans);font-size:9.5px;
+  text-decoration:none;border-bottom:1px solid rgba(198,214,255,.18);cursor:pointer;padding:2px 4px;
+  display:inline-flex;align-items:center;min-height:26px;letter-spacing:.12em}
+.link:hover{color:var(--iris);border-bottom-color:rgba(176,165,255,.5)}
 
 /* ════════════ 遮罩 / 弹窗 / 浮条 / 抽屉 ════════════
-   🔴 层级是唯一硬约束：遮罩 120 < 抽屉 140 < 休息浮条 150 < 弹窗 160 < 轻提示 170。
-   弹窗必须是除 toast 外最高的一层（v4.1.1 用一次真实事故换来）。
-   ⚠️ v5.7.0 把浮条从 130 提到 150：130 时它**低于抽屉**，设置页一开，浮条就被盖在里面，
-   20 秒后自己消失、lastRest 却已记账 ⇒ 这一档等于没提醒（真 Chrome 实测：浮条中心命中的是抽屉里的
-   `.sgrp`）。「别盖住用户主动打开的抽屉」是次要约束，被盖住的提醒才是真的没了。 */
-.mask{position:fixed;inset:0;background:rgba(5,4,3,.74);backdrop-filter:blur(4px);z-index:120}
+   层级：遮罩 120 < 抽屉 140 < 休息浮条 150 < 弹窗 160 < 轻提示 170。 */
+.mask{position:fixed;inset:0;background:rgba(2,4,9,.78);backdrop-filter:blur(7px);z-index:120}
 .alert{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:160;
-  width:min(396px,calc(100vw - 34px));background:linear-gradient(180deg,#221a12,#14100b);
-  border:1px solid rgba(198,161,91,.34);border-radius:22px;padding:22px 21px 18px;
-  box-shadow:0 40px 90px -40px #000,inset 0 1px 0 rgba(255,246,228,.07)}
-.alert::before{content:"";position:absolute;left:0;right:0;top:0;height:110px;border-radius:22px 22px 0 0;
-  background:radial-gradient(120% 100% at 50% 0%,rgba(233,211,160,.10),transparent 65%);pointer-events:none}
-.alert h2{font-family:var(--display);font-size:23px;font-weight:400;letter-spacing:.06em;
-  margin-top:9px;color:var(--parch)}
-/* 这条原本挂在 .alert 下，而 #dialNums 在「此刻」卡的 .dial 里、永远不在 .alert 里 ⇒
-   自写下起从未生效（v5.6.0 真 Chrome 实测：标签是 8.4px 衬线、stroke-width 1px 无描边）。
-   字号与字族沿用界面上一直以来的实际渲染（8.4px 继承自 #dialNums），只补真正为可读性
-   准备的暗描边 —— 标签压在 66–69 那圈分刻上会糊，靠的是描边不是缩字号。 */
-#dialNums text.dhr{paint-order:stroke;stroke:rgba(14,11,8,.9);stroke-width:2.2px}
-.asub{font-size:11px;color:var(--muted);margin-top:5px;letter-spacing:.02em}
-.atime{font-family:var(--mono);color:var(--brass);font-size:10.5px;letter-spacing:.1em;
+  width:min(410px,calc(100vw - 34px));
+  background:linear-gradient(180deg,rgba(16,22,38,.99),rgba(6,10,19,.995));
+  border:1px solid rgba(198,214,255,.16);border-radius:3px;padding:32px 28px 24px;
+  box-shadow:0 60px 130px -60px #000,inset 0 1px 0 rgba(214,222,255,.07)}
+.alert::before{content:"";position:absolute;left:0;right:0;top:0;height:150px;
+  background:radial-gradient(120% 100% at 50% 0%,rgba(176,165,255,.14),transparent 68%);pointer-events:none}
+.alert h2{font-family:var(--serif);font-size:27px;font-weight:400;letter-spacing:.16em;
+  margin-top:12px;color:var(--text)}
+#dialNums text.dhr{paint-order:stroke;stroke:rgba(5,8,15,.94);stroke-width:2.2px}
+.asub{font-size:11px;color:var(--muted);margin-top:9px;letter-spacing:.08em}
+.atime{font-family:var(--num);color:var(--iris);font-size:12px;letter-spacing:.16em;
   font-variant-numeric:tabular-nums}
-.alert p{font-size:12px;color:var(--muted);margin-top:11px;line-height:1.72}
-.alert .acts{display:flex;flex-direction:column;gap:7px;margin-top:19px}
-.alert .acts .minor{display:flex;gap:7px}
-.alert .acts .btn{height:42px;font-size:13.5px;white-space:nowrap}
-.alert .acts .minor .btn{flex:1;height:38px;font-size:12.5px;letter-spacing:.06em;
-  color:var(--muted);background:transparent}
-.alert .acts .minor .btn:hover{color:var(--brass-lt)}
-
-/* 休息弹窗（v5.7.0）：复用任务弹窗的骨架与层级，只换语气与按钮。
-   它替掉的是「一条 70px、20 秒后自己消失的浮条」——人不在这个标签页前，就等于没提醒。 */
-.alert.rs{border-color:rgba(150,186,150,.30)}
-.alert.rs::before{background:radial-gradient(120% 100% at 50% 0%,rgba(150,196,150,.11),transparent 65%)}
-.alert.rs .atime{color:#a9c3a4}
-.alert.rs .rsnum{font-family:var(--num);font-size:38px;line-height:1;color:var(--brass-lt);
-  letter-spacing:.02em;margin-top:8px;display:flex;align-items:baseline;gap:7px;
+.alert p{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.9;letter-spacing:.04em}
+.alert .acts{display:flex;flex-direction:column;gap:10px;margin-top:26px}
+.alert .acts .minor{display:flex;gap:10px}
+.alert .acts .btn{height:44px;font-size:12.5px;white-space:nowrap}
+.alert .acts .minor .btn{flex:1;height:38px;font-size:11px;letter-spacing:.14em;
+  color:var(--muted-2);background:transparent;border-color:var(--line-2)}
+.alert .acts .minor .btn:hover{color:var(--text);border-color:rgba(198,214,255,.3)}
+.alert.rs{border-color:rgba(140,203,170,.26)}
+.alert.rs::before{background:radial-gradient(120% 100% at 50% 0%,rgba(140,203,170,.12),transparent 66%)}
+.alert.rs .atime{color:var(--jade)}
+.alert.rs .rsnum{font-family:var(--num);font-size:46px;line-height:1;color:var(--text);
+  letter-spacing:.02em;margin-top:12px;display:flex;align-items:baseline;gap:8px;
   font-variant-numeric:tabular-nums}
-.alert.rs .rsnum small{font-size:11.5px;color:var(--muted);letter-spacing:.1em}
-.alert.rs .rskey{font-size:11px;color:#a9c3a4;margin-top:3px;letter-spacing:.04em}
+.alert.rs .rsnum small{font-size:11px;color:var(--muted);letter-spacing:.16em}
+.alert.rs .rskey{font-size:11px;color:var(--jade);margin-top:6px;letter-spacing:.10em}
 
-.pill{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
+.pill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
   z-index:150;width:min(420px,calc(100vw - 26px));
-  background:linear-gradient(180deg,#251c13,#171209);
-  border:1px solid rgba(198,161,91,.42);border-radius:18px;padding:12px 13px;
-  display:flex;align-items:center;gap:12px;
-  box-shadow:0 28px 60px -26px #000,inset 0 1px 0 rgba(255,246,228,.07)}
-.pring{position:relative;width:44px;height:44px;flex:0 0 44px}
-.pring svg{width:44px;height:44px;transform:rotate(-90deg)}
+  background:linear-gradient(180deg,rgba(18,24,42,.99),rgba(7,11,21,.995));
+  border:1px solid rgba(176,165,255,.30);border-radius:3px;padding:14px 16px;
+  display:flex;align-items:center;gap:14px;
+  box-shadow:0 40px 80px -40px #000,inset 0 1px 0 rgba(214,222,255,.06)}
+.pring{position:relative;width:42px;height:42px;flex:0 0 42px}
+.pring svg{width:42px;height:42px;transform:rotate(-90deg)}
 .pring .pnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-family:var(--num);font-size:16px;color:var(--brass-lt);font-variant-numeric:tabular-nums}
+  font-family:var(--num);font-size:16px;color:#e2dcff;font-variant-numeric:tabular-nums}
 .pill .ptxt{flex:1;min-width:0}
-.pill .ptxt b{font-size:12.5px;font-weight:500;display:block;letter-spacing:.06em}
-.pill .ptxt span{font-size:10px;color:var(--muted);letter-spacing:.04em}
-.pill .pact{display:flex;gap:6px}
-.pill .pact button{height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--line);
-  background:transparent;color:var(--parch);font-family:var(--cjk);font-size:11.5px;cursor:pointer;
-  letter-spacing:.04em}
-.pill .pact button:last-child{border-color:rgba(198,161,91,.45);color:var(--brass-lt)}
+.pill .ptxt b{font-size:12px;font-weight:500;display:block;letter-spacing:.10em}
+.pill .ptxt span{font-size:9.5px;color:var(--muted-2);letter-spacing:.06em}
+.pill .pact{display:flex;gap:8px}
+.pill .pact button{height:30px;padding:0 12px;border-radius:1px;border:1px solid var(--line-2);
+  background:transparent;color:var(--text);font-family:var(--sans);font-size:11px;cursor:pointer;
+  letter-spacing:.10em}
+.pill .pact button:hover{border-color:rgba(176,165,255,.45);color:var(--iris)}
+.pill .pact button:last-child{border-color:rgba(176,165,255,.45);color:#ded9ff}
 
 .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:140;
-  width:min(520px,100vw);max-height:88vh;overflow:auto;overscroll-behavior:contain;
-  background:linear-gradient(180deg,#191309,#110d08);
-  border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;
-  padding:16px 18px calc(22px + env(safe-area-inset-bottom));
-  box-shadow:0 -30px 70px -30px #000}
+  width:min(540px,100vw);max-height:88vh;overflow:auto;overscroll-behavior:contain;
+  background:linear-gradient(180deg,#0c1220,#060a13);
+  border:1px solid var(--line);border-bottom:0;border-radius:4px 4px 0 0;
+  padding:22px 24px calc(26px + env(safe-area-inset-bottom));
+  box-shadow:0 -50px 100px -50px #000}
 .sheet::before{content:"";position:sticky;top:0;display:block;height:0}
-.sheet h3{font-family:var(--display);font-size:16px;font-weight:400;letter-spacing:.14em;
-  color:var(--brass-lt)}
-.sheet .sdesc{font-size:11px;color:var(--muted-2);margin:8px 0 4px;line-height:1.7}
-.sgrp{border-top:1px solid var(--line-2);padding:13px 0 4px;margin-top:6px}
-.sgrp>.eb{margin-bottom:9px;color:var(--muted-2)}
-.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;
-  font-size:12.5px;letter-spacing:.03em}
-.srow .sname{color:var(--parch)}
-.srow .sval{color:var(--muted);font-size:11.5px}
-.stepper{display:flex;align-items:center;gap:9px}
-.stepper button{width:29px;height:29px;border-radius:50%;border:1px solid var(--line);
-  background:rgba(38,30,21,.6);color:var(--parch);font-size:14px;line-height:1;cursor:pointer;
+.sheet h3{font-family:var(--serif);font-size:19px;font-weight:400;letter-spacing:.22em;
+  color:var(--text)}
+.sheet .sdesc{font-size:10.5px;color:var(--muted-2);margin:10px 0 4px;line-height:1.9;
+  letter-spacing:.04em}
+.sgrp{border-top:1px solid var(--line-2);padding:16px 0 6px;margin-top:10px}
+.sgrp>.eb{margin-bottom:12px;color:var(--muted-2);font-family:var(--sans);font-size:9.5px;
+  letter-spacing:.24em}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;
+  font-size:12px;letter-spacing:.06em}
+.srow .sname{color:var(--text)}
+.srow .sval{color:var(--muted-2);font-size:11px}
+.stepper{display:flex;align-items:center;gap:10px}
+.stepper button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line-2);
+  background:transparent;color:var(--text);font-size:13px;line-height:1;cursor:pointer;
   display:flex;align-items:center;justify-content:center;transition:.16s}
-.stepper button:hover{border-color:rgba(198,161,91,.45);color:var(--brass-lt)}
+.stepper button:hover{border-color:rgba(176,165,255,.5);color:var(--iris)}
 .stepper b{font-family:var(--num);font-size:13px;min-width:58px;text-align:center;font-weight:400;
   font-variant-numeric:tabular-nums}
-.sw{width:44px;height:25px;border-radius:99px;border:1px solid var(--line);
-  background:rgba(238,226,203,.08);position:relative;cursor:pointer;transition:.18s;flex:0 0 44px}
-.sw::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;
-  background:var(--muted);transition:.18s}
-.sw[aria-checked="true"]{background:rgba(198,161,91,.28);border-color:rgba(198,161,91,.55)}
-.sw[aria-checked="true"]::after{left:21px;background:var(--brass-lt);
-  box-shadow:0 0 8px rgba(233,211,160,.6)}
-.sheet .btn{height:40px;font-size:12.5px;letter-spacing:.06em}
+.sw{width:42px;height:22px;border-radius:99px;border:1px solid var(--line);
+  background:rgba(198,214,255,.07);position:relative;cursor:pointer;transition:.18s;flex:0 0 42px}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+  background:var(--muted-2);transition:.18s}
+.sw[aria-checked="true"]{background:rgba(176,165,255,.26);border-color:rgba(176,165,255,.55)}
+.sw[aria-checked="true"]::after{left:22px;background:#eee9ff;
+  box-shadow:0 0 10px rgba(176,165,255,.7)}
+.sheet .btn{height:40px;font-size:11.5px;letter-spacing:.14em}
 .btn.ghost{background:transparent}
-.small-note{font-size:10px;color:var(--muted-2);line-height:1.75;margin-top:9px;letter-spacing:.02em}
+.small-note{font-size:9.5px;color:var(--muted-2);line-height:1.9;margin-top:12px;letter-spacing:.04em}
 .loglist{margin-top:4px}
-
-/* 数据备份（v5.9.20） */
-.bkin{width:100%;margin-top:9px;padding:8px 10px;border-radius:8px;
-  border:1px solid var(--line);background:rgba(238,226,203,.04);color:var(--parch);
-  font:12px var(--cjk);outline:none}
-.bkin:focus{border-color:rgba(198,161,91,.45)}
-.bkacts{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
-.bkacts .btn{margin-top:0}.logrow{display:flex;gap:9px;font-size:10.5px;color:var(--muted);padding:6px 0;line-height:1.65;
+.bkin{width:100%;margin-top:10px;padding:9px 11px;border-radius:1px;
+  border:1px solid var(--line-2);background:rgba(198,214,255,.03);color:var(--text);
+  font:12px var(--sans);outline:none}
+.bkin:focus{border-color:rgba(176,165,255,.45)}
+.bkacts{display:flex;gap:9px;margin-top:10px;flex-wrap:wrap}
+.bkacts .btn{margin-top:0}
+.logrow{display:flex;gap:10px;font-size:10px;color:var(--muted);padding:8px 0;line-height:1.8;
   border-bottom:1px solid var(--line-2)}
 .logrow:last-child{border-bottom:0}
-.logrow b{color:var(--brass-lt);font-weight:400;font-family:var(--mono);flex:0 0 48px;font-size:10px}
-
-/* 分段明细（v5.0.0）：分段条在手机上只有 hover 提示 ⇒ 触摸设备根本拿不到。
-   这张表是「忘关计时 / 补记加错了」唯一的修正入口。 */
-.segrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-2);
-  font-size:11.5px;color:var(--muted)}
+.logrow b{color:var(--iris);font-weight:400;font-family:var(--mono);flex:0 0 48px;font-size:9.5px}
+.segrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line-2);
+  font-size:11px;color:var(--muted)}
 .segrow:last-child{border-bottom:0}
-.segrow .st{font-family:var(--mono);font-size:10.5px;flex:0 0 96px;color:var(--parch);
+.segrow .st{font-family:var(--mono);font-size:10px;flex:0 0 96px;color:var(--text);
   font-variant-numeric:tabular-nums}
-.segrow .sd{font-family:var(--mono);font-size:10.5px;flex:0 0 54px;text-align:right;
-  color:var(--brass-lt);font-variant-numeric:tabular-nums}
-.segrow .sl{flex:1;min-width:0;font-size:10px;letter-spacing:.04em}
-.segrow .sdel{border:1px solid var(--line);background:none;color:var(--muted-2);border-radius:7px;
-  height:26px;padding:0 8px;font-size:10.5px;cursor:pointer;font-family:var(--cjk)}
-.segrow .sdel:hover{color:#e8b3a6;border-color:rgba(232,179,166,.4)}
-.segrow.live .st{color:var(--brass-lt)}
+.segrow .sd{font-family:var(--mono);font-size:10px;flex:0 0 54px;text-align:right;
+  color:var(--iris);font-variant-numeric:tabular-nums}
+.segrow .sl{flex:1;min-width:0;font-size:9.5px;letter-spacing:.06em}
+.segrow .sdel{border:1px solid var(--line-2);background:none;color:var(--muted-2);border-radius:1px;
+  height:26px;padding:0 8px;font-size:10px;cursor:pointer;font-family:var(--sans)}
+.segrow .sdel:hover{color:#f0b9a8;border-color:rgba(240,185,168,.45)}
+.segrow.live .st{color:#ded7ff}
 
-.toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);z-index:170;
-  background:rgba(28,22,16,.97);border:1px solid rgba(198,161,91,.28);color:var(--parch);
-  padding:9px 15px;border-radius:11px;font-size:11.5px;opacity:0;pointer-events:none;
-  transition:opacity .22s,transform .22s;max-width:82vw;text-align:center;letter-spacing:.03em;
-  box-shadow:0 18px 40px -20px #000}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,10px);z-index:170;
+  background:rgba(13,19,33,.98);border:1px solid rgba(176,165,255,.24);color:var(--text);
+  padding:10px 18px;border-radius:2px;font-size:11px;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .22s;max-width:82vw;text-align:center;letter-spacing:.08em;
+  box-shadow:0 24px 50px -26px #000}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 [hidden]{display:none !important}
 body.lock{overflow:hidden}
-:focus-visible{outline:2px solid var(--brass-lt);outline-offset:2px;border-radius:6px}
+:focus-visible{outline:2px solid var(--iris);outline-offset:2px;border-radius:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
-@media(max-width:360px){
-  .big{font-size:42px}
-  .dial{flex:0 0 108px;width:108px;height:108px}
-  .now-name{font-size:17px}
-}
 
-/* ════════════ 版面统一（v5.9.22）════════════ */
-/* 四张卡（今日工时 / 时间轴 / 今日任务 / 记录）的眉标行收成同一条分格线：
-   眉标在上、内容在下，卡的起始基线从此一致，翻到第三张卡不用重新找标题在哪。
-   ⚠️ 只加线不下移内容：眉标行的内边距吃掉原来 .tasks 那句 2px 的紧贴。 */
-.card>.row-between{padding-bottom:9px;border-bottom:1px solid var(--line-2);margin-bottom:11px}
-.tasks .row-between{margin-bottom:11px}
-/* 眉标与最小的那几处说明抬一档：9~10px 在手机上是「看得见、读不动」 */
-.eb{font-size:10.5px;letter-spacing:.2em}
-.chart-labels span,.grid span{font-size:9px}
-.foot{font-size:10.5px}
+/* ════════════ 版面：手机是一张竖着的册页；桌面摊开成两栏 ════════════ */
+@media (max-width:899px){
+  .wrap{gap:16px;padding:20px 14px 0}
+  /* 手机上不再是一叠圆角卡：整页就是一张纸，块与块之间只隔一条线 */
+  .book{display:flex;flex-direction:column;border-radius:4px}
+  .colL,.colR{display:contents}
+  .card{padding:22px 18px 20px;border:0;border-radius:0;background:none;
+    backdrop-filter:none;-webkit-backdrop-filter:none}
+  .card+.card,.console+.card{border-top:1px solid var(--line)}
+  .console{order:1}
+  #routineCard{order:2}
+  .tlcard{order:3}
+  #taskCard{order:4}
+  .log{order:5}
+  .now{flex-direction:row;gap:16px;padding-top:22px;padding-bottom:22px}
+  /* 手机上把「正在跑步」提回第一行右侧，注脚单独占一行 —— 否则它会孤零零挂在右下 */
+  .runbtn{order:2;margin-left:auto}
+  .now-rest .nr-note{order:3;flex:1 0 100%}
+  .dial{flex:0 0 118px;width:118px;height:118px}
+  .now-name{font-size:13px;letter-spacing:.14em}
+  .now-cd{font-size:42px;margin-top:10px}
+  .big{font-size:54px}
+  .wmain{margin-top:16px}
+  .hdr{padding:2px 2px 14px}
+  .brand-tx b{font-size:19px;letter-spacing:.26em}
+}
+@media (min-width:900px){
+  .wrap{padding:38px 32px 0;gap:24px}
+  /* 刊头、提示行与栏内文字同一条左基线 */
+  .hdr{padding:4px 36px 16px}
+  .permbar{margin:0 36px}
+  .book{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+  .colL{grid-column:1;padding:0 36px}
+  .colR{grid-column:2;padding:0 36px;border-left:1px solid var(--line);
+    align-self:stretch}
+  .card{padding:28px 0 26px}
+  .card+.card,.console+.card{border-top:1px solid var(--line)}
+  .colL>.card:first-child,.colR>.card:first-child{border-top:0}
+  .now{padding-top:28px}
+  .now-cd{font-size:clamp(34px,3.4vw,46px)}
+  .dial{flex:0 0 170px;width:170px;height:170px}
+  #routineCard{padding-top:28px}
+  .log{padding-bottom:32px}
+  /* 任务行在宽屏上更舒展一点，12 行刚好把右栏垫满 */
+  .prow{padding-top:8px;padding-bottom:8px}
+}
+@media (max-width:360px){
+  .big{font-size:46px}
+  .dial{flex:0 0 104px;width:104px;height:104px}
+  .now-name{font-size:12px}
+  .now-cd{font-size:36px}
+}
 </style>
 </head>
 <body>
@@ -698,38 +682,40 @@ body.lock{overflow:hidden}
   </div>
 
   <!-- 控制台：左边座钟管「现在」，右边工时计管「今天做了多久」 -->
+  <div class="book">
+    <div class="colL">
   <div class="console">
     <section class="card now" aria-labelledby="nowTitle">
       <div class="dial">
         <svg id="dial" viewBox="0 0 160 160" role="img" aria-label="作息表盘：标出今天每个要做事的钟点">
           <defs>
             <radialGradient id="faceG" cx="46%" cy="34%" r="72%">
-              <stop offset="0%" stop-color="#2b2218"/><stop offset="58%" stop-color="#1a1410"/>
-              <stop offset="100%" stop-color="#100c08"/>
+              <stop offset="0%" stop-color="#1c2542"/><stop offset="58%" stop-color="#101728"/>
+              <stop offset="100%" stop-color="#080d18"/>
             </radialGradient>
             <linearGradient id="bezG" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#e6cf9a"/><stop offset="26%" stop-color="#8a6c2c"/>
-              <stop offset="52%" stop-color="#d9bd7f"/><stop offset="74%" stop-color="#7a5c22"/>
-              <stop offset="100%" stop-color="#cfae6d"/></linearGradient>
+              <stop offset="0%" stop-color="#e2dcff"/><stop offset="26%" stop-color="#7d70d2"/>
+              <stop offset="52%" stop-color="#f0ecff"/><stop offset="74%" stop-color="#6a5cbc"/>
+              <stop offset="100%" stop-color="#c9c2ff"/></linearGradient>
             <radialGradient id="glassG" cx="50%" cy="12%" r="60%">
-              <stop offset="0%" stop-color="rgba(255,248,230,.10)"/>
-              <stop offset="100%" stop-color="rgba(255,248,230,0)"/>
+              <stop offset="0%" stop-color="rgba(226,220,255,.12)"/>
+              <stop offset="100%" stop-color="rgba(226,220,255,0)"/>
             </radialGradient>
           </defs>
           <circle cx="80" cy="80" r="73" fill="url(#faceG)" stroke="url(#bezG)" stroke-width="2.4"/>
           <circle cx="80" cy="80" r="70.2" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="1"/>
           <circle cx="80" cy="80" r="66" fill="url(#glassG)"/>
-          <circle id="dialDay" cx="80" cy="80" r="63.4" fill="none" stroke="rgba(233,211,160,.16)"
+          <circle id="dialDay" cx="80" cy="80" r="63.4" fill="none" stroke="rgba(199,193,255,.22)"
             stroke-width="1" stroke-linecap="round" transform="rotate(270 80 80)"
             stroke-dasharray="398.3" stroke-dashoffset="398.3"/>
           <g id="dialArcs"></g>
           <g id="dialTicks"></g>
-          <g id="dialNums" font-family="Palatino Linotype,Georgia,serif" font-size="8.4" fill="#a99d88" text-anchor="middle"></g>
-          <line id="hHand" x1="80" y1="80" x2="80" y2="48" stroke="#f1e8d6" stroke-width="2.6" stroke-linecap="round"/>
-          <line id="mHand" x1="80" y1="80" x2="80" y2="31" stroke="#f1e8d6" stroke-width="1.7" stroke-linecap="round"/>
-          <line id="sHand" x1="80" y1="90" x2="80" y2="25" stroke="#7d93a8" stroke-width=".8" stroke-linecap="round"/>
-          <circle cx="80" cy="80" r="2.6" fill="#e9d3a0"/>
-          <circle cx="80" cy="80" r="1" fill="#1a1410"/>
+          <g id="dialNums" font-family="Palatino Linotype,Georgia,serif" font-size="8.4" fill="#9aa8c6" text-anchor="middle"></g>
+          <line id="hHand" x1="80" y1="80" x2="80" y2="48" stroke="#edf1fb" stroke-width="2.6" stroke-linecap="round"/>
+          <line id="mHand" x1="80" y1="80" x2="80" y2="31" stroke="#edf1fb" stroke-width="1.7" stroke-linecap="round"/>
+          <line id="sHand" x1="80" y1="90" x2="80" y2="25" stroke="#8fc6ee" stroke-width=".8" stroke-linecap="round"/>
+          <circle cx="80" cy="80" r="2.6" fill="#b0a5ff"/>
+          <circle cx="80" cy="80" r="1" fill="#0a0e1c"/>
         </svg>
       </div>
       <div class="now-txt">
@@ -772,17 +758,6 @@ body.lock{overflow:hidden}
     </section>
   </div>
 
-  <!-- 今日任务（v5.9.29）：10–21 点每个整点的常规任务，做完一档打一个勾；
-       过了点还没勾的标「补做」，照样能补勾；每一档都能挂进右侧待办 -->
-  <section class="card tasks" id="routineCard" aria-labelledby="routineTitle">
-    <div class="row-between">
-      <span class="eb" id="routineTitle">今日任务 <span class="cjk">ROUTINE</span></span>
-      <span class="eb tnum" id="routineProg">—</span>
-    </div>
-    <div class="tlist" id="routineList"></div>
-    <div class="tnote" id="routineNote">到点做一档、打一个勾；过了那个钟点没勾的显示「补做」，补上也算数。21:00 那一行是收工。</div>
-  </section>
-
   <!-- 复盘工具时间轴（v5.9.21）：纯展示，三段竖排 -->
   <section class="card tlcard" aria-labelledby="tlTitle">
     <div class="tlhd">
@@ -796,6 +771,19 @@ body.lock{overflow:hidden}
     </div>
     <ol class="tlrail" id="tlRail" aria-label="复盘工具时间轴"></ol>
     <div class="tlnote" id="tlNote"></div>
+  </section>
+    </div>
+    <div class="colR">
+
+  <!-- 今日任务（v5.9.29）：10–21 点每个整点的常规任务，做完一档打一个勾；
+       过了点还没勾的标「补做」，照样能补勾；每一档都能挂进右侧待办 -->
+  <section class="card tasks" id="routineCard" aria-labelledby="routineTitle">
+    <div class="row-between">
+      <span class="eb" id="routineTitle">今日任务 <span class="cjk">ROUTINE</span></span>
+      <span class="eb tnum" id="routineProg">—</span>
+    </div>
+    <div class="tlist" id="routineList"></div>
+    <div class="tnote" id="routineNote">到点做一档、打一个勾；过了那个钟点没勾的显示「补做」，补上也算数。21:00 那一行是收工。</div>
   </section>
 
   <!-- 今日任务 -->
@@ -839,14 +827,18 @@ body.lock{overflow:hidden}
     </div>
   </section>
 
-  <!-- 挂起待办（v5.9.13）：按「挂起」的提醒落在这里，做完再打勾 -->
-<aside class="holdrail" id="holdRail" aria-labelledby="holdTitle" hidden>
-  <div class="hr-top">
-    <span class="eb" id="holdTitle">挂起待办 <span class="cjk">HELD</span></span>
-    <span class="eb tnum" id="holdCount">0</span>
+        <!-- 挂起待办（v5.9.13）：按「挂起」的提醒落在这里，做完再打勾 -->
+      <aside class="holdrail" id="holdRail" aria-labelledby="holdTitle" hidden>
+        <div class="hr-top">
+          <span class="eb" id="holdTitle">挂起待办 <span class="cjk">HELD</span></span>
+          <span class="eb tnum" id="holdCount">0</span>
+        </div>
+        <div class="hr-list" id="holdList"></div>
+      </aside>
+    </div>
   </div>
-  <div class="hr-list" id="holdList"></div>
-</aside>
+
+
 
 <footer class="foot">
     <span id="notifHint">桌面通知未开启</span>
@@ -1006,7 +998,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '5.9.29',
+  version: '6.0.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -3498,6 +3490,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.0.0', d:'12-03', n:'视觉层整体重做：从六张圆角卡平铺的仪表盘，改成一张摊开的日课册。用户原话「全面优化设计布局…要大气奢侈高级感，我喜欢那张蓝紫藤花壁纸这种风格」。左栏放此刻、今日工时、复盘时间轴，右栏放今日任务、最近 14 天与挂起待办，中间一条竖线贯穿；手机上收成一张竖着的册页，块与块之间只剩一条线。配色改成夜靛、冷银、藤紫：竹青只标做完，陶土只标补做，米白只给主按钮。读数是衬线等宽数字，栏目名宋体宽字距，小号全大写英文眉标全部删掉。背景换成藤花与天光。' },
   { v:'v5.9.29', d:'12-03', n:'今日任务板块回来了，这次装的是整点常规任务。用户原话「应该有一个今日任务的板块，显示10点~21点整点做常规任务，完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。清单从 10:00 排到 21:00（21:00 那行写「收工」，它不进整点提醒），没到点的行标「未到点」、勾不动；到点就能勾；过了那个钟点还没勾的标「补做」，补上照样算数，勾上后琥珀色「补做」小字留着。每行右侧一颗「挂起」，按下去把这档放进右侧挂起待办；清单与待办栏打的是同一个勾 —— 在哪边点都同步，整点弹窗也认这一份记录。' },
   { v:'v5.9.28', d:'12-03', n:'「挂起待办」只留给整点常规任务。用户原话「休息20秒不应该挂起待办，而是更重要的整点做常规任务才应该挂起待办，并且要打勾确认做完」。休息弹窗回到 开始 / 稍后 5 分钟 / 这一档跳过 三键，不再往右侧待办里堆条目 —— 一天 24 档堆满之后，真正要紧的事被挤到看不见的地方；没人应答满一分钟直接算这一档跳过。整点提醒从「一张桌面卡 + 一句轻提示」改成会等人处理的弹窗：按「挂起待办」把这一档放进右侧清单（行上写着是哪一点、哪一档），回来做完在行首打勾才算做完，打勾只记在这条待办上、不进打卡分母；「现在做」则当场收掉、这一档不再追。弹窗摆着一分钟没人选，自动挂起（与手点同一套结果），不再静默丢掉。页面没开（关机 / 息屏 / 浏览器被杀）时仍然没有后台闹钟可言，这一点没变。' },
   { v:'v5.9.27', d:'12-01', n:'「今日任务」那张卡撤了。用户原话「原本的今日任务删了」——卡里的两个打卡项（10:00~18:00 每周必刷*1篇、19:00 眼保健操）一起下线，不再到点弹窗、不再进分母；常规任务全部交给 10–20 点每个整点的轻提示。卡片本身只在周三/周六露出，用来显示专题日程。' },
