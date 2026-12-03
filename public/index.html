@@ -70,17 +70,18 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 /* ════════════ 场：藤花与天光 ════════════
    壁纸感的关键是「看得见」。上一版压到 brightness .62 + 三层罩子，等于把光掐灭了。
    这一版让右上角那片藤花真的亮起来，越往下越沉，像夜里抬头。 */
-.scene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#05080f}
-.scene .ph{position:absolute;inset:-6%;
-  background:url("藤影.jpg") 86% 2%/cover no-repeat;
-  filter:blur(4px) saturate(1.20) brightness(.84) contrast(1.03);
-  transform:scale(1.05);opacity:1}
+.scene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#080604}
+/* 背景仍是原来那张图书馆（public/背景图片.jpg），不换图 —— 只把它压暗成一片暖光，
+   让深靛的册页像一张摊在灯下的纸。 */
+.scene .ph{position:absolute;inset:-5%;
+  background:url("背景图片.jpg") center 34%/cover no-repeat;
+  filter:blur(6px) saturate(1.02) brightness(.56) contrast(1.05);
+  transform:scale(1.08);opacity:1}
 .scene .veil{position:absolute;inset:0;
   background:
-    radial-gradient(52% 38% at 92% 0%,rgba(158,146,255,.22),transparent 66%),
-    radial-gradient(40% 30% at 100% 34%,rgba(120,190,225,.12),transparent 70%),
-    radial-gradient(46% 34% at 4% 2%,rgba(3,6,12,.88),transparent 72%),
-    linear-gradient(180deg,rgba(4,7,14,.88) 0%,rgba(4,7,14,.74) 22%,rgba(3,6,12,.80) 62%,#03060b 100%)}
+    radial-gradient(58% 40% at 84% -6%,rgba(198,158,104,.20),transparent 64%),
+    radial-gradient(44% 32% at 2% 2%,rgba(5,5,8,.88),transparent 74%),
+    linear-gradient(180deg,rgba(9,7,5,.38) 0%,rgba(7,6,6,.66) 40%,rgba(4,5,9,.90) 100%)}
 .scene .grain{position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='.55'/></svg>")}
 
@@ -3490,7 +3491,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v6.0.0', d:'12-03', n:'视觉层整体重做：从六张圆角卡平铺的仪表盘，改成一张摊开的日课册。用户原话「全面优化设计布局…要大气奢侈高级感，我喜欢那张蓝紫藤花壁纸这种风格」。左栏放此刻、今日工时、复盘时间轴，右栏放今日任务、最近 14 天与挂起待办，中间一条竖线贯穿；手机上收成一张竖着的册页，块与块之间只剩一条线。配色改成夜靛、冷银、藤紫：竹青只标做完，陶土只标补做，米白只给主按钮。读数是衬线等宽数字，栏目名宋体宽字距，小号全大写英文眉标全部删掉。背景换成藤花与天光。' },
+  { v:'v6.0.0', d:'12-03', n:'视觉层整体重做：从六张圆角卡平铺的仪表盘，改成一张摊开的日课册。用户原话「全面优化设计布局…要大气奢侈高级感，我喜欢那张蓝紫藤花壁纸这种风格」。左栏放此刻、今日工时、复盘时间轴，右栏放今日任务、最近 14 天与挂起待办，中间一条竖线贯穿；手机上收成一张竖着的册页，块与块之间只剩一条线。配色改成夜靛、冷银、藤紫：竹青只标做完，陶土只标补做，米白只给主按钮。读数是衬线等宽数字，栏目名宋体宽字距，小号全大写英文眉标全部删掉。背景仍是原来那张图书馆，只压暗成暖光。' },
   { v:'v5.9.29', d:'12-03', n:'今日任务板块回来了，这次装的是整点常规任务。用户原话「应该有一个今日任务的板块，显示10点~21点整点做常规任务，完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。清单从 10:00 排到 21:00（21:00 那行写「收工」，它不进整点提醒），没到点的行标「未到点」、勾不动；到点就能勾；过了那个钟点还没勾的标「补做」，补上照样算数，勾上后琥珀色「补做」小字留着。每行右侧一颗「挂起」，按下去把这档放进右侧挂起待办；清单与待办栏打的是同一个勾 —— 在哪边点都同步，整点弹窗也认这一份记录。' },
   { v:'v5.9.28', d:'12-03', n:'「挂起待办」只留给整点常规任务。用户原话「休息20秒不应该挂起待办，而是更重要的整点做常规任务才应该挂起待办，并且要打勾确认做完」。休息弹窗回到 开始 / 稍后 5 分钟 / 这一档跳过 三键，不再往右侧待办里堆条目 —— 一天 24 档堆满之后，真正要紧的事被挤到看不见的地方；没人应答满一分钟直接算这一档跳过。整点提醒从「一张桌面卡 + 一句轻提示」改成会等人处理的弹窗：按「挂起待办」把这一档放进右侧清单（行上写着是哪一点、哪一档），回来做完在行首打勾才算做完，打勾只记在这条待办上、不进打卡分母；「现在做」则当场收掉、这一档不再追。弹窗摆着一分钟没人选，自动挂起（与手点同一套结果），不再静默丢掉。页面没开（关机 / 息屏 / 浏览器被杀）时仍然没有后台闹钟可言，这一点没变。' },
   { v:'v5.9.27', d:'12-01', n:'「今日任务」那张卡撤了。用户原话「原本的今日任务删了」——卡里的两个打卡项（10:00~18:00 每周必刷*1篇、19:00 眼保健操）一起下线，不再到点弹窗、不再进分母；常规任务全部交给 10–20 点每个整点的轻提示。卡片本身只在周三/周六露出，用来显示专题日程。' },
