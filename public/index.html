@@ -209,12 +209,14 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
   text-shadow:0 0 46px rgba(176,165,255,.16)}
 .now-next{font-size:11px;color:var(--muted-2);margin-top:11px;line-height:1.6;
   letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.now-rest{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;
-  margin-top:16px;padding-top:12px;border-top:1px solid var(--line-2)}
+.now-rest{margin-top:16px;padding-top:12px;border-top:1px solid var(--line-2)}
+.now-rest .nr-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.now-rest .nr-note{display:block;margin-top:4px}
+.now-rest .runbtn{display:flex;width:max-content;margin:7px 0 0 auto}
 .now-rest .eb{font-size:10px;letter-spacing:.22em;color:var(--muted-2);font-family:var(--sans)}
-.nr-next{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.nr-next{white-space:nowrap;font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:.03em}
 .nr-next span{color:var(--muted-2);margin-left:6px;font-size:10px}
-.nr-note{font-size:9.5px;color:var(--muted-2);letter-spacing:.06em}
+.nr-note{white-space:nowrap;font-size:9.5px;color:var(--muted-2);letter-spacing:.06em}
 .runbtn{margin-left:auto;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0;
   border-radius:0;cursor:pointer;white-space:nowrap;font-family:var(--sans);font-size:10px;
   letter-spacing:.14em;font-variant-numeric:tabular-nums;border:0;border-bottom:1px solid transparent;
@@ -618,12 +620,6 @@ body.lock{overflow:hidden}
   .now{flex-direction:row;gap:16px;padding-top:22px;padding-bottom:22px}
   /* 休息这一行在窄屏上改成三列网格：休息 / 下次几点 / 跑步键贴右，注脚单独一行。
      用 flex + order 试过两版都会把「正在跑步」甩到中间孤零零一行。 */
-  .now-rest{display:grid;grid-template-columns:minmax(0,1fr) auto;
-    align-items:baseline;column-gap:10px;row-gap:7px}
-  .now-rest .eb{display:none}          /* 窄屏省掉「休息」二字，句子自己说得清 */
-  .now-rest .nr-next{grid-column:1;grid-row:1;white-space:nowrap}
-  .now-rest .runbtn{grid-column:2;grid-row:1;justify-self:end;margin-left:0}
-  .now-rest .nr-note{grid-column:1/-1;grid-row:2;white-space:nowrap}
   .dial{flex:0 0 118px;width:118px;height:118px}
   .now-name{font-size:13px;letter-spacing:.14em}
   .now-cd{font-size:42px;margin-top:10px}
@@ -676,8 +672,6 @@ body.lock{overflow:hidden}
   .tlrange{grid-row:1;grid-column:1}
   .tlwhen{grid-row:1;grid-column:2}
   .tlwhat{grid-row:2;grid-column:1/-1;font-size:11px}
-  .now-rest .nr-note{flex:1 0 100%}
-  .runbtn{order:2;margin-left:auto}
 }
 @media (max-width:360px){
   .big{font-size:46px}
@@ -760,8 +754,8 @@ body.lock{overflow:hidden}
         <div class="now-cd" id="nowCd">--:--</div>
         <div class="now-next" id="nowNext">—</div>
         <div class="now-rest">
-          <span class="eb" style="letter-spacing:.16em">休息</span>
-          <span class="nr-next" id="restNext">—</span>
+          <span class="nr-head"><span class="eb" style="letter-spacing:.16em">休息</span>
+          <span class="nr-next" id="restNext">—</span></span>
           <span class="nr-note" id="restNote">—</span>
           <button class="runbtn" id="runBtn" type="button" aria-pressed="false">🏃 正在跑步</button>
         </div>
