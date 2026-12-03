@@ -88,7 +88,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     width: W, height: H, deviceScaleFactor: DPR, mobile: W < 700
   });
 
-  const target = url || ('http://127.0.0.1:' + PORT + '/');
+  /* 只认真正的 http(s) 地址；占位参数（x / 空串）一律回落到本地静态服务器，
+     否则 CDP 会以 "Cannot navigate to invalid URL" 直接失败（v5.9.28 实撞）。 */
+  const target = (url && /^https?:\/\//i.test(url)) ? url : ('http://127.0.0.1:' + PORT + '/');
   await send('Page.navigate', { url: target });
   await sleep(1600);
 
@@ -131,6 +133,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     pill: `window.__hr4.fireRest(window.__hr4.now());`,
     seg: `window.__hr4.openSegSheet(document.getElementById('dayStrip'));`,
     week: `document.getElementById('weekRow').click(); document.getElementById('monthRow').click();`,
+    /* v5.9.28：整点弹窗（挂起待办 / 现在做） */
+    plan: `(function(){ var h=window.__hr4; var m=new Date(h.now()).getHours()*60;
+      h.firePlan(h.now(), h.CFG.routineText, m); return 1; })()`,
+    /* v5.9.28：待办栏的两条整点档（一条已打勾 + 一条没做） */
+    planhold: `(function(){ var h=window.__hr4; var m=new Date(h.now()).getHours()*60;
+      h.addHoldPlan(m, h.CFG.routineText, false);
+      h.addHoldPlan(m + 60, h.CFG.routineText, false);
+      h.finishHold('plan@' + m);
+      if(!document.getElementById('planAsk').hidden) h.closePlanAsk(false);
+      h.renderHold(h.now()); return 1; })()`,
     /* v5.9.13：挂起待办栏（一条已打勾 + 一条未做，两种行样式一起看） */
     hold: `(function(){ var h=window.__hr4;
       h.st.done={}; h.st.fired={}; h.st.hold={day:'',items:[]};
