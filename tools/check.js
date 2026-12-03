@@ -1948,10 +1948,12 @@ section('v5.9.13 挂起待办');
      （截图里正好盖住达标百分比）。这里把三件事钉住：默认落底部、≥1100 才上右栏、上右栏同时让宽。 */
   ok('默认（窄屏）落到底部托盘', /\.holdrail\{position:fixed;left:12px;right:12px;bottom:12px/.test(HTML),
      '查不到基础规则');
-  ok('≥1100 才切到右侧竖栏', /@media \(min-width:1100px\)\{[^@]*\.holdrail\{left:auto;right:16px/.test(HTML),
-     '查不到右栏规则');
-  ok('右侧竖栏出现时页面让出宽度（否则会压在工时卡上）',
-     /body\.has-hold \.wrap\{margin-left:auto;margin-right:288px\}/.test(HTML), '查不到让宽规则');
+  /* v6.0.0：桌面把托盘并进右栏（跟着版面走，不再浮在「最近 14 天」上）；
+     手机上仍然是底部托盘，出现时轻提示上移。 */
+  ok('≥900 待办栏并入右栏（position:static，不浮在内容上）',
+     /@media \(min-width:900px\)\{[^@]*\.holdrail\{position:static/.test(HTML), '查不到并栏规则');
+  ok('窄屏托盘出现时轻提示上移（不压在第一条待办上）',
+     /body\.has-hold \.toast\{bottom:calc\(34vh \+ 26px\)\}/.test(HTML), '查不到让位规则');
   ok('渲染时同步 body.has-hold（收起时要还回来）',
      /classList\.add\('has-hold'\)/.test(HTML) && /classList\.remove\('has-hold'\)/.test(HTML));
 
