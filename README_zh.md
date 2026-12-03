@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
   <h1>🕰️ 复习提醒 · 自习座钟</h1>
   <p><strong>到点提醒 + 工时统计 · 单文件、零依赖、离线可用</strong></p>
 </div>
@@ -30,7 +30,7 @@
 
 | 状态 | 说明 |
 |---|---|
-| 当前版本 | v5.9.28（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
+| 当前版本 | v5.9.29（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
 | 开源协议 | MIT |
 | 部署方式 | Cloudflare Pages（GitHub Actions 自动部署） |
 | 数据 | 只存在本机 `localStorage`，没有后端 |
@@ -52,6 +52,7 @@
   下面是「此刻 / 倒计时 / 下一档 / 下次休息」），右边工时计（今日累计、目标进度、本段读数、
   今日分段条、开始/暂停与 ±15 分钟补记）。
 - **今日任务** 0 行 —— v5.9.27 起没有可勾的东西了（用户原话「原本的今日任务删了」）。休息网格与工时记录不受影响；10:00–20:00 每个整点的常规任务只是轻提示，没有勾。
+- **整点任务清单**（v5.9.29）：10:00–21:00 每个整点一档（21:00 那档叫「收工」），到点前标「未到点」，打完勾记一次；过点没勾的标「补做」，补上照样算数。每档右侧可以「挂起」到右侧待办，清单与待办共用同一个勾，不占工时分母。
 - **记录卡**：最近 14 天柱状图（虚线是目标线，过线的柱子变金色，今天那根加描边）+ 本周 / 本月展开明细。
 - 点页脚版本号可以直接打开更新记录。
 
@@ -100,7 +101,7 @@ cd hourly-reminder
 ## 开发
 
 ```bash
-# 行为断言（jsdom 真跑页面脚本，635 条断言，约 2s）
+# 行为断言（jsdom 真跑页面脚本，659 条断言，约 2s）
 NODE_PATH=<你的 node_modules> node tools/check.js
 
 # 无障碍（axe-core，两档视口 × 9 个状态，约 110s）
