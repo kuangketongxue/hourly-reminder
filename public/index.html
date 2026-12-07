@@ -30,7 +30,7 @@
   /* —— 夜 —— */
   --ink:#04060c;
   --ink-2:#070b15;
-  --paper:linear-gradient(180deg,rgba(9,14,26,.84),rgba(4,8,16,.93));
+  --paper:linear-gradient(180deg,rgba(20,20,23,.86),rgba(10,10,12,.94));
   --line:rgba(198,214,255,.13);
   --line-2:rgba(198,214,255,.06);
   /* —— 字 —— */
@@ -607,7 +607,11 @@ body.lock{overflow:hidden}
   /* 刊头、提示行与栏内文字同一条左基线 */
   .hdr{padding:4px 36px 16px}
   .permbar{margin:0 36px}
-  .book{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}
+  .book{display:block}
+  /* 2026-12-07：原来 HTML 只有 colL、没有 colR，5fr/7fr 两栏把右侧整块空出来。
+     改为让 colL 自己排两列，卡片按顺序流进左右两栏，右栏不再空。 */
+  .colL{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;align-items:start}
+  .colL>*{min-width:0}
   .colL{grid-column:1;padding:0 36px}
   .colR{grid-column:2;padding:0 36px;border-left:1px solid var(--line);
     align-self:stretch}
