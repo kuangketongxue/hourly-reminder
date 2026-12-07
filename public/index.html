@@ -588,7 +588,7 @@ body.lock{overflow:hidden}
   .card+.card,.console+.card{border-top:1px solid var(--line)}
   .console{order:1}
   #routineCard{order:2}
-  .tlcard{order:3}
+  #boardCard{order:3}
   #taskCard{order:4}
   .log{order:5}
   .now{flex-direction:row;gap:16px;padding-top:22px;padding-bottom:22px}
@@ -641,11 +641,6 @@ body.lock{overflow:hidden}
   .dial{flex:0 0 150px;width:150px;height:150px}
   .now-cd{font-size:38px}
   .now-name{font-size:13px;letter-spacing:.12em}
-  /* 左栏只有 330px：时间轴改成「上行区间+名字 / 下行说明」，不然一格挤三行 */
-  .tlrow{grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:11px 0 11px 12px}
-  .tlrange{grid-row:1;grid-column:1}
-  .tlwhen{grid-row:1;grid-column:2}
-  .tlwhat{grid-row:2;grid-column:1/-1;font-size:11px}
 }
 @media (max-width:360px){
   .big{font-size:46px}
