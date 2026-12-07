@@ -372,52 +372,26 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
   display:inline-flex;align-items:center;min-height:26px;letter-spacing:.10em}
 .lnk:hover{color:#e2dcff;border-bottom-color:rgba(226,220,255,.75)}
 
-/* ════════════ 复盘工具时间轴 ════════════ */
-.tlcard{margin-top:0}
-.tlhd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.tlhd .eb{margin:0}
-.tlaxis{position:relative;height:6px;margin:20px 0 0}
-.tlaxis-rail{position:absolute;inset:0;overflow:hidden;background:rgba(198,214,255,.035)}
-.tlaxis-band{position:absolute;top:0;bottom:0}
-.tlaxis-band.a{background:linear-gradient(90deg,var(--iris-3),var(--iris) 60%,#ded7ff)}
-.tlaxis-band.b,.tlaxis-band.c{background:linear-gradient(180deg,rgba(147,200,238,.7),rgba(90,140,180,.4))}
-.tlaxis-band.d{background:repeating-linear-gradient(135deg,rgba(198,214,255,.26) 0 2px,rgba(198,214,255,.05) 2px 5px)}
-.tlaxis-rail::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
-  background:repeating-linear-gradient(90deg,rgba(4,6,12,.7) 0 1px,transparent 1px calc(100%/12))}
-.tlaxis-now{position:absolute;top:-5px;bottom:-5px;left:var(--tlNow,0%);width:1px;z-index:3;
-  background:rgba(230,225,255,.95);box-shadow:0 0 10px rgba(176,165,255,.8);
-  opacity:var(--tlOn,1);transition:left 1s linear,opacity .3s;pointer-events:none}
-.tlaxis-now::before{content:"";position:absolute;left:-2.5px;top:0;width:6px;height:6px;
-  border-radius:50%;background:#f0ecff}
-.tlrail{list-style:none;margin:18px 0 0;padding:0;border-top:1px solid var(--line-2)}
-.tlrow{display:grid;grid-template-columns:80px minmax(60px,max-content) minmax(0,1fr);align-items:baseline;
-  gap:0 14px;padding:12px 0 12px 14px;border-bottom:1px solid var(--line-2);
-  border-left:1px solid transparent;font-size:12px}
-.tlrow.a{border-left-color:var(--iris)}
-.tlrow.b,.tlrow.c{border-left-color:rgba(147,200,238,.75)}
-.tlrow.d{border-left-color:rgba(198,214,255,.18)}
-.tlrow.is-now{background:linear-gradient(90deg,rgba(176,165,255,.08),transparent 74%)}
-.tlrow.is-now.a{border-left-color:#ded7ff}
-.tlrow.is-now.b,.tlrow.is-now.c{border-left-color:#d3ecfb}
-.tlrange{font-family:var(--mono);font-size:10px;color:var(--muted-2);white-space:nowrap;
-  letter-spacing:.01em;font-variant-numeric:tabular-nums}
-.tlwhen{font-family:var(--serif);font-size:12.5px;letter-spacing:.06em;white-space:nowrap;min-width:0}
-.tlrow.a .tlwhen{color:#d8d1ff}
-.tlrow.b .tlwhen,.tlrow.c .tlwhen{color:#c6e2f7}
-.tlrow.d .tlwhen{color:var(--muted-2)}
-.tlwhat{min-width:0;font-size:11px;line-height:1.75;color:var(--muted);letter-spacing:.02em}
-.tlrow.is-now .tlwhat{color:var(--text)}
-.tlrow.d .tlwhat{color:var(--muted-2)}
-.tlnowtag{display:inline-block;margin-left:8px;font-size:9px;letter-spacing:.16em;padding:1px 6px;
-  border-radius:1px;white-space:nowrap;vertical-align:1px;
-  color:#ded9ff;border:1px solid rgba(176,165,255,.34);background:rgba(176,165,255,.12)}
-.tlnote{margin-top:15px;font-size:10px;line-height:1.8;color:var(--muted-2);letter-spacing:.04em}
-@media(max-width:599px){
-  .tlrow{grid-template-columns:auto minmax(0,1fr);gap:2px 12px;padding:11px 0 11px 12px}
-  .tlrange{grid-row:1;grid-column:1;font-size:9.5px}
-  .tlwhen{grid-row:1;grid-column:2;font-size:11.5px;letter-spacing:.04em}
-  .tlwhat{grid-row:2;grid-column:1/-1;font-size:11px}
-}
+
+/* ════════════ 内容看板（v6.1.0） ════════════ */
+.board-ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:14px 0 6px}
+.board-ctl label{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.board-ctl input[type=date],.board-ctl input[type=time]{font-family:var(--mono);font-size:12px;
+  color:var(--text);background:rgba(198,214,255,.05);border:1px solid var(--line-2);
+  border-radius:4px;padding:5px 8px;color-scheme:dark}
+.board-ctl .btn{padding:6px 16px}
+.board-out{margin-top:14px;border-top:1px solid var(--line-2);padding-top:12px}
+.board-hint{font-size:11px;line-height:1.8;color:var(--muted-2)}
+.bgrep{display:grid;grid-template-columns:88px minmax(0,1fr);gap:2px 12px;
+  padding:9px 0;border-bottom:1px solid var(--line-2);font-size:12px}
+.bgrep .k{color:var(--muted);font-size:11px;letter-spacing:.04em}
+.bgrep .v{color:var(--text);line-height:1.85}
+.bgrep .v .dim{color:var(--muted-2)}
+.bgrep .v b{font-family:var(--mono);font-size:15px;color:var(--iris)}
+.board-list{margin:0;padding:0;list-style:none}
+.board-list li{padding:3px 0;font-size:11.5px;line-height:1.7;color:var(--text)}
+.board-list li .why{color:var(--muted-2)}
+.board-empty{font-size:11px;color:var(--muted-2);font-style:normal}
 
 /* ════════════ 最近 14 天 ════════════ */
 .chart-wrap{position:relative;margin-top:20px;padding-top:4px;padding-left:26px}
@@ -785,24 +759,27 @@ body.lock{overflow:hidden}
         </div>
       </div>
     </section>
+
+  <!-- 内容看板（v6.1.0）：查任意日期 / 时间段的原始数据（工时、休息、常规任务、挂起原因） -->
+  <section class="card board" id="boardCard" aria-labelledby="boardTitle">
+    <div class="row-between">
+      <span class="eb" id="boardTitle">内容看板 <span class="cjk">DATA BOARD</span></span>
+      <span class="eb tnum" id="boardScope">—</span>
+    </div>
+    <div class="board-ctl">
+      <label>日期 <input type="date" id="boardDate"></label>
+      <label>起 <input type="time" id="boardFrom" value="00:00"></label>
+      <label>止 <input type="time" id="boardTo" value="23:59"></label>
+      <button class="btn primary" id="boardGo" type="button">查询</button>
+      <button class="lnk" id="boardToday" type="button">回到今天</button>
+    </div>
+    <div class="board-out" id="boardOut" aria-live="polite">
+      <div class="board-hint">选日期与时段后点「查询」，看这段时间的原始记录：学习时长、休息起止、完成的常规任务、挂起待办及原因。数据只在本机浏览器里。</div>
+    </div>
+  </section>
   </div>
 
-  <!-- 复盘工具时间轴（v5.9.21）：纯展示，三段竖排 -->
-  <section class="card tlcard" aria-labelledby="tlTitle">
-    <div class="tlhd">
-      <span class="eb" id="tlTitle">复盘工具时间轴 <span class="cjk">REVIEW MAP</span></span>
-      <span class="eb tnum" id="tlRange">09:00–21:00</span>
-    </div>
-    <!-- 轴：纯装饰（aria-hidden），屏读只读下面每一行的时刻；色带只表达占比，不承担文字 -->
-    <div class="tlaxis" id="tlAxis" aria-hidden="true">
-      <div class="tlaxis-rail" id="tlAxisRail"></div>
-      <i class="tlaxis-now" id="tlAxisNow"></i>
-    </div>
-    <ol class="tlrail" id="tlRail" aria-label="复盘工具时间轴"></ol>
-    <div class="tlnote" id="tlNote"></div>
-  </section>
-    </div>
-    <div class="colR">
+
 
   <!-- 今日任务（v5.9.29）：10–21 点每个整点的常规任务，做完一档打一个勾；
        过了点还没勾的标「补做」，照样能补勾；每一档都能挂进右侧待办 -->
@@ -1077,19 +1054,6 @@ var CFG = {
   doMin: 10,               /* 到点后必须真的去做满这么多分钟才允许打勾 */
   nagMs: 90000,
   nagMax: 3,
-  /* 复盘工具时间轴（v5.9.21）：纯展示层，标注各时段用哪个工具做什么复盘。
-     与打卡/计时零耦合；时刻集中在这里，渲染时统一派生，不写第二份。
-     每段 = { to: 结束分钟（起点取上一段的 to，第一段取 replayFrom）, cls: 配色, tx: 做什么 } */
-  replayFrom: 540, replayTo: 1260,          /* 09:00–21:00 */
-  /* v6.0.2（2026-12-05 用户定版）：09:00–18:00 豆包工作（遗复 / 错复 + 其他定时任务）；
-     18:00–20:00 WorkBuddy（免费额度 + 部分付费额度：当复 / 每日复盘 / agent 修复）；20:00 后收尾。 */
-  replaySegs: [
-    { to: 1080, cls: 'b', tx: '豆包工作 · 遗复 / 错复 + 其他定时任务' },   /* 09:00–18:00 */
-    { to: 1200, cls: 'a', tx: 'WorkBuddy · 当复 / 每日复盘 / agent 修复' },/* 18:00–20:00 */
-    { to: 1250, cls: 'c', tx: '收尾 · 整理记录' },                         /* 20:00–20:50 */
-    { to: 1260, cls: 'd', tx: '21:00 收工' }                               /* 20:50–21:00 */
-  ],
-
   /* 「正在跑步」的自动结束上限（分钟）。为什么必须有上限：忘了按回来 = 这一整天
      休息提醒全部静默失效，正是本项目最忌讳的那类腐烂。宁可跑到 60 分钟多响一次。 */
   runMax: 60
@@ -1587,50 +1551,6 @@ function stripLabel(n, lateSec){
     : '今天还没有计时记录';
 }
 
-/* 复盘工具时间轴：纯展示。时刻只在 CFG.replaySegs 一处，这里只负责派生与高亮。
-   v5.9.22 起分两层：上面一根按比例的时间轴（多久），下面逐段的行（做什么）。
-   · 轴块的位置与宽度按分钟占比算 —— 轴一旦按「段数」等分，就等于在撒谎；
-   · 行与轴只在「当前段 / 段数 / 日窗口」变了才重建；秒级刷新只挪那根针（--tlNow），不 churn；
-   · tx 用「工具 · 要做的事」写法拆成两列：工具是被选的那个，单独一列才扫得快。 */
-var _tlSig = '';
-function renderReplayMap(t){
-  var host = $('tlRail'); if(!host) return;
-  var segs = CFG.replaySegs, from = CFG.replayFrom, to = CFG.replayTo;
-  var span = to - from, m = dayMin(t), i, a, b, cur = -1, html = '', bands = '';
-  if(!(span > 0)) return;
-  for(i = 0; i < segs.length; i++){
-    a = i ? segs[i - 1].to : from;
-    b = segs[i].to;
-    if(cur < 0 && m >= a && m < b) cur = i;
-    var tx = segs[i].tx, cut = tx.indexOf(' · ');
-    var when = cut > 0 ? tx.slice(0, cut) : '';
-    var what = cut > 0 ? tx.slice(cut + 3) : tx;
-    bands += '<i class="tlaxis-band ' + segs[i].cls + '" style="left:' +
-             ((a - from) / span * 100).toFixed(4) + '%;width:' +
-             ((b - a) / span * 100).toFixed(4) + '%"></i>';
-    html += '<li class="tlrow ' + segs[i].cls + (i === cur ? ' is-now' : '') + '">' +
-            '<span class="tlrange">' + mmLabel(a) + '–' + mmLabel(b) + '</span>' +
-            '<span class="tlwhen">' + when + '</span>' +
-            '<span class="tlwhat">' + what +
-              (i === cur ? '<span class="tlnowtag">现在</span>' : '') + '</span>' +
-            '</li>';
-  }
-  var sig = cur + '|' + segs.length + '|' + from + '|' + to;
-  if(sig !== _tlSig){
-    host.innerHTML = html;
-    var rail = $('tlAxisRail'); if(rail) rail.innerHTML = bands;
-    _tlSig = sig;
-  }
-  var ax = $('tlAxis');
-  if(ax){
-    ax.style.setProperty('--tlNow', ((m - from) / span * 100).toFixed(3) + '%');
-    ax.style.setProperty('--tlOn', (m >= from && m <= to) ? '1' : '0');
-  }
-  var rg = $('tlRange'); if(rg) rg.textContent = mmLabel(from) + '–' + mmLabel(to);
-  var nt = $('tlNote');
-  if(nt) nt.textContent = '09:00–18:00 豆包做遗复 / 错复 + 其他定时任务；18:00–20:00 WorkBuddy（免费 + 部分付费额度）做当复 / 每日复盘 / agent 修复；' +
-    '本时间轴只标注各时段用哪个工具做哪种复盘，不影响计时与打卡。';
-}
 
 
 /* ═══════════ 数据备份（v5.9.20 新增 / v5.9.21 校真）═══════════
@@ -3008,7 +2928,7 @@ function renderTimer(){
     $('togBtn').textContent = '开始计时';
     $('togBtn').classList.remove('running');
   }
-  renderDayStrip(now); renderReplayMap(now); bkAuto();
+  renderDayStrip(now); bkAuto();
   /* 达标：数字换成黄铜色（每帧都该是），但庆祝只发生一次 —— 不是撒花，
      是让「12 小时」有一个到达的瞬间。刷新页面不该再庆祝一遍。 */
   var reached = goal > 0 && sec >= goal;
@@ -3681,7 +3601,7 @@ function bump(key, delta, lo, hi){
   saveCfg(); syncSettings(); renderRest(NOW()); renderTimer(); _chartSig = '';
   renderChart(NOW());
   /* 收工时刻变了：分段条的冷色段与收工参考线、以及「已收工」那一格都要重画 */
-  _stripSig = ''; renderDayStrip(NOW()); renderReplayMap(NOW()); renderNow(NOW());
+  _stripSig = ''; renderDayStrip(NOW()); renderNow(NOW());
 }
 $('stepDown').addEventListener('click', function(){ bump('step', -5, 5, 60); });
 $('stepUp').addEventListener('click',   function(){ bump('step', +5, 5, 60); });
@@ -3928,6 +3848,114 @@ try{
 }catch(e){ /* Worker 起不来（极端环境）：退化回纯 setInterval，行为同旧版 */ }
 
 /* 测试口：只读判据 + 假时钟注入（生产页面无副作用） */
+/* ═══════════ 内容看板（v6.1.0）═══════════
+   只读本机 localStorage，查「任意日期 / 任意时段」的原始记录。
+   口径全部复用页面现成函数（sumRange / fmtSpan / doneCount），不另造一套。 */
+function _bdDayRange(dayStr){
+  var p = dayStr.split('-'), y=+p[0], mo=+p[1]-1, d=+p[2];
+  var a = new Date(y, mo, d, 0, 0, 0, 0).getTime();
+  return [a, a + 86400000];
+}
+function _bdMin(dayStr, hhmm){
+  var p = dayStr.split('-'), y=+p[0], mo=+p[1]-1, d=+p[2];
+  var t = (hhmm || '00:00').split(':');
+  return new Date(y, mo, d, +t[0]||0, +t[1]||0, 0, 0).getTime();
+}
+function _bdHM(ts){
+  var d = new Date(ts);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function _bdEsc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+  });
+}
+function renderContentBoard(){
+  var out = $('boardOut'); if(!out) return;
+  var day = ($('boardDate') && $('boardDate').value) || new Date().toISOString().slice(0,10);
+  var fromS = ($('boardFrom') && $('boardFrom').value) || '00:00';
+  var toS   = ($('boardTo') && $('boardTo').value) || '23:59';
+  var a = _bdMin(day, fromS), b = _bdMin(day, toS);
+  if(!(b > a)){ out.innerHTML = '<div class="board-empty">结束时刻要晚于开始时刻。</div>'; return; }
+  var scope = $('boardScope'); if(scope) scope.textContent = day + ' ' + fromS + '–' + toS;
+
+  /* ① 学习时长（复用 sumRange）*/
+  var sec = sumRange(a, b);
+  var secTxt = sec > 0 ? '<b>' + fmtSpan(sec) + '</b>' : '<span class="dim">该时段无计时记录</span>';
+
+  /* ② 计时分段（起止）——落在 [a,b] 内的段 */
+  var segRows = [], i, sg;
+  for(i=0;i<st.sess.length;i++){
+    sg = st.sess[i];
+    if(!sg || typeof sg[0] !== 'number') continue;
+    var e = (sg[1] === null ? NOW() : sg[1]);
+    var lo = Math.max(a, sg[0]), hi = Math.min(b, e);
+    if(hi > lo){
+      segRows.push('<li>' + _bdHM(sg[0]) + '–' + (sg[1]===null?'至今':_bdHM(e)) +
+        ' <span class="why">（本时段 ' + fmtSpan((hi-lo)/1000) + '）</span></li>');
+    }
+  }
+
+  /* ③ 完成的常规任务：done 键是「日期|任务id」，按时段落在该日期的键 */
+  var doneRows = [], k;
+  for(k in st.done){
+    if(!Object.prototype.hasOwnProperty.call(st.done,k)) continue;
+    if(k.indexOf(day + '|') !== 0) continue;
+    var v = st.done[k];
+    if(v === 1 || v === 2 || v === true){
+      var nm = k.slice(day.length + 1);
+      doneRows.push('<li>' + _bdEsc(nm) + (v===2?' <span class="why">（补做）</span>':'') + '</li>');
+    }
+  }
+
+  /* ④ 挂起待办及原因：hold.items（按天有效），只显示属于该日期的 */
+  var holdRows = [], it;
+  if(st.hold && st.hold.day === day && st.hold.items && st.hold.items.length){
+    for(i=0;i<st.hold.items.length;i++){
+      it = st.hold.items[i];
+      var txt = (it && (it.text || it.name || it.tx)) || '（无标题）';
+      var why = (it && (it.reason || it.why)) || '';
+      var tm = (it && (it.min != null ? fmtHM(it.min) : (it.at ? _bdHM(it.at) : ''))) || '';
+      holdRows.push('<li>' + (tm?tm+' ':'') + _bdEsc(txt) +
+        (why?' <span class="why">— ' + _bdEsc(why) + '</span>':' <span class="why">（未记原因）</span>') + '</li>');
+    }
+  }
+
+  /* ⑤ 休息答复：restAns.m 里该日期每一档的 start/later/skip/hold */
+  var restRows = [];
+  if(st.restAns && st.restAns.day === day && st.restAns.m){
+    for(k in st.restAns.m){
+      if(!Object.prototype.hasOwnProperty.call(st.restAns.m,k)) continue;
+      var ans = st.restAns.m[k];
+      var label = {start:'开始休息',later:'稍后',skip:'跳过',hold:'挂起'}[ans] || ans;
+      restRows.push('<li>' + _bdEsc(k) + ' <span class="why">— ' + _bdEsc(label) + '</span></li>');
+    }
+  }
+
+  function block(title, rows, empty){
+    return '<div class="bgrep"><div class="k">'+title+'</div><div class="v">'+
+      (rows.length ? '<ul class="board-list">'+rows.join('')+'</ul>' : '<span class="board-empty">'+empty+'</span>')+
+      '</div></div>';
+  }
+  out.innerHTML =
+    '<div class="bgrep"><div class="k">学习时长</div><div class="v">'+secTxt+'</div></div>'+
+    block('计时分段', segRows, '该时段没有计时分段')+
+    block('休息档', restRows, '该日期没有休息记录')+
+    block('完成常规任务', doneRows, '该日期没有打勾记录')+
+    block('挂起待办', holdRows, '该日期没有挂起待办');
+}
+(function(){
+  var g = $('boardGo'), t = $('boardToday'), d = $('boardDate');
+  if(d && !d.value) d.value = new Date().toISOString().slice(0,10);
+  if(g) g.addEventListener('click', renderContentBoard);
+  if(t) t.addEventListener('click', function(){
+    if(d) d.value = new Date().toISOString().slice(0,10);
+    if($('boardFrom')) $('boardFrom').value='00:00';
+    if($('boardTo')) $('boardTo').value='23:59';
+    renderContentBoard();
+  });
+})();
+
 window.__hr4 = {
   CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
   restWindow: restWindow, planTextFor: planTextFor, hourAtMin: hourAtMin,
@@ -3949,6 +3977,7 @@ window.__hr4 = {
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   isRunMode: isRunMode, startRun: startRun, endRun: endRun, renderRun: renderRun,
   lastGridSlot: lastGridSlot, addHold: addHold, dropHold: dropHold, finishHold: finishHold,
+  renderContentBoard: renderContentBoard,
   renderHold: renderHold, heldNow: heldNow,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
@@ -3957,7 +3986,6 @@ window.__hr4 = {
   normalizeSess: normalizeSess, wakeCheck: wakeCheck, restCatchUp: restCatchUp,
   syncDerived: syncDerived, offDayNames: offDayNames, nextOpenDay: nextOpenDay,
   groupOf: groupOf, groupDone: groupDone, renderDayStrip: renderDayStrip,
-  renderReplayMap: renderReplayMap,   /* v5.9.22：时间轴的门禁入口（纯读，不改状态） */
   nagCheck: nagCheck, alertPing: alertPing, vibrate: vibrate,
   testNotif: testNotif, notifErr: notifErr, notifPermText: notifPermText,
   chime: chime, buildBell: buildBell, renderVoice: renderVoice,
