@@ -147,44 +147,30 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
   cursor:pointer;line-height:1;flex:0 0 22px}
 .pb-x:hover{color:var(--text)}
 
-/* ════════════ 挂起待办：手机是一只托盘；桌面落进右栏末尾 ════════════ */
-.holdrail{position:fixed;left:12px;right:12px;bottom:12px;z-index:100;
-  display:flex;flex-direction:column;gap:8px;padding:15px 16px 14px;border-radius:3px;
-  max-height:34vh;overflow:auto;
-  background:linear-gradient(180deg,rgba(16,22,38,.97),rgba(7,11,20,.99));
-  border:1px solid rgba(176,165,255,.30);
-  box-shadow:inset 0 1px 0 rgba(214,222,255,.07),0 40px 80px -40px #000;
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
-.hr-top{display:flex;align-items:baseline;gap:8px;padding-bottom:10px;
-  border-bottom:1px solid var(--line-2)}
-.hr-top .tnum{margin-left:auto;color:var(--iris);font-size:13.5px}
-.hr-list{display:flex;flex-direction:column;gap:0}
-.hrow{display:flex;align-items:center;gap:9px;padding:5px 0;border-bottom:1px solid var(--line-2)}
-.hrow:last-child{border-bottom:0}
-.hchk{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:7px 2px;border:0;
-  background:none;cursor:pointer;text-align:left;color:var(--text);font-family:var(--sans);
-  font-size:12.5px;line-height:1.45}
-.hchk:hover{color:var(--iris)}
-.hbox{flex:0 0 15px;width:15px;height:15px;border-radius:1px;display:inline-flex;
-  align-items:center;justify-content:center;font-size:9.5px;color:transparent;
-  border:1px solid rgba(198,214,255,.38);background:transparent;transition:.2s}
-.hrow.done .hbox{background:var(--jade);border-color:var(--jade);color:#07120c}
-.hrow.done .hname{color:var(--muted-2);text-decoration:line-through}
-.hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.htime{flex:0 0 auto;font-size:10px;color:var(--muted-2);font-variant-numeric:tabular-nums;
-  letter-spacing:.06em}
-.hdel{flex:0 0 22px;width:22px;height:22px;border:0;background:none;color:var(--muted-2);
+/* ════════════ 计时器：记一笔做了什么、花了多久 ════════════
+   v6.1.1：原来的「挂起待办」从这一栏撤掉（用户 2026-12-08：「挂起不需要额外在右下角显示，
+   在今日任务板块显示即可」），位置让给计时器。 */
+.tlog-in{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tlog-in input{font-family:var(--sans);font-size:12.5px;color:var(--text);
+  background:rgba(198,214,255,.05);border:1px solid var(--line-2);border-radius:2px;padding:7px 9px;
+  min-width:0;color-scheme:dark}
+.tlog-in input:focus{outline:0;border-color:rgba(176,165,255,.5)}
+.tlog-in input::placeholder{color:var(--muted-2)}
+.tlog-in #tlogName{flex:1 1 150px}
+.tlog-in #tlogMin{flex:0 0 74px;font-family:var(--mono);text-align:right}
+.tlog-in .btn{flex:0 0 auto;width:auto;height:34px;padding:0 18px;font-size:11.5px;letter-spacing:.18em}
+.tlog-list{margin-top:12px}
+.tgl{display:flex;align-items:baseline;gap:10px;padding:8px 0;
+  border-bottom:1px solid var(--line-2);font-size:12.5px;line-height:1.6}
+.tgl:last-child{border-bottom:0}
+.tgl .tgl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tgl .tgl-m{font-family:var(--num);font-size:13px;color:var(--iris);
+  font-variant-numeric:tabular-nums;flex:0 0 auto}
+.tgl .tgl-a{font-size:10px;color:var(--muted-2);font-variant-numeric:tabular-nums;flex:0 0 auto}
+.tgl .tgl-x{width:20px;height:20px;flex:0 0 20px;border:0;background:none;color:var(--muted-2);
   font-size:13px;line-height:1;cursor:pointer;border-radius:1px}
-.hdel:hover{color:var(--text)}
-@media (max-width:1023px){
-  body.has-hold .toast{bottom:calc(34vh + 26px)}
-}
-@media (min-width:1024px){
-  .holdrail{position:static;left:auto;right:auto;top:auto;bottom:auto;width:auto;
-    max-height:none;margin:0 0 28px;flex:0 0 auto;
-    background:rgba(176,165,255,.04);border-color:rgba(176,165,255,.22);box-shadow:none;
-    backdrop-filter:none;-webkit-backdrop-filter:none}
-}
+.tgl .tgl-x:hover{color:var(--text)}
+.tlog-empty{font-size:11px;color:var(--muted-2);padding:10px 0;letter-spacing:.04em}
 
 /* ════════════ 此刻：时间就是主角 ════════════ */
 .now{display:flex;gap:20px;align-items:center;padding-top:30px;padding-bottom:26px}
@@ -359,6 +345,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .prow .phold:hover{border-bottom-color:rgba(198,214,255,.35);color:var(--text)}
 .prow .phold[disabled]{opacity:.35;cursor:default;border-color:transparent}
 .prow.done .phold{display:none}
+/* v6.1.1：挂起状态落在这一行自己身上（右栏撤掉后，这里就是唯一的去处） */
+.prow.held .tt{color:var(--iris)}
+.prow.held .wait{display:block;color:var(--iris)}
+.prow.held .phold{color:var(--iris)}
+.prow.held .phold:hover{border-bottom-color:rgba(176,165,255,.6);color:#e2dcff}
+.prow.held .box{border-color:rgba(176,165,255,.45)}
 .restday{padding:10px 0 2px}
 .restday .rd-t{font-family:var(--serif);font-size:20px;letter-spacing:.10em}
 .restday .rd-s{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.8}
@@ -590,7 +582,9 @@ body.lock{overflow:hidden}
   #routineCard{order:2}
   #boardCard{order:3}
   #taskCard{order:4}
-  .log{order:5}
+  /* v6.1.1：计时器排在今日任务之后（它的数据就是那一档做完之后的补记） */
+  #tlogCard{order:5}
+  .log{order:6}
   .now{flex-direction:row;gap:16px;padding-top:22px;padding-bottom:22px}
   /* 休息这一行在窄屏上改成三列网格：休息 / 下次几点 / 跑步键贴右，注脚单独一行。
      用 flex + order 试过两版都会把「正在跑步」甩到中间孤零零一行。 */
@@ -832,14 +826,21 @@ body.lock{overflow:hidden}
     </div>
   </section>
 
-        <!-- 挂起待办（v5.9.13）：按「挂起」的提醒落在这里，做完再打勾 -->
-      <aside class="holdrail" id="holdRail" aria-labelledby="holdTitle" hidden>
-        <div class="hr-top">
-          <span class="eb" id="holdTitle">挂起待办 <span class="cjk">HELD</span></span>
-          <span class="eb tnum" id="holdCount">0</span>
-        </div>
-        <div class="hr-list" id="holdList"></div>
-      </aside>
+  <!-- 计时器（v6.1.1）：手记「做了什么 + 花了多久」，按天归零，供每日复盘当效率笔记本。
+       不接工具栏的工时计时（那是给「学习总时长」的），这里只记单个任务花了多少分钟。 -->
+  <section class="card tlog" id="tlogCard" aria-labelledby="tlogTitle">
+    <div class="row-between">
+      <span class="eb" id="tlogTitle">计时器 <span class="cjk">TASK LOG</span></span>
+      <span class="eb tnum" id="tlogSum">0 分钟</span>
+    </div>
+    <form class="tlog-in" id="tlogForm" autocomplete="off">
+      <input id="tlogName" type="text" maxlength="40" placeholder="做了什么，如「化学卷1~5」" aria-label="任务名称">
+      <input id="tlogMin" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="分钟" aria-label="花了多少分钟">
+      <button class="btn primary" id="tlogAdd" type="submit">记一笔</button>
+    </form>
+    <div class="tlog-list" id="tlogList"></div>
+    <div class="tnote" id="tlogNote">只存本机、零点归零；每日复盘会读这一天的记录当效率笔记本。</div>
+  </section>
     </div>
   </div>
 
@@ -1003,7 +1004,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.0.0',
+  version: '6.1.1',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1258,7 +1259,7 @@ function $(id){ return document.getElementById(id); }
    「清空数据」这类旧入口不会误伤，也不需要给旧结构写迁移。 */
 var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
           lastRest:'hr4_last_rest', goal:'hr5_goal', run:'hr6_run',
-          hold:'hr7_hold', ans:'hr8_restans' };
+          hold:'hr7_hold', ans:'hr8_restans', tlog:'hr9_tlog' };
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -1282,6 +1283,7 @@ var st = {
   runUntil: lsGet(K.run, 0),   /* v5.9.12 跑步模式：到这个时刻自动结束，0 = 没在跑 */
   hold: lsGet(K.hold, { day: '', items: [] }),   /* v5.9.13 挂起待办（按天有效） */
   restAns: lsGet(K.ans, { day: '', m: {} }),     /* v5.9.24 每档休息的答复（start / later / skip / hold），按天有效 */
+  tlog: lsGet(K.tlog, { day: '', prev: null, items: [] }),  /* v6.1.1 计时器：{day, items:[{n,m,at}]}，按天归零 */
   snooze: {},             /* 任务 id → 重新提醒的时刻（不落盘，刷新即失效） */
   restSnoozeAt: 0,
   alertTask: null,
@@ -1324,6 +1326,13 @@ var st = {
     for(i = 0; i < h.items.length; i++){
       it = h.items[i];
       if(!it || typeof it.gid !== 'string' || !it.gid) continue;
+      /* v6.1.1：只有「整点档」与「TASKS 里真有的任务」算数。右栏撤掉后清单只画这两种，
+         别的（v5.9.13 的休息档、已下线的打卡任务档）留着就是一条谁也看不见的幽灵条目。 */
+      if(it.kind !== 'plan'){
+        var _live = false, _j;
+        for(_j = 0; _j < TASKS.length; _j++) if(TASKS[_j].gid === it.gid){ _live = true; break; }
+        if(!_live) continue;
+      }
       row = { gid: it.gid, name: String(it.name || ''), at: Number(it.at) || 0 };
       if(it.kind === 'plan'){
         row.kind = 'plan';
@@ -1898,7 +1907,7 @@ function tick(){
   renderTimer();
   renderRest(t);
   renderRun(t);
-  renderHold(t);
+  renderTlog(t);
   renderChart(t);
   renderPill();
   renderAlertGate(t);
@@ -2803,13 +2812,21 @@ function togglePlanDone(t, m){
   var k = tkey(t, 'plan@' + m), cur = st.done[k] || 0;
   if(cur) delete st.done[k];
   else st.done[k] = (dayMin(t) >= m + 60) ? 2 : 1;
-  saveDone(); renderRoutine(t); renderHold(t);
+  saveDone();
+  /* v6.1.1：勾上即从挂起清单里撤掉 —— 右栏撤了，不能留一条谁也看不见的残留。
+     撤销打勾不自动恢复挂起（那就是又挂上了），要挂就再点一次那颗按钮。 */
+  if(!cur){
+    var items = heldNow(t), gid = 'plan@' + m, i;
+    for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); saveHold(); break; }
+  }
+  renderRoutine(t);
   return !cur;
 }
 function renderRoutine(t){
   var host = $('routineList');
   if(!host) return;
   var mins = planRowMins(), nm = dayMin(t), html = '', doneN = 0, i, m, dv, future, late, held, cls, name;
+  var items = heldNow(t);
   for(i = 0; i < mins.length; i++){
     m = mins[i]; name = planRowName(t, m); dv = planDoneVal(t, m);
     future = !dv && nm < m;
@@ -2817,17 +2834,34 @@ function renderRoutine(t){
     held = !!heldPlan(m);
     if(dv) doneN++;
     cls = 'trow prow' + (dv ? ' done' : '') + (dv === 2 ? ' makeup' : '') +
-          (late ? ' miss' : '') + (future ? ' wait' : '');
+          (late ? ' miss' : '') + (future ? ' wait' : '') + (held && !dv ? ' held' : '');
     html += '<div class="' + cls + '" data-min="' + m + '">' +
       '<span class="tt">' + mmLabel(m) + '</span>' +
       '<span class="tn">' + name + '</span>' +
-      '<span class="wait">' + (dv === 2 ? '补做' : (late ? '补做' : (future ? '未到点' : ''))) + '</span>' +
+      '<span class="wait">' + (dv === 2 ? '补做' : (held ? '已挂起' : (late ? '补做' : (future ? '未到点' : '')))) + '</span>' +
       '<button class="pchk" type="button" data-min="' + m + '" aria-pressed="' + (dv ? 'true' : 'false') + '"' +
         (future ? ' disabled' : '') +
         ' aria-label="' + mmLabel(m) + ' ' + name + (dv ? '，已打勾，再点撤销' : '，打勾') + '">' +
         '<span class="box" aria-hidden="true">✓</span></button>' +
-      '<button class="phold" type="button" data-min="' + m + '"' +
-        (dv || future || held ? ' disabled' : '') + '>' + (held ? '已挂起' : '挂起') + '</button>' +
+      '<button class="phold' + (held ? ' on' : '') + '" type="button" data-min="' + m + '"' +
+        (dv || (future && !held) ? ' disabled' : '') +
+        ' title="' + (held ? '点一下取消挂起' : '把这一档挂起，回头做完再打勾') + '">' +
+        (held ? '已挂起' : '挂起') + '</button>' +
+      '</div>';
+  }
+  /* 挂在表外的档（收工线调过 / 历史遗留）也要看得见 —— 撤了右栏不等于丢掉条目。
+     它们不占 12 档的分母，只在清单尾部露出一行。 */
+  for(i = 0; i < items.length; i++){
+    if(!items[i].kind || mins.indexOf(items[i].slot) >= 0) continue;
+    dv = st.done[tkey(t, 'plan@' + items[i].slot)] || 0;
+    html += '<div class="trow prow' + (dv ? ' done' : ' held') + '" data-min="' + items[i].slot + '">' +
+      '<span class="tt">' + mmLabel(items[i].slot) + '</span>' +
+      '<span class="tn">' + items[i].name + '</span>' +
+      '<span class="wait">' + (dv ? '' : '已挂起') + '</span>' +
+      '<button class="pchk" type="button" data-min="' + items[i].slot + '" aria-pressed="' + (dv ? 'true' : 'false') + '"' +
+        ' aria-label="' + mmLabel(items[i].slot) + ' ' + items[i].name + (dv ? '，已打勾，再点撤销' : '，打勾') + '">' +
+        '<span class="box" aria-hidden="true">✓</span></button>' +
+      '<button class="phold on" type="button" data-min="' + items[i].slot + '" title="点一下取消挂起">已挂起</button>' +
       '</div>';
   }
   host.innerHTML = html;
@@ -2846,12 +2880,84 @@ $('routineList').addEventListener('click', function(e){
   var hb = el.closest ? el.closest('.phold') : null;
   if(hb && !hb.disabled){
     var m2 = Number(hb.getAttribute('data-min'));
+    /* 已挂起的档：再点一下 = 取消挂起（原来那颗 × 在右栏待办里，右栏撤掉后由这里接管） */
+    if(heldPlan(m2)){ dropHold('plan@' + m2); toast('已取消挂起 · ' + mmLabel(m2)); return; }
     var finish = (m2 === CFG.restTo);
     var added = addHoldPlan(m2, finish ? '合上今天的账' : hourTextFor(t), finish,
                             finish ? '收工' : '');
     renderRoutine(t);
-    toast(added ? ('已挂起 · ' + mmLabel(m2) + ' 在右侧待办里') : (mmLabel(m2) + ' 已经在待办里了'));
+    toast(added ? ('已挂起 · ' + mmLabel(m2) + ' 这一行打勾就算做完') : (mmLabel(m2) + ' 已经在待办里了'));
   }
+});
+
+/* ══════════════════════ 计时器（v6.1.1） ══════════════════════
+   用户 2026-12-08：「右下角加一个新功能：计时器，可以输入一个任务名称及其花了多久分钟，
+   作为每日复盘的效率笔记本的一部分，每天每日复盘的时候自动看然后记录，每天重置不要冗余到网站臃肿」。
+   · 数据 st.tlog = { day:'YYYY-MM-DD', prev:{day,items}|null, items:[{n,m}] }，落盘 hr9_tlog。
+     每个条目只存两样：做了什么、花了多少分钟 —— 复盘要的就是这一对，多存一个字段就多一份会过期的数据。
+   · 零点不销毁旧记录，只把昨天那份挪进 prev：补昨天的复盘时还读得到，页面上只显示今天这一份。
+   · 这个键以 hr 开头，所以会随「数据备份」一起进 GitHub 的 backup.json ——
+     每日复盘就是从这里读，不需要你另外导出。 */
+function saveTlog(){ lsSet(K.tlog, st.tlog); }
+function tlogNow(t){
+  var d = dayKey(t);
+  if(st.tlog.day !== d){
+    var keep = (st.tlog.items && st.tlog.items.length) ? { day: st.tlog.day, items: st.tlog.items } : null;
+    st.tlog = { day: d, prev: keep, items: [] };
+    saveTlog();
+  }
+  return st.tlog.items;
+}
+function tlogSum(items){ var s = 0, i; for(i = 0; i < items.length; i++) s += (items[i].m || 0); return s; }
+function tlogEsc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+var _tlogSig = '';
+function renderTlog(t){
+  var list = $('tlogList');
+  if(!list) return;
+  var items = tlogNow(t), sum = tlogSum(items);
+  var sig = st.tlog.day + '|' + items.length + '|' + sum + '|' + (items.length ? items[items.length - 1].n : '');
+  if(sig === _tlogSig) return;              /* tick 每秒会来问一次：签名没变就不重建 */
+  _tlogSig = sig;
+  var html = '', i;
+  for(i = items.length - 1; i >= 0; i--){   /* 新记的排最上面 */
+    html += '<div class="tgl">' +
+      '<span class="tgl-n">' + tlogEsc(items[i].n) + '</span>' +
+      '<span class="tgl-m">' + items[i].m + '′</span>' +
+      '<button class="tgl-x" type="button" data-ix="' + i + '" aria-label="删掉这一条">×</button>' +
+      '</div>';
+  }
+  list.innerHTML = html || '<div class="tlog-empty">今天还没记。做完一件事就记一笔，复盘按这份算。</div>';
+  $('tlogSum').textContent = sum + ' 分钟';
+}
+function tlogAdd(t){
+  var nm = $('tlogName'), mn = $('tlogMin');
+  var name = String(nm.value || '').replace(/\s+/g, ' ').trim();
+  /* 先判范围再收：clampInt 会把 0 夹成 1，那样「记 0 分钟」会变成「记 1 分钟」——
+     宁可拒收并说清楚，也不许替人改数字 */
+  var m = parseInt(String(mn.value || '').trim(), 10);
+  if(!name){ toast('先写做了什么'); nm.focus(); return; }
+  if(!(m >= 1 && m <= 1440)){ toast('分钟数要写 1–1440'); mn.focus(); return; }
+  var items = tlogNow(t);
+  items.push({ n: name.slice(0, 40), m: m });
+  saveTlog(); renderTlog(t);
+  nm.value = ''; mn.value = ''; nm.focus();
+  toast('已记下 · ' + name.slice(0, 40) + ' ' + m + ' 分钟');
+}
+$('tlogForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  tlogAdd(NOW());
+});
+$('tlogList').addEventListener('click', function(e){
+  var b = e.target && e.target.closest ? e.target.closest('.tgl-x') : null;
+  if(!b) return;
+  var items = tlogNow(NOW()), ix = Number(b.getAttribute('data-ix'));
+  if(!(ix >= 0 && ix < items.length)) return;
+  var gone = items.splice(ix, 1)[0];
+  saveTlog(); renderTlog(NOW());
+  toast('已删掉 · ' + (gone ? gone.n : ''));
 });
 /* 打勾与计时互相取证（v5.4.0）：两边都是人手工填的，谁都可能漏 ——
    勾了那一档却根本没开计时（数字好看但没依据），或计了几小时却一档没勾（今天做了事却没记下来）。
@@ -3036,7 +3142,7 @@ function addHold(task){
   var t = NOW(), items = heldNow(t), i;
   for(i = 0; i < items.length; i++) if(items[i].gid === task.gid) return false;
   items.push({ gid: task.gid, name: task.gname, at: t });
-  saveHold(); renderHold(t);
+  saveHold(); renderRoutine(t);
   return true;
 }
 /* 挂起一档整点（v5.9.28）。gid 按「距午夜分钟」去重：同一档连点两次只会有一条。
@@ -3047,7 +3153,7 @@ function addHoldPlan(atMin, text, off, name){
   for(i = 0; i < items.length; i++) if(items[i].gid === gid) return false;
   items.push({ gid: gid, kind: 'plan', name: name || (off ? '专题日程' : '常规任务'),
                at: t, slot: atMin, done: 0, text: String(text || '') });
-  saveHold(); renderHold(t);
+  saveHold(); renderRoutine(t);
   return true;
 }
 /* ══════════════ 无人应答的归属（v5.9.28 重定） ══════════════
@@ -3071,68 +3177,13 @@ function restAnswered(slot, t){
 function dropHold(gid){
   var t = NOW(), items = heldNow(t), i;
   for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); break; }
-  saveHold(); renderHold(t);
+  saveHold(); renderRoutine(t);
   toast('已从待办移除（没打勾）');
 }
-/* 条目是否已完成：任务看 done 表，整点档看清单里同一格（v5.9.29）——
-   清单与待办栏打的是同一个勾，不是两套状态。 */
-function holdItemDone(it, t){
-  return it.kind ? !!st.done[tkey(t, 'plan@' + it.slot)] : !!st.done[tkey(t, it.gid)];
-}
-/* 打勾 / 撤销：与清单行点击同一套语义，别在这里另写一份判定。 */
-function finishHold(gid){
-  var t = NOW(), items = heldNow(t), it = null, i, task, k, makeup;
-  for(i = 0; i < items.length; i++) if(items[i].gid === gid){ it = items[i]; break; }
-  if(it && it.kind){
-    var on = togglePlanDone(t, it.slot);
-    toast(on ? ('已做完 · ' + mmLabel(it.slot) + ' ' + it.name) : ('已撤销 · ' + it.name));
-    return;
-  }
-  task = byId(gid);
-  if(!task) { dropHold(gid); return; }
-  k = tkey(t, gid);
-  if(!st.done[k] && !canFinish(task, t)){
-    toast('先去做 · 还要 ' + Math.ceil(waitLeftSec(task, t)/60) + ' 分钟才能打勾');
-    return;
-  }
-  makeup = task.type === 'quiz' && task.span && !quizInWin(task, t);
-  if(st.done[k]) delete st.done[k]; else st.done[k] = makeup ? 2 : 1;
-  saveDone(); renderTasks(t); renderHold(t);
-  toast(st.done[k] ? ((makeup ? '已补做 · ' : '已记下 · ') + task.name) : ('已撤销 · ' + task.name));
-}
-var _holdSig = '';
-function renderHold(t){
-  var rail = $('holdRail'), list = $('holdList'), items = heldNow(t), i, html = '', sig, done, atMin;
-  /* 作息改过：失效条目丢掉。整点档没有 byId，不能被这条清理吞掉。 */
-  for(i = items.length - 1; i >= 0; i--) if(!items[i].kind && !byId(items[i].gid)) items.splice(i, 1);
-  if(!items.length){
-    rail.hidden = true; _holdSig = '';
-    document.body.classList.remove('has-hold');    /* 栏收了就把让出去的那块宽度还回来 */
-    return;
-  }
-  sig = dayKey(t) + '|';
-  for(i = 0; i < items.length; i++) sig += items[i].gid + (holdItemDone(items[i], t) ? '1' : '0') + ',';
-  rail.hidden = false;
-  document.body.classList.add('has-hold');
-  if(sig === _holdSig) return;          /* 签名不变就不重建：每秒 tick 会调它 */
-  _holdSig = sig;
-  for(i = 0; i < items.length; i++){
-    done = holdItemDone(items[i], t);
-    /* 时间列：任务写「挂起的时刻」，整点档写「它本来属于哪一档」—— 后者才是能对上的信息。 */
-    atMin = items[i].kind ? items[i].slot : dayMin(items[i].at);
-    html += '<div class="hrow' + (done ? ' done' : '') + '">' +
-      '<button class="hchk" type="button" data-gid="' + items[i].gid + '" aria-pressed="' + (done ? 'true' : 'false') + '"' +
-        (items[i].text ? ' title="' + String(items[i].text).replace(/"/g, '&quot;') + '"' : '') + '>' +
-        '<span class="hbox" aria-hidden="true">' + (done ? '✓' : '') + '</span>' +
-        '<span class="hname">' + items[i].name + '</span>' +
-      '</button>' +
-      '<span class="htime">' + mmLabel(atMin) + '</span>' +
-      '<button class="hdel" type="button" data-gid="' + items[i].gid + '" aria-label="× 从待办移除">×</button>' +
-    '</div>';
-  }
-  list.innerHTML = html;
-  $('holdCount').textContent = items.length;
-}
+/* v6.1.1：右栏「挂起待办」整块撤掉（用户 2026-12-08：「挂起不需要额外在右下角显示，
+   在今日任务板块显示即可」）。挂起态改由 renderRoutine 直接画在那一行上，
+   所以这里不再有独立的渲染入口 —— 上面那几个 saveHold 之后刷的就是清单本身。 */
+
 function renderRest(t){
   var w = restWindow(t);
   if(!st.cfg.restOn){
@@ -3419,15 +3470,6 @@ $('runBtn').addEventListener('click', function(){
   if(isRunMode(NOW())) endRun('跑步结束 · 休息提醒恢复');
   else startRun();
 });
-/* 挂起清单：勾 = 打勾（或撤销），× = 从待办移除但不打勾。事件委托，行是重建的。 */
-$('holdList').addEventListener('click', function(e){
-  var b = e.target && e.target.closest ? e.target.closest('button') : null;
-  if(!b) return;
-  var gid = b.getAttribute('data-gid');
-  if(!gid) return;
-  if(b.classList.contains('hdel')) dropHold(gid);
-  else finishHold(gid);
-});
 $('weekRow').addEventListener('click', function(){ toggleDetail('week'); });
 $('monthRow').addEventListener('click', function(){ toggleDetail('month'); });
 function toggleDetail(which){
@@ -3440,6 +3482,8 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.1.1', d:'12-08', n:'「挂起待办」不再单独占右下角一块，直接写在「今日任务」那一行上：挂起哪一档，那一行就标「已挂起」、时刻变紫，再点一下那颗按钮就取消挂起，打勾照样在这一行完成。右下角空出来的位置放了一个计时器：填「做了什么」和「花了多少分钟」记一笔，只存本机、零点自动归零，昨天那份还留着供补复盘看，每日复盘直接读它当效率笔记本。' },
+  { v:'v6.1.0', d:'12-07', n:'新增「内容看板」：选任意日期与起止时刻，一次看清那段时间的原始记录 —— 学习时长、休息起止、完成的常规任务、挂起待办及原因。原来的「复盘工具时间轴」下线，那张表只说明用哪个工具，看不了实际数据。' },
   { v:'v6.0.0', d:'12-03', n:'视觉层整体重做：从六张圆角卡平铺的仪表盘，改成一张摊开的日课册。用户原话「全面优化设计布局…要大气奢侈高级感，我喜欢那张蓝紫藤花壁纸这种风格」。左栏放此刻、今日工时、复盘时间轴，右栏放今日任务、最近 14 天与挂起待办，中间一条竖线贯穿；手机上收成一张竖着的册页，块与块之间只剩一条线。配色改成夜靛、冷银、藤紫：竹青只标做完，陶土只标补做，米白只给主按钮。读数是衬线等宽数字，栏目名宋体宽字距，小号全大写英文眉标全部删掉。背景仍是原来那张图书馆，只压暗成暖光。' },
   { v:'v5.9.29', d:'12-03', n:'今日任务板块回来了，这次装的是整点常规任务。用户原话「应该有一个今日任务的板块，显示10点~21点整点做常规任务，完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。清单从 10:00 排到 21:00（21:00 那行写「收工」，它不进整点提醒），没到点的行标「未到点」、勾不动；到点就能勾；过了那个钟点还没勾的标「补做」，补上照样算数，勾上后琥珀色「补做」小字留着。每行右侧一颗「挂起」，按下去把这档放进右侧挂起待办；清单与待办栏打的是同一个勾 —— 在哪边点都同步，整点弹窗也认这一份记录。' },
   { v:'v6.0.2', d:'12-05', n:'复盘工具时间轴按今天定的分工重排：09:00~18:00 豆包工作做遗复 / 错复 + 其他定时任务；18:00~20:00 WorkBuddy（免费额度 + 部分付费额度）做当复 / 每日复盘 / agent 修复；20:00 后收尾。纯展示改动，计时、提醒、打卡、数据一条没动。' },
@@ -3971,13 +4015,14 @@ window.__hr4 = {
   closePlanAsk: closePlanAsk, autoSkipRest: autoSkipRest,
   planRowMins: planRowMins, planDoneVal: planDoneVal, togglePlanDone: togglePlanDone,
   renderRoutine: renderRoutine, heldPlan: heldPlan,
+  tlogNow: tlogNow, tlogSum: tlogSum, renderTlog: renderTlog,
   markRestAns: markRestAns, restAnswered: restAnswered,
   closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   isRunMode: isRunMode, startRun: startRun, endRun: endRun, renderRun: renderRun,
-  lastGridSlot: lastGridSlot, addHold: addHold, dropHold: dropHold, finishHold: finishHold,
+  lastGridSlot: lastGridSlot, addHold: addHold, dropHold: dropHold,
   renderContentBoard: renderContentBoard,
-  renderHold: renderHold, heldNow: heldNow,
+  heldNow: heldNow,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
   canFinish: canFinish, quizInWin: quizInWin, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,

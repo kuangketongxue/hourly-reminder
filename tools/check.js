@@ -1924,108 +1924,113 @@ section('v5.9.12 跑步模式');
   clean();
 })();
 
-section('v5.9.13 挂起待办');
+section('v6.1.1 挂起并入今日任务 + 计时器');
 (function () {
-  /* 本节跑在「带一档任务」的变体上（见文件头 HTML_T1 的说明）：验的是待办栏与任务条目的
-     生命周期（挂起 / 去重 / 打勾 / 撤销 / 移除 / 跨天 / 失效条目清理）。线上原版「0 任务」
-     下的表现由 v5.9.15 节 ⑧ 与 排程 节负责。 */
-  const dT = mkDom(null, HTML_T1), win = dT.window, doc = dT.window.document, hr = dT.window.__hr4;
-  const RA = id => doc.getElementById(id) || _stubEl;
-  const rail = doc.getElementById('holdRail'), list = doc.getElementById('holdList');
-  ok('变体造出来了：页面里恰好一档任务', hr.TASKS.length === 1, 'TASKS=' + hr.TASKS.length);
-  const q1 = hr.TASKS[0];
-  const alertEl = doc.getElementById('alert');
+  /* 用户 2026-12-08：「挂起不需要额外在右下角显示，在今日任务板块显示即可」，
+     另加「右下角计时器：输入任务名称与花了多少分钟…每天重置不要冗余到网站臃肿」。
+     右侧「挂起待办」整块下线：挂起态直接画在今日任务那一行（.prow.held），
+     再点那颗按钮 = 取消挂起；打勾仍然只有一处（done 表的 plan@<档>）。 */
+  const C = hr.CFG, H0 = C.routineHours[0] * 60, list = doc.getElementById('routineList');
+  const toastEl = doc.getElementById('toast');
+  const rowOf = m => list.querySelector('.prow[data-min="' + m + '"]');
   const clean = () => {
     hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
-    hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.hold = { day: '', items: [] };
-    hr.closeAlert(); hr.closeRestAsk(false); doc.getElementById('pill').hidden = true;
-    hr.setNow(AT(q1.min, 0)); hr.renderHold(AT(q1.min, 0));
+    hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.pendingRestAt = 0;
+    hr.st.hold = { day: '', items: [] }; hr.st.planAsk = 0; hr.st.planAskAt = 0;
+    hr.closePlanAsk(false); doc.getElementById('pill').hidden = true;
+    hr.setNow(AT(H0, 0)); hr.renderRoutine(AT(H0, 0));
   };
+
+  /* ① 独立待办栏彻底下线：连样式与 body 类都不许留残骸 */
+  ok('① 页面上再没有独立待办栏', !doc.getElementById('holdRail') && !doc.getElementById('holdList'));
+  ok('① 产物里不再有 .holdrail 样式', !/\.holdrail\{/.test(HTML));
+  ok('① 产物里不再有 has-hold 让位规则', !/has-hold/.test(HTML));
+
+  /* ② 挂起一档 → 那一行自己变成挂起态 */
   clean();
-  eq('弹窗那颗按钮改叫「挂起」', RA('alertLater').textContent, '挂起');
-  ok('待办栏默认不显示（空的时候不占屏）', rail.hidden);
-  /* 定位分三档是实测出来的：第一版只有 fixed right:16px，1280 宽下压在「今日工时」卡右上角
-     （截图里正好盖住达标百分比）。这里把三件事钉住：默认落底部、≥1100 才上右栏、上右栏同时让宽。 */
-  ok('默认（窄屏）落到底部托盘', /\.holdrail\{position:fixed;left:12px;right:12px;bottom:12px/.test(HTML),
-     '查不到基础规则');
-  /* v6.0.0：桌面把托盘并进右栏（跟着版面走，不再浮在「最近 14 天」上）；
-     手机上仍然是底部托盘，出现时轻提示上移。 */
-  ok('≥1024 待办栏并入右栏（position:static，不浮在内容上）',
-     /@media \(min-width:1024px\)\{[^@]*\.holdrail\{position:static/.test(HTML), '查不到并栏规则');
-  ok('窄屏托盘出现时轻提示上移（不压在第一条待办上）',
-     /body\.has-hold \.toast\{bottom:calc\(34vh \+ 26px\)\}/.test(HTML), '查不到让位规则');
-  ok('渲染时同步 body.has-hold（收起时要还回来）',
-     /classList\.add\('has-hold'\)/.test(HTML) && /classList\.remove\('has-hold'\)/.test(HTML));
+  hr.setNow(AT(H0, 0)); hr.checkDue(AT(H0, 0));
+  ok('② 整点弹窗打开', !doc.getElementById('planAsk').hidden);
+  doc.getElementById('planHold').click();
+  eq('② 待办里一条', hr.heldNow(AT(H0, 1)).length, 1);
+  hr.renderRoutine(AT(H0, 1));
+  const r2 = rowOf(H0);
+  ok('② 那一行标成 held', !!r2 && r2.classList.contains('held'), r2 ? r2.className : '(没有行)');
+  const holdBtn = r2 && r2.querySelector('.phold');
+  ok('② 按钮写「已挂起」', !!holdBtn && holdBtn.textContent === '已挂起', holdBtn ? holdBtn.textContent : '(没有按钮)');
+  const wait2 = r2 && r2.querySelector('.wait');
+  ok('② 行内说明也是「已挂起」（不再写「未到点」）', !!wait2 && wait2.textContent === '已挂起',
+     wait2 ? wait2.textContent : '(没有说明)');
 
-  /* ① 点「挂起」：弹窗收，待办出现，不再催 */
-  hr.fireTask(q1, AT(q1.min, 0));
-  ok('到点弹窗已开', !alertEl.hidden);
-  RA('alertLater').click();
-  ok('点挂起后弹窗收起', alertEl.hidden);
-  ok('挂起后待办栏出现', rail.hidden === false);
-  eq('待办里 1 条', list.children.length, 1);
-  /* 空对象兜底：负对照（把挂起退回稍后）时这里拿到 null，断言要报红而不是把整套打哑 */
-  const _hn = list.querySelector('.hname');
-  ok('待办行写的是任务名', !!_hn && _hn.textContent === q1.gname, _hn ? _hn.textContent : '(没有行)');
-  eq('待办落盘', JSON.parse(win.localStorage.getItem('hr7_hold')).items.length, 1);
-  hr.setNow(AT_MIN(q1.min, 5)); hr.tick();
-  ok('挂起后 5 分钟不再弹同一条（不是把 5 分钟硬等一遍）', alertEl.hidden);
+  /* ③ 再点一下 = 取消挂起（原来那颗 × 的职责由这里接管） */
+  holdBtn.click();
+  eq('③ 取消后待办空', hr.heldNow(AT(H0, 1)).length, 0);
+  ok('③ 回执说「已取消挂起」', String(toastEl.textContent).indexOf('已取消挂起') >= 0, toastEl.textContent);
+  const r3 = rowOf(H0);
+  ok('③ 行回到未挂起', !!r3 && !r3.classList.contains('held'), r3 ? r3.className : '(没有行)');
 
-  /* ② 重复挂同一条不叠加 */
-  hr.addHold(q1);
-  eq('同一件事不会挂两条', hr.heldNow(AT(q1.min, 0)).length, 1);
-
-  /* ③ 在待办上打勾 = 与清单同一套判定 */
-  list.querySelector('.hchk').click();
-  eq('待办打勾写入 done=1', hr.st.done['2026-10-15|' + q1.id], 1);
-  eq('打勾行标成完成', list.querySelector('.hrow').className, 'hrow done');
-  eq('进度条同步（与清单同源）',
-     doc.getElementById('progLbl').textContent, '1 / ' + hr.TOTAL);
-  eq('清单那一行也勾上了',
-     doc.querySelector('.trow[data-id="' + q1.id + '"]').getAttribute('aria-pressed'), 'true');
-
-  /* ④ 再点一次 = 撤销 */
-  list.querySelector('.hchk').click();
-  ok('再点一次撤销打勾', !hr.st.done['2026-10-15|' + q1.id]);
-  eq('进度回零', doc.getElementById('progLbl').textContent, '0 / ' + hr.TOTAL);
-
-  /* ⑤ × = 不做了，移除但不打勾 */
-  list.querySelector('.hdel').click();
-  eq('× 移除后待办空', hr.heldNow(AT(q1.min, 0)).length, 0);
-  ok('空之后待办栏收起', rail.hidden);
-
-  /* ⑥ 跨天自动清空（打勾键带日期，昨天的待办不能算到今天头上） */
-  hr.addHold(q1);
-  eq('重新挂一条', hr.heldNow(AT(q1.min, 0)).length, 1);
-  const nextDay = D(10, 16, 9, 0);
-  eq('跨天读不到昨天的待办', hr.heldNow(nextDay).length, 0);
-  hr.renderHold(nextDay);
-  ok('跨天后待办栏收起', rail.hidden);
-
-  /* ⑦ 作息改过之后失效的条目自动丢掉（gid 不在 TASKS 里） */
-  hr.setNow(AT(q1.min, 0));
-  hr.st.hold = { day: '2026-10-15', items: [{ gid: 'not-a-task', name: '旧任务', at: AT(q1.min, 0) }] };
-  hr.renderHold(AT(q1.min, 0));
-  eq('失效条目被丢掉', hr.st.hold.items.length, 0);
-  ok('无效条目不会撑着待办栏', rail.hidden);
-  /* 反面对照：同一个 gid 只要还在 TASKS 里，就该留下（否则上面那条也可能是「总是清空」） */
-  hr.st.hold = { day: '2026-10-15', items: [{ gid: q1.gid, name: q1.gname, at: AT(q1.min, 0) }] };
-  hr.renderHold(AT(q1.min, 0));
-  eq('合法 gid 不会被误清', hr.st.hold.items.length, 1);
-
-  /* ⑧ 脏数据消毒：不是数组 / 缺 gid 的条目不许进来 */
-  /* 种子必须写「今天」：跨天的待办在启动第一拍就会被判作废（那正是 ⑥ 的行为），
-     写成固定日期会让这条断言测到的是「跨天清空」而不是「消毒」。 */
-  const _d = new Date(), _dk = _d.getFullYear() + '-' + String(_d.getMonth() + 1).padStart(2, '0') +
-    '-' + String(_d.getDate()).padStart(2, '0');
-  /* v5.9.27：TASKS 为空 ⇒ 合法任务 gid 一个都没有。消毒规则变成「缺 gid 的丢、
-     休息档（kind=rest）留、任务条目（gid 不在 TASKS）丢」。休息档那条在 v5.9.15 节 ⑧ 单独验。 */
-  const domJunk = mkDom({ hr7_hold: JSON.stringify({ day: _dk, items: [
-    { name: '没有 gid' }, { gid: q1.id, name: q1.gname }] }) }, HTML_T1);
-  eq('缺 gid 的条目被丢、合法条目保留', domJunk.window.__hr4.st.hold.items.length, 1);
-  eq('合法条目的 gid 原样保留', domJunk.window.__hr4.st.hold.items[0].gid, q1.id);
+  /* ④ 挂起的那一档打勾 = 清单同一格（不存在第二个勾） */
   clean();
-  dT.window.close();
+  hr.setNow(AT(H0, 0)); hr.checkDue(AT(H0, 0));
+  doc.getElementById('planHold').click();
+  hr.renderRoutine(AT(H0, 1));
+  const r4 = rowOf(H0);
+  if (r4) r4.querySelector('.pchk').click();
+  eq('④ 打勾写进 done 表 plan@<档>', hr.planDoneVal(AT(H0, 1), H0), 1);
+  const r4b = rowOf(H0);
+  ok('④ 行变 done 态', !!r4b && r4b.classList.contains('done'), r4b ? r4b.className : '(没有行)');
+
+  /* ⑤ 挂在清单外的档（收工线调过 / 历史遗留）也要露出来：撤了右栏不等于丢条目 */
+  clean();
+  hr.addHoldPlan(H0 - 120, '历史遗留', false);
+  hr.renderRoutine(AT(H0, 0));
+  ok('⑤ 表外的挂起档也画在清单尾部', !!rowOf(H0 - 120), 'data-min=' + (H0 - 120));
+
+  /* ⑥ 按天有效：明天读不到今天的待办 */
+  eq('⑥ 明天读不到今天的待办', hr.heldNow(D(10, 16, 9, 0)).length, 0);
+
+  /* ⑦ 计时器：记一笔 / 合计 / 删除 / 按天归零 */
+  const form = doc.getElementById('tlogForm'), nameI = doc.getElementById('tlogName'),
+        minI = doc.getElementById('tlogMin'), tlist = doc.getElementById('tlogList'),
+        sumEl = doc.getElementById('tlogSum');
+  hr.st.tlog = { day: '', prev: null, items: [] };
+  hr.renderTlog(AT(H0, 0));
+  eq('⑦ 初始为空提示', tlist.querySelectorAll('.tgl').length, 0);
+  eq('⑦ 初始合计 0', sumEl.textContent, '0 分钟');
+  nameI.value = '化学卷1~5';
+  minI.value = '55';
+  form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
+  eq('⑦ 记一笔后 1 条', tlist.querySelectorAll('.tgl').length, 1);
+  eq('⑦ 合计 55 分钟', sumEl.textContent, '55 分钟');
+  eq('⑦ 落盘 hr9_tlog', JSON.parse(win.localStorage.getItem('hr9_tlog')).items.length, 1);
+  nameI.value = '英语卷 44~45';
+  minI.value = '40';
+  form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
+  eq('⑦ 第二条合计 95', sumEl.textContent, '95 分钟');
+  eq('⑦ 新记的排最上面', tlist.querySelector('.tgl .tgl-n').textContent, '英语卷 44~45');
+  tlist.querySelector('.tgl-x').click();
+  eq('⑦ × 删掉一条', tlist.querySelectorAll('.tgl').length, 1);
+  eq('⑦ 删后合计 55', sumEl.textContent, '55 分钟');
+  ok('⑦ 空名字不收', (function () {
+    nameI.value = '   '; minI.value = '10';
+    form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
+    return hr.st.tlog.items.length === 1;
+  })());
+  ok('⑦ 非法分钟数不收', (function () {
+    nameI.value = '测试'; minI.value = '0';
+    form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
+    return hr.st.tlog.items.length === 1;
+  })());
+
+  /* ⑧ 零点归零但把昨天那份存进 prev（补昨天的复盘还读得到） */
+  hr.st.tlog = { day: '2026-10-14', prev: null, items: [{ n: '昨天的事', m: 30 }] };
+  const todayItems = hr.tlogNow(AT(H0, 0));
+  eq('⑧ 新的一天从零开始', todayItems.length, 0);
+  const prev = hr.st.tlog.prev || {};
+  eq('⑧ 昨天那份留在 prev', (prev.items || []).length, 1);
+  eq('⑧ prev 记着是哪一天', prev.day, '2026-10-14');
+
+  clean();
+  hr.st.tlog = { day: '', prev: null, items: [] };
 })();
 
 /* v5.9.28：休息不再挂待办。用户 2026-12-03 原话：「休息20秒不应该挂起待办，而是更重要的
@@ -2036,7 +2041,7 @@ section('v5.9.13 挂起待办');
 section('v5.9.28 休息不再挂待办');
 (function () {
   const dT = mkDom(null, HTML_T1), win = dT.window, doc = dT.window.document, hr = dT.window.__hr4;
-  const restAsk = doc.getElementById('restAsk'), rail = doc.getElementById('holdRail');
+  const restAsk = doc.getElementById('restAsk');
   const toastEl = doc.getElementById('toast');
   const C = hr.CFG, DAY = '2026-10-15';
   const M0 = C.restFrom + 4 * C.restStep;            /* 10:20：网格上、同刻没有整点 */
@@ -2045,7 +2050,7 @@ section('v5.9.28 休息不再挂待办');
     hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.pendingRestAt = 0;
     hr.st.hold = { day: '', items: [] }; hr.st.restAns = { day: '', m: {} };
     hr.closeAlert(); hr.closeRestAsk(false); hr.closePlanAsk(false);
-    doc.getElementById('pill').hidden = true; rail.hidden = true;
+    doc.getElementById('pill').hidden = true;
   };
 
   ok('休息弹窗里已经没有「挂起」按钮', !doc.getElementById('restHoldBtn'));
@@ -2067,7 +2072,8 @@ section('v5.9.28 休息不再挂待办');
   eq('② 待办里没有休息条目', hr.heldNow(AT(M0 + 1, 1)).length, 0);
   eq('② 答复记成 skip（不是 hold）', hr.restAnswered(M0, AT(M0 + 1, 1)), 'skip');
   ok('② 回执如实说跳过', String(toastEl.textContent).indexOf('跳过') >= 0, toastEl.textContent);
-  ok('② 待办栏没有因此出现', rail.hidden);
+  hr.renderRoutine(AT(M0 + 1, 1));
+  ok('② 今日任务里没有因此多出一行挂起', !doc.querySelector('#routineList .prow.held'));
 
   /* ③ 三键各走各的：开始 / 稍后 / 跳过都不产生待办条目 */
   clean();
@@ -2165,14 +2171,14 @@ section('v5.9.16 作息挪到下午 + 品牌改名');
 section('整点挂起待办（v5.9.28）');
 {
   const C = hr.CFG, H0 = C.routineHours[0] * 60;     /* 第一档整点（10:00） */
-  const planAsk = doc.getElementById('planAsk'), rail = doc.getElementById('holdRail');
+  const planAsk = doc.getElementById('planAsk');
   const toastEl = doc.getElementById('toast');
   const clean = () => {
     hr.st.done = {}; hr.st.fired = {}; hr.st.alertTask = null; hr.st.lastRest = '';
     hr.st.pillEnd = 0; hr.st.restSnoozeAt = 0; hr.st.pendingRestAt = 0;
     hr.st.hold = { day: '', items: [] };
     hr.closeAlert(); hr.closeRestAsk(false); hr.closePlanAsk(false);
-    doc.getElementById('pill').hidden = true; rail.hidden = true;
+    doc.getElementById('pill').hidden = true;
   };
 
   ok('整点弹窗在（不是只有桌面卡 + 轻提示）', !!planAsk);
@@ -2203,17 +2209,18 @@ section('整点挂起待办（v5.9.28）');
   eq('③ 时间列记的是本档', (i3[0] || {}).slot, H0);
   eq('③ 名字是「常规任务」', (i3[0] || {}).name, '常规任务');
   eq('③ 清单里这一档还没打勾', hr.planDoneVal(AT(H0, 0), H0), 0);
-  ok('③ 待办栏出现', rail.hidden === false);
-  const row = doc.querySelector('#holdList .hrow');
-  ok('③ 待办行时间是本档', row && row.querySelector('.htime').textContent === HHMM(H0),
-     row ? row.querySelector('.htime').textContent : '(没有行)');
+  /* v6.1.1：右侧待办栏撤掉后，挂起态就画在清单这一行上 */
+  hr.renderRoutine(AT(H0, 0));
+  const row = doc.querySelector('#routineList .prow[data-min="' + H0 + '"]');
+  ok('③ 清单这一行标成 held', !!row && row.classList.contains('held'), row ? row.className : '(没有行)');
 
-  /* ④ 打勾确认做完：v5.9.29 起清单与待办栏共用一个勾（done 表 plan@<min>） */
-  if (row) row.querySelector('.hchk').click();
-  eq('④ 待办里打勾 = 清单同一格', hr.planDoneVal(AT(H0, 0), H0), 1);
-  ok('④ 行变 done 态', !!doc.querySelector('#holdList .hrow.done'));
-  ok('④ 回执说「已做完」', String(toastEl.textContent).indexOf('已做完') >= 0, toastEl.textContent);
-  const row2 = doc.querySelector('#holdList .hchk');
+  /* ④ 打勾确认做完：清单只有一个勾（done 表 plan@<min>），勾上即从挂起里撤掉 */
+  if (row) row.querySelector('.pchk').click();
+  eq('④ 打勾 = 清单同一格', hr.planDoneVal(AT(H0, 0), H0), 1);
+  ok('④ 行变 done 态', !!doc.querySelector('#routineList .prow.done[data-min="' + H0 + '"]'));
+  ok('④ 回执说「已打勾」', String(toastEl.textContent).indexOf('已打勾') >= 0, toastEl.textContent);
+  eq('④ 勾上后不再留在挂起里', hr.heldNow(AT(H0, 0)).length, 0);
+  const row2 = doc.querySelector('#routineList .prow[data-min="' + H0 + '"] .pchk');
   if (row2) row2.click();
   eq('④ 再点一次撤销', hr.planDoneVal(AT(H0, 0), H0), 0);
 
@@ -2301,81 +2308,64 @@ section('今日任务板块（v5.9.29）');
   eq('⑤ 待办里多一条', hr.heldNow(AT(M0, 1)).length, 1);
   eq('⑤ gid 对得上', hr.heldNow(AT(M0, 1))[0].gid, 'plan@' + M0);
   eq('⑤ 行上按钮改口', rowOf(M0).querySelector('.phold').textContent, '已挂起');
-  eq('⑤ 已挂起的按钮禁用', rowOf(M0).querySelector('.phold').disabled, true);
+  eq('⑤ 已挂起的按钮不再禁用（它现在是取消键）', rowOf(M0).querySelector('.phold').disabled, false);
+  ok('⑤ 按钮带 on 标记', rowOf(M0).querySelector('.phold').classList.contains('on'));
 
-  /* ⑥ 两个入口同一个勾：待办栏打勾 ⇒ 清单行变 done */
-  const hrow = doc.querySelector('#holdList .hchk');
-  if (hrow) hrow.click();
-  eq('⑥ 待办打勾写的是同一格', hr.planDoneVal(AT(M0, 1), M0), 1);
-  ok('⑥ 清单行跟着变 done', rowOf(M0).classList.contains('done'));
+  /* ⑥ 一个勾：在清单行上打勾 ⇒ 挂起条目随之撤掉（不会留看不见的残条） */
+  rowOf(M0).querySelector('.pchk').click();
+  eq('⑥ 打勾写进同一格', hr.planDoneVal(AT(M0, 1), M0), 1);
+  ok('⑥ 清单行变 done', rowOf(M0).classList.contains('done'));
+  eq('⑥ 挂起条目随之撤掉', hr.heldNow(AT(M0, 1)).length, 0);
 
   /* ⑦ 按天清空：明天的勾不继承 */
   eq('⑦ 明天读不到今天的勾', hr.planDoneVal(D(10, 16, 9, 0), M0), 0);
 }
 
-/* ══════════ 复盘时间轴（v5.9.22 重画：轴按比例、行给时刻）══════════
-   v5.9.21 之前这个区块**一条断言都没有** —— 三段的时刻、配色、谁在「现在」全靠人眼。
-   这里的期望值一律从 CFG.replaySegs / replayFrom / replayTo 现场取，不抄第二份时刻表。 */
-section('复盘时间轴（v5.9.22）');
+/* ══════════ 内容看板（v6.1.0）══════════
+   v6.1.0 用「按任意日期与时段翻原始记录」替掉了原来那张只说明用哪个工具的复盘时间轴
+   （工作副本 2026-12-07 的改动，当时没有同步改门禁，整段断言读的还是 replaySegs）。
+   这里钉住四件事：时段校验、范围回显、以及「只列该日期」的三个数据块。 */
+section('内容看板（v6.1.0）');
 {
-  const CP = hr.CFG, RM = CP.replaySegs, RF = CP.replayFrom, RT = CP.replayTo, SPAN = RT - RF;
-  ok('至少三段', RM.length >= 3, RM.length);
-  ok('终点严格递增，第一段从 replayFrom 起算',
-     RM.every((s, i) => s.to > (i ? RM[i - 1].to : RF)));
-  eq('最后一段终点 = replayTo：轴不留缺口', RM[RM.length - 1].to, RT);
-  ok('每段都有合法配色（a~d）与文案', RM.every(s => /^[a-d]$/.test(s.cls) && s.tx));
+  const out = doc.getElementById('boardOut'), scope = doc.getElementById('boardScope');
+  const dEl = doc.getElementById('boardDate'), fEl = doc.getElementById('boardFrom'),
+        tEl = doc.getElementById('boardTo'), goBtn = doc.getElementById('boardGo');
+  const DAY = '2026-10-15';
+  ok('看板在（输入控件齐）', !!(dEl && fEl && tEl && goBtn && out));
 
-  const tl = RA('tlRail');
-  eq('行的条数 = 段数', tl.children && tl.children.length, RM.length);
+  /* ① 结束早于开始：拒绝查询，说清原因，不出一份假报表 */
+  dEl.value = DAY; fEl.value = '18:00'; tEl.value = '09:00';
+  hr.renderContentBoard();
+  ok('① 时段反了就直说', out.textContent.indexOf('结束时刻要晚于开始时刻') >= 0, out.textContent.slice(0, 40));
 
-  /* —— 轴：按分钟占比画，一旦改成「按段数等分」这里立刻红 —— */
-  const bands = Array.from(doc.querySelectorAll('#tlAxisRail .tlaxis-band'));
-  eq('轴块数 = 段数', bands.length, RM.length);
-  ok('每块宽度 = 该段分钟占比（误差 ≤ 0.01%）',
-     bands.every((b, i) => Math.abs(parseFloat(b.style.width) -
-       (RM[i].to - (i ? RM[i - 1].to : RF)) / SPAN * 100) <= 0.01),
-     bands.map(b => b.style.width).join(','));
-  ok('每块左偏移 = 前面几段累计（相邻段之间不留缝）',
-     bands.every((b, i) => Math.abs(parseFloat(b.style.left) -
-       ((i ? RM[i - 1].to : RF) - RF) / SPAN * 100) <= 0.01));
-  near('轴的宽度之和 = 100%', bands.reduce((a, b) => a + parseFloat(b.style.width), 0), 100, 0.05);
-  eq('轴上不放文字（标签一律由下面的行给，避免 10 分钟那段被压掉）',
-     (doc.getElementById('tlAxis') || { textContent: '' }).textContent.trim(), '');
+  /* ② 正常时段：回显范围 + 至少在学习时长这一块给出结论 */
+  const s0 = hr.st.sess.slice();
+  hr.st.sess = [];
+  hr.st.done = {}; hr.st.done[DAY + '|plan@600'] = 1; hr.st.done[DAY + '|plan@660'] = 2;
+  hr.st.done['2026-10-14|plan@600'] = 1;                 /* 别的日期，不许串进来 */
+  hr.st.hold = { day: DAY, items: [{ gid: 'plan@720', kind: 'plan', name: '常规任务',
+                                     at: AT(720, 0), slot: 720, done: 0, text: '化学卷' }] };
+  dEl.value = DAY; fEl.value = '09:00'; tEl.value = '21:00';
+  hr.renderContentBoard();
+  eq('② 范围回显写全了', scope.textContent, DAY + ' 09:00–21:00');
+  ok('② 五个块都在（学习时长 / 计时分段 / 休息档 / 常规任务 / 挂起待办）',
+     /学习时长/.test(out.innerHTML) && /计时分段/.test(out.innerHTML) &&
+     /休息档/.test(out.innerHTML) && /常规任务/.test(out.innerHTML) && /挂起待办/.test(out.innerHTML));
+  ok('② 没有计时就说没有，不写 0h00 假装量过', out.textContent.indexOf('该时段无计时记录') >= 0);
+  ok('② 常规任务列出该日期勾上的两档', out.textContent.indexOf('plan@600') >= 0 &&
+     out.textContent.indexOf('plan@660') >= 0, out.textContent.slice(0, 80));
+  ok('② 补做那档带「补做」小字', out.textContent.indexOf('（补做）') >= 0);
+  ok('② 别的日期的勾不串进来', out.textContent.indexOf('2026-10-14') < 0);
+  ok('② 挂起待办列出那一档与原文', out.textContent.indexOf('化学卷') >= 0 &&
+     out.textContent.indexOf('（未记原因）') >= 0);
 
-  /* —— 行为：换一个假时钟实例，看「现在」落在哪一行 —— */
-  const d2 = mkDom(), h2 = d2.window.__hr4, doc2 = d2.window.document;
-  const segIdx = m => RM.findIndex((s, i) => m >= (i ? RM[i - 1].to : RF) && m < s.to);
-  const midMin = Math.round((RM[0].to + RM[1].to) / 2);
-  h2.setNow(AT_MIN(midMin, 0)); h2.tick();
-  const rows2 = Array.from(doc2.querySelectorAll('#tlRail .tlrow'));
-  eq('窗口中间那个时刻落在第 2 段', segIdx(midMin), 1);
-  eq('只有一段标「现在」', rows2.filter(r => r.classList.contains('is-now')).length, 1);
-  ok('标「现在」的是第 2 行', rows2[1] && rows2[1].classList.contains('is-now'));
-  eq('「现在」那块标签挂在这一行里',
-     rows2[1] ? rows2[1].querySelectorAll('.tlnowtag').length : 0, 1);
-  ok('第 2 行的时刻 = 段表给的区间（不是手写文案）',
-     rows2[1] && rows2[1].querySelector('.tlrange').textContent ===
-       HHMM(RM[0].to) + '–' + HHMM(RM[1].to),
-     rows2[1] ? rows2[1].querySelector('.tlrange').textContent : '(第 2 行不存在)');
-  /* 元素缺失时一律返回空串/空对象：负对照要的是「红」，不是整份套件崩在第 20 条上 */
-  const sty = (id, p) => ((doc2.getElementById(id) || {}).style || { getPropertyValue: () => '' })
-    .getPropertyValue(p);
-  ok('针的位置 = 当前时刻在轴上的占比（±0.02%）',
-     Math.abs(parseFloat(sty('tlAxis', '--tlNow')) - (midMin - RF) / SPAN * 100) <= 0.02,
-     sty('tlAxis', '--tlNow'));
-  eq('日窗口内针可见', sty('tlAxis', '--tlOn'), '1');
+  /* ③ 有计时记录时给出时长读数 */
+  hr.st.sess = [[AT(600, 0), AT(660, 0), AT(660, 0)]];
+  hr.renderContentBoard();
+  ok('③ 有分段就报时长', !/该时段无计时记录/.test(out.textContent), out.textContent.slice(0, 60));
+  ok('③ 计时分段列出起止', out.textContent.indexOf('10:00') >= 0 && out.textContent.indexOf('11:00') >= 0);
 
-  /* 窗口外（开工前一小时）：不该有「现在」，针也必须收起来 */
-  h2.setNow(AT_MIN(RF - 60, 0)); h2.tick();
-  eq('窗口外没有任何行标「现在」',
-     Array.from(doc2.querySelectorAll('#tlRail .tlrow'))
-       .filter(r => r.classList.contains('is-now')).length, 0);
-  eq('窗口外针隐藏', sty('tlAxis', '--tlOn'), '0');
-
-  /* 说明栏不许再写第二份收工时刻：收尾段已经由段表给，两处写就迟早对不上 */
-  const note = doc.getElementById('tlNote') || { textContent: '' };
-  ok('说明里不再重复收工时刻（时刻只在段表一处）',
-     note.textContent.indexOf(HHMM(RT)) < 0, note.textContent.slice(0, 40));
+  hr.st.sess = s0; hr.st.done = {};
 }
 
 /* ── 结果 ───────────────────────────────────────────────── */
