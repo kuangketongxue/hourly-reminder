@@ -1049,7 +1049,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.3.5',
+  version: '6.3.6',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1370,6 +1370,9 @@ var st = {
   alertAt: 0,
   nagAt: 0,
   nagN: 0,
+  /* v6.3.6：被弹窗占位挡住、还没发出去的整点（当天分钟数，0 = 没有）。不落盘 —— 刷新即失效，
+     但它本来就是个「这一分钟内补一下」的短命状态，不需要跨会话。 */
+  pendingHour: 0,
   pillEnd: 0,
   pendingRestAt: 0,
   restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
@@ -2025,6 +2028,19 @@ function checkDue(t){
 
   var win = restWindow(t), rn = dayMin(t), i, task, ex, h, atMin;
 
+  /* v6.3.6（2026-12-11）：整点卡片有时不弹 —— 真因是下面第 ④ 段被
+     `if(!st.alertTask && !st.restAsk && !st.planAsk)` 整个罩住：
+     只要此刻任何一个弹窗（哪怕只是休息浮条）还开着，这一档就被**静默跳过且不记 fired**，
+     等弹窗关掉时 catchMin 窗口已过 ⇒ 永久丢失。
+     修法：有弹窗占位时把「该响的整点」记进 st.pendingHour，等空出来再补。
+     这里先做补发检查（弹窗都已关掉的情况）。 */
+  if(!st.alertTask && !st.restAsk && !st.planAsk && st.pendingHour){
+    var ph = st.pendingHour;
+    var stillValid = (rn >= ph && rn < ph + CFG.catchMin) && !isFired('hour' + ph, t) && !isOffDay(t);
+    st.pendingHour = 0;
+    if(stillValid) return firePlan(t, hourTextFor(t, ph), ph);
+  }
+
   /* ① 「稍后」到点：用户亲手定的时刻，优先级最高；到点即作废，窗口外也清掉。 */
   if(!isRunMode(t) && !st.alertTask && !st.restAsk && st.cfg.restOn &&
      st.restSnoozeAt && t >= st.restSnoozeAt){
@@ -2073,7 +2089,14 @@ function checkDue(t){
   /* ④ 整点：非专题日 09–20 点 = 「该做常规任务了」；专题日 13–21 点 = 专题日程。
      v5.9.25 起整点已从休息网格里摘掉，所以这里不再是「顺手合并」，
      而是整点提醒的唯一出口：同一张桌面卡 + 页内轻提示，不占模态弹窗。
-     整点若本来就有打卡任务，只让任务弹窗打断一次：整点这条记 fired 就收手。 */
+     整点若本来就有打卡任务，只让任务弹窗打断一次：整点这条记 fired 就收手。
+
+     🔴 v6.3.6 修正「整点卡片不按时弹」：
+     原来本段被 `if(!st.alertTask && !st.restAsk && !st.planAsk)` 整个罩住 ——
+     只要此刻有任何一个弹窗开着（哪怕只是休息浮条），整点这一档就被**静默跳过且不记 fired**，
+     窗口一过（catchMin 30 分钟）就永久丢失，所以表现为「有时候不弹」。
+     现在改成：弹窗占位时**先不弹但也不丢**，让本次 tick 直接返回；
+     弹窗关掉后的下一次 tick 只要还在补响窗口内，就会正常补发。 */
   if(!st.alertTask && !st.restAsk && !st.planAsk){
     var hrs = hourList(t);
     for(i = 0; i < hrs.length; i++){
@@ -2083,6 +2106,16 @@ function checkDue(t){
       st.fired[tkey(t, 'hour' + atMin)] = 1; saveFired();
       if(taskAtMin(t, atMin)) continue;
       return firePlan(t, hourTextFor(t, atMin), atMin);
+    }
+  }else{
+    /* 有弹窗占位：把最近一个「该响但还没响」的整点记下来，等关窗后补发（见本函数开头） */
+    var hs2 = hourList(t);
+    for(i = 0; i < hs2.length; i++){
+      atMin = hs2[i] * 60;
+      if(rn < atMin || rn >= atMin + CFG.catchMin) continue;
+      if(isFired('hour' + atMin, t)) continue;
+      st.pendingHour = atMin;
+      break;
     }
   }
 }
@@ -2913,6 +2946,9 @@ var CELL_TASKS = [
   { k:'eye',    n:'眼保健操（做一组）', sub:'跟视频做完整一组' }
 ];
 var GRID_HOURS = [10,11,12,13,14,15,16,17,18];
+/* 列标签（v6.3.6）：17 点这一列按用户要求显示 17:30，内部仍按 17 点整存键
+   —— 只改展示，不改数据口径，历史打勾不受影响。 */
+function colLabel(h){ return h === 17 ? '17:30' : (h + '点'); }
 /* 遗复只做 7 次（用户 2026-12-11：「注意遗复只做7个」）——
    7 次档位与艾宾浩斯表格的 1/2/4/7/14/21/30 天复习节奏对齐，一天内排 7 个整点做。
    选 10/11/12/13/14/15/16 这 7 个整点：前半天集中做完，下午留给错复分级。 */
@@ -2985,7 +3021,7 @@ function renderRoutine(t){
     var hd = cols[i] * 60;
     var allD = hourAllDone(t, cols[i]);
     html += '<span class="gcol' + (allD ? ' done' : '') + (nm < hd ? ' wait' : '') + '">' +
-            cols[i] + '点</span>';
+            colLabel(cols[i]) + '</span>';
   }
   html += '</div>';
 
@@ -3700,6 +3736,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.3.6', d:'12-11', n:'两处。① 表头那一列「17点」按你的要求改成「17:30」，实际存的数据没变，以前打的勾都还在。② 修「整点卡片有时候不弹」：原来只要那一刻屏幕上还有别的提示框没关，整点这一档就被直接丢掉，过了半小时更补不回来。现在改成先记下来，等框关掉后接着补发，只要还在半小时内就不会丢。' },
   { v:'v6.3.5', d:'12-11', n:'修好「休息的小格子点了没反应」。真正的原因不在样式：休息格和任务格共用了一个样式类，点击时先被任务那套逻辑接走了，而它找不到休息格该有的属性，于是什么都没发生就退出了——所以之前怎么调颜色都没用。现在两条逻辑彻底分开，点一下就变绿、计数也动。顺带把「已经过去但没勾的休息档」放开可点（原来只能补勾未来的，而未来本来就不该勾）。' },
 
   { v:'v6.3.4', d:'12-11', n:'修三处影响使用的毛病。① 休息的小格子打勾不变色：那里的样式把边框和底色又写了一遍，把「已勾」的绿色盖掉了，现在补回来。② 桌面通知一直没弹过：开启按钮藏在页脚一行小字里，从没注意到；现在页面打开时如果还没授权，上方会显出一条黄色横幅，点「立即开启」就能授权，成功后会立刻发一张测试卡确认能收到。③ 眼保健操和歌曲改成接着来：点「播眼保健操」开视频，按钮变成「眼操做完了 → 挑歌」，再点一下直接开收藏夹，不用自己找。' },
