@@ -378,7 +378,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .gchk.done .box{background:var(--jade);border-color:var(--jade);color:#07120c}
 .gchk[disabled]{cursor:progress}
 .gchk.wait .box{border-style:dashed;border-color:rgba(198,214,255,.14)}
-.gchk.done .box{border-color:var(--jade);background:rgba(126,201,168,.14)}
 .grest{border-top:1px solid rgba(198,214,255,.10);margin-top:4px;
   grid-template-columns:minmax(96px,1.35fr) repeat(18,minmax(18px,1fr)) !important}
 .grest .gname{color:var(--muted-2);font-size:11px}
@@ -2723,37 +2722,45 @@ function renderNow(t){
             next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
                  ' 分钟休息（整点除外）· 专题日无整点任务' };
   }else if(nm >= winEndH()*60){
-    /* 「明天见」的时刻要看**明天**的窗口：明天若是专题日，第一档是 12:00 不是 09:00。
-       「之后不再提醒」是谎话：收工时刻可调到 18 点，而休息网格固定到 restTo、眼操仍会到点响。
-       只如实说休息提醒到几点，或排完了。 */
+    /* 收工之后：如实说「今天的整点任务都过了」，不再用「今天排完了」这种把工时也一起
+       判死的说法（工时是另一件事，人可能还在学）。明天第一档看真实窗口。 */
     var wEnd = restWindow(t);
-    box = { state:'已收工', cls:'off', name:'明天 ' + mmLabel(restWindow(t + 86400000).from) + ' 见', cd:'',
-            next: nm < wEnd.to ? ('休息提醒照常到 ' + mmLabel(wEnd.to)) : '今天排完了' };
+    box = { state:'已收工', cls:'off',
+            name:'明天 ' + mmLabel(restWindow(t + 86400000).from) + ' 见', cd:'',
+            next: nm < wEnd.to ? ('休息提醒照常到 ' + mmLabel(wEnd.to)) : '整点任务已过完' };
   }else{
-    /* v5.9.6：「此刻」按**时段**判，不再按「起点已过」判 ——
-       题档起点过了但时段没结束才算正在做；时段收摊后进空档，
-       不让已收摊的档挂着到下一档的倒计时占一整个空档。 */
-    var cur = null, nextTask = null, tk, end;
-    for(i = 0; i < TASKS.length; i++){
-      tk = TASKS[i]; end = tk.min + taskHoldMin(tk);
-      if(tk.min <= nm && nm < end) cur = tk;
-      if(tk.min > nm && !nextTask) nextTask = tk;
+    /* v6.3.1（2026-12-11）：按 routineHours 的真实时段判，不再读 TASKS。
+       v5.9.27 把 TASKS 整层清空后，这段一直在「没有任务」上打转，
+       于是任何时刻都显示「今天排完了」—— 用户截图实证。
+       现在：当前钟点落在哪个整点档 = 正在做那档；否则给出下一档还有多久。 */
+    var hrs = CFG.routineHours, cur = null, nextH = null, k;
+    for(k = 0; k < hrs.length; k++){
+      if(hrs[k] * 60 <= nm && nm < hrs[k] * 60 + 60) cur = hrs[k];
+      if(hrs[k] * 60 > nm && nextH === null) nextH = hrs[k];
     }
-    var target = cur ? (cur.min + taskHoldMin(cur))
-                     : (nextTask ? nextTask.min : winEndH()*60);
-    var left = target*60 - (d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds());
-    var nextLbl = nextTask ? (mmLabel(nextTask.min) + ' · ' + nextTask.gname)
-                           : (mmLabel(winEndH()*60) + ' 收工');
-    if(!cur){
-      box = nextTask
-        ? { state:'空档', cls:'off', name:'下一档 ' + mmLabel(nextTask.min), cd:fmtHMS(left),
-            next:nextTask.gname }
-        : { state:'空档', cls:'off', name:'今天排完了', cd:fmtHMS(left),
-            next:mmLabel(winEndH()*60) + ' 收工' };
-    }else if(groupDone(cur, t)){
-      box = { state:'已完成', cls:'off', name:cur.gname, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
+    /* 拿这一档的分档文案里「最主要那件事」当名字。
+       分档文案形如「遗复（…）· 错复第一级 1 道 · 眼保健操」——
+       取第一段并砍掉括号里的解释，不然「此刻」那张卡会截成「遗复（今天该复习的那一…」。 */
+    function slotLabel(h){
+      var d0 = routineAt(h * 60).desc.split(' · ')[0];
+      return d0.replace(/（[^）]*）/g, '').trim();
+    }
+    if(cur !== null){
+      var left = (cur * 60 + 60) * 60 - (d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds());
+      var doneH = hourAllDone(t, cur);
+      box = doneH
+        ? { state:'这一档做完了', cls:'done', name:cur + '点 · ' + slotLabel(cur),
+            cd:fmtHMS(left), next:(nextH !== null ? ('下一档 ' + nextH + ' 点') : (mmLabel(winEndH()*60) + ' 收工')) }
+        : { state:'正在做', cls:'', name:cur + '点 · ' + slotLabel(cur),
+            cd:fmtHMS(left), next:(nextH !== null ? ('下一档 ' + nextH + ' 点') : (mmLabel(winEndH()*60) + ' 收工')) };
+    }else if(nextH !== null){
+      var left2 = nextH * 60 * 60 - (d.getHours()*3600 + d.getMinutes()*60 + d.getSeconds());
+      box = { state:'课间', cls:'off', name:'下一档 ' + nextH + ' 点',
+              cd:fmtHMS(left2), next: slotLabel(nextH) };
     }else{
-      box = { state:'正在做', cls:'', name:cur.gname, cd:fmtHMS(left), next:'下一档 ' + nextLbl };
+      /* 今天的整点档全过了，但还没到收工 —— 说清楚是「整点任务过了」，不是「今天过完了」 */
+      box = { state:'整点任务已过', cls:'off', name:mmLabel(winEndH()*60) + ' 收工',
+              cd:'', next:'今天 ' + hrs[0] + '–' + hrs[hrs.length-1] + ' 点的整点任务都过了' };
     }
   }
   $('nowState').textContent = box.state;
@@ -3366,8 +3373,10 @@ function renderRest(t){
   }
   var nm = dayMin(t), nextMin = nextRestMin(t);
   if(nextMin === null){
-    /* 只说「休息排完了」，不替工时下结论：收工时刻可在设置里调到 23 点（v5.7.1）。 */
-    $('restNext').textContent = '今天排完了';
+    /* 只说「休息排完了」，不替工时下结论：收工时刻可在设置里调到 23 点（v5.7.1）。
+       v6.3.1：措辞从「今天排完了」改成「休息排完了」—— 原话会被读成「今天没别的事了」，
+       而整点任务和工时是另外两件事，用户 2026-12-11 点名这句表达有错。 */
+    $('restNext').textContent = '休息排完了';
     $('restNote').textContent = mmLabel(w.to) + ' 后不再提醒，明天 ' + mmLabel(w.from) + ' 继续';
     return;
   }
@@ -3658,7 +3667,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v6.3.0', d:'12-11', n:'今日任务从「每个整点一个勾」改成一张网格：左列是六件事（背诵卡片笔记、今日英语单词复习、英语听说训练、遗复、错复、眼保健操），上排是 10 点到 18 点九个整点。每格单独打勾，一个整点里六项全勾上，这个整点才算做完（整点的勾会自动亮，撤掉任意一项它跟着灭）。遗复一天只做 7 次，排在 10 点到 16 点。最下面一行是「休息20秒」，每 20 分钟一档、整点跳过，也照样打勾。' },
+  { v:'v6.3.1', d:'12-11', n:'修两处看起来没反应的地方。① 任务格打勾后看不出变化：勾是打上了，但那格被后面一条样式覆盖成浅色，等于白点。现在勾上是实心绿底加白勾，顶部那个整点也会跟着变绿。② 「此刻」那张卡不管几点都写「今天排完了」——它还在按一张早就清空的旧任务表判断，所以永远以为没事干。现在按真实的整点课表说：正在做哪一档、还有多久、下一档是几点。另外底下那句「今天排完了」改成「休息排完了」，它本来只指休息，不该让人以为今天没别的事了。' },
   { v:'v6.1.1', d:'12-08', n:'「挂起待办」不再单独占右下角一块，直接写在「今日任务」那一行上：挂起哪一档，那一行就标「已挂起」、时刻变紫，再点一下那颗按钮就取消挂起，打勾照样在这一行完成。右下角空出来的位置放了一个计时器：填「做了什么」和「花了多少分钟」记一笔，只存本机、零点自动归零，昨天那份还留着供补复盘看，每日复盘直接读它当效率笔记本。' },
   { v:'v6.1.0', d:'12-07', n:'新增「内容看板」：选任意日期与起止时刻，一次看清那段时间的原始记录 —— 学习时长、休息起止、完成的常规任务、挂起待办及原因。原来的「复盘工具时间轴」下线，那张表只说明用哪个工具，看不了实际数据。' },
   { v:'v6.0.0', d:'12-03', n:'视觉层整体重做：从六张圆角卡平铺的仪表盘，改成一张摊开的日课册。用户原话「全面优化设计布局…要大气奢侈高级感，我喜欢那张蓝紫藤花壁纸这种风格」。左栏放此刻、今日工时、复盘时间轴，右栏放今日任务、最近 14 天与挂起待办，中间一条竖线贯穿；手机上收成一张竖着的册页，块与块之间只剩一条线。配色改成夜靛、冷银、藤紫：竹青只标做完，陶土只标补做，米白只给主按钮。读数是衬线等宽数字，栏目名宋体宽字距，小号全大写英文眉标全部删掉。背景仍是原来那张图书馆，只压暗成暖光。' },
