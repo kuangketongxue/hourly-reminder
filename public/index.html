@@ -1049,7 +1049,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.3.6',
+  version: '6.3.7',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -2415,9 +2415,35 @@ function notifyRest(t, ex){
     CARD_TAG, true, true);
 }
 function notifErr(){ return _notifErr; }
+/* 今日「已完成的项数」—— v6.3.7：数据源从 TASKS 换成网格。
+   旧实现遍历 TASKS，而 v5.9.27 已把 TASKS 清空 ⇒ 永远返回 0，
+   于是外部（每日复盘脚本读 window.__hr4.doneCount）拿到 0，与真实打勾数对不上。
+   新口径 = 已勾的任务格 + 已勾的休息格（两者都算「今天完成了一项」）。 */
 function doneCount(t){
-  var n = 0, i;
-  for(i = 0; i < TASKS.length; i++) if(st.done[tkey(t, TASKS[i].id)]) n++;
+  var n = 0, i, j, k;
+  if(isOffDay(t)) return 0;
+  for(j = 0; j < CELL_TASKS.length; j++){
+    for(i = 0; i < GRID_HOURS.length; i++){
+      if(cellDone(t, CELL_TASKS[j].k, GRID_HOURS[i])) n++;
+    }
+  }
+  for(i = 0; i < GRID_HOURS.length; i++){
+    var rs = restSlotsForHour(GRID_HOURS[i]);
+    for(k = 0; k < rs.length; k++) if(st.done[tkey(t, 'rest@' + rs[k])]) n++;
+  }
+  return n;
+}
+/* 今日「总项数」：与 doneCount 同一口径的分母（六项 × 九列，减去遗复不满 9 次的那两格，再加休息 18 格） */
+function totalCount(t){
+  if(isOffDay(t)) return 0;
+  var n = 0, j, i;
+  for(j = 0; j < CELL_TASKS.length; j++){
+    for(i = 0; i < GRID_HOURS.length; i++){
+      if(CELL_TASKS[j].k === 'yifu' && YIFU_HOURS.indexOf(GRID_HOURS[i]) < 0) continue;
+      n++;
+    }
+  }
+  n += GRID_HOURS.length * 2;      /* 每列 2 个休息格 */
   return n;
 }
 function restTotal(t){ return restSlots(restWindow(t || NOW()), st.cfg.step).length; }
@@ -3736,6 +3762,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.3.7', d:'12-11', n:'修每日复盘读不到正确数字的问题。原来那个「完成了几项」的统计还在数一张早就清空的旧清单，所以对外永远报 0，而页面上实际已经勾了十几项。现在改成数网格里的真实勾数，分母也跟着对齐（今天满分是 70）。这样复盘时读到的完成率和页面上看到的一致。' },
   { v:'v6.3.6', d:'12-11', n:'两处。① 表头那一列「17点」按你的要求改成「17:30」，实际存的数据没变，以前打的勾都还在。② 修「整点卡片有时候不弹」：原来只要那一刻屏幕上还有别的提示框没关，整点这一档就被直接丢掉，过了半小时更补不回来。现在改成先记下来，等框关掉后接着补发，只要还在半小时内就不会丢。' },
   { v:'v6.3.5', d:'12-11', n:'修好「休息的小格子点了没反应」。真正的原因不在样式：休息格和任务格共用了一个样式类，点击时先被任务那套逻辑接走了，而它找不到休息格该有的属性，于是什么都没发生就退出了——所以之前怎么调颜色都没用。现在两条逻辑彻底分开，点一下就变绿、计数也动。顺带把「已经过去但没勾的休息档」放开可点（原来只能补勾未来的，而未来本来就不该勾）。' },
 
@@ -4281,6 +4308,7 @@ window.__hr4 = {
   renderContentBoard: renderContentBoard,
   heldNow: heldNow,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
+  totalCount: totalCount,   /* v6.3.7：与 doneCount 同口径的分母，复盘口径 = doneCount/totalCount */
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
   canFinish: canFinish, quizInWin: quizInWin, waitLeftSec: waitLeftSec, unlockTs: unlockTs, taskHoldMin: taskHoldMin,
   mergeSess: mergeSess, addManualSec: addManualSec, coveredIn: coveredIn,
