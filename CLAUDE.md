@@ -312,6 +312,15 @@ public/index.html
       分钟数先判 1–1440 再收，**不许用 `clampInt` 夹**（0 会被夹成 1，等于替人改数字）。
     - 渲染都挂在 `tick` 的渲染链上，且都带签名（`renderTlog` 的 `_tlogSig`）——每秒调一次，
       不许无条件重建 DOM（重建会打断输入框焦点与正在按的那颗 ×）。
+    - 🔴 **一个按钮不许同时带两个语义类**（`gchk` + `rchk` 那种）。2026-12-11 实证：
+      休息格同时带 `gcell gchk rchk`，事件处理器用 `el.closest('.gchk')` 分派，
+      于是休息格先被任务分支接走；任务分支拿不到 `data-task`，写入静默无效后 `return`，
+      **下面真正处理休息的那段代码从来没执行过** —— 表现为「点了没变化」。
+      我为此连改三轮 CSS 都无效，因为问题根本不在样式。
+      ⇒ 分派规则：先判断 `closest('.rchk')`，命中就用三元把任务分支置空，**不许用 `return` 跳出**
+      （`return` 会退出整个监听函数，注释写「交给下面」而代码 `return`，是自相矛盾的写法）。
+    - 🔴 **报「点了没反应」时先埋点，不要先猜样式**：在监听器里打日志确认事件有没有进 handler、
+      走到哪个分支、写入后 DOM 类名有没有变。本轮跳过这一步直接猜 CSS，浪费约一小时。
 
 ## 4. 门禁（按速度跑，结论要按维度说）
 
@@ -371,7 +380,24 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 \
 
 ## 6. 部署
 
-- CI 只跑 `wrangler pages deploy public`，**私有文件不能进 `public/`**。
+> 🔴 **2026-12-11 实测校正（此前本段假设 Actions 可用，是错的）**
+>
+> **本仓曾是私有仓库，GitHub Free 账号下私有仓库没有 Actions 额度** ⇒ 每次 push 触发的 deploy
+> **2 秒即 failure、`runner_name` 为空、`steps` 为空**（任务根本没分配到机器）。
+> 这个仓先后失败 30 次，线上一直靠人工 `wrangler pages deploy` 才没断，
+> 导致**仓库与线上长期不同版本**（仓库 v6.2.0 / 线上 v6.3.0），从仓库部署会回滚线上。
+>
+> **处置**：2026-12-11 仓库已转公开（`gh api -X PATCH ... -f private=false`），Actions 随即连续 success。
+> 判定方法：`gh api repos/<owner>/<repo>/actions/jobs/<job_id> --jq '{runner_name,steps}'`
+> —— `runner_name` 空 + `steps` 空 = 额度/权限问题，不是 YAML 写错（我先误判成 YAML，白改一轮）。
+>
+> **发版必须做三方对齐**，任一不等都不算完成：
+> ```
+> 本地 md5 == 仓库 contents md5 == curl 线上 md5
+> ```
+> 只 PUT 仓库不发 wrangler、或只发 wrangler 不 PUT 仓库，都会造成漂移。
+
+- CI 跑 `wrangler pages deploy public`，**私有文件不能进 `public/`**。
 - `public/` 下 8 个约 909 字节的 `CLAUDE.md` / `CHANGELOG.md` / `README*.md` / `LICENSE` /
   `.gitignore` / `.pagesignore` / `.github/workflows/deploy.yml` 是**缓存守卫占位**，删了会漏旧边缘缓存，
   **不要动它们**。
