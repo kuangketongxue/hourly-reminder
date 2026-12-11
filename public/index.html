@@ -901,6 +901,8 @@ body.lock{overflow:hidden}
   <div class="acts">
     <button class="btn primary" id="planHold">挂起待办</button>
     <div class="minor">
+      <button class="btn" id="planEye" hidden>▶ 播眼保健操</button>
+      <button class="btn" id="planSong" hidden>🎵 随机一首</button>
       <button class="btn" id="planNow">现在做</button>
     </div>
   </div>
@@ -1023,23 +1025,27 @@ var CFG = {
   quizName: '每周必刷*1篇',
   eyeMin: [],                                     /* v5.9.27：今日任务撤掉，不再排眼操（原 19:00） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
-  /* 专题日 13–21 点每个整点提醒的内容（键 = Date.getDay()）。
-     纯提醒层：不进 TASKS / 分母 / 表盘弧，也不打卡。 */
-  planHours: [13, 14, 15, 16, 17, 18, 19, 20, 21],
-  planText: {
-    3: '阅读60分钟,本周所有未完成任务补做',
-    6: '大扫除+洗衣服+拉伸,阅读60分钟'
-  },
-  /* 休息网格：工作日 09:00–21:00；周三 / 周六 12:00–21:00。
+  /* 专题日（v6.2.0，2026-12-11 用户定）：整点列表清空 —— 周三周六只有休息网格，
+     不再有整点专题提醒。planHours/planText 保留给文档与跨仓读契约，但值为空。 */
+  planHours: [],
+  planText: {},
+  /* 休息网格：工作日 09:00–21:00；周三 / 周六 **15:00–21:00**（v6.2.0 用户定，原 12:00）。
      都是每 20 分钟一档、每次 20 秒，**整点除外**（v5.9.25，2026-12-01 用户定）——
-     整点让给「常规任务」提醒，休息只在 :20 / :40 响，一天 24 档（原 36 档）。
+     整点让给「常规任务」提醒，休息只在 :20 / :40 响。
      窗口读点只走 restWindow(t)、排列只走 restSlots()，不在这里抄第二份。 */
   restFrom: 540, restTo: 1260, restStep: 20,
-  topicRestFrom: 720, topicRestTo: 1260,
-  /* 整点常规任务提醒（非专题日，09–20 点每个整点一次；21 点 = 收工，不排）。
-     纯提醒层：不进 TASKS / 分母 / 表盘弧，也不打卡。专题日的整点仍走 planHours。 */
+  topicRestFrom: 900, topicRestTo: 1260,
+  /* 整点常规任务提醒（v6.2.0，2026-12-11 用户定重排）：
+     非周三周六 10–20 点每个整点一次（21 点 = 收工，不排）。
+     文案按整点分档由 hourTextFor() 现场派生，不再用单条字符串：
+       10–15 点：先眼保健操，再在一个整点窗口内做「遗复」一天的量
+       10–13 点：错复第一级 1 道     14–15 点：错复第二级 1 道
+       16/17/18 点：错复第三/四/五级各 1 道
+       10–18 点：每个整点都配「一首歌的时间」做该点的任务
+       19/20 点：只做眼保健操
+     纯提醒层：不进 TASKS / 分母 / 表盘弧，也不打卡。专题日的整点已清空（见 planHours）。 */
   routineHours: [10,11,12,13,14,15,16,17,18,19,20],
-  routineText: '背诵卡片笔记 · 英语听说训练 · 今日英语单词复习',
+  routineText: '眼保健操 · 遗复 · 错复',
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
   /* v5.9.28（用户 2026-12-03 原话：「休息20秒不应该挂起待办，而是更重要的整点做常规任务
@@ -1120,6 +1126,31 @@ function restWindow(t){
 function planTextFor(t){
   return isOffDay(t) ? (CFG.planText[new Date(t).getDay()] || '') : '';
 }
+/* 整点常规任务的分档文案（v6.2.0，2026-12-11 用户定）。
+   纯函数、只读入参 nm（当天分钟数），不碰状态 —— 表盘说明、简报、到点弹窗共用同一份，
+   避免「文案写死在 CFG 里」和「按整点变化」两套真值打架。
+   返回 { title, desc, eye, song }：
+     eye  = true 表示这个整点要弹眼保健操视频
+     song = true 表示这个整点要配「一首歌的时间」做任务
+   10–18 点一律 eye+song；19/20 点只 eye，不做任务。 */
+var EYE_VIDEO = 'https://www.bilibili.com/video/BV14Y4y1N7PW/';
+var SONG_FAV  = 'https://space.bilibili.com/529362421/favlist?fid=3648313921&ftype=create';
+function routineAt(nm){
+  var h = Math.floor(nm / 60);
+  var eye  = h >= 10 && h <= 20;
+  var song = h >= 10 && h <= 18;
+  var title = '该做常规任务了', task;
+  /* 10–15 点：遗复与错复同一整点都要做，两件事并列；16–18 点只有错复分级 */
+  if(h >= 10 && h <= 13)      task = '遗复（今天该复习的那一天）· 错复第一级 1 道 · 眼保健操';
+  else if(h >= 14 && h <= 15) task = '遗复（今天该复习的那一天）· 错复第二级 1 道 · 眼保健操';
+  else if(h === 16)           task = '错复第三级 1 道 · 眼保健操';
+  else if(h === 17)           task = '错复第四级 1 道 · 眼保健操';
+  else if(h === 18)           task = '错复第五级 1 道 · 眼保健操';
+  else { task = '眼保健操'; title = '放松一下眼睛'; }
+  var desc = task;
+  if(song) desc += ' ｜ 用一首歌的时间做完';
+  return { title: title, desc: desc, eye: eye, song: song };
+}
 /* 休息档的真源（v5.9.25）：窗口内按 step 排，但整点一律摘掉。
    写成数组而不是「(rn-from)%step===0」那条算式，是为了「档数 / 第几档 / 下一档 /
    补挂」四处不再各算一遍、也不会有人再漏掉「整点除外」。 */
@@ -1148,7 +1179,13 @@ function nextRestSlot(rn, w){
 /* 整点提醒的列表与文案：非专题日 = 常规任务，专题日 = 专题日程（13–21 点）。
    两套时刻表都从 CFG 读，不在渲染里另写一份。 */
 function hourList(t){ return isOffDay(t) ? CFG.planHours : CFG.routineHours; }
-function hourTextFor(t){ return isOffDay(t) ? planTextFor(t) : CFG.routineText; }
+function hourTextFor(t, atMin){
+  if(isOffDay(t)) return planTextFor(t);
+  /* atMin 缺省（表盘说明 / 简报）时用第一条 routineHours，保持文案恒定可读 */
+  var nm = (atMin == null || atMin === undefined)
+    ? (CFG.routineHours[0] || 600) * 60 : atMin;
+  return routineAt(nm).desc;
+}
 function hourAtMin(t, nm){
   if(nm % 60 !== 0) return false;
   return hourList(t).indexOf(nm / 60) >= 0;
@@ -2002,7 +2039,7 @@ function checkDue(t){
       if(isFired('hour' + atMin, t)) continue;
       st.fired[tkey(t, 'hour' + atMin)] = 1; saveFired();
       if(taskAtMin(t, atMin)) continue;
-      return firePlan(t, hourTextFor(t), atMin);
+      return firePlan(t, hourTextFor(t, atMin), atMin);
     }
   }
 }
@@ -2159,10 +2196,16 @@ function firePlan(t, text, atMin){
   st.planAskAt = NOW();
   st.planAskText = text;
   var off = isOffDay(t);
-  $('planTitle').textContent = off ? '专题时间到了' : '该做常规任务了';
+  /* v6.2.0：非专题日按整点分档（routineAt）；专题日整点已取消，off 分支只作兼容 */
+  var info = off ? null : routineAt(atMin);
+  $('planTitle').textContent = off ? '专题时间到了' : (info ? info.title : '该做常规任务了');
   $('planTime').textContent = mmLabel(atMin) + ' · ' + (off ? '专题日程' : '整点常规任务');
   $('planDesc').textContent = text;
   $('planKey').textContent = '做完在右侧「挂起待办」里打勾';
+  /* 「播眼保健操」「随机一首」：浏览器禁止无手势弹新标签，所以放成按钮由人点一下 */
+  var be = $('planEye'), bs = $('planSong');
+  if(be) be.hidden = !(info && info.eye);
+  if(bs) bs.hidden = !(info && info.song);
   /* 抽屉 / 分段明细开着时先收起来：它们是 140 层，叠在遮罩（120 层）上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
@@ -2639,8 +2682,7 @@ function renderNow(t){
     var pw = restWindow(t);
     box = { state:'专题日', cls:'off', name:offDayNames('/') + '专题日程', cd:'',
             next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
-                 ' 分钟休息（整点除外）· ' + CFG.planHours[0] + '–' +
-                 CFG.planHours[CFG.planHours.length - 1] + ' 点整点：' + planTextFor(t) };
+                 ' 分钟休息（整点除外）· 专题日无整点任务' };
   }else if(nm >= winEndH()*60){
     /* 「明天见」的时刻要看**明天**的窗口：明天若是专题日，第一档是 12:00 不是 09:00。
        「之后不再提醒」是谎话：收工时刻可调到 18 点，而休息网格固定到 restTo、眼操仍会到点响。
@@ -2768,8 +2810,7 @@ function renderTasks(t){
     var pw = restWindow(t);
     $('restDayNote').textContent = offDayNames('、') + '是专题日：' +
       mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟提醒休息（整点除外）' +
-      st.cfg.sec + ' 秒；' + CFG.planHours[0] + '–' +
-      CFG.planHours[CFG.planHours.length - 1] + ' 点每个整点提醒「' + planTextFor(t) + '」。' +
+      st.cfg.sec + ' 秒；专题日不排整点任务。' +
       '常规打卡任务今天不排；清单照常显示、打勾与计时照记 —— 今天学了多久仍算进工时与最近 14 天。';
     var chips = '', seen = {};
     for(var q = 0; q < TASKS.length; q++){
@@ -3438,6 +3479,14 @@ $('planHold').addEventListener('click', function(){
              : (mmLabel(atMin) + ' 已经在待办里了'))
     : '已收起');
 });
+$('planEye').addEventListener('click', function(){
+  window.open(EYE_VIDEO, '_blank', 'noopener');
+  toast('已打开眼保健操视频');
+});
+$('planSong').addEventListener('click', function(){
+  window.open(SONG_FAV, '_blank', 'noopener');
+  toast('已打开收藏夹 · 挑一首，用一首歌的时间做完');
+});
 $('planNow').addEventListener('click', function(){
   var atMin = st.planAsk;
   closePlanAsk(false);
@@ -3482,6 +3531,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.2.0', d:'12-11', n:'整点提醒按课表分档，不再是一句统一文案。非周三周六 10–20 点每个整点：10–15 点做「遗复」一天的量加错复第一级（14–15 点是第二级），16、17、18 点依次做错复第三、四、五级，19、20 点只做眼保健操；10 点到 18 点每个整点都配「一首歌的时间」。弹窗里多了两颗按钮：一颗直接打开眼保健操视频，一颗打开 B 站收藏夹挑歌 —— 浏览器不许网页自己弹新标签，所以交给人点一下。周三周六改成 15:00 起才提醒休息，原来是从 12:00 起；专题日不再排整点任务。' },
   { v:'v6.1.1', d:'12-08', n:'「挂起待办」不再单独占右下角一块，直接写在「今日任务」那一行上：挂起哪一档，那一行就标「已挂起」、时刻变紫，再点一下那颗按钮就取消挂起，打勾照样在这一行完成。右下角空出来的位置放了一个计时器：填「做了什么」和「花了多少分钟」记一笔，只存本机、零点自动归零，昨天那份还留着供补复盘看，每日复盘直接读它当效率笔记本。' },
   { v:'v6.1.0', d:'12-07', n:'新增「内容看板」：选任意日期与起止时刻，一次看清那段时间的原始记录 —— 学习时长、休息起止、完成的常规任务、挂起待办及原因。原来的「复盘工具时间轴」下线，那张表只说明用哪个工具，看不了实际数据。' },
   { v:'v6.0.0', d:'12-03', n:'视觉层整体重做：从六张圆角卡平铺的仪表盘，改成一张摊开的日课册。用户原话「全面优化设计布局…要大气奢侈高级感，我喜欢那张蓝紫藤花壁纸这种风格」。左栏放此刻、今日工时、复盘时间轴，右栏放今日任务、最近 14 天与挂起待办，中间一条竖线贯穿；手机上收成一张竖着的册页，块与块之间只剩一条线。配色改成夜靛、冷银、藤紫：竹青只标做完，陶土只标补做，米白只给主按钮。读数是衬线等宽数字，栏目名宋体宽字距，小号全大写英文眉标全部删掉。背景仍是原来那张图书馆，只压暗成暖光。' },
@@ -3841,16 +3891,14 @@ function syncDerived(){
     /* 作息由 routineHours / routineText / planHours / restWindow 现场派生，不引第二份真值。
        v5.9.27：打卡任务（做题档 / 眼操）整层撤掉 —— 用户原话「原本的今日任务删了」，
        所以这里不再拼 quizName / quizMin / eyeMin（它们为空，拼出来是「NaN 点做一组眼保健操」）。 */
-    var sched = '作息固定：' + CFG.routineHours[0] + '–' +
-      CFG.routineHours[CFG.routineHours.length - 1] + ' 点每个整点提醒做常规任务（' +
-      CFG.routineText + '）；' +
+    var sched = '作息固定：非' + offDayNames('、') + ' ' + CFG.routineHours[0] + '–' +
+      CFG.routineHours[CFG.routineHours.length - 1] + ' 点每个整点提醒（' +
+      routineAt(CFG.routineHours[0] * 60).desc + '）；' +
       '今日任务卡已撤（不再有打卡清单，计时与休息照常）；' +
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次、整点除外。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
-      ' 每 ' + st.cfg.step + ' 分钟休息（整点除外），' + CFG.planHours[0] + '–' +
-      CFG.planHours[CFG.planHours.length - 1] + ' 点每个整点提醒「' +
-      CFG.planText[3] + '」（周三）/「' + CFG.planText[6] + '」（周六）。' +
+      ' 每 ' + st.cfg.step + ' 分钟休息（整点除外），不排整点任务。' +
       '同一分钟撞上多件事只弹一次，桌面上也只留一张卡片。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
