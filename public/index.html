@@ -351,21 +351,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .prow.held .phold{color:var(--iris)}
 .prow.held .phold:hover{border-bottom-color:rgba(176,165,255,.6);color:#e2dcff}
 
-/* v6.3.4：桌面通知授权横幅 */
-.notifbar{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;
-  border:1px solid rgba(198,162,91,.35);border-radius:2px;
-  background:rgba(198,162,91,.08);font-size:12px;color:var(--text)}
-.notifbar__ico{font-size:14px;flex:0 0 auto}
-.notifbar__txt{flex:1;line-height:1.5;color:var(--muted)}
-.notifbar__btn{flex:0 0 auto;font-family:var(--sans);font-size:11.5px;padding:6px 14px;
-  border:1px solid rgba(198,162,91,.55);border-radius:2px;background:transparent;
-  color:#e9d3a0;cursor:pointer;transition:.16s;letter-spacing:.04em}
-.notifbar__btn:hover{background:rgba(198,162,91,.16)}
-@media (max-width:560px){
-  .notifbar{flex-wrap:wrap}
-  .notifbar__txt{font-size:11.5px}
-}
-
 /* ── 今日任务网格（v6.3.0）───────────────────────────────────────
    行 = 六个小任务，列 = 10…18 点 + 休息20秒。每格一个勾，
    一列全勾 ⇒ 这个整点算做完。窄屏横向滚动，不压字。 */
@@ -905,14 +890,6 @@ body.lock{overflow:hidden}
 
 
 
-<!-- v6.3.4：桌面通知授权横幅。浏览器要求权限申请必须发生在用户手势里，
-     所以这里放一颗真按钮；未授权时始终可见，比页脚那行小字显眼。 -->
-<div class="notifbar" id="notifBar" role="region" aria-label="桌面通知设置" hidden>
-  <span class="notifbar__ico" aria-hidden="true">🔔</span>
-  <span class="notifbar__txt" id="notifBarText">开启桌面通知 · 切到别的窗口也能收到到点提醒</span>
-  <button class="notifbar__btn" id="notifBarBtn">立即开启</button>
-</div>
-
 <footer class="foot">
     <span id="notifHint">桌面通知未开启</span>
     <button class="link" id="notifBtn">开启</button>    <span class="sep"></span>
@@ -1072,7 +1049,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.3.4',
+  version: '6.3.5',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -2430,22 +2407,6 @@ function askNotif(){
     if(r && r.then) r.then(function(p){ syncNotifUI(); toast(p === 'granted' ? '桌面通知已开启' : '没有授权，只能靠页面里的提示'); });
   }catch(e){ syncNotifUI(); }
 }
-/* v6.3.4（2026-12-11）：桌面通知从来没弹过，根因是权限只能靠页脚那颗小按钮申请，
-   用户根本没注意到 ⇒ 永远停留在 default。改法：
-   ① 页面加载后检查一次，未授权就把横幅亮出来（比页脚一行小字显眼得多）；
-   ② 浏览器要求 requestPermission 必须在用户手势里调，所以横幅上直接放一颗大按钮；
-   ③ 授权成功给一次「试一下」的即时反馈，确认系统没把卡片吞掉。 */
-function ensureNotifOnLoad(){
-  if(!haveNotif) return;
-  var perm = Notification.permission;
-  var bar = $('notifBar');
-  if(bar) bar.hidden = (perm === 'granted');
-  if(bar && perm === 'denied'){
-    $('notifBarText').textContent = '桌面通知被浏览器拦住了 · 点地址栏左边的锁 → 通知 → 允许，然后刷新';
-    $('notifBarBtn').hidden = true;
-  }
-  syncNotifUI();
-}
 
 /* 让用户当场验证「提醒真的能到」。授权成功不等于系统没把卡片吞掉
    （专注助手 / 勿扰 / 通知被关），只有亲眼看到才算数。 */
@@ -3064,12 +3025,15 @@ function renderRoutine(t){
       var rs = rsList[r];
       totalCells++;
       var ron = !!st.done[tkey(t, 'rest@' + rs)];
+      /* v6.3.5：过去未勾的档也要能勾（补记），只有「还没到」的才锁。
+         原来一律 rfuture=nm<rs 直接 disabled ⇒ 15:00 时 18 格里 8 格锁死，
+         而真正该补的那几档恰好就是过去的那些，于是「点了没反应」。 */
       var rfuture = !ron && nm < rs;
       if(ron) doneCells++;
       html += '<button class="gcell gchk rchk' + (ron ? ' done' : '') + (rfuture ? ' wait' : '') + '"' +
               ' type="button" data-rest="' + rs + '"' + (rfuture ? ' disabled' : '') +
               ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
-              ' aria-label="' + mmLabel(rs) + ' 休息20秒' + (ron ? '，已打勾' : '，打勾') + '">' +
+              ' aria-label="' + mmLabel(rs) + ' 休息20秒' + (ron ? '，已打勾，再点撤销' : (rfuture ? '，未到点' : '，补记打勾')) + '">' +
               '<span class="box" aria-hidden="true">\u2713</span></button>';
     }
     html += '</span>';
@@ -3082,10 +3046,16 @@ function renderRoutine(t){
 $('routineList').addEventListener('click', function(e){
   var t = NOW(), el = e.target;
 
-  /* 任务格：背诵 / 单词 / 听说 / 遗复 / 错复 / 眼保健操 */
-  var gc = el.closest ? el.closest('.gchk') : null;
+  /* 任务格：背诵 / 单词 / 听说 / 遗复 / 错复 / 眼保健操。
+     v6.3.5 二次修正：休息格同时带 gcell/gchk/rchk 三个类，el.closest('.gchk') 会命中它，
+     走任务分支后 data-task 为 null、写入静默无效，于是「点了没反应」。
+     上一版写 `if(是休息格) return;` —— 那是错的：return 会退出整个监听函数，
+     下面的休息分支永远执行不到。正确做法是用 else 结构，让两条分支互斥且都能走到。 */
+  var gcIsRest = !!(el.closest && el.closest('.rchk'));
+  var gc = gcIsRest ? null : (el.closest ? el.closest('.gchk') : null);
   if(gc && !gc.disabled){
     var task = gc.getAttribute('data-task');
+    if(!task) return;                                    /* 缺 data-task 的按钮不归这里管 */
     var hour = Number(gc.getAttribute('data-hour'));
     var on = !cellDone(t, task, hour);
     setCellDone(t, task, hour, on);
@@ -3730,6 +3700,8 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.3.5', d:'12-11', n:'修好「休息的小格子点了没反应」。真正的原因不在样式：休息格和任务格共用了一个样式类，点击时先被任务那套逻辑接走了，而它找不到休息格该有的属性，于是什么都没发生就退出了——所以之前怎么调颜色都没用。现在两条逻辑彻底分开，点一下就变绿、计数也动。顺带把「已经过去但没勾的休息档」放开可点（原来只能补勾未来的，而未来本来就不该勾）。' },
+
   { v:'v6.3.4', d:'12-11', n:'修三处影响使用的毛病。① 休息的小格子打勾不变色：那里的样式把边框和底色又写了一遍，把「已勾」的绿色盖掉了，现在补回来。② 桌面通知一直没弹过：开启按钮藏在页脚一行小字里，从没注意到；现在页面打开时如果还没授权，上方会显出一条黄色横幅，点「立即开启」就能授权，成功后会立刻发一张测试卡确认能收到。③ 眼保健操和歌曲改成接着来：点「播眼保健操」开视频，按钮变成「眼操做完了 → 挑歌」，再点一下直接开收藏夹，不用自己找。' },
   { v:'v6.3.2', d:'12-11', n:'今日任务网格再修两处。① 「休息20秒」原来是一长排 18 个格子横着走，跟上面的整点对不上；现在改成每个整点下面挂 2 格（那个小时的 :20 和 :40），一眼能看出哪个小时还没歇。② 行名写清楚具体做什么：「遗复（按遗忘表复习）」「错复（按级别做错题）」「眼保健操（做一组）」，鼠标停上去还多一句更细的说明。' },
   { v:'v6.3.1', d:'12-11', n:'修两处看起来没反应的地方。① 任务格打勾后看不出变化：勾是打上了，但那格被后面一条样式覆盖成浅色，等于白点。现在勾上是实心绿底加白勾，顶部那个整点也会跟着变绿。② 「此刻」那张卡不管几点都写「今天排完了」——它还在按一张早就清空的旧任务表判断，所以永远以为没事干。现在按真实的整点课表说：正在做哪一档、还有多久、下一档是几点。另外底下那句「今天排完了」改成「休息排完了」，它本来只指休息，不该让人以为今天没别的事了。' },
@@ -3861,20 +3833,6 @@ document.addEventListener('keydown', function(e){
 });
 
 $('notifBtn').addEventListener('click', askNotif);
-/* v6.3.4：横幅上的大按钮 —— 授权成功立刻发一张测试卡，确认系统没吞掉 */
-$('notifBarBtn').addEventListener('click', function(){
-  if(!haveNotif){ toast('这个浏览器不支持桌面通知'); return; }
-  try{
-    var r = Notification.requestPermission(function(){ ensureNotifOnLoad(); });
-    if(r && r.then){
-      r.then(function(p){
-        ensureNotifOnLoad();
-        if(p === 'granted'){ toast('桌面通知已开启'); setTimeout(testNotif, 400); }
-        else toast('没有授权 · 只能靠页面里的弹窗');
-      });
-    }
-  }catch(e){ ensureNotifOnLoad(); }
-});
 $('sNotifBtn').addEventListener('click', function(){
   if(haveNotif && Notification.permission === 'denied'){ toast('已被拒绝 · 按下面的说明在浏览器里放行'); return; }
   askNotif();
@@ -4081,7 +4039,6 @@ function paintDial(t){
 /* ══════════════════════ 十二、启动 ══════════════════════ */
 wakeCheck();
 prune();
-ensureNotifOnLoad();
 watchPerm();
 $('verBtn').textContent = 'v' + CFG.version;
 /* 文案里的时刻 / 分钟数一律现场派生：CFG 一改，界面必须跟着变。
