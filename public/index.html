@@ -356,12 +356,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
    一列全勾 ⇒ 这个整点算做完。窄屏横向滚动，不压字。 */
 .gridwrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .grow{display:grid;align-items:center;min-height:34px;
-  grid-template-columns:minmax(96px,1.35fr) repeat(9,minmax(38px,1fr));
+  grid-template-columns:minmax(150px,1.9fr) repeat(9,minmax(36px,1fr));
   border-bottom:1px solid rgba(198,214,255,.06)}
 .grow:last-child{border-bottom:0}
 .grow.ghead{min-height:28px}
-.gname{font-family:var(--sans);font-size:11.5px;color:var(--muted-2);letter-spacing:.06em;
-  padding-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gname{font-family:var(--sans);font-size:11px;color:var(--muted-2);letter-spacing:.02em;
+  padding-right:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;}
 .gcol{font-family:var(--num);font-size:11px;color:var(--muted-2);text-align:center;
   letter-spacing:.03em;padding:4px 0}
 .gcol.done{color:var(--jade)}
@@ -378,10 +378,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .gchk.done .box{background:var(--jade);border-color:var(--jade);color:#07120c}
 .gchk[disabled]{cursor:progress}
 .gchk.wait .box{border-style:dashed;border-color:rgba(198,214,255,.14)}
-.grest{border-top:1px solid rgba(198,214,255,.10);margin-top:4px;
-  grid-template-columns:minmax(96px,1.35fr) repeat(18,minmax(18px,1fr)) !important}
+/* v6.3.2：休息行与整点列对齐 —— 每个整点列下挂 2 格（:20 / :40），竖排放在同一格里 */
+.grest{border-top:1px solid rgba(198,214,255,.10);margin-top:4px}
 .grest .gname{color:var(--muted-2);font-size:11px}
-.rchk{min-height:28px}
+.grestcell{display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0}
+.rchk{min-height:14px}
+.rchk .box{width:15px;height:15px;flex:0 0 15px;font-size:10px}
 .rchk .box{width:15px;height:15px;flex:0 0 15px;font-size:10px}
 .gempty{padding:18px 2px;font-size:11.5px;color:var(--muted-2);letter-spacing:.06em}
 @media (max-width:560px){
@@ -2892,30 +2894,26 @@ function planRowMins(){
    每格独立打勾；一列全部打完 ⇒ 该整点的 plan@<min> 自动记 1（等于「这个整点做完了」），
    撤销任意一格 ⇒ 整点勾跟着撤销。plan@ 仍是待办 / 弹窗 / 分母认的那一份，没有第二套真值。
    旧版逐整点的勾（v6.2.0 及以前）不再读，用户 2026-12-11 选择「重新开始」。 */
+/* 行的名字要写清「具体做什么」（用户 2026-12-11：「要写清楚做什么啊」）。
+   sub 只在悬浮/窄屏时用，主名保持一行可读。 */
 var CELL_TASKS = [
-  { k:'recite', n:'背诵卡片笔记' },
-  { k:'words',  n:'今日英语单词复习' },
-  { k:'listen', n:'英语听说训练' },
-  { k:'yifu',   n:'遗复' },
-  { k:'cuofu',  n:'错复' },
-  { k:'eye',    n:'眼保健操' }
+  { k:'recite', n:'背诵卡片笔记', sub:'背今天该背的卡片' },
+  { k:'words',  n:'今日英语单词复习', sub:'过一遍今天的新词' },
+  { k:'listen', n:'英语听说训练', sub:'跟读 + 听写一段' },
+  { k:'yifu',   n:'遗复（按遗忘表复习）', sub:'复习 1/2/4/7/14/21/30 天前那批' },
+  { k:'cuofu',  n:'错复（按级别做错题）', sub:'10–13 一级 · 14–15 二级 · 16–18 三/四/五级' },
+  { k:'eye',    n:'眼保健操（做一组）', sub:'跟视频做完整一组' }
 ];
 var GRID_HOURS = [10,11,12,13,14,15,16,17,18];
 /* 遗复只做 7 次（用户 2026-12-11：「注意遗复只做7个」）——
    7 次档位与艾宾浩斯表格的 1/2/4/7/14/21/30 天复习节奏对齐，一天内排 7 个整点做。
    选 10/11/12/13/14/15/16 这 7 个整点：前半天集中做完，下午留给错复分级。 */
 var YIFU_HOURS = [10,11,12,13,14,15,16];
-/* 休息档：每 20 分钟一档、整点跳过（与 restSlots 同一口径），这里只取网格要展示的
-   10:00–18:00 段。真源仍是 restWindow(t)+restSlots()，这里按 20/40 分对齐到同一份规则。 */
-var REST_SLOTS = (function(){
-  var out = [], h, m;
-  for(h = 10; h <= 18; h++){
-    for(m = h * 60 + 20; m < Math.min(h * 60 + 60, 18 * 60 + 60); m += 20){
-      if(m % 60 !== 0) out.push(m);
-    }
-  }
-  return out;
-})();
+/* 休息档（v6.3.2，2026-12-11 用户定）：
+   用户原话「休息空格要对应10点、11点……，比如10点到11点要2个休息空格」
+   ⇒ 不再是横排 18 格，而是**每个整点列下挂 2 格**（该小时内 :20 / :40 两档），
+     与上面六个任务行共用同一套列网格，一眼就能看出哪个小时还没歇。 */
+function restSlotsForHour(h){ return [h * 60 + 20, h * 60 + 40]; }
 var CELL_REST = 'rest';        /* 休息20秒那一行的键（不是整点，不参与整点自动打勾） */
 function cellKey(taskK, h){ return taskK + '@' + h; }
 function cellDone(t, taskK, h){ return !!st.done[tkey(t, cellKey(taskK, h))]; }
@@ -2986,7 +2984,7 @@ function renderRoutine(t){
   /* 六个任务行 */
   for(j = 0; j < CELL_TASKS.length; j++){
     var tk = CELL_TASKS[j];
-    html += '<div class="grow"><span class="gname">' + tk.n + '</span>';
+    html += '<div class="grow"><span class="gname" title="' + tk.sub + '">' + tk.n + '</span>';
     for(i = 0; i < cols.length; i++){
       var m = cols[i] * 60;
       /* 遗复只做 7 次（见 YIFU_HOURS）；眼保健操 10–18 点都做 */
@@ -3010,19 +3008,24 @@ function renderRoutine(t){
     html += '</div>';
   }
 
-  /* 休息 20 秒：每 20 分钟一档（整点跳过），一行横着排 */
+  /* 休息 20 秒：每个整点列下挂 2 格（:20 / :40），与上面六行共用同一套列网格 */
   html += '<div class="grow grest"><span class="gname">休息20秒</span>';
-  for(i = 0; i < REST_SLOTS.length; i++){
-    var rs = REST_SLOTS[i];
-    totalCells++;
-    var ron = !!st.done[tkey(t, 'rest@' + rs)];
-    var rfuture = !ron && nm < rs;
-    if(ron) doneCells++;
-    html += '<button class="gcell gchk rchk' + (ron ? ' done' : '') + (rfuture ? ' wait' : '') + '"' +
-            ' type="button" data-rest="' + rs + '"' + (rfuture ? ' disabled' : '') +
-            ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
-            ' aria-label="' + mmLabel(rs) + ' 休息20秒' + (ron ? '，已打勾' : '，打勾') + '">' +
-            '<span class="box" aria-hidden="true">\u2713</span></button>';
+  for(i = 0; i < cols.length; i++){
+    var rsList = restSlotsForHour(cols[i]);
+    html += '<span class="grestcell">';
+    for(var r = 0; r < rsList.length; r++){
+      var rs = rsList[r];
+      totalCells++;
+      var ron = !!st.done[tkey(t, 'rest@' + rs)];
+      var rfuture = !ron && nm < rs;
+      if(ron) doneCells++;
+      html += '<button class="gcell gchk rchk' + (ron ? ' done' : '') + (rfuture ? ' wait' : '') + '"' +
+              ' type="button" data-rest="' + rs + '"' + (rfuture ? ' disabled' : '') +
+              ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
+              ' aria-label="' + mmLabel(rs) + ' 休息20秒' + (ron ? '，已打勾' : '，打勾') + '">' +
+              '<span class="box" aria-hidden="true">\u2713</span></button>';
+    }
+    html += '</span>';
   }
   html += '</div>';
 
@@ -3667,6 +3670,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.3.2', d:'12-11', n:'今日任务网格再修两处。① 「休息20秒」原来是一长排 18 个格子横着走，跟上面的整点对不上；现在改成每个整点下面挂 2 格（那个小时的 :20 和 :40），一眼能看出哪个小时还没歇。② 行名写清楚具体做什么：「遗复（按遗忘表复习）」「错复（按级别做错题）」「眼保健操（做一组）」，鼠标停上去还多一句更细的说明。' },
   { v:'v6.3.1', d:'12-11', n:'修两处看起来没反应的地方。① 任务格打勾后看不出变化：勾是打上了，但那格被后面一条样式覆盖成浅色，等于白点。现在勾上是实心绿底加白勾，顶部那个整点也会跟着变绿。② 「此刻」那张卡不管几点都写「今天排完了」——它还在按一张早就清空的旧任务表判断，所以永远以为没事干。现在按真实的整点课表说：正在做哪一档、还有多久、下一档是几点。另外底下那句「今天排完了」改成「休息排完了」，它本来只指休息，不该让人以为今天没别的事了。' },
   { v:'v6.1.1', d:'12-08', n:'「挂起待办」不再单独占右下角一块，直接写在「今日任务」那一行上：挂起哪一档，那一行就标「已挂起」、时刻变紫，再点一下那颗按钮就取消挂起，打勾照样在这一行完成。右下角空出来的位置放了一个计时器：填「做了什么」和「花了多少分钟」记一笔，只存本机、零点自动归零，昨天那份还留着供补复盘看，每日复盘直接读它当效率笔记本。' },
   { v:'v6.1.0', d:'12-07', n:'新增「内容看板」：选任意日期与起止时刻，一次看清那段时间的原始记录 —— 学习时长、休息起止、完成的常规任务、挂起待办及原因。原来的「复盘工具时间轴」下线，那张表只说明用哪个工具，看不了实际数据。' },
