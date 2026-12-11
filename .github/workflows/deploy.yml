@@ -1,11 +1,19 @@
 name: deploy
-on:
+
+# 部署 public/ 到 Cloudflare Pages。
+# 2026-12-11 修复：`on:` 未加引号时，部分 YAML 解析器会把裸词 on 当成布尔真值（→ key "true"），
+# GitHub 因此判定整个 workflow 无效：run 2 秒即 failure、runner_name 为空、steps 为空。
+# 本仓 30 次部署全部这样失败，线上一直靠 wrangler 直推才没断。
+# ⇒ 写成 "on": 强制字符串键。
+"on":
   push:
     branches: [main]
   workflow_dispatch:
+
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
