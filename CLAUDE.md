@@ -466,3 +466,17 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 \
 复制本机浏览器 Local Storage 到临时目录 → headless Chrome 用副本打开线上页 → 读页面自带的
 `window.__hr4`（`sumRange` / `doneCount` / `TOTAL`），数字一律由页面自己算。
 ⇒ **`__hr4` 是跨仓库的读取契约**：删/改这些导出函数名之前先看那份脚本，否则复盘静默读不到。
+
+## 8. 外链与歌单（v6.4.0）
+
+| 用途 | 出处 | 代码位置 |
+|---|---|---|
+| 眼保健操视频 | `BV14Y4y1N7PW` | `EYE_VIDEO` |
+| 歌单 | 收藏夹「流程」76 首（`media_id 3648313921`，2026-12-12 抓取） | `SONGS = [[bvid, 短标题], …]` + `pickSong()` / `playRandomSong()` |
+
+- **「随机一首」是真随机**：`pickSong()` 等概率抽一首、不与上一首重复，直接开 `https://www.bilibili.com/video/<bvid>/`。
+  浏览器禁止无手势开新标签，所以必须由用户点一下按钮（2026-12-11 定版）。
+- **歌单失效怎么补**：`SONGS` 是静态快照，收藏夹新增的歌不会自动进来。重抓命令：
+  `api.bilibili.com/x/v3/fav/resource/list?media_id=3648313921&pn=<1..4>&ps=20`，
+  **`ps` 上限 20**（填 100 会返回 `code:-400 请求错误`），共 76 首分 4 页。
+- **`SONGS` 为空时**自动回退打开收藏夹列表页，不会静默失效。
