@@ -71,10 +71,10 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
    壁纸感的关键是「看得见」。上一版压到 brightness .62 + 三层罩子，等于把光掐灭了。
    这一版让右上角那片藤花真的亮起来，越往下越沉，像夜里抬头。 */
 .scene{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#080604}
-/* 背景仍是原来那张图书馆（public/背景图片.jpg），不换图 —— 只把它压暗成一片暖光，
+/* 背景仍是原来那张图书馆（public/背景图片.webp，v6.5.0 重压），不换图 —— 只把它压暗成一片暖光，
    让深靛的册页像一张摊在灯下的纸。 */
 .scene .ph{position:absolute;inset:-5%;
-  background:url("背景图片.jpg") center 34%/cover no-repeat;
+  background:url("背景图片.webp") center 34%/cover no-repeat;
   filter:blur(6px) saturate(1.00) brightness(.62) contrast(1.05);
   transform:scale(1.08);opacity:1}
 .scene .veil{position:absolute;inset:0;
@@ -147,30 +147,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
   cursor:pointer;line-height:1;flex:0 0 22px}
 .pb-x:hover{color:var(--text)}
 
-/* ════════════ 计时器：记一笔做了什么、花了多久 ════════════
-   v6.1.1：原来的「挂起待办」从这一栏撤掉（用户 2026-12-08：「挂起不需要额外在右下角显示，
-   在今日任务板块显示即可」），位置让给计时器。 */
-.tlog-in{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-.tlog-in input{font-family:var(--sans);font-size:12.5px;color:var(--text);
-  background:rgba(198,214,255,.05);border:1px solid var(--line-2);border-radius:2px;padding:7px 9px;
-  min-width:0;color-scheme:dark}
-.tlog-in input:focus{outline:0;border-color:rgba(176,165,255,.5)}
-.tlog-in input::placeholder{color:var(--muted-2)}
-.tlog-in #tlogName{flex:1 1 150px}
-.tlog-in #tlogMin{flex:0 0 74px;font-family:var(--mono);text-align:right}
-.tlog-in .btn{flex:0 0 auto;width:auto;height:34px;padding:0 18px;font-size:11.5px;letter-spacing:.18em}
-.tlog-list{margin-top:12px}
-.tgl{display:flex;align-items:baseline;gap:10px;padding:8px 0;
-  border-bottom:1px solid var(--line-2);font-size:12.5px;line-height:1.6}
-.tgl:last-child{border-bottom:0}
-.tgl .tgl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tgl .tgl-m{font-family:var(--num);font-size:13px;color:var(--iris);
-  font-variant-numeric:tabular-nums;flex:0 0 auto}
-.tgl .tgl-a{font-size:10px;color:var(--muted-2);font-variant-numeric:tabular-nums;flex:0 0 auto}
-.tgl .tgl-x{width:20px;height:20px;flex:0 0 20px;border:0;background:none;color:var(--muted-2);
-  font-size:13px;line-height:1;cursor:pointer;border-radius:1px}
-.tgl .tgl-x:hover{color:var(--text)}
-.tlog-empty{font-size:11px;color:var(--muted-2);padding:10px 0;letter-spacing:.04em}
+/* v6.5.0（2026-12-12）：记一笔整段删除，相关 .tlog / .tgl 样式一并移除。 */
 
 /* ════════════ 此刻：时间就是主角 ════════════ */
 .now{display:flex;gap:20px;align-items:center;padding-top:30px;padding-bottom:26px}
@@ -626,8 +603,6 @@ body.lock{overflow:hidden}
   #routineCard{order:2}
   #boardCard{order:3}
   #taskCard{order:4}
-  /* v6.1.1：计时器排在今日任务之后（它的数据就是那一档做完之后的补记） */
-  #tlogCard{order:5}
   .log{order:6}
   .now{flex-direction:row;gap:16px;padding-top:22px;padding-bottom:22px}
   /* 休息这一行在窄屏上改成三列网格：休息 / 下次几点 / 跑步键贴右，注脚单独一行。
@@ -689,6 +664,30 @@ body.lock{overflow:hidden}
   .dial{flex:0 0 104px;width:104px;height:104px}
   .now-name{font-size:12px}
   .now-cd{font-size:36px}
+}
+
+/* ════════════ v6.5.0 窄屏任务网格（一行一个整点，六项横排） ════════════
+   原来 9 列 × 70 格在 390px 上放不下：14–18 点被裁到外面，格 36×32 太小。
+   这里只在 ≤680px 生效，桌面端仍是原网格；两套渲染写同一批 data-task/data-hour。 */
+@media (max-width:680px){
+  .hblock{padding:12px 0;border-top:1px solid var(--line-2)}
+  .hblock:first-child{border-top:0;padding-top:2px}
+  .hhead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .hhead b{font-family:var(--mono);font-size:14px;letter-spacing:.04em;font-weight:600}
+  .hhead span{font-size:10.5px;color:var(--muted-2);letter-spacing:.06em}
+  .hblock.done .hhead b{color:var(--jade)}
+  .htasks{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:8px}
+  .hcell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    min-height:50px;padding:5px 2px;border:1px solid var(--line-2);border-radius:10px;
+    background:rgba(198,214,255,.045);cursor:pointer;font-family:inherit}
+  .hcell .box{width:17px;height:17px;flex:0 0 17px;border:1.5px solid rgba(198,214,255,.32);
+    border-radius:5px;font-size:11px}
+  .hcell.done .box{background:var(--jade);border-color:var(--jade)}
+  .hcell .hlab{font-size:10px;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+  .hcell.done .hlab{color:var(--jade)}
+  .hcell.wait{opacity:.42}
+  .hrest{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
+  .hrest .hcell{flex-direction:row;gap:8px;min-height:40px;background:rgba(255,255,255,.025)}
 }
 </style>
 </head>
@@ -870,21 +869,10 @@ body.lock{overflow:hidden}
     </div>
   </section>
 
-  <!-- 计时器（v6.1.1）：手记「做了什么 + 花了多久」，按天归零，供每日复盘当效率笔记本。
-       不接工具栏的工时计时（那是给「学习总时长」的），这里只记单个任务花了多少分钟。 -->
-  <section class="card tlog" id="tlogCard" aria-labelledby="tlogTitle">
-    <div class="row-between">
-      <span class="eb" id="tlogTitle">计时器 <span class="cjk">TASK LOG</span></span>
-      <span class="eb tnum" id="tlogSum">0 分钟</span>
-    </div>
-    <form class="tlog-in" id="tlogForm" autocomplete="off">
-      <input id="tlogName" type="text" maxlength="40" placeholder="做了什么，如「化学卷1~5」" aria-label="任务名称">
-      <input id="tlogMin" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="分钟" aria-label="花了多少分钟">
-      <button class="btn primary" id="tlogAdd" type="submit">记一笔</button>
-    </form>
-    <div class="tlog-list" id="tlogList"></div>
-    <div class="tnote" id="tlogNote">只存本机、零点归零；每日复盘会读这一天的记录当效率笔记本。</div>
-  </section>
+  <!-- 计时器「记一笔」v6.5.0（2026-12-12）删除：
+       真实数据里 hr9_tlog.items 一直是空的（从未记过一笔），而它和工具栏的工时计时是两套输入。
+       用户 2026-12-12 定：删掉这个入口，只留开始/暂停那一个计时器。
+       旧数据不做迁移，也不主动清（hr9_tlog 键留在浏览器里，复盘脚本读到空数组照旧）。 -->
     </div>
   </div>
 
@@ -1049,7 +1037,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.4.0',
+  version: '6.5.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1478,6 +1466,7 @@ var st = {
   /* v6.3.6：被弹窗占位挡住、还没发出去的整点（当天分钟数，0 = 没有）。不落盘 —— 刷新即失效，
      但它本来就是个「这一分钟内补一下」的短命状态，不需要跨会话。 */
   pendingHour: 0,
+  pendingHourAt: 0,       /* v6.5.0：记下「什么时候开始排队」，用于与休息窗错开 60 秒 */
   pillEnd: 0,
   pendingRestAt: 0,
   restAsk: 0,             /* v5.7.0：正在等处理的休息档（时刻戳，0 = 没有）。不落盘 */
@@ -1608,6 +1597,21 @@ function isFired(id, ts){ return !!st.fired[tkey(ts, id)]; }
       同一天的空档照算（锁屏 / 休眠期间人往往真的在学），
       跨天的空档（隔夜忘了关）停在最后心跳，防止整夜虚增。 */
 var HEARTBEAT_MS = 120000;
+/* v6.5.0（2026-12-12）：单段会话封顶 8 小时。
+   为什么需要：工时统计的是「页面开着的时长」，只要标签页不关，心跳就一直写，
+   normalizeSess 的「跨天空档」闸门根本没有空档可用 —— 真实数据里出现过 23.79 小时、
+   甚至跨 32 小时的一段。用户 2026-12-12 定：保持「开着就算」，但**单段封顶**。
+   封顶发生在心跳与回到页面两处，都会把这一段收口到最后心跳并说明原因。 */
+var SESS_CAP_MS = 8*3600000;
+function capSess(t){
+  var s = openSess();
+  if(!s || (t - s[0]) < SESS_CAP_MS) return false;
+  s[1] = s[0] + SESS_CAP_MS;
+  s[2] = s[1];
+  saveSess();
+  try{ renderTimer(); toast('单段满 8 小时 · 已自动收口（防挂机虚增）'); }catch(e){}
+  return true;
+}
 function openSess(){
   var s = st.sess[st.sess.length-1];
   return (s && s[1] === null) ? s : null;
@@ -1749,13 +1753,16 @@ function stripLabel(n, lateSec){
 
 
 
-/* ═══════════ 数据备份（v5.9.20 新增 / v5.9.21 校真）═══════════
-   localStorage 全部 hr* 键（跳过令牌与备份元数据本身）→ 私有仓库
-   hourly-reminder/data-backup/backup.json。令牌只存本机（hr_backup_token），不上云。
+/* ═══════════ 数据备份（v5.9.20 新增 / v5.9.21 校真 / v6.5.0 迁仓）═══════════
+   localStorage 全部 hr* 键（跳过令牌与备份元数据本身）→ **私有仓** hourly-reminder-data。
+   v6.5.0（2026-12-12）：原来写的是公开仓库 hourly-reminder 的 data-backup/，
+   作息、打勾、休息答复因此长期公开可读（仓库 isPrivate=false，历史里 2789 条备份提交）。
+   用户 2026-12-12 定：迁到纯数据私有仓；公开仓的旧历史不动（不重写 git 历史）。
+   令牌只存本机（hr_backup_token），不上云；令牌需对该私有仓有 contents 读写权限。
    校真三条：① 只有 GitHub 回带 commit 才算写成，HTTP 200 本身不算证据；
    ② 409/422/429/5xx/断网先退避重试，一次抖动不许直接报警；
    ③ 失败不写「已备份」指纹，数据下次再变还会重试 —— 宁可多试，不许误报。 */
-var BK = { repo:'kuangketongxue/hourly-reminder', path:'data-backup/backup.json',
+var BK = { repo:'kuangketongxue/hourly-reminder-data', path:'data-backup/backup.json',
            tokKey:'hr_backup_token', timeKey:'hr_backup_at', hKey:'hr_backup_h',
            lastTry:0, failN:0, busy:false };
 var BK_META = /^hr_backup_(token|at|h)$/;
@@ -2007,6 +2014,8 @@ function toggleTimer(){
 function normalizeSess(){
   var s = openSess();
   if(!s) return 0;
+  /* v6.5.0：先看单段是否已超 8 小时（挂机整夜的那种），超了当场收口 */
+  if(capSess(NOW())) return -2;
   var beat = s[2] || s[0], now = NOW(), gap = now - beat;
   /* 🔴 时钟被往回调（换时区 / 手动改系统时间 / 夏令时）时 gap 是负的。
      不拦的话下面这条分支会用「未来的心跳」去收口，造出 s[1] < s[0] 的负长度会话：
@@ -2095,7 +2104,6 @@ function tick(){
   renderTimer();
   renderRest(t);
   renderRun(t);
-  renderTlog(t);
   renderChart(t);
   renderPill();
   renderAlertGate(t);
@@ -2105,6 +2113,7 @@ function tick(){
       if(normalizeSess() < 0) toast('隔夜计时已停在上次心跳');   /* 跨天收口 */
       renderTimer();
     }
+    else if(capSess(t)){ renderTimer(); }                     /* v6.5.0：单段满 8 小时收口 */
     else if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
   }
   /* v5.9.28：心跳随补记链一起拆掉（见状态区的说明），这里不再写盘。 */
@@ -2142,8 +2151,15 @@ function checkDue(t){
   if(!st.alertTask && !st.restAsk && !st.planAsk && st.pendingHour){
     var ph = st.pendingHour;
     var stillValid = (rn >= ph && rn < ph + CFG.catchMin) && !isFired('hour' + ph, t) && !isOffDay(t);
-    st.pendingHour = 0;
-    if(stillValid) return firePlan(t, hourTextFor(t, ph), ph);
+    /* v6.5.0（2026-12-12）：刚关掉休息窗时不要立刻顶上整点窗 —— 用户原话「打开就连弹两个窗，
+       要点两次才能看页面」。排队满 60 秒再补；这一分钟里整点卡片已经可见，不算静默丢失。 */
+    var waitMore = (t - (st.pendingHourAt || 0) < 60000) && (rn < ph + CFG.catchMin - 1);
+    if(waitMore){
+      /* 继续等，本轮不弹 */
+    }else{
+      st.pendingHour = 0; st.pendingHourAt = 0;
+      if(stillValid) return firePlan(t, hourTextFor(t, ph), ph);
+    }
   }
 
   /* ① 「稍后」到点：用户亲手定的时刻，优先级最高；到点即作废，窗口外也清掉。 */
@@ -2220,6 +2236,7 @@ function checkDue(t){
       if(rn < atMin || rn >= atMin + CFG.catchMin) continue;
       if(isFired('hour' + atMin, t)) continue;
       st.pendingHour = atMin;
+      st.pendingHourAt = t;
       break;
     }
   }
@@ -3069,12 +3086,12 @@ function planRowMins(){
 /* 行的名字要写清「具体做什么」（用户 2026-12-11：「要写清楚做什么啊」）。
    sub 只在悬浮/窄屏时用，主名保持一行可读。 */
 var CELL_TASKS = [
-  { k:'recite', n:'背诵卡片笔记', sub:'背今天该背的卡片' },
-  { k:'words',  n:'今日英语单词复习', sub:'过一遍今天的新词' },
-  { k:'listen', n:'英语听说训练', sub:'跟读 + 听写一段' },
-  { k:'yifu',   n:'遗复（按遗忘表复习）', sub:'复习 1/2/4/7/14/21/30 天前那批' },
-  { k:'cuofu',  n:'错复（按级别做错题）', sub:'10–13 一级 · 14–15 二级 · 16–18 三/四/五级' },
-  { k:'eye',    n:'眼保健操（做一组）', sub:'跟视频做完整一组' }
+  { k:'recite', n:'背诵卡片笔记', s:'背诵', sub:'背今天该背的卡片' },
+  { k:'words',  n:'今日英语单词复习', s:'单词', sub:'过一遍今天的新词' },
+  { k:'listen', n:'英语听说训练', s:'听说', sub:'跟读 + 听写一段' },
+  { k:'yifu',   n:'遗复（按遗忘表复习）', s:'遗复', sub:'复习 1/2/4/7/14/21/30 天前那批' },
+  { k:'cuofu',  n:'错复（按级别做错题）', s:'错复', sub:'10–13 一级 · 14–15 二级 · 16–18 三/四/五级' },
+  { k:'eye',    n:'眼保健操（做一组）', s:'眼操', sub:'跟视频做完整一组' }
 ];
 var GRID_HOURS = [10,11,12,13,14,15,16,17,18];
 /* 列标签（v6.3.6）：17 点这一列按用户要求显示 17:30，内部仍按 17 点整存键
@@ -3134,6 +3151,53 @@ function togglePlanDone(t, m){
   renderRoutine(t);
   return !cur;
 }
+function isNarrowScreen(){
+  try{ return window.innerWidth <= 680; }catch(e){ return false; }
+}
+/* v6.5.0（2026-12-12）：窄屏改成「一行一个整点、横排六项」。
+   为什么必须改：70 格 × 9 列的网格在 390px 宽的手机上放不下，14–18 点被裁到可视区外，
+   必须横向滑动才能点到，格子只有 36×32。用户 2026-12-12 定：手机上一屏看完并好点。
+   数据口径完全不变：仍写 task@<hour> / rest@<min> 同一套键，syncHourDone 也照旧。 */
+function renderRoutineNarrow(t, host){
+  var nm = dayMin(t), html = '', i, j, doneCells = 0, totalCells = 0;
+  for(i = 0; i < GRID_HOURS.length; i++){
+    var h = GRID_HOURS[i], m = h * 60, allD = hourAllDone(t, h), future = nm < m;
+    html += '<div class="hblock' + (allD ? ' done' : '') + (future ? ' wait' : '') + '">' +
+            '<div class="hhead"><b>' + colLabel(h) + '</b><span>' +
+            (future ? '未到点' : (allD ? '这一整点做完了' : '进行中')) + '</span></div>' +
+            '<div class="htasks">';
+    for(j = 0; j < CELL_TASKS.length; j++){
+      var tk = CELL_TASKS[j];
+      if(tk.k === 'yifu' && YIFU_HOURS.indexOf(h) < 0) continue;
+      totalCells++;
+      var on = cellDone(t, tk.k, h), fu = !on && future;
+      if(on) doneCells++;
+      html += '<button class="hcell gchk' + (on ? ' done' : '') + (fu ? ' wait' : '') + '"' +
+              ' type="button" data-task="' + tk.k + '" data-hour="' + h + '"' +
+              (fu ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+              ' aria-label="' + colLabel(h) + ' ' + tk.n + (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
+              '<span class="box" aria-hidden="true">\u2713</span>' +
+              '<span class="hlab">' + tk.s + '</span></button>';
+    }
+    html += '</div><div class="hrest">';
+    var rsList = restSlotsForHour(h);
+    for(var r = 0; r < rsList.length; r++){
+      var rs = rsList[r];
+      totalCells++;
+      var ron = !!st.done[tkey(t, 'rest@' + rs)], rfu = !ron && nm < rs;
+      if(ron) doneCells++;
+      html += '<button class="hcell rchk' + (ron ? ' done' : '') + (rfu ? ' wait' : '') + '"' +
+              ' type="button" data-rest="' + rs + '"' + (rfu ? ' disabled' : '') +
+              ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
+              ' aria-label="' + mmLabel(rs) + ' 休息20秒' + (ron ? '，已打勾，再点撤销' : '，补记打勾') + '">' +
+              '<span class="box" aria-hidden="true">\u2713</span>' +
+              '<span class="hlab">' + (r === 0 ? '歇1' : '歇2') + '</span></button>';
+    }
+    html += '</div></div>';
+  }
+  host.innerHTML = html;
+  $('routineProg').textContent = doneCells + ' / ' + totalCells;
+}
 function renderRoutine(t){
   var host = $('routineList');
   if(!host) return;
@@ -3144,6 +3208,7 @@ function renderRoutine(t){
     $('routineProg').textContent = '—';
     return;
   }
+  if(isNarrowScreen()){ renderRoutineNarrow(t, host); return; }
   var cols = GRID_HOURS, i, j, html = '', doneCells = 0, totalCells = 0;
 
   /* 表头：第一格空（行名），后面每个整点一列 */
@@ -3210,6 +3275,11 @@ function renderRoutine(t){
   host.innerHTML = html;
   $('routineProg').textContent = doneCells + ' / ' + totalCells;
 }
+var _rzTimer = 0;
+window.addEventListener('resize', function(){
+  clearTimeout(_rzTimer);
+  _rzTimer = setTimeout(function(){ if(!isOffDay(NOW())) renderRoutine(NOW()); }, 160);
+});
 $('routineList').addEventListener('click', function(e){
   var t = NOW(), el = e.target;
 
@@ -3252,75 +3322,9 @@ $('routineList').addEventListener('click', function(e){
   }
 });
 
-/* ══════════════════════ 计时器（v6.1.1） ══════════════════════
-   用户 2026-12-08：「右下角加一个新功能：计时器，可以输入一个任务名称及其花了多久分钟，
-   作为每日复盘的效率笔记本的一部分，每天每日复盘的时候自动看然后记录，每天重置不要冗余到网站臃肿」。
-   · 数据 st.tlog = { day:'YYYY-MM-DD', prev:{day,items}|null, items:[{n,m}] }，落盘 hr9_tlog。
-     每个条目只存两样：做了什么、花了多少分钟 —— 复盘要的就是这一对，多存一个字段就多一份会过期的数据。
-   · 零点不销毁旧记录，只把昨天那份挪进 prev：补昨天的复盘时还读得到，页面上只显示今天这一份。
-   · 这个键以 hr 开头，所以会随「数据备份」一起进 GitHub 的 backup.json ——
-     每日复盘就是从这里读，不需要你另外导出。 */
-function saveTlog(){ lsSet(K.tlog, st.tlog); }
-function tlogNow(t){
-  var d = dayKey(t);
-  if(st.tlog.day !== d){
-    var keep = (st.tlog.items && st.tlog.items.length) ? { day: st.tlog.day, items: st.tlog.items } : null;
-    st.tlog = { day: d, prev: keep, items: [] };
-    saveTlog();
-  }
-  return st.tlog.items;
-}
-function tlogSum(items){ var s = 0, i; for(i = 0; i < items.length; i++) s += (items[i].m || 0); return s; }
-function tlogEsc(s){
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-                  .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-var _tlogSig = '';
-function renderTlog(t){
-  var list = $('tlogList');
-  if(!list) return;
-  var items = tlogNow(t), sum = tlogSum(items);
-  var sig = st.tlog.day + '|' + items.length + '|' + sum + '|' + (items.length ? items[items.length - 1].n : '');
-  if(sig === _tlogSig) return;              /* tick 每秒会来问一次：签名没变就不重建 */
-  _tlogSig = sig;
-  var html = '', i;
-  for(i = items.length - 1; i >= 0; i--){   /* 新记的排最上面 */
-    html += '<div class="tgl">' +
-      '<span class="tgl-n">' + tlogEsc(items[i].n) + '</span>' +
-      '<span class="tgl-m">' + items[i].m + '′</span>' +
-      '<button class="tgl-x" type="button" data-ix="' + i + '" aria-label="删掉这一条">×</button>' +
-      '</div>';
-  }
-  list.innerHTML = html || '<div class="tlog-empty">今天还没记。做完一件事就记一笔，复盘按这份算。</div>';
-  $('tlogSum').textContent = sum + ' 分钟';
-}
-function tlogAdd(t){
-  var nm = $('tlogName'), mn = $('tlogMin');
-  var name = String(nm.value || '').replace(/\s+/g, ' ').trim();
-  /* 先判范围再收：clampInt 会把 0 夹成 1，那样「记 0 分钟」会变成「记 1 分钟」——
-     宁可拒收并说清楚，也不许替人改数字 */
-  var m = parseInt(String(mn.value || '').trim(), 10);
-  if(!name){ toast('先写做了什么'); nm.focus(); return; }
-  if(!(m >= 1 && m <= 1440)){ toast('分钟数要写 1–1440'); mn.focus(); return; }
-  var items = tlogNow(t);
-  items.push({ n: name.slice(0, 40), m: m });
-  saveTlog(); renderTlog(t);
-  nm.value = ''; mn.value = ''; nm.focus();
-  toast('已记下 · ' + name.slice(0, 40) + ' ' + m + ' 分钟');
-}
-$('tlogForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  tlogAdd(NOW());
-});
-$('tlogList').addEventListener('click', function(e){
-  var b = e.target && e.target.closest ? e.target.closest('.tgl-x') : null;
-  if(!b) return;
-  var items = tlogNow(NOW()), ix = Number(b.getAttribute('data-ix'));
-  if(!(ix >= 0 && ix < items.length)) return;
-  var gone = items.splice(ix, 1)[0];
-  saveTlog(); renderTlog(NOW());
-  toast('已删掉 · ' + (gone ? gone.n : ''));
-});
+/* v6.5.0（2026-12-12）：手记「记一笔」整段删除（saveTlog / tlogAdd / renderTlog / 两个监听）。
+   真实数据 hr9_tlog.items 一直为空，从未使用；用户定：只留开始/暂停那一个计时器。 */
+
 /* 打勾与计时互相取证（v5.4.0）：两边都是人手工填的，谁都可能漏 ——
    勾了那一档却根本没开计时（数字好看但没依据），或计了几小时却一档没勾（今天做了事却没记下来）。
    判据一律走页面自带的 coveredIn / doneCount，不在这另数一遍 sess（那是第二份口径）。
@@ -3867,6 +3871,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.5.0', d:'12-12', n:'工时不再被挂机吹大：一段计时最多算 8 小时，超了自动收口并说明原因。手机上的今日任务改成「一个整点一块、六项横排」，不用再左右滑着点。自动备份搬到了私有仓库，作息数据不再公开。删掉了从来没用过的「记一笔」。补上离线缓存，断网也能打开。' },
   { v:'v6.4.0', d:'12-12', n:'「随机一首」现在是真的随机：点一下就随机开一首歌的播放页，不用再自己翻收藏夹。你收藏夹里 76 首都放进来了，点第二次换一首，不会连着放同一首。眼保健操那颗按钮做完再点，也是随机开一首。' },
   { v:'v6.3.7', d:'12-11', n:'修每日复盘读不到正确数字的问题。原来那个「完成了几项」的统计还在数一张早就清空的旧清单，所以对外永远报 0，而页面上实际已经勾了十几项。现在改成数网格里的真实勾数，分母也跟着对齐（今天满分是 70）。这样复盘时读到的完成率和页面上看到的一致。' },
   { v:'v6.3.6', d:'12-11', n:'两处。① 表头那一列「17点」按你的要求改成「17:30」，实际存的数据没变，以前打的勾都还在。② 修「整点卡片有时候不弹」：原来只要那一刻屏幕上还有别的提示框没关，整点这一档就被直接丢掉，过了半小时更补不回来。现在改成先记下来，等框关掉后接着补发，只要还在半小时内就不会丢。' },
@@ -4405,7 +4410,6 @@ window.__hr4 = {
   closePlanAsk: closePlanAsk, autoSkipRest: autoSkipRest,
   planRowMins: planRowMins, planDoneVal: planDoneVal, togglePlanDone: togglePlanDone,
   renderRoutine: renderRoutine, heldPlan: heldPlan,
-  tlogNow: tlogNow, tlogSum: tlogSum, renderTlog: renderTlog,
   markRestAns: markRestAns, restAnswered: restAnswered,
   closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
@@ -4432,6 +4436,18 @@ window.__hr4 = {
   /* 只给套件用：把 15 秒指纹缓存作废，逼它按当前内容重算一次（不改数据） */
   bkSigForce: function(){ _bkSigAt = 0; return bkSig(); }
 };
+})();
+</script>
+<script>
+/* v6.5.0：离线缓存。页面宣称「离线可用」，但之前没有任何 SW —— 断网刷新是浏览器错误页。
+   只在本域注册（本地 file:// 打开时 navigator.serviceWorker 不存在，静默跳过）。 */
+(function(){
+  if(!('serviceWorker' in navigator)) return;
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
+    }).catch(function(){});
+  });
 })();
 </script>
 </body>
