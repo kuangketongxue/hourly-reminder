@@ -380,7 +380,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .rd-chips span{font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--muted);
   border:1px solid var(--line-2);border-radius:1px;padding:3px 7px;font-variant-numeric:tabular-nums}
 .rd-chips span.eye{color:var(--jade);border-color:rgba(140,203,170,.28)}
-/* 专题日「阅读 3 小时」倒计时进度条（v6.6.0，2026-12-15） */
+/* 周三「阅读 4 小时」倒计时进度条（v6.7.0，2026-12-16，仅周三 15:00–19:00） */
 .readbar{padding:14px 0 4px;margin-bottom:4px;border-bottom:1px solid rgba(198,214,255,.08)}
 .rb-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .rb-t{font-family:var(--serif);font-size:17px;letter-spacing:.08em;color:var(--text)}
@@ -846,10 +846,10 @@ body.lock{overflow:hidden}
     <div class="pips" id="progBar" aria-hidden="true"></div>
     <div class="tlist" id="taskList"></div>
     <div class="tnote" id="taskNote" hidden></div>
-    <!-- 专题日「阅读 3 小时」倒计时进度条（v6.6.0，2026-12-15 用户定：15:00~18:00） -->
+    <!-- 周三阅读 4 小时倒计时进度条（v6.7.0，2026-12-16 用户定：仅周三 15:00~19:00） -->
     <div class="readbar" id="readBox" hidden>
       <div class="rb-row">
-        <span class="rb-t">阅读 3 小时</span>
+        <span class="rb-t">周三 · 阅读 4 小时</span>
         <span class="rb-cd" id="readCd">—</span>
       </div>
       <div class="bar" id="readBarWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="阅读倒计时进度"><i id="readBar"></i></div>
@@ -1055,7 +1055,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.6.0',
+  version: '6.7.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1075,18 +1075,18 @@ var CFG = {
   eyeMin: [],                                     /* v5.9.27：今日任务撤掉，不再排眼操（原 19:00） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
   /* 专题日（v6.2.0 清空整点 → v6.6.0，2026-12-15 用户定：周三周六只要两个功能）：
-     ① 15:00–20:50 每 20 分钟提醒休息 20 秒（含整点）；② 15:00–18:00 阅读 3 小时倒计时进度条。
+     ① 15:00–21:00 每 20 分钟提醒休息 20 秒（含整点）；② 周三 15:00–19:00 阅读 4 小时倒计时进度条。
      整点列表清空不再排；planHours/planText 保留给文档与跨仓读契约，但值为空。 */
   planHours: [],
   planText: {},
   /* 休息网格：工作日 09:00–21:00 每 20 分钟一档、每次 20 秒，**整点除外**（v5.9.25，2026-12-01 用户定）——
      整点让给「常规任务」提醒，休息只在 :20 / :40 响。
-     专题日（v6.6.0，2026-12-15 用户定）15:00–20:50 每 20 分钟一档、**含整点**（专题日没有整点任务可让）。
+     专题日（v6.7.0，2026-12-16 用户定）15:00–21:00 每 20 分钟一档、**含整点**（专题日没有整点任务可让）。
      窗口读点只走 restWindow(t)、排列只走 restSlots()，不在这里抄第二份。 */
   restFrom: 540, restTo: 1260, restStep: 20,
-  topicRestFrom: 900, topicRestTo: 1250,
-  /* 专题日「阅读 3 小时」倒计时（v6.6.0，2026-12-15 用户定）：15:00–18:00，到点提醒一次。 */
-  readFrom: 900, readTo: 1080,
+  topicRestFrom: 900, topicRestTo: 1260,
+  /* 专题日阅读倒计时（v6.7.0，2026-12-16 用户定）：**只周三** 15:00–19:00 阅读 4 小时；周六不阅读。到点提醒一次。 */
+  readDays: [3], readFrom: 900, readTo: 1140,
   /* 整点常规任务提醒（v6.2.0 重排 → v6.6.0，2026-12-15 用户定）：
      非周三周六 10–20 点每个整点一次（21 点 = 收工，不排）。
      文案按整点分档由 hourTextFor() 现场派生，不再用单条字符串：
@@ -1165,8 +1165,10 @@ function startOfWeek(ts){                            /* 周一为一周之始 */
 function startOfMonth(ts){ var d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
 function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
+/* v6.7.0：阅读只在周三（CFG.readDays）。返回星期数组，供 renderRead/remindRead 判定。 */
+function readDays(){ return CFG.readDays || [3]; }
 /* 专题日 = 周三 / 周六：不排常规打卡任务，只保留两件事（v6.6.0）：
-   15:00–20:50 每 20 分钟休息提醒（含整点）+ 15:00–18:00 阅读 3 小时倒计时进度条。
+   15:00–21:00 每 20 分钟休息提醒（含整点）+ 周三 15:00–19:00 阅读 4 小时倒计时进度条。
    isOffDay 这个名字保留（页面、门禁、跨仓库读取都用它），语义从「不推任何提醒」
    变成「不排常规打卡任务」。所有窗口判定只走 restWindow(t)。
    hourly: 专题日休息网格**不摘整点**（没有整点任务可让），工作日仍按 v5.9.25 摘掉。 */
@@ -1312,7 +1314,7 @@ function routineAt(nm){
   return { title: title, desc: desc, eye: eye, song: song };
 }
 /* 休息档的真源（v5.9.25）：窗口内按 step 排，工作日把整点一律摘掉。
-   v6.6.0：专题日（w.hourly）不摘整点 —— 15:00–20:50 每 20 分钟一档，从 15:00 起算。
+   v6.7.0：专题日（w.hourly）不摘整点 —— 15:00–21:00 每 20 分钟一档，从 15:00 起算。
    写成数组而不是「(rn-from)%step===0」那条算式，是为了「档数 / 第几档 / 下一档 /
    补挂」四处不再各算一遍、也不会有人再漏掉「整点除外」。 */
 function restSlots(w, step){
@@ -1819,6 +1821,14 @@ function bkSig(){
   if(Date.now() - _bkSigAt > 15000){ _bkSigCache = bkHash(JSON.stringify(bkCollect())); _bkSigAt = Date.now(); }
   return _bkSigCache;
 }
+/* v6.7.0：备份时间按本地时区显示。saved_at 存 UTC ISO，旧版直接 slice 导致 23 点显示 15 点。 */
+function bkLocalTime(iso){
+  if(!iso) return '';
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return String(iso).replace('T',' ').slice(0,16);
+  function p(n){ return n < 10 ? '0'+n : ''+n; }
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
 function bkStatus(msg){ var el = $('bkStatus'); if(el) el.textContent = msg; }
 function bkWhy(kind, extra){
   var map = { 0:'连不上 api.github.com', 401:'令牌无效或已失效（401）',
@@ -1854,7 +1864,7 @@ function bkBackup(manual){
       BK.failN = 0;
       try{ localStorage.setItem(BK.timeKey, payload.saved_at); localStorage.setItem(BK.hKey, sig); }catch(e){}
       _bkSigCache = sig; _bkSigAt = Date.now();
-      bkStatus('✓ 已备份 ' + payload.saved_at.replace('T',' ').slice(0,16) +
+      bkStatus('✓ 已备份 ' + bkLocalTime(payload.saved_at) +
                '（' + Object.keys(data).length + ' 项；数据再变会自动重备）');
       return true;
     }
@@ -1922,7 +1932,7 @@ function bkRestore(){
       var data = (j && j.data) ? j.data : null;
       var keys = data ? Object.keys(data).filter(function(k){ return !BK_META.test(k); }) : [];
       if(!keys.length) throw { kind:0, extra:'云端备份内容为空或格式不对' };
-      var at = String(j.saved_at || '').replace('T',' ').slice(0,16);
+      var at = bkLocalTime(j.saved_at);
       if(!confirm('用 ' + (at || '云端') + ' 的备份覆盖本机数据（共 ' + keys.length + ' 项）？\n' +
                   '本机现有的打卡 / 计时 / 设置会被替换。')){ bkRest(); return; }
       var before = bkCollect();          /* 回滚快照：写到一半失败时把本机原样放回 */
@@ -2118,7 +2128,7 @@ function tick(){
   /* 跑步模式到点必须自己收：一个人跑完回来常常忘了按，而「一直暂停」等于没有休息提醒。 */
   if(st.runUntil && t >= st.runUntil) endRun('跑步模式已满 ' + CFG.runMax + ' 分钟 · 休息提醒自动恢复');
   checkDue(t);
-  remindRead(t);                 /* v6.6.0 专题日 15:00 阅读 3 小时提醒（一次） */
+  remindRead(t);                 /* v6.7.0 周三 15:00 阅读 4 小时提醒（一次） */
   /* v5.7.0：补响从「只在 visibilitychange 时跑一次」改成每秒随 tick 跑。
      后台标签页被 Chrome 冻结后 Worker 也会停摆，回来时 visibilitychange 不一定触发
      （PWA 切回、系统唤醒、跨窗口切焦点都可能不触发），只靠那个事件 ⇒ 一档就永久丢。
@@ -2934,7 +2944,7 @@ function renderNow(t){
     var pw = restWindow(t);
     box = { state:'专题日', cls:'off', name:offDayNames('/') + '专题日程', cd:'',
             next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
-                 ' 分钟休息 · 阅读 ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 3 小时' };
+                 ' 分钟休息 · 周三 ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 阅读 4 小时' };
   }else if(nm >= winEndH()*60){
     /* 收工之后：如实说「今天的整点任务都过了」，不再用「今天排完了」这种把工时也一起
        判死的说法（工时是另一件事，人可能还在学）。明天第一档看真实窗口。 */
@@ -3071,8 +3081,8 @@ function renderTasks(t){
     var pw = restWindow(t);
     $('restDayNote').textContent = offDayNames('、') + '是专题日：' +
       mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟提醒休息 ' +
-      st.cfg.sec + ' 秒（含整点）；' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) +
-      ' 阅读 3 小时，上面那条进度条倒计时。' +
+      st.cfg.sec + ' 秒（含整点）；周三 ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) +
+      ' 阅读 4 小时，上面那条进度条倒计时（周六不阅读）。' +
       '今天不排常规打卡任务；清单照常显示、打勾与计时照记 —— 今天学了多久仍算进工时与最近 14 天。';
     var chips = '', seen = {};
     for(var q = 0; q < TASKS.length; q++){
@@ -3087,28 +3097,29 @@ function renderTasks(t){
     $('restDayToggle').setAttribute('aria-expanded', st.restListShut ? 'false' : 'true');
   }
 }
-/* ══════════ 专题日「阅读 3 小时」倒计时进度条（v6.6.0，2026-12-15 用户定）══════════
-   周三 / 周六 15:00–18:00 阅读 3 小时：一条按真实时间推进的进度条 + 倒计时；
+/* ══════════ 周三「阅读 4 小时」倒计时进度条（v6.7.0，2026-12-16 用户定）══════════
+   只周三 15:00–19:00 阅读 4 小时：一条按真实时间推进的进度条 + 倒计时；
    15:00 到点提醒一次（st.fired 键 'read@900' 去重，只写 fired，不写 done）。
    只在专题日露出；其他日子隐藏。时刻一律读 CFG.readFrom / CFG.readTo，不抄第二份。 */
 var _readSig = '';
 function renderRead(t){
   var box = $('readBox');
   if(!box) return;
-  if(!isOffDay(t)){ if(!box.hidden) box.hidden = true; _readSig = ''; return; }
+  /* v6.7.0：阅读只周三，周六虽是专题日但不阅读 ⇒ 隐藏进度条 */
+  if(!isOffDay(t) || readDays().indexOf(new Date(t).getDay()) < 0){ if(!box.hidden) box.hidden = true; _readSig = ''; return; }
   if(box.hidden) box.hidden = false;
   var nm = dayMin(t), from = CFG.readFrom, to = CFG.readTo;
   var pct = Math.max(0, Math.min(1, (nm - from) / (to - from)));
   var cd, note;
   if(nm < from){
     cd = '距开始 ' + fmtHMS((from - nm) * 60);
-    note = mmLabel(from) + '–' + mmLabel(to) + ' · 阅读 3 小时 · 到点会提醒';
+    note = mmLabel(from) + '–' + mmLabel(to) + ' · 周三阅读 4 小时 · 到点会提醒';
   }else if(nm < to){
     cd = '还剩 ' + fmtHMS((to - nm) * 60);
     note = '已读 ' + (nm - from) + ' / ' + (to - from) + ' 分钟 · ' + mmLabel(to) + ' 结束';
   }else{
     cd = '已结束';
-    note = mmLabel(from) + '–' + mmLabel(to) + ' 的阅读 3 小时已走完';
+    note = mmLabel(from) + '–' + mmLabel(to) + ' 的周三阅读 4 小时已走完';
   }
   var sig = cd + '|' + note;
   if(sig === _readSig) return;
@@ -3120,14 +3131,15 @@ function renderRead(t){
   if(wrap) wrap.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
 }
 function remindRead(t){
-  if(!isOffDay(t)) return;
+  /* v6.7.0：只周三提醒阅读 */
+  if(!isOffDay(t) || readDays().indexOf(new Date(t).getDay()) < 0) return;
   var nm = dayMin(t);
   if(nm < CFG.readFrom || nm >= CFG.readFrom + CFG.catchMin) return;
   var k = tkey(t, 'read' + CFG.readFrom);
   if(st.fired[k]) return;
   st.fired[k] = 1; saveFired();
-  toast('该阅读了 · ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 阅读 3 小时');
-  notify('该阅读了 · 阅读 3 小时', mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 倒计时开始', CARD_TAG, true, true);
+  toast('该阅读了 · ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 周三阅读 4 小时');
+  notify('该阅读了 · 周三阅读 4 小时', mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 倒计时开始', CARD_TAG, true, true);
   if(st.cfg.sound) chime('task');
   vibrate();
 }
@@ -3267,11 +3279,11 @@ function renderRoutine(t){
   var host = $('routineList');
   if(!host) return;
   var nm = dayMin(t);
-  /* 专题日不排网格（周三周六只有两件事：休息提醒 + 阅读 3 小时倒计时，v6.6.0） */
+  /* 专题日不排网格（周三：休息提醒 + 阅读4小时；周六：只有休息提醒。v6.7.0） */
   if(isOffDay(t)){
     host.innerHTML = '<div class="gempty">专题日不排常规任务：' + mmLabel(CFG.topicRestFrom) + '–' +
-      mmLabel(CFG.topicRestTo) + ' 每 ' + st.cfg.step + ' 分钟休息，' + mmLabel(CFG.readFrom) +
-      '–' + mmLabel(CFG.readTo) + ' 阅读 3 小时。</div>';
+      mmLabel(CFG.topicRestTo) + ' 每 ' + st.cfg.step + ' 分钟休息，周三 ' + mmLabel(CFG.readFrom) +
+      '–' + mmLabel(CFG.readTo) + ' 阅读 4 小时。</div>';
     $('routineProg').textContent = '—';
     return;
   }
@@ -3931,6 +3943,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.7.0', d:'12-16', n:'专题日阅读改到周三：周三 15:00–19:00 读满 4 小时，周六不再阅读只保留休息提醒；周三周六的休息提醒延长到 21:00。另修了备份时间显示：以前按世界时算，你 23 点点的备份显示成 15 点，现在按本机时间显示。' },
   { v:'v6.6.0', d:'12-15', n:'今日任务的「错复（按级别做错题）」换成了「老友记」，「遗复」这一行删掉，每个整点只剩五项：背诵、单词、听说、老友记、眼保健操。周三周六只做两件事：15:00~20:50 每 20 分钟提醒休息 20 秒（整点也提醒），15:00~18:00 多了一条倒计时进度条，盯着你读满 3 小时书。' },
   { v:'v6.5.0', d:'12-12', n:'工时不再被挂机吹大：一段计时最多算 8 小时，超了自动收口并说明原因。手机上的今日任务改成「一个整点一块、六项横排」，不用再左右滑着点。自动备份搬到了私有仓库，作息数据不再公开。删掉了从来没用过的「记一笔」。补上离线缓存，断网也能打开。' },
   { v:'v6.4.0', d:'12-12', n:'「随机一首」现在是真的随机：点一下就随机开一首歌的播放页，不用再自己翻收藏夹。你收藏夹里 76 首都放进来了，点第二次换一首，不会连着放同一首。眼保健操那颗按钮做完再点，也是随机开一首。' },
@@ -4306,8 +4319,8 @@ function syncDerived(){
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次、整点除外。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
-      ' 每 ' + st.cfg.step + ' 分钟休息 ' + st.cfg.sec + ' 秒（含整点）+' +
-      mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 阅读 3 小时倒计时进度条，不排整点任务。' +
+      ' 每 ' + st.cfg.step + ' 分钟休息 ' + st.cfg.sec + ' 秒（含整点）；周三 ' +
+      mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 阅读 4 小时倒计时进度条，不排整点任务。' +
       '同一分钟撞上多件事只弹一次，桌面上也只留一张卡片。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
@@ -4497,7 +4510,8 @@ window.__hr4 = {
   BK: BK, bkCollect: bkCollect, bkHash: bkHash, bkSig: bkSig, bkStored: bkStored,
   bkToken: bkToken, bkBackup: bkBackup, bkAuto: bkAuto, bkRest: bkRest,
   /* 只给套件用：把 15 秒指纹缓存作废，逼它按当前内容重算一次（不改数据） */
-  bkSigForce: function(){ _bkSigAt = 0; return bkSig(); }
+  bkSigForce: function(){ _bkSigAt = 0; return bkSig(); },
+  bkLocalTime: bkLocalTime, readDays: readDays
 };
 })();
 </script>
