@@ -412,6 +412,24 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .bgrep .v{color:var(--text);line-height:1.85}
 .bgrep .v .dim{color:var(--muted-2)}
 .bgrep .v b{font-family:var(--mono);font-size:15px;color:var(--iris)}
+/* v6.9.0（2026-12-17 用户：查询后不能收起、太长）—— 看板改可折叠分区 */
+.bd-hero{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding:11px 14px;margin-bottom:10px;border:1px solid var(--line-2);border-radius:10px;
+  background:rgba(255,255,255,.02)}
+.bd-hero-k{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.bd-hero-v{font-size:22px;line-height:1;font-family:var(--mono);color:var(--text);font-weight:600}
+.bd-sec{border:1px solid var(--line-2);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.bd-sec>summary{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;
+  list-style:none;font-size:12.5px;color:var(--text);user-select:none}
+.bd-sec>summary::-webkit-details-marker{display:none}
+.bd-sec>summary::before{content:'▸';color:var(--muted);font-size:10px;transition:transform .15s}
+.bd-sec[open]>summary::before{content:'▾'}
+.bd-sec>summary:hover{background:rgba(255,255,255,.03)}
+.bd-t{flex:1}
+.bd-c{font-family:var(--mono);font-size:11px;color:var(--muted);
+  background:rgba(255,255,255,.05);border-radius:20px;padding:1px 9px;min-width:20px;text-align:center}
+.bd-sec .board-list{padding:0 14px 12px;margin:0}
+.bd-sec .board-empty{padding:0 14px 12px}
 .board-list{margin:0;padding:0;list-style:none}
 .board-list li{padding:3px 0;font-size:11.5px;line-height:1.7;color:var(--text)}
 .board-list li .why{color:var(--muted-2)}
@@ -4497,13 +4515,21 @@ function renderContentBoard(){
     }
   }
 
+  /* v6.9.0：每个分区做成原生可折叠（details），默认收起、标题带条数角标，
+     点标题展开/收起。学习时长单独做成顶部大数字，始终可见。 */
   function block(title, rows, empty){
-    return '<div class="bgrep"><div class="k">'+title+'</div><div class="v">'+
-      (rows.length ? '<ul class="board-list">'+rows.join('')+'</ul>' : '<span class="board-empty">'+empty+'</span>')+
-      '</div></div>';
+    var n = rows.length;
+    return '<details class="bd-sec"'+(n ? '' : ' open')+'>'+
+      '<summary><span class="bd-t">'+title+'</span>'+
+      '<span class="bd-c">'+(n || '0')+'</span></summary>'+
+      (n ? '<ul class="board-list">'+rows.join('')+'</ul>'
+         : '<div class="board-empty">'+empty+'</div>')+
+      '</details>';
   }
   out.innerHTML =
-    '<div class="bgrep"><div class="k">学习时长</div><div class="v">'+secTxt+'</div></div>'+
+    '<div class="bd-hero"><span class="bd-hero-k">学习时长</span>'+
+      '<span class="bd-hero-v">'+(sec>0 ? fmtSpan(sec) : '—')+'</span></div>'+
+    (sec>0 ? '' : '<div class="board-empty" style="margin:-4px 0 10px">该时段无计时记录</div>')+
     block('计时分段', segRows, '该时段没有计时分段')+
     block('休息档', restRows, '该日期没有休息记录')+
     block('完成常规任务', doneRows, '该日期没有打勾记录')+
