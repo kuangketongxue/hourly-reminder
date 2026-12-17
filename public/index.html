@@ -1055,7 +1055,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.7.0',
+  version: '6.7.1',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -3249,9 +3249,10 @@ function renderRoutineNarrow(t, host){
       totalCells++;
       var on = cellDone(t, tk.k, h), fu = !on && future;
       if(on) doneCells++;
+      var wdTip = (tk.k === 'words' && h === 18) ? ' title="英语单词记忆方法补全"' : '';
       html += '<button class="hcell gchk' + (on ? ' done' : '') + (fu ? ' wait' : '') + '"' +
               ' type="button" data-task="' + tk.k + '" data-hour="' + h + '"' +
-              (fu ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+              (fu ? ' disabled' : '') + wdTip + ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
               ' aria-label="' + colLabel(h) + ' ' + tk.n + (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span>' +
               '<span class="hlab">' + tk.s + '</span></button>';
@@ -3310,9 +3311,10 @@ function renderRoutine(t){
       var on = cellDone(t, tk.k, cols[i]);
       var future = !on && nm < m;
       if(on) doneCells++;
+      var wdTip = (tk.k === 'words' && cols[i] === 18) ? ' title="英语单词记忆方法补全"' : '';
       html += '<button class="gcell gchk' + (on ? ' done' : '') + (future ? ' wait' : '') + '"' +
               ' type="button" data-task="' + tk.k + '" data-hour="' + cols[i] + '"' +
-              (future ? ' disabled' : '') +
+              (future ? ' disabled' : '') + wdTip +
               ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
               ' aria-label="' + cols[i] + '点 ' + tk.n + (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span></button>';
@@ -3943,6 +3945,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.7.1', d:'12-17', n:'两处。① 今日任务里「今日英语单词复习」18点那一格，鼠标放上去会提示「英语单词记忆方法补全」，方便你到点想起要把记词方法补齐。手机上的那一格也同样提示。② 修内容看板查询：以前选了起止时间，只有学习时长按这段时间算，打的勾、休息记录、挂起待办却把整天的都列出来；现在这些也都只列你选的那段时间里的内容，换一段时间查就跟着变。' },
   { v:'v6.7.0', d:'12-16', n:'专题日阅读改到周三：周三 15:00–19:00 读满 4 小时，周六不再阅读只保留休息提醒；周三周六的休息提醒延长到 21:00。另修了备份时间显示：以前按世界时算，你 23 点点的备份显示成 15 点，现在按本机时间显示。' },
   { v:'v6.6.0', d:'12-15', n:'今日任务的「错复（按级别做错题）」换成了「老友记」，「遗复」这一行删掉，每个整点只剩五项：背诵、单词、听说、老友记、眼保健操。周三周六只做两件事：15:00~20:50 每 20 分钟提醒休息 20 秒（整点也提醒），15:00~18:00 多了一条倒计时进度条，盯着你读满 3 小时书。' },
   { v:'v6.5.0', d:'12-12', n:'工时不再被挂机吹大：一段计时最多算 8 小时，超了自动收口并说明原因。手机上的今日任务改成「一个整点一块、六项横排」，不用再左右滑着点。自动备份搬到了私有仓库，作息数据不再公开。删掉了从来没用过的「记一笔」。补上离线缓存，断网也能打开。' },
@@ -4378,6 +4381,25 @@ function _bdHM(ts){
   var d = new Date(ts);
   return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
 }
+/* 看板按时段过滤：把 done 键里的任务 id 解析成「距当日午夜的分钟」。
+   认不出时刻的键返回 null —— 这种键宁可显示也不误删（避免把数据藏起来）。 */
+function _bdKeyMin(id){
+  var m = /^(?:plan|rest)@(\d+)$/.exec(id);       /* plan@600 / rest@620 → 分钟 */
+  if(m) return +m[1];
+  m = /^(?:quiz|eye|read)(\d+)$/.exec(id);         /* quiz600 / eye1140 / read900 → 分钟 */
+  if(m) return +m[1];
+  m = /^(?:recite|words|listen|friends|eye)@(\d+)$/.exec(id); /* words@18 → 钟点×60 */
+  if(m) return (+m[1]) * 60;
+  return null;
+}
+/* 分钟数是否落在所选时段 [a,b]（毫秒戳）内；a 必须与该键同一天。
+   用 day 起点 + 分钟重建时间戳，避免跨天键串进来。 */
+function _bdInSpan(dayStr, min, a, b){
+  if(min == null || !isFinite(min)) return true;
+  var p = dayStr.split('-');
+  var ts = new Date(+p[0], +p[1]-1, +p[2], 0, 0, 0, 0).getTime() + min*60000;
+  return ts >= a && ts <= b;
+}
 function _bdEsc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
     return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
@@ -4417,6 +4439,7 @@ function renderContentBoard(){
     var v = st.done[k];
     if(v === 1 || v === 2 || v === true){
       var nm = k.slice(day.length + 1);
+      if(!_bdInSpan(day, _bdKeyMin(nm), a, b)) continue;
       doneRows.push('<li>' + _bdEsc(nm) + (v===2?' <span class="why">（补做）</span>':'') + '</li>');
     }
   }
@@ -4429,6 +4452,10 @@ function renderContentBoard(){
       var txt = (it && (it.text || it.name || it.tx)) || '（无标题）';
       var why = (it && (it.reason || it.why)) || '';
       var tm = (it && (it.min != null ? fmtHM(it.min) : (it.at ? _bdHM(it.at) : ''))) || '';
+      /* 时段过滤：优先用 it.at（绝对戳），其次 it.min（分钟→当天戳）；都没有则保留 */
+      var hmin = it && it.at ? (it.at - _bdMin(day,'00:00'))/60000
+               : (it && it.min != null ? it.min : null);
+      if(!_bdInSpan(day, hmin, a, b)) continue;
       holdRows.push('<li>' + (tm?tm+' ':'') + _bdEsc(txt) +
         (why?' <span class="why">— ' + _bdEsc(why) + '</span>':' <span class="why">（未记原因）</span>') + '</li>');
     }
@@ -4440,6 +4467,7 @@ function renderContentBoard(){
     for(k in st.restAns.m){
       if(!Object.prototype.hasOwnProperty.call(st.restAns.m,k)) continue;
       var ans = st.restAns.m[k];
+      if(!_bdInSpan(day, parseInt(k,10), a, b)) continue;
       var label = {start:'开始休息',later:'稍后',skip:'跳过',hold:'挂起'}[ans] || ans;
       restRows.push('<li>' + _bdEsc(k) + ' <span class="why">— ' + _bdEsc(label) + '</span></li>');
     }
