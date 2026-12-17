@@ -333,7 +333,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
    一列全勾 ⇒ 这个整点算做完。窄屏横向滚动，不压字。 */
 .gridwrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .grow{display:grid;align-items:center;min-height:34px;
-  grid-template-columns:minmax(150px,1.9fr) repeat(9,minmax(36px,1fr));
+  grid-template-columns:minmax(150px,1.9fr) repeat(11,minmax(36px,1fr));
   border-bottom:1px solid rgba(198,214,255,.06)}
 .grow:last-child{border-bottom:0}
 .grow.ghead{min-height:28px}
@@ -3308,9 +3308,13 @@ function renderRoutine(t){
   }
   if(isNarrowScreen()){ renderRoutineNarrow(t, host); return; }
   var cols = GRID_HOURS, i, j, html = '', doneCells = 0, totalCells = 0;
+  /* v6.8.1：列数随 GRID_HOURS 动态生成。CSS 里写死的 repeat(9,…) 在扩到 11 列后
+     把第 10、11 列挤到了第二行（用户 2026-12-17 截图）。改成每次按实际列数注入，
+     以后再加小时也不用再动 CSS。 */
+  var gStyle = ' style="grid-template-columns:minmax(150px,1.9fr) repeat(' + cols.length + ',minmax(36px,1fr))"';
 
   /* 表头：第一格空（行名），后面每个整点一列 */
-  html += '<div class="grow ghead"><span class="gname"></span>';
+  html += '<div class="grow ghead"' + gStyle + '><span class="gname"></span>';
   for(i = 0; i < cols.length; i++){
     var hd = cols[i] * 60;
     var allD = hourAllDone(t, cols[i]);
@@ -3322,7 +3326,7 @@ function renderRoutine(t){
   /* 六个任务行 */
   for(j = 0; j < CELL_TASKS.length; j++){
     var tk = CELL_TASKS[j];
-    html += '<div class="grow"><span class="gname" title="' + tk.sub + '">' + tk.n + '</span>';
+    html += '<div class="grow"' + gStyle + '><span class="gname" title="' + tk.sub + '">' + tk.n + '</span>';
     for(i = 0; i < cols.length; i++){
       /* v6.8.0：19/20 点不参与的任务行留空白占位（不摆格子、不计入分母） */
       if(!hourHasTask(cols[i], tk.k)){ html += '<span class="gcell gcell--void" aria-hidden="true"></span>'; continue; }
@@ -3343,7 +3347,7 @@ function renderRoutine(t){
   }
 
   /* 休息 20 秒：每个整点列下挂 2 格（:20 / :40），与上面六行共用同一套列网格 */
-  html += '<div class="grow grest"><span class="gname">休息20秒</span>';
+  html += '<div class="grow grest"' + gStyle + '><span class="gname">休息20秒</span>';
   for(i = 0; i < cols.length; i++){
     var rsList = restSlotsForHour(cols[i]);
     html += '<span class="grestcell">';
