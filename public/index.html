@@ -346,6 +346,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .gcell{display:flex;align-items:center;justify-content:center;min-height:32px;
   background:none;border:0;padding:0;margin:0}
 .gcell.na{color:rgba(198,214,255,.10);font-size:12px}
+/* v6.8.0：19/20 点不参与的任务行留空白（占位保持列对齐，不显示勾选框） */
+.gcell--void{visibility:hidden}
 .gchk{cursor:pointer}
 .gchk .box{width:18px;height:18px;flex:0 0 18px;border-radius:1px;
   border:1px solid rgba(198,214,255,.28);background:transparent;
@@ -695,6 +697,7 @@ body.lock{overflow:hidden}
   .hcell .hlab{font-size:10px;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
   .hcell.done .hlab{color:var(--jade)}
   .hcell.wait{opacity:.42}
+  .hcell--void{visibility:hidden}
   .hrest{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
   .hrest .hcell{flex-direction:row;gap:8px;min-height:40px;background:rgba(255,255,255,.025)}
 }
@@ -1302,8 +1305,9 @@ function routineAt(nm){
   /* v6.6.0：10–18 点 = 网格里的那一列（背诵 / 单词 / 听说 / 老友记 / 眼保健操），
      任务名现场从 CELL_TASKS 取，不在文案里另抄一份清单；19/20 点只做眼保健操。 */
   if(h >= GRID_HOURS[0] && h <= GRID_HOURS[GRID_HOURS.length - 1]){
-    var names = [];
-    for(i = 0; i < CELL_TASKS.length; i++) names.push(CELL_TASKS[i].n);
+    /* v6.8.0：19/20 点只有眼保健操，文案不能再列全部五项 */
+    var kinds = hourTaskKinds(h), names = [];
+    for(i = 0; i < CELL_TASKS.length; i++) if(kinds.indexOf(CELL_TASKS[i].k) >= 0) names.push(CELL_TASKS[i].n);
     task = names.join(' · ');
   }else{
     task = '眼保健操';
@@ -2582,7 +2586,7 @@ function doneCount(t){
   if(isOffDay(t)) return 0;
   for(j = 0; j < CELL_TASKS.length; j++){
     for(i = 0; i < GRID_HOURS.length; i++){
-      if(cellDone(t, CELL_TASKS[j].k, GRID_HOURS[i])) n++;
+      if(hourHasTask(GRID_HOURS[i], CELL_TASKS[j].k) && cellDone(t, CELL_TASKS[j].k, GRID_HOURS[i])) n++;
     }
   }
   for(i = 0; i < GRID_HOURS.length; i++){
@@ -2596,7 +2600,7 @@ function totalCount(t){
   if(isOffDay(t)) return 0;
   var n = 0, j, i;
   for(j = 0; j < CELL_TASKS.length; j++){
-    for(i = 0; i < GRID_HOURS.length; i++) n++;
+    for(i = 0; i < GRID_HOURS.length; i++) if(hourHasTask(GRID_HOURS[i], CELL_TASKS[j].k)) n++;
   }
   n += GRID_HOURS.length * 2;      /* 每列 2 个休息格 */
   return n;
@@ -3174,7 +3178,17 @@ var CELL_TASKS = [
   { k:'friends', n:'老友记', s:'老友记', sub:'看一集《老友记》学英语' },
   { k:'eye',    n:'眼保健操（做一组）', s:'眼操', sub:'跟视频做完整一组' }
 ];
-var GRID_HOURS = [10,11,12,13,14,15,16,17,18];
+var GRID_HOURS = [10,11,12,13,14,15,16,17,18,19,20];
+/* v6.8.0（2026-12-17 用户原话「不应该到了18点就停止，19、20点也要可以休息和做眼保健操（其他任务不需要空格）」）：
+   19/20 点只保留「眼保健操」+「休息20秒」两行，其余四个任务（背诵/单词/听说/老友记）不摆格子。
+   判定集中在这里，渲染、整点自动打勾、分母三处都调它，避免各算一套。 */
+var TAIL_HOURS = [19, 20];              /* 只有眼保健操 + 休息这两行的尾部小时 */
+function hourTaskKinds(h){              /* 某小时参与的任务键集合 */
+  var all = CELL_TASKS.map(function(x){ return x.k; });
+  if(TAIL_HOURS.indexOf(h) >= 0) return ['eye'];
+  return all;
+}
+function hourHasTask(h, taskK){ return hourTaskKinds(h).indexOf(taskK) >= 0; }
 /* 列标签（v6.3.6）：17 点这一列按用户要求显示 17:30，内部仍按 17 点整存键
    —— 只改展示，不改数据口径，历史打勾不受影响。 */
 function colLabel(h){ return h === 17 ? '17:30' : (h + '点'); }
@@ -3194,8 +3208,10 @@ function setCellDone(t, taskK, h, on){
 }
 /* 一列（某整点）六项是否全部打完 ⇒ 决定 plan@<h*60> 是否亮 */
 function hourAllDone(t, h){
-  for(var i = 0; i < CELL_TASKS.length; i++){
-    if(!cellDone(t, CELL_TASKS[i].k, h)) return false;
+  /* v6.8.0：只判该小时「参与的任务」（19/20 点只有眼保健操），不再要求全部五项 */
+  var kinds = hourTaskKinds(h);
+  for(var i = 0; i < kinds.length; i++){
+    if(!cellDone(t, kinds[i], h)) return false;
   }
   return true;
 }
@@ -3246,6 +3262,8 @@ function renderRoutineNarrow(t, host){
             '<div class="htasks">';
     for(j = 0; j < CELL_TASKS.length; j++){
       var tk = CELL_TASKS[j];
+      /* v6.8.0：19/20 点不参与的任务行留空白占位，不计入分母 */
+      if(!hourHasTask(h, tk.k)){ html += '<span class="hcell hcell--void" aria-hidden="true"></span>'; continue; }
       totalCells++;
       var on = cellDone(t, tk.k, h), fu = !on && future;
       if(on) doneCells++;
@@ -3306,6 +3324,8 @@ function renderRoutine(t){
     var tk = CELL_TASKS[j];
     html += '<div class="grow"><span class="gname" title="' + tk.sub + '">' + tk.n + '</span>';
     for(i = 0; i < cols.length; i++){
+      /* v6.8.0：19/20 点不参与的任务行留空白占位（不摆格子、不计入分母） */
+      if(!hourHasTask(cols[i], tk.k)){ html += '<span class="gcell gcell--void" aria-hidden="true"></span>'; continue; }
       var m = cols[i] * 60;
       totalCells++;
       var on = cellDone(t, tk.k, cols[i]);
