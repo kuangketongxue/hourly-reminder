@@ -148,8 +148,12 @@ section('整点常规任务（v5.9.26）');
 (function () {
   const cfg = hr.CFG;
   eq('整点提醒 10–20 点共 11 档', cfg.routineHours.join(','), '10,11,12,13,14,15,16,17,18,19,20');
-  ok('常规任务文案 = 三项（真源只在 CFG 一处）',
-     cfg.routineText === '背诵卡片笔记 · 英语听说训练 · 今日英语单词复习', cfg.routineText);
+  const taskNames = hr.CELL_TASKS.map(t => t.n.replace(/（[^）]*）$/, ''));  /* 括号里的做法说明不进整点文案 */
+  ok('常规任务文案 = 当前任务名逐项拼成（真源只在 CELL_TASKS 一处）',
+     cfg.routineText === taskNames.join(' · '), cfg.routineText);
+  ok('第四行 = 中英错句本复习（数据键 friends 不变，历史打勾不失效）',
+     hr.CELL_TASKS[3].k === 'friends' && hr.CELL_TASKS[3].n === '中英错句本复习',
+     hr.CELL_TASKS[3].k + ' / ' + hr.CELL_TASKS[3].n);
   ok('整点列表不含 9 点（v5.9.26 挪到 10 点起）', cfg.routineHours.indexOf(9) < 0);
   ok('整点列表不含 21 点（收工）', cfg.routineHours.indexOf(21) < 0);
   ok('整点列表严格递增', cfg.routineHours.every((h, i) => !i || h > cfg.routineHours[i - 1]));
