@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v6.7.1 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v6.7.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -45,7 +45,7 @@ No framework, no build step, no external requests — it runs offline.
 | Eye exercises | **19:00** (1 slot) | Same, green |
 | Break reminder | **every 20 min — xx:20 / xx:40 only, full hours are excluded** — 09:00–21:00 on normal days; 15:00–20:50 on Wednesday / Saturday (hour marks included); 20 s each | **A dialog pops up** (not a 20-second pill that disappears while you are in another window): it says which slot this is, how many are left, and offers “start the 20 s break” / “+5 min” / “skip this one”. A break and a task never share a minute any more (the grid has no full hours); when a task slot does land on a full hour, the routine-hour nudge yields to it. All reminders share one notification tag, so there is never more than one card on the desktop. |
 | Routine hours | **10:00–20:00, every full hour** | v5.9.25: at the top of each hour a desktop card plus an in-page nudge say **背诵卡片笔记 · 英语听说训练 · 今日英语单词复习**. It is a pure reminder layer — it never enters the checklist, the denominator or the dial arc, and there is nothing to tick. 21:00 is treated as clock-out, so the last nudge is 20:00. If a task slot lands on the same full hour (10:00 weekly paper, 19:00 eye exercise), only the task dialog opens and the hour nudge is marked as delivered then and there — closing the task dialog does not fire a second popup. |
-| Topic days | **Wednesday / Saturday** | Only two things: a break reminder every 20 min from 15:00 to 20:50 (hour marks included, 18 slots) and a countdown progress bar from 15:00 to 18:00 for 3 hours of reading (one reminder at 15:00). Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
+| Topic days | **Wednesday / Saturday** | Only two things: a break reminder every 20 min from 15:00 to 20:50 (hour marks included, 18 slots) and a countdown progress bar from 15:00 to 20:50 for "知识点文档补全" (one reminder at 15:00, same on both days). Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
 | Catch-up window | 30 min | Opening the page late still fires the slot you just missed |
 
