@@ -333,7 +333,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
    一列全勾 ⇒ 这个整点算做完。窄屏横向滚动，不压字。 */
 .gridwrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .grow{display:grid;align-items:center;min-height:34px;
-  grid-template-columns:minmax(150px,1.9fr) repeat(11,minmax(36px,1fr));
+  grid-template-columns:minmax(150px,1.9fr) repeat(9,minmax(36px,1fr));
   border-bottom:1px solid rgba(198,214,255,.06)}
 .grow:last-child{border-bottom:0}
 .grow.ghead{min-height:28px}
@@ -346,8 +346,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .gcell{display:flex;align-items:center;justify-content:center;min-height:32px;
   background:none;border:0;padding:0;margin:0}
 .gcell.na{color:rgba(198,214,255,.10);font-size:12px}
-/* v6.8.0：19/20 点不参与的任务行留空白（占位保持列对齐，不显示勾选框） */
-.gcell--void{visibility:hidden}
 .gchk{cursor:pointer}
 .gchk .box{width:18px;height:18px;flex:0 0 18px;border-radius:1px;
   border:1px solid rgba(198,214,255,.28);background:transparent;
@@ -382,7 +380,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .rd-chips span{font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--muted);
   border:1px solid var(--line-2);border-radius:1px;padding:3px 7px;font-variant-numeric:tabular-nums}
 .rd-chips span.eye{color:var(--jade);border-color:rgba(140,203,170,.28)}
-/* 周三「阅读 4 小时」倒计时进度条（v6.7.0，2026-12-16，仅周三 15:00–19:00） */
+/* 专题日任务倒计时进度条（v6.8.0，2026-12-19：周三 / 周六 15:00–20:50 知识点文档补全） */
 .readbar{padding:14px 0 4px;margin-bottom:4px;border-bottom:1px solid rgba(198,214,255,.08)}
 .rb-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .rb-t{font-family:var(--serif);font-size:17px;letter-spacing:.08em;color:var(--text)}
@@ -412,24 +410,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .bgrep .v{color:var(--text);line-height:1.85}
 .bgrep .v .dim{color:var(--muted-2)}
 .bgrep .v b{font-family:var(--mono);font-size:15px;color:var(--iris)}
-/* v6.9.0（2026-12-17 用户：查询后不能收起、太长）—— 看板改可折叠分区 */
-.bd-hero{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
-  padding:11px 14px;margin-bottom:10px;border:1px solid var(--line-2);border-radius:10px;
-  background:rgba(255,255,255,.02)}
-.bd-hero-k{font-size:12px;color:var(--muted);letter-spacing:.02em}
-.bd-hero-v{font-size:22px;line-height:1;font-family:var(--mono);color:var(--text);font-weight:600}
-.bd-sec{border:1px solid var(--line-2);border-radius:10px;margin-bottom:8px;overflow:hidden}
-.bd-sec>summary{display:flex;align-items:center;gap:10px;padding:9px 14px;cursor:pointer;
-  list-style:none;font-size:12.5px;color:var(--text);user-select:none}
-.bd-sec>summary::-webkit-details-marker{display:none}
-.bd-sec>summary::before{content:'▸';color:var(--muted);font-size:10px;transition:transform .15s}
-.bd-sec[open]>summary::before{content:'▾'}
-.bd-sec>summary:hover{background:rgba(255,255,255,.03)}
-.bd-t{flex:1}
-.bd-c{font-family:var(--mono);font-size:11px;color:var(--muted);
-  background:rgba(255,255,255,.05);border-radius:20px;padding:1px 9px;min-width:20px;text-align:center}
-.bd-sec .board-list{padding:0 14px 12px;margin:0}
-.bd-sec .board-empty{padding:0 14px 12px}
 .board-list{margin:0;padding:0;list-style:none}
 .board-list li{padding:3px 0;font-size:11.5px;line-height:1.7;color:var(--text)}
 .board-list li .why{color:var(--muted-2)}
@@ -715,7 +695,6 @@ body.lock{overflow:hidden}
   .hcell .hlab{font-size:10px;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
   .hcell.done .hlab{color:var(--jade)}
   .hcell.wait{opacity:.42}
-  .hcell--void{visibility:hidden}
   .hrest{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
   .hrest .hcell{flex-direction:row;gap:8px;min-height:40px;background:rgba(255,255,255,.025)}
 }
@@ -867,14 +846,14 @@ body.lock{overflow:hidden}
     <div class="pips" id="progBar" aria-hidden="true"></div>
     <div class="tlist" id="taskList"></div>
     <div class="tnote" id="taskNote" hidden></div>
-    <!-- 周三阅读 4 小时倒计时进度条（v6.7.0，2026-12-16 用户定：仅周三 15:00~19:00） -->
-    <div class="readbar" id="readBox" hidden>
+    <!-- 专题日任务倒计时（v6.8.0，2026-12-19 用户定：周三 / 周六 15:00~20:50 知识点文档补全） -->
+    <div class="readbar" id="topicBox" hidden>
       <div class="rb-row">
-        <span class="rb-t">周三 · 阅读 4 小时</span>
-        <span class="rb-cd" id="readCd">—</span>
+        <span class="rb-t" id="topicTitle">知识点文档补全</span>
+        <span class="rb-cd" id="topicCd">—</span>
       </div>
-      <div class="bar" id="readBarWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="阅读倒计时进度"><i id="readBar"></i></div>
-      <div class="rb-note" id="readNote">—</div>
+      <div class="bar" id="topicBarWrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="专题任务倒计时进度"><i id="topicBar"></i></div>
+      <div class="rb-note" id="topicNote">—</div>
     </div>
     <div class="restday" id="restDay" hidden>
       <div class="rd-t">今日专题日程</div>
@@ -1076,7 +1055,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.7.2',
+  version: '6.8.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1095,8 +1074,8 @@ var CFG = {
   quizName: '每周必刷*1篇',
   eyeMin: [],                                     /* v5.9.27：今日任务撤掉，不再排眼操（原 19:00） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
-  /* 专题日（v6.2.0 清空整点 → v6.6.0，2026-12-15 用户定：周三周六只要两个功能）：
-     ① 15:00–21:00 每 20 分钟提醒休息 20 秒（含整点）；② 周三 15:00–19:00 阅读 4 小时倒计时进度条。
+  /* 专题日（v6.2.0 清空整点 → v6.6.0 → v6.8.0，2026-12-19 用户定：周三周六只要两个功能）：
+     ① 15:00–21:00 每 20 分钟提醒休息 20 秒（含整点）；② 周三 / 周六 15:00–20:50「知识点文档补全」倒计时进度条。
      整点列表清空不再排；planHours/planText 保留给文档与跨仓读契约，但值为空。 */
   planHours: [],
   planText: {},
@@ -1106,17 +1085,18 @@ var CFG = {
      窗口读点只走 restWindow(t)、排列只走 restSlots()，不在这里抄第二份。 */
   restFrom: 540, restTo: 1260, restStep: 20,
   topicRestFrom: 900, topicRestTo: 1260,
-  /* 专题日阅读倒计时（v6.7.0，2026-12-16 用户定）：**只周三** 15:00–19:00 阅读 4 小时；周六不阅读。到点提醒一次。 */
-  readDays: [3], readFrom: 900, readTo: 1140,
+  /* 专题日任务（v6.8.0，2026-12-19 用户定）：**周三 / 周六** 15:00–20:50 做「知识点文档补全」，
+     15:00 到点提醒一次。v6.7.0 的「周三阅读 4 小时」已整段取消（readDays / readFrom / readTo 一并删除）。 */
+  topicTaskDays: [3, 6], topicTaskFrom: 900, topicTaskTo: 1250, topicTaskName: '知识点文档补全',
   /* 整点常规任务提醒（v6.2.0 重排 → v6.6.0，2026-12-15 用户定）：
      非周三周六 10–20 点每个整点一次（21 点 = 收工，不排）。
      文案按整点分档由 hourTextFor() 现场派生，不再用单条字符串：
-       10–18 点：这一列的五个任务（背诵卡片笔记 / 单词 / 听说 / 中英错句本复习 / 眼保健操）
+       10–18 点：这一列的五个任务（背诵卡片笔记 / 单词 / 听说 / 老友记 / 眼保健操）
        10–18 点：每个整点都配「一首歌的时间」做该点的任务
        19/20 点：只做眼保健操
      纯提醒层：不进 TASKS / 分母 / 表盘弧，也不打卡。专题日的整点已清空（见 planHours）。 */
   routineHours: [10,11,12,13,14,15,16,17,18,19,20],
-  routineText: '背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 中英错句本复习 · 眼保健操',
+  routineText: '背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 老友记 · 眼保健操',
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
   /* v5.9.28（用户 2026-12-03 原话：「休息20秒不应该挂起待办，而是更重要的整点做常规任务
@@ -1186,10 +1166,10 @@ function startOfWeek(ts){                            /* 周一为一周之始 */
 function startOfMonth(ts){ var d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
 function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
-/* v6.7.0：阅读只在周三（CFG.readDays）。返回星期数组，供 renderRead/remindRead 判定。 */
-function readDays(){ return CFG.readDays || [3]; }
-/* 专题日 = 周三 / 周六：不排常规打卡任务，只保留两件事（v6.6.0）：
-   15:00–21:00 每 20 分钟休息提醒（含整点）+ 周三 15:00–19:00 阅读 4 小时倒计时进度条。
+/* v6.8.0：专题任务在周三 / 周六（CFG.topicTaskDays）。返回星期数组，供 renderTopic/remindTopic 判定。 */
+function topicTaskDays(){ return CFG.topicTaskDays || [3, 6]; }
+/* 专题日 = 周三 / 周六：不排常规打卡任务，只保留两件事（v6.6.0 → v6.8.0）：
+   15:00–21:00 每 20 分钟休息提醒（含整点）+ 周三 / 周六 15:00–20:50「知识点文档补全」倒计时进度条。
    isOffDay 这个名字保留（页面、门禁、跨仓库读取都用它），语义从「不推任何提醒」
    变成「不排常规打卡任务」。所有窗口判定只走 restWindow(t)。
    hourly: 专题日休息网格**不摘整点**（没有整点任务可让），工作日仍按 v5.9.25 摘掉。 */
@@ -1320,12 +1300,11 @@ function routineAt(nm){
   var eye  = h >= 10 && h <= 20;
   var song = h >= 10 && h <= 18;
   var title = '该做常规任务了', task, i;
-  /* v6.6.0：10–18 点 = 网格里的那一列（背诵 / 单词 / 听说 / 中英错句本复习 / 眼保健操），
+  /* v6.6.0：10–18 点 = 网格里的那一列（背诵 / 单词 / 听说 / 老友记 / 眼保健操），
      任务名现场从 CELL_TASKS 取，不在文案里另抄一份清单；19/20 点只做眼保健操。 */
   if(h >= GRID_HOURS[0] && h <= GRID_HOURS[GRID_HOURS.length - 1]){
-    /* v6.8.0：19/20 点只有眼保健操，文案不能再列全部五项 */
-    var kinds = hourTaskKinds(h), names = [];
-    for(i = 0; i < CELL_TASKS.length; i++) if(kinds.indexOf(CELL_TASKS[i].k) >= 0) names.push(CELL_TASKS[i].n);
+    var names = [];
+    for(i = 0; i < CELL_TASKS.length; i++) names.push(CELL_TASKS[i].n);
     task = names.join(' · ');
   }else{
     task = '眼保健操';
@@ -2150,7 +2129,7 @@ function tick(){
   /* 跑步模式到点必须自己收：一个人跑完回来常常忘了按，而「一直暂停」等于没有休息提醒。 */
   if(st.runUntil && t >= st.runUntil) endRun('跑步模式已满 ' + CFG.runMax + ' 分钟 · 休息提醒自动恢复');
   checkDue(t);
-  remindRead(t);                 /* v6.7.0 周三 15:00 阅读 4 小时提醒（一次） */
+  remindTopic(t);                /* v6.8.0 周三 / 周六 15:00 知识点文档补全提醒（一次） */
   /* v5.7.0：补响从「只在 visibilitychange 时跑一次」改成每秒随 tick 跑。
      后台标签页被 Chrome 冻结后 Worker 也会停摆，回来时 visibilitychange 不一定触发
      （PWA 切回、系统唤醒、跨窗口切焦点都可能不触发），只靠那个事件 ⇒ 一档就永久丢。
@@ -2604,7 +2583,7 @@ function doneCount(t){
   if(isOffDay(t)) return 0;
   for(j = 0; j < CELL_TASKS.length; j++){
     for(i = 0; i < GRID_HOURS.length; i++){
-      if(hourHasTask(GRID_HOURS[i], CELL_TASKS[j].k) && cellDone(t, CELL_TASKS[j].k, GRID_HOURS[i])) n++;
+      if(cellDone(t, CELL_TASKS[j].k, GRID_HOURS[i])) n++;
     }
   }
   for(i = 0; i < GRID_HOURS.length; i++){
@@ -2618,7 +2597,7 @@ function totalCount(t){
   if(isOffDay(t)) return 0;
   var n = 0, j, i;
   for(j = 0; j < CELL_TASKS.length; j++){
-    for(i = 0; i < GRID_HOURS.length; i++) if(hourHasTask(GRID_HOURS[i], CELL_TASKS[j].k)) n++;
+    for(i = 0; i < GRID_HOURS.length; i++) n++;
   }
   n += GRID_HOURS.length * 2;      /* 每列 2 个休息格 */
   return n;
@@ -2966,7 +2945,7 @@ function renderNow(t){
     var pw = restWindow(t);
     box = { state:'专题日', cls:'off', name:offDayNames('/') + '专题日程', cd:'',
             next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
-                 ' 分钟休息 · 周三 ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 阅读 4 小时' };
+                 ' 分钟休息 · ' + mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) + ' ' + CFG.topicTaskName };
   }else if(nm >= winEndH()*60){
     /* 收工之后：如实说「今天的整点任务都过了」，不再用「今天排完了」这种把工时也一起
        判死的说法（工时是另一件事，人可能还在学）。明天第一档看真实窗口。 */
@@ -2985,7 +2964,7 @@ function renderNow(t){
       if(hrs[k] * 60 > nm && nextH === null) nextH = hrs[k];
     }
     /* 拿这一档的分档文案里「最主要那件事」当名字。
-       分档文案形如「背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 中英错句本复习 · 眼保健操（做一组）」——
+       分档文案形如「背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 老友记 · 眼保健操（做一组）」——
        取第一段并砍掉括号里的解释，不然「此刻」那张卡会截成「眼保健操（做一组）」。 */
     function slotLabel(h){
       var d0 = routineAt(h * 60).desc.split(' · ')[0];
@@ -3019,7 +2998,7 @@ function renderNow(t){
   paintDial(t);
   renderTasks(t);
   renderRoutine(t);
-  renderRead(t);
+  renderTopic(t);
 }
 function renderTasks(t){
   var host = $('taskList');
@@ -3103,8 +3082,8 @@ function renderTasks(t){
     var pw = restWindow(t);
     $('restDayNote').textContent = offDayNames('、') + '是专题日：' +
       mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟提醒休息 ' +
-      st.cfg.sec + ' 秒（含整点）；周三 ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) +
-      ' 阅读 4 小时，上面那条进度条倒计时（周六不阅读）。' +
+      st.cfg.sec + ' 秒（含整点）；' + mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) +
+      ' 做「' + CFG.topicTaskName + '」，上面那条进度条倒计时。' +
       '今天不排常规打卡任务；清单照常显示、打勾与计时照记 —— 今天学了多久仍算进工时与最近 14 天。';
     var chips = '', seen = {};
     for(var q = 0; q < TASKS.length; q++){
@@ -3119,49 +3098,48 @@ function renderTasks(t){
     $('restDayToggle').setAttribute('aria-expanded', st.restListShut ? 'false' : 'true');
   }
 }
-/* ══════════ 周三「阅读 4 小时」倒计时进度条（v6.7.0，2026-12-16 用户定）══════════
-   只周三 15:00–19:00 阅读 4 小时：一条按真实时间推进的进度条 + 倒计时；
-   15:00 到点提醒一次（st.fired 键 'read@900' 去重，只写 fired，不写 done）。
-   只在专题日露出；其他日子隐藏。时刻一律读 CFG.readFrom / CFG.readTo，不抄第二份。 */
-var _readSig = '';
-function renderRead(t){
-  var box = $('readBox');
+/* ══════════ 专题日任务倒计时（v6.8.0，2026-12-19 用户定）══════════
+   周三 / 周六 15:00–20:50 做「知识点文档补全」：一条按真实时间推进的进度条 + 倒计时；
+   15:00 到点提醒一次（st.fired 键 'topic@900' 去重，只写 fired，不写 done）。
+   只在专题日露出；其他日子隐藏。时刻一律读 CFG.topicTaskFrom / CFG.topicTaskTo，不抄第二份。 */
+var _topicSig = '';
+function renderTopic(t){
+  var box = $('topicBox');
   if(!box) return;
-  /* v6.7.0：阅读只周三，周六虽是专题日但不阅读 ⇒ 隐藏进度条 */
-  if(!isOffDay(t) || readDays().indexOf(new Date(t).getDay()) < 0){ if(!box.hidden) box.hidden = true; _readSig = ''; return; }
+  if(!isOffDay(t) || topicTaskDays().indexOf(new Date(t).getDay()) < 0){ if(!box.hidden) box.hidden = true; _topicSig = ''; return; }
   if(box.hidden) box.hidden = false;
-  var nm = dayMin(t), from = CFG.readFrom, to = CFG.readTo;
+  var nm = dayMin(t), from = CFG.topicTaskFrom, to = CFG.topicTaskTo;
   var pct = Math.max(0, Math.min(1, (nm - from) / (to - from)));
   var cd, note;
   if(nm < from){
     cd = '距开始 ' + fmtHMS((from - nm) * 60);
-    note = mmLabel(from) + '–' + mmLabel(to) + ' · 周三阅读 4 小时 · 到点会提醒';
+    note = mmLabel(from) + '–' + mmLabel(to) + ' · ' + CFG.topicTaskName + ' · 到点会提醒';
   }else if(nm < to){
     cd = '还剩 ' + fmtHMS((to - nm) * 60);
-    note = '已读 ' + (nm - from) + ' / ' + (to - from) + ' 分钟 · ' + mmLabel(to) + ' 结束';
+    note = '已做 ' + (nm - from) + ' / ' + (to - from) + ' 分钟 · ' + mmLabel(to) + ' 结束';
   }else{
     cd = '已结束';
-    note = mmLabel(from) + '–' + mmLabel(to) + ' 的周三阅读 4 小时已走完';
+    note = mmLabel(from) + '–' + mmLabel(to) + ' 的' + CFG.topicTaskName + '时段已走完';
   }
   var sig = cd + '|' + note;
-  if(sig === _readSig) return;
-  _readSig = sig;
-  $('readCd').textContent = cd;
-  $('readNote').textContent = note;
-  $('readBar').style.width = (pct * 100).toFixed(1) + '%';
-  var wrap = $('readBarWrap');
+  if(sig === _topicSig) return;
+  _topicSig = sig;
+  $('topicTitle').textContent = CFG.topicTaskName;
+  $('topicCd').textContent = cd;
+  $('topicNote').textContent = note;
+  $('topicBar').style.width = (pct * 100).toFixed(1) + '%';
+  var wrap = $('topicBarWrap');
   if(wrap) wrap.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
 }
-function remindRead(t){
-  /* v6.7.0：只周三提醒阅读 */
-  if(!isOffDay(t) || readDays().indexOf(new Date(t).getDay()) < 0) return;
+function remindTopic(t){
+  if(!isOffDay(t) || topicTaskDays().indexOf(new Date(t).getDay()) < 0) return;
   var nm = dayMin(t);
-  if(nm < CFG.readFrom || nm >= CFG.readFrom + CFG.catchMin) return;
-  var k = tkey(t, 'read' + CFG.readFrom);
+  if(nm < CFG.topicTaskFrom || nm >= CFG.topicTaskFrom + CFG.catchMin) return;
+  var k = tkey(t, 'topic' + CFG.topicTaskFrom);
   if(st.fired[k]) return;
   st.fired[k] = 1; saveFired();
-  toast('该阅读了 · ' + mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 周三阅读 4 小时');
-  notify('该阅读了 · 周三阅读 4 小时', mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 倒计时开始', CARD_TAG, true, true);
+  toast('该做' + CFG.topicTaskName + '了 · ' + mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo));
+  notify('该做' + CFG.topicTaskName + '了', mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) + ' 倒计时开始', CARD_TAG, true, true);
   if(st.cfg.sound) chime('task');
   vibrate();
 }
@@ -3181,33 +3159,22 @@ function planRowMins(){
 /* ── 今日任务网格（v6.3.0，2026-12-11 用户定）────────────────────────
    用户原话：「比如10点的时候只有背诵、遗复、错复、听说、单词全部做完了这个整点的
    常规任务才自动打勾」→ 从「每个整点一个勾」改成「每个整点多个小任务」（v6.6.0 起五行）：
-     行 = CELL_TASKS（背诵 / 单词 / 听说 / 中英错句本复习 / 眼保健操）
+     行 = CELL_TASKS（背诵 / 单词 / 听说 / 老友记 / 眼保健操）
      列 = GRID_HOURS（10…18 点 + 休息20秒那一栏）
    每格独立打勾；一列全部打完 ⇒ 该整点的 plan@<min> 自动记 1（等于「这个整点做完了」），
    撤销任意一格 ⇒ 整点勾跟着撤销。plan@ 仍是待办 / 弹窗 / 分母认的那一份，没有第二套真值。
    旧版逐整点的勾（v6.2.0 及以前）不再读，用户 2026-12-11 选择「重新开始」。 */
 /* 行的名字要写清「具体做什么」（用户 2026-12-11：「要写清楚做什么啊」）。
    sub 只在悬浮/窄屏时用，主名保持一行可读。
-   v6.6.0（2026-12-15 用户定）：错复改名「老友记」、遗复删掉 ⇒ 五行；
-   v6.7.2（2026-12-18 用户定）：「老友记」再改名「中英错句本复习」，数据键 `friends` 不变。 */
+   v6.6.0（2026-12-15 用户定）：错复改名「老友记」、遗复删掉 ⇒ 五行。 */
 var CELL_TASKS = [
   { k:'recite', n:'背诵卡片笔记', s:'背诵', sub:'背今天该背的卡片' },
   { k:'words',  n:'今日英语单词复习', s:'单词', sub:'过一遍今天的新词' },
   { k:'listen', n:'英语听说训练', s:'听说', sub:'跟读 + 听写一段' },
-  { k:'friends', n:'中英错句本复习', s:'错句本', sub:'过一遍中英对照的错句本' },
+  { k:'friends', n:'老友记', s:'老友记', sub:'看一集《老友记》学英语' },
   { k:'eye',    n:'眼保健操（做一组）', s:'眼操', sub:'跟视频做完整一组' }
 ];
-var GRID_HOURS = [10,11,12,13,14,15,16,17,18,19,20];
-/* v6.8.0（2026-12-17 用户原话「不应该到了18点就停止，19、20点也要可以休息和做眼保健操（其他任务不需要空格）」）：
-   19/20 点只保留「眼保健操」+「休息20秒」两行，其余四个任务（背诵/单词/听说/中英错句本复习）不摆格子。
-   判定集中在这里，渲染、整点自动打勾、分母三处都调它，避免各算一套。 */
-var TAIL_HOURS = [19, 20];              /* 只有眼保健操 + 休息这两行的尾部小时 */
-function hourTaskKinds(h){              /* 某小时参与的任务键集合 */
-  var all = CELL_TASKS.map(function(x){ return x.k; });
-  if(TAIL_HOURS.indexOf(h) >= 0) return ['eye'];
-  return all;
-}
-function hourHasTask(h, taskK){ return hourTaskKinds(h).indexOf(taskK) >= 0; }
+var GRID_HOURS = [10,11,12,13,14,15,16,17,18];
 /* 列标签（v6.3.6）：17 点这一列按用户要求显示 17:30，内部仍按 17 点整存键
    —— 只改展示，不改数据口径，历史打勾不受影响。 */
 function colLabel(h){ return h === 17 ? '17:30' : (h + '点'); }
@@ -3227,10 +3194,8 @@ function setCellDone(t, taskK, h, on){
 }
 /* 一列（某整点）六项是否全部打完 ⇒ 决定 plan@<h*60> 是否亮 */
 function hourAllDone(t, h){
-  /* v6.8.0：只判该小时「参与的任务」（19/20 点只有眼保健操），不再要求全部五项 */
-  var kinds = hourTaskKinds(h);
-  for(var i = 0; i < kinds.length; i++){
-    if(!cellDone(t, kinds[i], h)) return false;
+  for(var i = 0; i < CELL_TASKS.length; i++){
+    if(!cellDone(t, CELL_TASKS[i].k, h)) return false;
   }
   return true;
 }
@@ -3281,15 +3246,12 @@ function renderRoutineNarrow(t, host){
             '<div class="htasks">';
     for(j = 0; j < CELL_TASKS.length; j++){
       var tk = CELL_TASKS[j];
-      /* v6.8.0：19/20 点不参与的任务行留空白占位，不计入分母 */
-      if(!hourHasTask(h, tk.k)){ html += '<span class="hcell hcell--void" aria-hidden="true"></span>'; continue; }
       totalCells++;
       var on = cellDone(t, tk.k, h), fu = !on && future;
       if(on) doneCells++;
-      var wdTip = (tk.k === 'words' && h === 18) ? ' title="英语单词记忆方法补全"' : '';
       html += '<button class="hcell gchk' + (on ? ' done' : '') + (fu ? ' wait' : '') + '"' +
               ' type="button" data-task="' + tk.k + '" data-hour="' + h + '"' +
-              (fu ? ' disabled' : '') + wdTip + ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
+              (fu ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
               ' aria-label="' + colLabel(h) + ' ' + tk.n + (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span>' +
               '<span class="hlab">' + tk.s + '</span></button>';
@@ -3317,23 +3279,19 @@ function renderRoutine(t){
   var host = $('routineList');
   if(!host) return;
   var nm = dayMin(t);
-  /* 专题日不排网格（周三：休息提醒 + 阅读4小时；周六：只有休息提醒。v6.7.0） */
+  /* 专题日不排网格（周三 / 周六：休息提醒 + 知识点文档补全。v6.8.0） */
   if(isOffDay(t)){
     host.innerHTML = '<div class="gempty">专题日不排常规任务：' + mmLabel(CFG.topicRestFrom) + '–' +
-      mmLabel(CFG.topicRestTo) + ' 每 ' + st.cfg.step + ' 分钟休息，周三 ' + mmLabel(CFG.readFrom) +
-      '–' + mmLabel(CFG.readTo) + ' 阅读 4 小时。</div>';
+      mmLabel(CFG.topicRestTo) + ' 每 ' + st.cfg.step + ' 分钟休息，' + mmLabel(CFG.topicTaskFrom) +
+      '–' + mmLabel(CFG.topicTaskTo) + ' ' + CFG.topicTaskName + '。</div>';
     $('routineProg').textContent = '—';
     return;
   }
   if(isNarrowScreen()){ renderRoutineNarrow(t, host); return; }
   var cols = GRID_HOURS, i, j, html = '', doneCells = 0, totalCells = 0;
-  /* v6.8.1：列数随 GRID_HOURS 动态生成。CSS 里写死的 repeat(9,…) 在扩到 11 列后
-     把第 10、11 列挤到了第二行（用户 2026-12-17 截图）。改成每次按实际列数注入，
-     以后再加小时也不用再动 CSS。 */
-  var gStyle = ' style="grid-template-columns:minmax(150px,1.9fr) repeat(' + cols.length + ',minmax(36px,1fr))"';
 
   /* 表头：第一格空（行名），后面每个整点一列 */
-  html += '<div class="grow ghead"' + gStyle + '><span class="gname"></span>';
+  html += '<div class="grow ghead"><span class="gname"></span>';
   for(i = 0; i < cols.length; i++){
     var hd = cols[i] * 60;
     var allD = hourAllDone(t, cols[i]);
@@ -3345,19 +3303,16 @@ function renderRoutine(t){
   /* 六个任务行 */
   for(j = 0; j < CELL_TASKS.length; j++){
     var tk = CELL_TASKS[j];
-    html += '<div class="grow"' + gStyle + '><span class="gname" title="' + tk.sub + '">' + tk.n + '</span>';
+    html += '<div class="grow"><span class="gname" title="' + tk.sub + '">' + tk.n + '</span>';
     for(i = 0; i < cols.length; i++){
-      /* v6.8.0：19/20 点不参与的任务行留空白占位（不摆格子、不计入分母） */
-      if(!hourHasTask(cols[i], tk.k)){ html += '<span class="gcell gcell--void" aria-hidden="true"></span>'; continue; }
       var m = cols[i] * 60;
       totalCells++;
       var on = cellDone(t, tk.k, cols[i]);
       var future = !on && nm < m;
       if(on) doneCells++;
-      var wdTip = (tk.k === 'words' && cols[i] === 18) ? ' title="英语单词记忆方法补全"' : '';
       html += '<button class="gcell gchk' + (on ? ' done' : '') + (future ? ' wait' : '') + '"' +
               ' type="button" data-task="' + tk.k + '" data-hour="' + cols[i] + '"' +
-              (future ? ' disabled' : '') + wdTip +
+              (future ? ' disabled' : '') +
               ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
               ' aria-label="' + cols[i] + '点 ' + tk.n + (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span></button>';
@@ -3366,7 +3321,7 @@ function renderRoutine(t){
   }
 
   /* 休息 20 秒：每个整点列下挂 2 格（:20 / :40），与上面六行共用同一套列网格 */
-  html += '<div class="grow grest"' + gStyle + '><span class="gname">休息20秒</span>';
+  html += '<div class="grow grest"><span class="gname">休息20秒</span>';
   for(i = 0; i < cols.length; i++){
     var rsList = restSlotsForHour(cols[i]);
     html += '<span class="grestcell">';
@@ -3400,7 +3355,7 @@ window.addEventListener('resize', function(){
 $('routineList').addEventListener('click', function(e){
   var t = NOW(), el = e.target;
 
-  /* 任务格：背诵 / 单词 / 听说 / 中英错句本复习 / 眼保健操。
+  /* 任务格：背诵 / 单词 / 听说 / 老友记 / 眼保健操。
      v6.3.5 二次修正：休息格同时带 gcell/gchk/rchk 三个类，el.closest('.gchk') 会命中它，
      走任务分支后 data-task 为 null、写入静默无效，于是「点了没反应」。
      上一版写 `if(是休息格) return;` —— 那是错的：return 会退出整个监听函数，
@@ -3988,8 +3943,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
-  { v:'v6.7.2', d:'12-18', n:'今日任务里的「老友记」改名「中英错句本复习」，整点提醒文案和手机横排的短名一起改了；以前打的勾、存的数据都不受影响。' },
-  { v:'v6.7.1', d:'12-17', n:'两处。① 今日任务里「今日英语单词复习」18点那一格，鼠标放上去会提示「英语单词记忆方法补全」，方便你到点想起要把记词方法补齐。手机上的那一格也同样提示。② 修内容看板查询：以前选了起止时间，只有学习时长按这段时间算，打的勾、休息记录、挂起待办却把整天的都列出来；现在这些也都只列你选的那段时间里的内容，换一段时间查就跟着变。' },
+  { v:'v6.8.0', d:'12-19', n:'周三周六的傍晚改成「知识点文档补全」：15:00~20:50 一条倒计时进度条，15:00 提醒一次，周六也一样。周三那条「阅读 4 小时」整段取消，进度条、提醒、设置说明里的话一起删掉，没有留开关。' },
   { v:'v6.7.0', d:'12-16', n:'专题日阅读改到周三：周三 15:00–19:00 读满 4 小时，周六不再阅读只保留休息提醒；周三周六的休息提醒延长到 21:00。另修了备份时间显示：以前按世界时算，你 23 点点的备份显示成 15 点，现在按本机时间显示。' },
   { v:'v6.6.0', d:'12-15', n:'今日任务的「错复（按级别做错题）」换成了「老友记」，「遗复」这一行删掉，每个整点只剩五项：背诵、单词、听说、老友记、眼保健操。周三周六只做两件事：15:00~20:50 每 20 分钟提醒休息 20 秒（整点也提醒），15:00~18:00 多了一条倒计时进度条，盯着你读满 3 小时书。' },
   { v:'v6.5.0', d:'12-12', n:'工时不再被挂机吹大：一段计时最多算 8 小时，超了自动收口并说明原因。手机上的今日任务改成「一个整点一块、六项横排」，不用再左右滑着点。自动备份搬到了私有仓库，作息数据不再公开。删掉了从来没用过的「记一笔」。补上离线缓存，断网也能打开。' },
@@ -4366,8 +4320,8 @@ function syncDerived(){
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次、整点除外。' +
       offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
-      ' 每 ' + st.cfg.step + ' 分钟休息 ' + st.cfg.sec + ' 秒（含整点）；周三 ' +
-      mmLabel(CFG.readFrom) + '–' + mmLabel(CFG.readTo) + ' 阅读 4 小时倒计时进度条，不排整点任务。' +
+      ' 每 ' + st.cfg.step + ' 分钟休息 ' + st.cfg.sec + ' 秒（含整点）；' +
+      mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) + ' 做「' + CFG.topicTaskName + '」倒计时进度条，不排整点任务。' +
       '同一分钟撞上多件事只弹一次，桌面上也只留一张卡片。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
@@ -4425,25 +4379,6 @@ function _bdHM(ts){
   var d = new Date(ts);
   return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
 }
-/* 看板按时段过滤：把 done 键里的任务 id 解析成「距当日午夜的分钟」。
-   认不出时刻的键返回 null —— 这种键宁可显示也不误删（避免把数据藏起来）。 */
-function _bdKeyMin(id){
-  var m = /^(?:plan|rest)@(\d+)$/.exec(id);       /* plan@600 / rest@620 → 分钟 */
-  if(m) return +m[1];
-  m = /^(?:quiz|eye|read)(\d+)$/.exec(id);         /* quiz600 / eye1140 / read900 → 分钟 */
-  if(m) return +m[1];
-  m = /^(?:recite|words|listen|friends|eye)@(\d+)$/.exec(id); /* words@18 → 钟点×60 */
-  if(m) return (+m[1]) * 60;
-  return null;
-}
-/* 分钟数是否落在所选时段 [a,b]（毫秒戳）内；a 必须与该键同一天。
-   用 day 起点 + 分钟重建时间戳，避免跨天键串进来。 */
-function _bdInSpan(dayStr, min, a, b){
-  if(min == null || !isFinite(min)) return true;
-  var p = dayStr.split('-');
-  var ts = new Date(+p[0], +p[1]-1, +p[2], 0, 0, 0, 0).getTime() + min*60000;
-  return ts >= a && ts <= b;
-}
 function _bdEsc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
     return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
@@ -4483,7 +4418,6 @@ function renderContentBoard(){
     var v = st.done[k];
     if(v === 1 || v === 2 || v === true){
       var nm = k.slice(day.length + 1);
-      if(!_bdInSpan(day, _bdKeyMin(nm), a, b)) continue;
       doneRows.push('<li>' + _bdEsc(nm) + (v===2?' <span class="why">（补做）</span>':'') + '</li>');
     }
   }
@@ -4496,10 +4430,6 @@ function renderContentBoard(){
       var txt = (it && (it.text || it.name || it.tx)) || '（无标题）';
       var why = (it && (it.reason || it.why)) || '';
       var tm = (it && (it.min != null ? fmtHM(it.min) : (it.at ? _bdHM(it.at) : ''))) || '';
-      /* 时段过滤：优先用 it.at（绝对戳），其次 it.min（分钟→当天戳）；都没有则保留 */
-      var hmin = it && it.at ? (it.at - _bdMin(day,'00:00'))/60000
-               : (it && it.min != null ? it.min : null);
-      if(!_bdInSpan(day, hmin, a, b)) continue;
       holdRows.push('<li>' + (tm?tm+' ':'') + _bdEsc(txt) +
         (why?' <span class="why">— ' + _bdEsc(why) + '</span>':' <span class="why">（未记原因）</span>') + '</li>');
     }
@@ -4511,27 +4441,18 @@ function renderContentBoard(){
     for(k in st.restAns.m){
       if(!Object.prototype.hasOwnProperty.call(st.restAns.m,k)) continue;
       var ans = st.restAns.m[k];
-      if(!_bdInSpan(day, parseInt(k,10), a, b)) continue;
       var label = {start:'开始休息',later:'稍后',skip:'跳过',hold:'挂起'}[ans] || ans;
       restRows.push('<li>' + _bdEsc(k) + ' <span class="why">— ' + _bdEsc(label) + '</span></li>');
     }
   }
 
-  /* v6.9.0：每个分区做成原生可折叠（details），默认收起、标题带条数角标，
-     点标题展开/收起。学习时长单独做成顶部大数字，始终可见。 */
   function block(title, rows, empty){
-    var n = rows.length;
-    return '<details class="bd-sec"'+(n ? '' : ' open')+'>'+
-      '<summary><span class="bd-t">'+title+'</span>'+
-      '<span class="bd-c">'+(n || '0')+'</span></summary>'+
-      (n ? '<ul class="board-list">'+rows.join('')+'</ul>'
-         : '<div class="board-empty">'+empty+'</div>')+
-      '</details>';
+    return '<div class="bgrep"><div class="k">'+title+'</div><div class="v">'+
+      (rows.length ? '<ul class="board-list">'+rows.join('')+'</ul>' : '<span class="board-empty">'+empty+'</span>')+
+      '</div></div>';
   }
   out.innerHTML =
-    '<div class="bd-hero"><span class="bd-hero-k">学习时长</span>'+
-      '<span class="bd-hero-v">'+(sec>0 ? fmtSpan(sec) : '—')+'</span></div>'+
-    (sec>0 ? '' : '<div class="board-empty" style="margin:-4px 0 10px">该时段无计时记录</div>')+
+    '<div class="bgrep"><div class="k">学习时长</div><div class="v">'+secTxt+'</div></div>'+
     block('计时分段', segRows, '该时段没有计时分段')+
     block('休息档', restRows, '该日期没有休息记录')+
     block('完成常规任务', doneRows, '该日期没有打勾记录')+
@@ -4551,7 +4472,7 @@ function renderContentBoard(){
 
 window.__hr4 = {
   CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
-  CELL_TASKS: CELL_TASKS, GRID_HOURS: GRID_HOURS, renderRead: renderRead, remindRead: remindRead,
+  CELL_TASKS: CELL_TASKS, GRID_HOURS: GRID_HOURS, renderTopic: renderTopic, remindTopic: remindTopic,
   restWindow: restWindow, planTextFor: planTextFor, hourAtMin: hourAtMin,
   hourTextFor: hourTextFor, restSlots: restSlots, isRestMinute: isRestMinute,
   nextRestSlot: nextRestSlot, lastRestSlot: lastRestSlot,
@@ -4591,7 +4512,7 @@ window.__hr4 = {
   bkToken: bkToken, bkBackup: bkBackup, bkAuto: bkAuto, bkRest: bkRest,
   /* 只给套件用：把 15 秒指纹缓存作废，逼它按当前内容重算一次（不改数据） */
   bkSigForce: function(){ _bkSigAt = 0; return bkSig(); },
-  bkLocalTime: bkLocalTime, readDays: readDays
+  bkLocalTime: bkLocalTime, topicTaskDays: topicTaskDays
 };
 })();
 </script>
