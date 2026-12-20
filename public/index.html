@@ -75,12 +75,14 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
    让深靛的册页像一张摊在灯下的纸。 */
 .scene .ph{position:absolute;inset:-5%;
   background:url("背景图片.webp") center 34%/cover no-repeat;
-  filter:blur(6px) saturate(1.00) brightness(.62) contrast(1.05);
+  filter:blur(7px) saturate(.94) brightness(.50) contrast(1.04);
   transform:scale(1.08);opacity:1}
 .scene .veil{position:absolute;inset:0;
   background:
-    radial-gradient(52% 34% at 6% -6%,rgba(4,6,10,.62),transparent 72%),
-    linear-gradient(180deg,rgba(6,6,9,.42) 0%,rgba(5,6,9,.64) 42%,rgba(4,5,9,.88) 100%)}
+    /* 左上留一点天光，其余压住 —— 背景是气氛，不是内容 */
+    radial-gradient(54% 38% at 5% -8%,rgba(4,6,12,.52),transparent 70%),
+    linear-gradient(100deg,rgba(4,6,12,.42) 0%,rgba(4,6,12,.26) 44%,rgba(4,6,10,.70) 100%),
+    linear-gradient(180deg,rgba(6,6,10,.50) 0%,rgba(5,6,10,.72) 42%,rgba(4,5,10,.92) 100%)}
 .scene .grain{position:absolute;inset:0;opacity:.14;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='.55'/></svg>")}
 
@@ -157,8 +159,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .dial::after{content:"";position:absolute;inset:-20px;border-radius:50%;
   background:radial-gradient(circle,rgba(176,165,255,.13),transparent 64%);pointer-events:none}
 .now-txt{min-width:0;flex:1;order:1;display:flex;flex-direction:column}
-.now-state{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted-2);
-  margin:14px 0 0;letter-spacing:.18em}
+.now-state{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);
+  margin:14px 0 0;letter-spacing:.16em}
 .dot{width:4px;height:4px;border-radius:50%;background:var(--iris);display:inline-block;
   flex:0 0 4px;transition:.3s}
 .dot.off{background:var(--muted-2)}
@@ -614,10 +616,23 @@ body.lock{overflow:hidden}
   #taskCard{order:4}
   .log{order:6}
   .now{flex-direction:row;gap:16px;padding-top:22px;padding-bottom:22px}
+  /* 日期独占一行，起 / 止并排 —— 原来三组挤一行，「止」被挤到下一行孤零零一个 */
+  .board-ctl{gap:7px 8px}
+  .board-ctl label{flex:0 0 auto;font-size:10.5px}
+  .board-ctl label:first-child{flex:1 1 100%}
+  .board-ctl label:first-child input{flex:1 1 auto}
+  .board-ctl .btn{flex:1 1 auto}
+  .board-ctl #boardToday{flex:1 1 auto;text-align:center}
   /* 休息这一行在窄屏上改成三列网格：休息 / 下次几点 / 跑步键贴右，注脚单独一行。
      用 flex + order 试过两版都会把「正在跑步」甩到中间孤零零一行。 */
   .dial{flex:0 0 118px;width:118px;height:118px}
-  .now-name{font-size:13px;letter-spacing:.14em}
+  .now-name{font-size:12.5px;letter-spacing:.1em;white-space:normal;
+    overflow:visible;text-overflow:clip;line-height:1.65;display:-webkit-box;
+    -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  /* 「15:00~21:00 每 20 分钟休息 · 15:00-20:50 知识点文档补全」原来单行截断，
+     手机上只剩「…」；这里允许折两行，信息完整。 */
+  .now-next{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.7;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .now-cd{font-size:42px;margin-top:10px}
   .big{font-size:54px}
   .wmain{margin-top:16px}
@@ -632,8 +647,11 @@ body.lock{overflow:hidden}
   .book{display:block}
   /* 2026-12-07：原来 HTML 只有 colL、没有 colR，5fr/7fr 两栏把右侧整块空出来。
      改为让 colL 自己排两列，卡片按顺序流进左右两栏，右栏不再空。 */
-  .colL{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px;align-items:start}
-  .colL>*{min-width:0}
+  /* 多栏流式：卡片按高度自动配平，右栏不再空一大块。
+     原来用 grid 两列，console 很高、今日任务很短，第 1 行被拉到 console 的高度，
+     右栏下面整块空着。columns 会自己找平衡点。 */
+  .colL{display:block;columns:2;column-gap:40px;column-fill:balance}
+  .colL>*{min-width:0;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid}
   .colL{grid-column:1;padding:0 36px}
   .colR{grid-column:2;padding:0 36px;border-left:1px solid var(--line);
     align-self:stretch}
