@@ -61,8 +61,8 @@
 > v5.0.0（2026-10-28）整层重做视觉（黄铜仪表）+ 现场合成的提示音 + 计时器取证（分段明细可删）。
 > v6.3.1（2026-12-11）**今日任务改网格 + 整点分档文案**：用户手画了一张表并要求「比如10点的时候只有背诵、遗复、错复、听说、单词全部做完了这个整点的常规任务才自动打勾」。
 > ⇒ `CFG.planHours/planText` 清空（专题日无整点任务）、`topicRestFrom 720 → 900`（周三周六 15:00 起才提醒休息）；
-> 新增 `routineAt(nm)` 按整点派生文案与「要不要眼操 / 要不要配一首歌」；新增 `CELL_TASKS` / `GRID_HOURS` / `YIFU_HOURS` / `REST_SLOTS`
-> 与 `cellDone/setCellDone/hourAllDone/syncHourDone` —— 网格每格独立勾，一列全勾自动写 `plan@<min>`。遗复一天只做 7 次（10–16 点）。
+> 新增 `routineAt(nm)` 按整点派生文案与「要不要眼操 / 要不要配一首歌」；新增 `CELL_TASKS` / `GRID_HOURS` / `REST_SLOTS`
+> 与 `cellDone/setCellDone/hourAllDone/syncHourDone` —— 网格每格独立勾，一列全勾自动写 `plan@<min>`。遗复一天只做 7 次（10–16 点，v6.6.0 已删）。
 > 弹窗加 `#planEye` / `#planSong` 两颗按钮（浏览器禁止无手势弹新标签，改由人点）。
 > 实证教训：GitHub Actions 的 deploy 从来没成功过（30 次全 failure、`steps` 为空），线上一直靠 wrangler 直推；
 > 改完必须 `curl 线上 | md5sum` 与本地对齐，**并把同一个文件 PUT 回仓库**，否则仓库会落后于线上（当天真实踩到）。
@@ -159,7 +159,7 @@
 
 | 字段 | 现值 | 含义 |
 |---|---|---|
-| `version` | `6.7.0` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
+| `version` | `6.9.1` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
 | `winEnd` | `21` | 收工时刻的**默认值**。用户可在设置里调（18–23），实际值在 `st.cfg.winEndH`，
   读点一律走 `winEndH()` —— 直接读 `CFG.winEnd` 会在用户改过之后撒谎。活跃窗口左端点仍由 `restFrom` 表达，**不要写 `winStart`** |
 | `quizMin` | `[]` | v5.9.27：打卡任务整层撤掉（用户原话「原本的今日任务删了」）⇒ 空数组，派生出的 `TASKS` 长度为 0、`TOTAL` 为 0。字段本身必须留着：跨仓脚本按字段名解析（不变量 9）。`quizSpan` 同步为 `[]`，两者必须空对空 |
