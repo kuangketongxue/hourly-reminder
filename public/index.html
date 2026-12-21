@@ -364,12 +364,15 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
    15 点七选五 / 16 点完形填空 / 17:30 应用文+读后续写）。
    格子比别的行高一点，勾在上、篇目名在下，9px 小字不压列宽。 */
 .grow.gessay{min-height:54px}
-.gcell.essay{flex-direction:column;gap:2px;padding:3px 1px}
-.gcell.essay .box{width:16px;height:16px;flex:0 0 16px;font-size:10px}
-.gcell.essay .etxt{font-family:var(--sans);font-size:8.5px;line-height:1.15;
+.gcell.essay,.gcell.noted{flex-direction:column;gap:2px;padding:3px 1px}
+.gcell.essay .box,.gcell.noted .box{width:16px;height:16px;flex:0 0 16px;font-size:10px}
+.gcell.essay .etxt,.gcell.noted .etxt{font-family:var(--sans);font-size:8.5px;line-height:1.15;
   color:var(--muted-2);letter-spacing:0;text-align:center;
   white-space:normal;word-break:break-all}
-.gcell.essay.done .etxt{color:var(--jade)}
+.gcell.essay.done .etxt,.gcell.noted.done .etxt{color:var(--jade)}
+/* v6.9.1：单词行 18 点那格下面要提示「单词记忆方法补全」（用户 2026-12-21 定）。
+   这行整体加高，否则 7 个字挤在 30px 宽的格子里会把行高顶歪。 */
+.grow.gnote{min-height:56px}
 /* v6.3.2：休息行与整点列对齐 —— 每个整点列下挂 2 格（:20 / :40），竖排放在同一格里 */
 .grest{border-top:1px solid rgba(198,214,255,.10);margin-top:4px}
 .grest .gname{color:var(--muted-2);font-size:11px}
@@ -713,6 +716,12 @@ body.lock{overflow:hidden}
   .hcell.done .box{background:var(--jade);border-color:var(--jade)}
   .hcell .hlab{font-size:10px;color:var(--muted);letter-spacing:.02em;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  /* v6.9.1：格子下面的补充提示（单词行 18 点「单词记忆方法补全」）。
+     窄屏格子宽 54px 起，7 个字要换 2~3 行，所以允许换行、字号再小一档。 */
+  .hcell .hnote{font-size:8px;line-height:1.15;color:var(--muted-2);
+    white-space:normal;word-break:break-all;text-align:center;max-width:100%}
+  .hcell.done .hnote{color:var(--jade)}
+  .hcell.noted{min-height:64px}
   .hcell.done .hlab{color:var(--jade)}
   .hcell.wait{opacity:.42}
   .hrest{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
@@ -1075,7 +1084,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.9.0',
+  version: '6.9.1',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -3210,6 +3219,17 @@ var ESSAY_BY_HOUR = {
   10: '语法填空', 11: '阅读A篇', 12: '阅读B篇', 13: '阅读C篇',
   14: '阅读D篇', 15: '七选五', 16: '完形填空', 17: '应用文+读后续写'
 };
+/* 桌面格子里只放得下 2~3 个字（列宽约 30~40px），全名会挤成一团看不清。
+   ⇒ 格里显示短标签，完整名放在 title / aria-label（悬浮与读屏都能拿到全名）。
+   窄屏每格 54px 起，直接显示全名，不用这套短标签。 */
+var ESSAY_SHORT = {
+  10: '语法', 11: 'A篇', 12: 'B篇', 13: 'C篇',
+  14: 'D篇', 15: '七选五', 16: '完形', 17: '续写'
+};
+/* v6.9.1：格子下面要额外提示一句话（用户 2026-12-21 定：
+   「“今日英语单词复习”的18点的框下面也要提示“单词记忆方法补全”」）。
+   结构 = { 任务键: { 列: 提示文字 } }，没有的格子不渲染这一行。 */
+var CELL_NOTE = { words: { 18: '单词记忆方法补全' } };
 var GRID_HOURS = [10,11,12,13,14,15,16,17,18,19,20];
 /* 列标签（v6.3.6）：17 点这一列按用户要求显示 17:30，内部仍按 17 点整存键
    —— 只改展示，不改数据口径，历史打勾不受影响。 */
@@ -3309,12 +3329,17 @@ function renderRoutineNarrow(t, host){
       totalCells++;
       var on = cellDone(t, tk.k, h), fu = !on && future;
       if(on) doneCells++;
-      html += '<button class="hcell gchk' + (on ? ' done' : '') + (fu ? ' wait' : '') + '"' +
+      /* v6.9.1：格子下面的补充提示（如单词行 18 点「单词记忆方法补全」），
+         窄屏也显示 —— 手机上才是用户最常看的地方，不能只在桌面有。 */
+      var hnote = (CELL_NOTE[tk.k] && CELL_NOTE[tk.k][h]) || '';
+      html += '<button class="hcell gchk' + (on ? ' done' : '') + (fu ? ' wait' : '') + (hnote ? ' noted' : '') + '"' +
               ' type="button" data-task="' + tk.k + '" data-hour="' + h + '"' +
               (fu ? ' disabled' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
-              ' aria-label="' + colLabel(h) + ' ' + tk.n + (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
+              ' aria-label="' + colLabel(h) + ' ' + tk.n + (hnote ? '（' + hnote + '）' : '') +
+              (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span>' +
-              '<span class="hlab">' + tk.s + '</span></button>';
+              '<span class="hlab">' + tk.s + '</span>' +
+              (hnote ? '<span class="hnote">' + hnote + '</span>' : '') + '</button>';
     }
     html += '</div><div class="hrest">';
     var rsList = restSlotsForHour(h);
@@ -3366,7 +3391,8 @@ function renderRoutine(t){
   for(j = 0; j < CELL_TASKS.length; j++){
     var tk0 = CELL_TASKS[j];
     var isEssay = (tk0.k === 'essay');
-    html += '<div class="grow' + (isEssay ? ' gessay' : '') + '"><span class="gname" title="' +
+    var rowNote = CELL_NOTE[tk0.k];      /* v6.9.1：这一行有没有「格子下面加一句话」的格 */
+    html += '<div class="grow' + (isEssay ? ' gessay' : '') + (rowNote ? ' gnote' : '') + '"><span class="gname" title="' +
             tk0.sub + '">' + tk0.n + '</span>';
     for(i = 0; i < cols.length; i++){
       var hh = cols[i], m = hh * 60, tk = null, list = tasksForHour(hh), qi;
@@ -3376,12 +3402,16 @@ function renderRoutine(t){
       var on = cellDone(t, tk0.k, hh);
       var future = !on && nm < m;
       if(on) doneCells++;
-      var etxt = (isEssay && tk.ess) ? '<span class="etxt">' + tk.ess + '</span>' : '';
-      html += '<button class="gcell gchk' + (isEssay ? ' essay' : '') + (on ? ' done' : '') + (future ? ' wait' : '') + '"' +
+      var note = (rowNote && rowNote[hh]) || '';
+      var etxt = note
+        ? '<span class="etxt">' + note + '</span>'
+        : ((isEssay && tk.ess) ? '<span class="etxt">' + (ESSAY_SHORT[hh] || tk.ess) + '</span>' : '');
+      html += '<button class="gcell gchk' + (isEssay ? ' essay' : '') + (note ? ' noted' : '') + (on ? ' done' : '') + (future ? ' wait' : '') + '"' +
               ' type="button" data-task="' + tk0.k + '" data-hour="' + hh + '"' +
               (future ? ' disabled' : '') +
+              (tk.ess ? ' title="' + tk0.n + ' · ' + tk.ess + '"' : (note ? ' title="' + tk0.n + ' · ' + note + '"' : '')) +
               ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
-              ' aria-label="' + colLabel(hh) + ' ' + tk0.n + (tk.ess ? '（' + tk.ess + '）' : '') +
+              ' aria-label="' + colLabel(hh) + ' ' + tk0.n + (tk.ess ? '（' + tk.ess + '）' : '') + (note ? '（' + note + '）' : '') +
               (on ? '，已打勾，再点撤销' : '，打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span>' + etxt + '</button>';
     }
@@ -4012,6 +4042,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.9.1', d:'12-21', n:'「今日英语单词复习」18 点那一格下面加了一行小字「单词记忆方法补全」，手机上也有。另外把英语卷那行的篇目名在格子里收成短标签（语法/A篇/B篇…），完整名悬浮可见，不然 11 列挤在一起看不清。' },
   { v:'v6.9.0', d:'12-21', n:'今日任务三处改动：①「老友记」改名「中英错句本复习」，和飞书每日追踪里写的同一个名字；② 新增一行「英语卷+动笔写作文」，每个整点做不同篇目 —— 10 点语法填空、11 点阅读A篇、12 点阅读B篇、13 点C篇、14 点D篇、15 点七选五、16 点完形填空、17:30 应用文+读后续写，18 点那格空着；③ 补上 19 点、20 点两列（以前提醒排到了 20 点，网格里却没有这两列，所以你看不到），这两列只做眼保健操，其他任务显示「—」。周三周六照旧不排常规任务。' },
   { v:'v6.8.0', d:'12-19', n:'周三周六的傍晚改成「知识点文档补全」：15:00~20:50 一条倒计时进度条，15:00 提醒一次，周六也一样。周三那条「阅读 4 小时」整段取消，进度条、提醒、设置说明里的话一起删掉，没有留开关。' },
   { v:'v6.7.0', d:'12-16', n:'专题日阅读改到周三：周三 15:00–19:00 读满 4 小时，周六不再阅读只保留休息提醒；周三周六的休息提醒延长到 21:00。另修了备份时间显示：以前按世界时算，你 23 点点的备份显示成 15 点，现在按本机时间显示。' },
@@ -4543,6 +4574,7 @@ function renderContentBoard(){
 window.__hr4 = {
   CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
   CELL_TASKS: CELL_TASKS, GRID_HOURS: GRID_HOURS, ESSAY_BY_HOUR: ESSAY_BY_HOUR,
+  ESSAY_SHORT: ESSAY_SHORT, CELL_NOTE: CELL_NOTE,
   tasksForHour: tasksForHour, hourAllDone: hourAllDone, doneCount: doneCount, totalCount: totalCount,
   renderTopic: renderTopic, remindTopic: remindTopic,
   restWindow: restWindow, planTextFor: planTextFor, hourAtMin: hourAtMin,
