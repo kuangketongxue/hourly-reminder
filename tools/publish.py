@@ -36,6 +36,9 @@ BRANCH = 'main'
 DEPLOY_FILES = [
     'public/index.html', 'public/logo.png',
     'public/背景图片.webp', 'public/背景图片.jpg',
+    # v6.9.1 补：index.html 第 4629 行 `navigator.serviceWorker.register('sw.js')`，
+    # 少了它线上离线缓存直接 404。本地曾误删过这个文件，必须钉进部署集。
+    'public/sw.js',
 ]
 # 仓库对齐集：不参与部署，但仓库不该在说谎（门禁脚本 / 文档 / 工具）
 DOC_FILES = [
