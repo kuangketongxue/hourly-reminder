@@ -13,7 +13,7 @@ function eq(n, g, w) { ok(n, g === w, 'got=' + JSON.stringify(g) + ' want=' + JS
 const dom = new JSDOM(HTML, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://hourly-reminder.pages.dev/' });
 const w = dom.window, hr = w.__hr4;
 ok('__hr4 存在', !!hr);
-eq('version', hr.CFG.version, '6.9.0');
+eq('version', hr.CFG.version, '6.9.1');
 eq('GRID_HOURS 长度', hr.GRID_HOURS.length, 11);
 eq('GRID_HOURS 首尾', hr.GRID_HOURS[0] + '-' + hr.GRID_HOURS[10], '10-20');
 eq('CELL_TASKS 行数', hr.CELL_TASKS.length, 6);
@@ -52,8 +52,12 @@ ok('essay 行渲染出来', !!essayRow);
 if (essayRow) {
   const cells = essayRow.querySelectorAll('.gcell');
   eq('essay 行格子数', cells.length, 11);
-  eq('10 点格有篇目字', (cells[0].querySelector('.etxt') || {}).textContent, '语法填空');
-  eq('17 点格有篇目字', (cells[7].querySelector('.etxt') || {}).textContent, '应用文+读后续写');
+  eq('10 点格短标签', (cells[0].querySelector('.etxt') || {}).textContent, '语法');
+  eq('17 点格短标签', (cells[7].querySelector('.etxt') || {}).textContent, '续写');
+  ok('10 点格 title 含全名', (cells[0].getAttribute('title') || '').indexOf('语法填空') >= 0,
+     cells[0].getAttribute('title'));
+  ok('17 点格 title 含全名', (cells[7].getAttribute('title') || '').indexOf('应用文+读后续写') >= 0,
+     cells[7].getAttribute('title'));
   ok('18 点格是 —', cells[8].classList.contains('na') && cells[8].textContent === '—');
   ok('19 点格是 —', cells[9].classList.contains('na'));
   ok('20 点格是 —', cells[10].classList.contains('na'));
@@ -67,6 +71,20 @@ if (eyeRow) {
   ok('眼操 19 点可点', cells[9] && cells[9].getAttribute('data-task') === 'eye');
   ok('眼操 20 点可点', cells[10] && cells[10].getAttribute('data-task') === 'eye');
 }
+/* v6.9.1：单词行 18 点格下面要有「单词记忆方法补全」 */
+eq('CELL_NOTE 配置', (hr.CELL_NOTE.words || {})[18], '单词记忆方法补全');
+const wordRow = Array.from(rows).find(r => r.querySelector('.gname') && r.querySelector('.gname').textContent === '今日英语单词复习');
+ok('单词行存在', !!wordRow);
+if (wordRow) {
+  const wc = wordRow.querySelectorAll('.gcell');
+  eq('单词行格子数', wc.length, 11);
+  eq('18 点格提示文字', (wc[8].querySelector('.etxt') || {}).textContent, '单词记忆方法补全');
+  ok('18 点格带 noted 类', wc[8].classList.contains('noted'));
+  ok('18 点格 title 含提示', (wc[8].getAttribute('title') || '').indexOf('单词记忆方法补全') >= 0);
+  ok('17 点格无提示', !wc[7].querySelector('.etxt'));
+  ok('单词行带 gnote 类', wordRow.classList.contains('gnote'));
+}
+
 /* 整点文案 */
 const d10 = hr.hourTextFor(mon, 600);
 ok('10 点文案含语法填空', d10.indexOf('语法填空') >= 0, d10);
