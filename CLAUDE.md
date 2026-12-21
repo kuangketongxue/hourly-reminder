@@ -8,7 +8,15 @@
 > ② 顺带修 v6.9.0 的可读性：英语卷篇目名在 30~40px 宽的格子里糊成一团 ⇒ 新增 `ESSAY_SHORT`
 >    （语法 / A篇 / B篇 / C篇 / D篇 / 七选五 / 完形 / 续写），桌面显示短标签、`title` 保留全名；
 >    窄屏 54px 起仍显示全名。
-> ③ `tools/verify_690.js` 扩到 51 条断言（补 `CELL_NOTE` / `noted` / `gnote` / 短标签四组）。
+> ③ `tools/verify_690.js` 扩到 52 条断言（补 `CELL_NOTE` / `noted` / `gnote` / 短标签四组）。
+> ④ `tools/check.js` 修 3 个崩溃点（`.phold` 空指针 / `renderTlog` 已删函数 / `.prow` 旧 DOM 整节 SKIP），
+>    并把两处 `routineText` 逐字相等断言改成「每个任务名都在正文里」——v6.9.0 起 essay 带篇目名、
+>    眼保健操带（做一组）、10–18 点追加「用一首歌的时间做完」，逐字相等永远不成立。
+>    ⚠️ 剩余约 40 条红是 v6.1.1/v6.3.0 之前的旧 DOM 断言，需按新网格重写，本轮未做。
+> ⑤ `public/sw.js` 从远端恢复（本地曾被删，但 `index.html` 仍在 `navigator.serviceWorker.register('sw.js')`
+>    ⇒ 线上离线缓存一直 404）。`tools/publish.py` 的 `DEPLOY_FILES` 同时补上 `背景图片.webp`。
+> ⑥ `data-backup/backup.json` 从 git 索引移除：那是 12-08 的真实备份（工时/待办/打卡），
+>    远端 12-11 已专门 commit 删除（`bce0915`），本地 HEAD 还带着 ⇒ 直接 push 会重新公开。
 
 > **v6.9.0（2026-12-21）本轮改动（用户 2026-12-21 定）**：
 > ① 今日任务「老友记」改名「中英错句本复习」—— 用户口头说「中英错句复习」，但飞书每日追踪
