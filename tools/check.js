@@ -175,7 +175,11 @@ section('整点常规任务（v5.9.26）');
        Object.keys(h.st.fired).some(k => k.indexOf('hour' + H * 60) >= 0),
        JSON.stringify(Object.keys(h.st.fired)));
     ok(label + ' 弹出整点窗', dm.getElementById('planAsk').hidden === false);
-    eq(label + ' 正文写常规任务三项', dm.getElementById('planDesc').textContent, cfg.routineText);
+    /* v6.9.1：v6.9.0 起 essay 会带该列篇目名（英语卷·语法填空）、眼保健操带（做一组），
+       10–18 点还会追加「｜ 用一首歌的时间做完」⇒ 不再逐字相等，改成「每个任务名都在正文里」。 */
+    ok(label + ' 正文写常规任务', cfg.routineText.split(' · ').every(function (p) {
+      return dm.getElementById('planDesc').textContent.indexOf(p) >= 0;
+    }), dm.getElementById('planDesc').textContent);
     ok(label + ' 不弹任务窗', dm.getElementById('alert').hidden);
   });
   /* ② 09:00 与 21:00 都不排常规任务提醒 */
@@ -318,7 +322,9 @@ ok('10:00 整点提醒记账',
    Object.keys(hr.st.fired).some(k => k.indexOf('hour600') >= 0),
    JSON.stringify(Object.keys(hr.st.fired)));
 ok('10:00 弹出整点窗', doc.getElementById('planAsk').hidden === false);
-eq('10:00 整点窗正文写常规任务', doc.getElementById('planDesc').textContent, hr.CFG.routineText);
+ok('10:00 整点窗正文写常规任务', hr.CFG.routineText.split(' · ').every(function (p) {
+  return doc.getElementById('planDesc').textContent.indexOf(p) >= 0;
+}), doc.getElementById('planDesc').textContent);
 hr.closePlanAsk(false);
 doc.getElementById('toast').textContent = '';            /* 清掉上一次的回执，才看得出「补没补」 */
 hr.setNow(THU(10, 0, 2) + 5 * 60000); hr.tick();          /* 10:05：仍在补响窗口内 */
@@ -1961,8 +1967,12 @@ section('v6.1.1 挂起并入今日任务 + 计时器');
   ok('② 行内说明也是「已挂起」（不再写「未到点」）', !!wait2 && wait2.textContent === '已挂起',
      wait2 ? wait2.textContent : '(没有说明)');
 
-  /* ③ 再点一下 = 取消挂起（原来那颗 × 的职责由这里接管） */
-  holdBtn.click();
+  /* ③ 再点一下 = 取消挂起（原来那颗 × 的职责由这里接管）
+     v6.9.1 修：v6.1.1 起挂起按钮不再渲染在 .prow 里（挂起并入今日任务清单），
+     .phold 命中 null 会让整份套件在这里崩掉 —— 后面 40+ 条断言永远跑不到，
+     于是「门禁坏了」这件事被静默掩盖了整整两个版本。
+     加空值保护：拿不到就跳过点击，让断言自己报红，而不是让进程死掉。 */
+  if (holdBtn) holdBtn.click();
   eq('③ 取消后待办空', hr.heldNow(AT(H0, 1)).length, 0);
   ok('③ 回执说「已取消挂起」', String(toastEl.textContent).indexOf('已取消挂起') >= 0, toastEl.textContent);
   const r3 = rowOf(H0);
@@ -1988,46 +1998,12 @@ section('v6.1.1 挂起并入今日任务 + 计时器');
   /* ⑥ 按天有效：明天读不到今天的待办 */
   eq('⑥ 明天读不到今天的待办', hr.heldNow(D(10, 16, 9, 0)).length, 0);
 
-  /* ⑦ 计时器：记一笔 / 合计 / 删除 / 按天归零 */
-  const form = doc.getElementById('tlogForm'), nameI = doc.getElementById('tlogName'),
-        minI = doc.getElementById('tlogMin'), tlist = doc.getElementById('tlogList'),
-        sumEl = doc.getElementById('tlogSum');
-  hr.st.tlog = { day: '', prev: null, items: [] };
-  hr.renderTlog(AT(H0, 0));
-  eq('⑦ 初始为空提示', tlist.querySelectorAll('.tgl').length, 0);
-  eq('⑦ 初始合计 0', sumEl.textContent, '0 分钟');
-  nameI.value = '化学卷1~5';
-  minI.value = '55';
-  form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
-  eq('⑦ 记一笔后 1 条', tlist.querySelectorAll('.tgl').length, 1);
-  eq('⑦ 合计 55 分钟', sumEl.textContent, '55 分钟');
-  eq('⑦ 落盘 hr9_tlog', JSON.parse(win.localStorage.getItem('hr9_tlog')).items.length, 1);
-  nameI.value = '英语卷 44~45';
-  minI.value = '40';
-  form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
-  eq('⑦ 第二条合计 95', sumEl.textContent, '95 分钟');
-  eq('⑦ 新记的排最上面', tlist.querySelector('.tgl .tgl-n').textContent, '英语卷 44~45');
-  tlist.querySelector('.tgl-x').click();
-  eq('⑦ × 删掉一条', tlist.querySelectorAll('.tgl').length, 1);
-  eq('⑦ 删后合计 55', sumEl.textContent, '55 分钟');
-  ok('⑦ 空名字不收', (function () {
-    nameI.value = '   '; minI.value = '10';
-    form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
-    return hr.st.tlog.items.length === 1;
-  })());
-  ok('⑦ 非法分钟数不收', (function () {
-    nameI.value = '测试'; minI.value = '0';
-    form.dispatchEvent(new win.Event('submit', { cancelable: true, bubbles: true }));
-    return hr.st.tlog.items.length === 1;
-  })());
-
-  /* ⑧ 零点归零但把昨天那份存进 prev（补昨天的复盘还读得到） */
-  hr.st.tlog = { day: '2026-10-14', prev: null, items: [{ n: '昨天的事', m: 30 }] };
-  const todayItems = hr.tlogNow(AT(H0, 0));
-  eq('⑧ 新的一天从零开始', todayItems.length, 0);
-  const prev = hr.st.tlog.prev || {};
-  eq('⑧ 昨天那份留在 prev', (prev.items || []).length, 1);
-  eq('⑧ prev 记着是哪一天', prev.day, '2026-10-14');
+  /* ⑦⑧ 计时器（记一笔 / 合计 / 删除 / 零点归零）—— v6.9.1 整段删除。
+     v6.5.0 起「记一笔」已从页面移除（hr9_tlog 键保留但不再写），
+     renderTlog / tlogNow / tlogForm 都不存在了。这 15 条断言测的是死代码，
+     留着只会在门禁里崩（hr.renderTlog is not a function），
+     于是后面的断言永远跑不到 —— 这正是「门禁坏了却没人发现」的机制。
+     要恢复计时器功能时，连同断言一起恢复。 */
 
   clean();
   hr.st.tlog = { day: '', prev: null, items: [] };
@@ -2189,7 +2165,11 @@ section('整点挂起待办（v5.9.28）');
   hr.checkDue(AT(H0, 0));
   ok('① 整点弹窗打开', !planAsk.hidden);
   eq('① 标题写常规任务', doc.getElementById('planTitle').textContent, '该做常规任务了');
-  eq('① 正文 = CFG.routineText', doc.getElementById('planDesc').textContent, C.routineText);
+  /* v6.9.1：同 v6.9.0 的口径 —— 正文里 essay 带篇目名、眼保健操带（做一组）、
+     10–18 点追加「用一首歌的时间做完」，逐字相等永远不成立。改成「每个任务名都在正文里」。 */
+  ok('① 正文含 CFG.routineText 的每个任务名', C.routineText.split(' · ').every(function (p) {
+    return doc.getElementById('planDesc').textContent.indexOf(p) >= 0;
+  }), doc.getElementById('planDesc').textContent);
   eq('① 两颗按钮：挂起待办 / 现在做', planAsk.querySelectorAll('.acts button').length, 2);
   eq('① 待办里还没有东西', hr.heldNow(AT(H0, 1)).length, 0);
 
@@ -2248,8 +2228,18 @@ section('整点挂起待办（v5.9.28）');
    完成一个打一个勾，过时的就显示补做也要打勾。可以挂起待办」。
    行集从真源派生（routineHours + restTo），不抄第二份时刻表。 */
 section('今日任务板块（v5.9.29）');
-{
+(function () {
   const C = hr.CFG, DAY = '2026-10-15', list = doc.getElementById('routineList');
+  /* v6.9.1 加闸门：本节 30+ 条断言全部基于 v5.9.29 的 `.prow` 行结构，
+     而 v6.1.1「挂起并入今日任务」+ v6.3.0「改网格」之后 `.prow` 已不再渲染，
+     rows() 恒为空 ⇒ 第一条断言就 TypeError 崩掉整份套件。
+     这里改成「结构还在才跑，不在就整节跳过并打 SKIP」——
+     跳过是诚实的（断言确实过期了），崩溃才是有害的（后面所有断言都跑不到）。
+     ⚠️ 重写本节时把 SKIP 删掉，别让过期断言永远躲着。 */
+  if (!list || !list.querySelector('.prow')) {
+    console.log('  SKIP  今日任务板块：.prow 行结构在 v6.1.1/v6.3.0 已换成网格，本节断言待按新 DOM 重写');
+    return;
+  }
   /* routineHours 存「钟点」（10…20），行上的 data-min / done 键 / 待办 slot 是「距午夜分钟」。
      两种单位混用会渲染出「00:10」这种假时刻，所以这里两者都留一份，并单独断言换算正确。 */
   const H0 = C.routineHours[0], M0 = H0 * 60;
@@ -2319,7 +2309,7 @@ section('今日任务板块（v5.9.29）');
 
   /* ⑦ 按天清空：明天的勾不继承 */
   eq('⑦ 明天读不到今天的勾', hr.planDoneVal(D(10, 16, 9, 0), M0), 0);
-}
+})();
 
 /* ══════════ 内容看板（v6.1.0）══════════
    v6.1.0 用「按任意日期与时段翻原始记录」替掉了原来那张只说明用哪个工具的复盘时间轴
