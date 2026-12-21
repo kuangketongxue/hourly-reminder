@@ -31,7 +31,12 @@ REPO = 'kuangketongxue/hourly-reminder'
 BRANCH = 'main'
 
 # 部署最小集：只有 public/ 会被 wrangler 传上去，改这里才会影响线上
-DEPLOY_FILES = ['public/index.html', 'public/logo.png', 'public/背景图片.jpg']
+# ⚠️ v6.5.0 起 CSS 引的是 `背景图片.webp`，但本地 public/ 长期只有 jpg（webp 只在线上）——
+#    2026-12-21 从线上补回本地，并把它加进部署集，否则下次部署会把线上那张 webp 冲掉。
+DEPLOY_FILES = [
+    'public/index.html', 'public/logo.png',
+    'public/背景图片.webp', 'public/背景图片.jpg',
+]
 # 仓库对齐集：不参与部署，但仓库不该在说谎（门禁脚本 / 文档 / 工具）
 DOC_FILES = [
     'CHANGELOG.md', 'CLAUDE.md', 'README.md', 'README_zh.md',
@@ -40,6 +45,7 @@ DOC_FILES = [
     'tools/hidden_probe.js', 'tools/publish.py', 'tools/git-hooks/pre-commit',
     'tools/shot.js', 'tools/measure.js', 'tools/bell.js',
     'tools/prep_bg.js', 'tools/prep_logo.js', 'tools/pxprobe.js',
+    'tools/verify_690.js', 'tools/snapshot.js',
 ]
 
 
