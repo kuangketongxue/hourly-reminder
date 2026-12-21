@@ -98,6 +98,13 @@ def truth():
     t["topicRestFrom"] = int(one(r"topicRestFrom:\s*(\d+)", "CFG.topicRestFrom"))
     t["topicRestTo"] = int(one(r"topicRestTo:\s*(\d+)", "CFG.topicRestTo"))
     t["planHours"] = ints(one(r"planHours:\s*\[([0-9,\s]*)\]", "CFG.planHours"))
+    # v6.8.0（2026-12-19）：专题日整点任务整段清空（planHours=[]），改由 topicTask* 承载。
+    # 门禁相应改成「整点档 或 专题日任务，二者至少有一个」，不再硬要求 planHours ≥ 2 ——
+    # 否则门禁会把一次有意的清空判成「配置丢了」。
+    m = re.search(r"topicTaskName:\s*'([^']*)'", src)
+    t["topicTaskName"] = m.group(1) if m else ""
+    t["topicTaskDays"] = ints(one(r"topicTaskDays:\s*\[([0-9,\s]*)\]", "CFG.topicTaskDays")) \
+        if re.search(r"topicTaskDays:\s*\[([0-9,\s]*)\]", src) else []
     t["restFrom"] = int(one(r"restFrom:\s*(\d+)", "CFG.restFrom"))
     t["restTo"] = int(one(r"restTo:\s*(\d+)", "CFG.restTo"))
     t["restStep"] = int(one(r"restStep:\s*(\d+)", "CFG.restStep"))
@@ -206,8 +213,10 @@ def check_docs(T, docs):
         bad += fail("README_zh 的专题日休息窗口不是「%s」" % tw)
     if tw not in docs["README.md"]:
         bad += fail("README.md 的专题日休息窗口不是「%s」" % tw)
-    if len(T["planHours"]) < 2:
-        bad += fail("CFG.planHours 解析出的整点档不足 2 个")
+    # v6.8.0：专题日整点任务已清空（planHours=[]），改由 topicTask* 承载。
+    # 「整点档」与「专题日任务」二者至少有一个，否则才是真的配置丢了。
+    if len(T["planHours"]) < 2 and not (T.get("topicTaskName") and T.get("topicTaskDays")):
+        bad += fail("CFG 既没有整点档（planHours < 2）也没有专题日任务（topicTask*）")
 
     # R6 休息日（两套语言各认各的写法）
     for d in T["offDays"]:
