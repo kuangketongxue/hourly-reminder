@@ -1084,7 +1084,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.9.4',
+  version: '6.9.6',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1689,19 +1689,24 @@ function isFired(id, ts){ return !!st.fired[tkey(ts, id)]; }
       同一天的空档照算（锁屏 / 休眠期间人往往真的在学），
       跨天的空档（隔夜忘了关）停在最后心跳，防止整夜虚增。 */
 var HEARTBEAT_MS = 120000;
-/* v6.5.0（2026-12-12）：单段会话封顶 8 小时。
-   为什么需要：工时统计的是「页面开着的时长」，只要标签页不关，心跳就一直写，
-   normalizeSess 的「跨天空档」闸门根本没有空档可用 —— 真实数据里出现过 23.79 小时、
-   甚至跨 32 小时的一段。用户 2026-12-12 定：保持「开着就算」，但**单段封顶**。
-   封顶发生在心跳与回到页面两处，都会把这一段收口到最后心跳并说明原因。 */
-var SESS_CAP_MS = 8*3600000;
+/* v6.9.6（2026-12-22 用户定）：「正在跑步的时候不应该自动停止计时，
+   什么情况下停止计时：2 个小时都没有动才行」。
+   ⇒ 自动停止**只有一个条件**：连续 2 小时没有心跳（没有动静）。
+      · 跑步模式期间一律不停 —— 人在动，页面可能锁屏 / 切走，心跳会断，不能拿它当「没动」。
+      · v6.5.0 的「单段 8 小时封顶」与「跨天收口」一并取消：2 小时空档已经覆盖它们，
+        留着就是第二套真值（用户原话把停止条件收成了一条）。
+   收口发生在心跳与回到页面两处，都会把这一段停到最后一次心跳并说明原因。 */
+var IDLE_STOP_MS = 2*3600000;
 function capSess(t){
   var s = openSess();
-  if(!s || (t - s[0]) < SESS_CAP_MS) return false;
-  s[1] = s[0] + SESS_CAP_MS;
+  if(!s) return false;
+  if(isRunMode(t)) return false;                 /* 跑步中不自动停 */
+  var beat = s[2] || s[0];
+  if(t - beat < IDLE_STOP_MS) return false;
+  s[1] = Math.max(s[0], beat);
   s[2] = s[1];
   saveSess();
-  try{ renderTimer(); toast('单段满 8 小时 · 已自动收口（防挂机虚增）'); }catch(e){}
+  try{ renderTimer(); toast('2 小时没有动静 · 计时已自动停止'); }catch(e){}
   return true;
 }
 function openSess(){
@@ -2114,8 +2119,9 @@ function toggleTimer(){
 function normalizeSess(){
   var s = openSess();
   if(!s) return 0;
-  /* v6.5.0：先看单段是否已超 8 小时（挂机整夜的那种），超了当场收口 */
-  if(capSess(NOW())) return -2;
+  /* v6.9.6：唯一收口条件 = 连续 2 小时没有心跳，且不在跑步模式。
+     以前是「跨天才收口 + 单段 8 小时封顶」；用户 2026-12-22 把停止条件收成一条。 */
+  if(capSess(NOW())) return -1;
   var beat = s[2] || s[0], now = NOW(), gap = now - beat;
   /* 🔴 时钟被往回调（换时区 / 手动改系统时间 / 夏令时）时 gap 是负的。
      不拦的话下面这条分支会用「未来的心跳」去收口，造出 s[1] < s[0] 的负长度会话：
@@ -2124,9 +2130,7 @@ function normalizeSess(){
   if(gap < 0){ s[2] = now; saveSess(); return 0; }
   if(gap > HEARTBEAT_MS){
     /* 空档不再一刀切砍掉。锁屏 / 休眠 / 切走期间人往往真的在学（尤其手机），
-       砍掉 = 白干。同一天的空档照算，回来用 toast 说明；跨天（隔夜忘了关）
-       才在最后心跳收口，防整夜虚增。 */
-    if(startOfDay(beat) !== startOfDay(now)){ s[1] = Math.max(s[0], beat); saveSess(); return -1; }
+       砍掉 = 白干。只要没到 2 小时（且不在跑步），这一段照算，回来用 toast 说明。 */
     return gap;
   }
   s[2] = now; saveSess();
@@ -2209,13 +2213,20 @@ function tick(){
   renderPill();
   renderAlertGate(t);
   if(isRunning()){
-    var s = openSess();
-    if(startOfDay(s[2] || s[0]) !== startOfDay(t)){
-      if(normalizeSess() < 0) toast('隔夜计时已停在上次心跳');   /* 跨天收口 */
+    /* v6.9.6：跑步中不自动停 —— 心跳照写，但不做「2 小时没有动静」的收口。
+       其余时候：先判 2 小时空档（capSess），再补一次回到页面的空档（normalizeSess），
+       最后把心跳落到盘上。 */
+    if(isRunMode(t)){
+      var sr = openSess();
+      if(sr && sr[1] === null && t - (sr[2] || sr[0]) > 10000){ sr[2] = t; saveSess(); }
+    }else if(capSess(t)){
+      renderTimer();                                   /* 2 小时没有动静 · 已自动停止 */
+    }else{
+      normalizeSess();
+      var s2 = openSess();
+      if(s2 && s2[1] === null && t - s2[2] > 10000){ s2[2] = t; saveSess(); }
       renderTimer();
     }
-    else if(capSess(t)){ renderTimer(); }                     /* v6.5.0：单段满 8 小时收口 */
-    else if(t - s[2] > 10000){ s[2] = t; saveSess(); }     /* 心跳每 10 秒落一次盘 */
   }
   /* v5.9.28：心跳随补记链一起拆掉（见状态区的说明），这里不再写盘。 */
 }
@@ -2658,12 +2669,13 @@ function doneCount(t){
   return n;
 }
 /* 今日「总项数」：与 doneCount 同一口径的分母（v6.9.0：按每列实际排的行数算，
-   19/20 点只算眼保健操 1 格、18 点不算英语卷；再加每列 2 个休息格）。 */
+   19/20 点只算眼保健操 1 格、18 点不算英语卷；休息格按 restSlotsForHour 实际档数算，
+   v6.9.5 起 6:30 那列不挂休息格 ⇒ 不能再写「列数 × 2」）。 */
 function totalCount(t){
   if(isOffDay(t)) return 0;
   var n = 0, i;
   for(i = 0; i < GRID_HOURS.length; i++) n += tasksForHour(GRID_HOURS[i]).length;
-  n += GRID_HOURS.length * 2;      /* 每列 2 个休息格 */
+  for(i = 0; i < GRID_HOURS.length; i++) n += restSlotsForHour(GRID_HOURS[i]).length;
   return n;
 }
 function restTotal(t){ return restSlots(restWindow(t || NOW()), st.cfg.step).length; }
@@ -3242,51 +3254,55 @@ var CELL_TASKS = [
   { k:'essay',  n:'英语卷+动笔写作文', s:'英语卷', sub:'按列做对应篇目' },
   { k:'eye',    n:'眼保健操（做一组）', s:'眼操', sub:'跟视频做完整一组' }
 ];
-/* v6.9.0：英语卷这一行「每列做什么」（用户 2026-12-21 原话）。
-   18 点及以后不排（用户定：18 点那格留空显示「—」）。 */
+/* v6.9.5：英语卷这一行「每列做什么」（用户 2026-12-22 定，原话：
+   「新增一个早上6:30时间点，只做英语卷语法填空和A篇，10点B篇、11点C篇、12点D篇、
+     13点七选五、14点完型、15点应用文写作、16点读后续写写作。删除17:30的所有安排」）。
+   18 点及以后不排英语卷（18 点改排背诵/单词/听说/错句本）。 */
 var ESSAY_BY_HOUR = {
-  10: '语法填空', 11: '阅读A篇', 12: '阅读B篇', 13: '阅读C篇',
-  14: '阅读D篇', 15: '七选五', 16: '完形填空', 17: '应用文+读后续写'
+  6.5: '语法填空+A篇', 10: '阅读B篇', 11: '阅读C篇', 12: '阅读D篇',
+  13: '七选五', 14: '完形填空', 15: '应用文写作', 16: '读后续写'
 };
 /* 桌面格子里只放得下 2~3 个字（列宽约 30~40px），全名会挤成一团看不清。
    ⇒ 格里显示短标签，完整名放在 title / aria-label（悬浮与读屏都能拿到全名）。
    窄屏每格 54px 起，直接显示全名，不用这套短标签。 */
 var ESSAY_SHORT = {
-  10: '语法', 11: 'A篇', 12: 'B篇', 13: 'C篇',
-  14: 'D篇', 15: '七选五', 16: '完形', 17: '续写'
+  6.5: '语法+A篇', 10: 'B篇', 11: 'C篇', 12: 'D篇',
+  13: '七选五', 14: '完形', 15: '应用文', 16: '续写'
 };
 /* v6.9.1：格子下面要额外提示一句话（用户 2026-12-21 定：
    「“今日英语单词复习”的18点的框下面也要提示“单词记忆方法补全”」）。
    结构 = { 任务键: { 列: 提示文字 } }，没有的格子不渲染这一行。
-   v6.9.4：单词行 15 点起不再排（见 MORNING_ONLY），18 点那格已不存在 ⇒ 这条提示一并撤掉，
-   不留指着空格的死配置。 */
-var CELL_NOTE = {};
-var GRID_HOURS = [10,11,12,13,14,15,16,17,18,19,20];
-/* v6.9.4（2026-12-22 用户定）：「15点及其以后不需要做背诵卡片、单词复习、听说和错句本复习」
-   ⇒ 这四行只排 10–14 点；15 点起只留「英语卷+动笔写作文」与「眼保健操」。
-   键名与 CELL_TASKS 一致，改这里就等于改「哪几行是上午任务」。 */
-var MORNING_ONLY = { recite:1, words:1, listen:1, friends:1 };
-var MORNING_LAST_HOUR = 14;
-/* 列标签（v6.3.6）：17 点这一列按用户要求显示 17:30，内部仍按 17 点整存键
-   —— 只改展示，不改数据口径，历史打勾不受影响。 */
-function colLabel(h){ return h === 17 ? '17:30' : (h + '点'); }
-/* v6.9.0：这一列该排哪几行。
-   19/20 点只做眼保健操（与 CFG.routineHours 的提醒口径一致）；
-   v6.9.4：背诵 / 单词 / 听说 / 错句本只在 10–14 点排（15 点起不再排）；
-   英语卷只在 ESSAY_BY_HOUR 有篇目的列出现；
-   其余行照常。返回的是「该列的显示对象」，essay 的 s 换成该列篇目名。 */
+   v6.9.5：18 点恢复排单词行（用户 2026-12-22：「18点要有背诵卡片、单词复习、听说和错句本复习」）
+   ⇒ 这条提示也跟着回到 18 点那格。 */
+var CELL_NOTE = { words: { 18: '单词记忆方法补全' } };
+/* v6.9.5：列集。6:30 是新增的早读档；17:30 整列删除（用户 2026-12-22 定）。
+   ⚠️ 6.5 是小数钟点，所有读点一律走 tasksForHour / restSlotsForHour，不要手写 h*60+… */
+var GRID_HOURS = [6.5, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20];
+/* 列口径（v6.9.5）：哪一列排哪几行。比「上午/下午」的粗规则更直白，改这里就等于改表。
+   · 6:30 只做英语卷（语法填空 + A篇），不排眼操、不排四行；
+   · 10–14 六行全排；
+   · 15/16 只排英语卷 + 眼保健操；
+   · 18 排背诵/单词/听说/错句本 + 眼保健操（无英语卷）；
+   · 19/20 只排眼保健操。 */
+var ESSAY_HOURS = { 6.5:1, 10:1, 11:1, 12:1, 13:1, 14:1, 15:1, 16:1 };
+var FULL_HOURS  = { 10:1, 11:1, 12:1, 13:1, 14:1, 18:1 };   /* 四行 + 眼操 */
+function hourHasTask(h, k){
+  if(k === 'essay') return !!ESSAY_HOURS[h];
+  if(k === 'eye')   return h !== 6.5;      /* 6:30 只做英语卷 */
+  return !!FULL_HOURS[h];                  /* 背诵 / 单词 / 听说 / 错句本 */
+}
+/* 列标签：6:30 写「6:30」，17 点 historically 写「17:30」（该列已删，保留分支以防旧数据），
+   其余写「N点」。 */
+function colLabel(h){ return h === 6.5 ? '6:30' : (h === 17 ? '17:30' : (h + '点')); }
+/* v6.9.5：这一列该排哪几行（返回「该列的显示对象」，essay 的 s 换成该列篇目名）。 */
 function tasksForHour(h){
   var out = [], i, tk;
   for(i = 0; i < CELL_TASKS.length; i++){
     tk = CELL_TASKS[i];
+    if(!hourHasTask(h, tk.k)) continue;
     if(tk.k === 'essay'){
-      if(!ESSAY_BY_HOUR[h]) continue;
       out.push({ k: tk.k, n: tk.n, s: ESSAY_BY_HOUR[h], sub: tk.sub, ess: ESSAY_BY_HOUR[h] });
-      continue;
-    }
-    if(tk.k !== 'eye' && h >= 19) continue;   /* 19/20 点只留眼保健操 */
-    if(MORNING_ONLY[tk.k] && h > MORNING_LAST_HOUR) continue;   /* v6.9.4：15 点起不排这四行 */
-    out.push(tk);
+    } else out.push(tk);
   }
   return out;
 }
@@ -3294,8 +3310,9 @@ function tasksForHour(h){
 /* 休息档（v6.3.2，2026-12-11 用户定）：
    用户原话「休息空格要对应10点、11点……，比如10点到11点要2个休息空格」
    ⇒ 不再是横排 18 格，而是**每个整点列下挂 2 格**（该小时内 :20 / :40 两档），
-     与上面六个任务行共用同一套列网格，一眼就能看出哪个小时还没歇。 */
-function restSlotsForHour(h){ return [h * 60 + 20, h * 60 + 40]; }
+     与上面六个任务行共用同一套列网格，一眼就能看出哪个小时还没歇。
+   v6.9.5：6:30 那列不挂休息格（休息窗口 09:00 起，6:50/7:10 不在窗口内）。 */
+function restSlotsForHour(h){ return h === 6.5 ? [] : [h * 60 + 20, h * 60 + 40]; }
 var CELL_REST = 'rest';        /* 休息20秒那一行的键（不是整点，不参与整点自动打勾） */
 function cellKey(taskK, h){ return taskK + '@' + h; }
 function cellDone(t, taskK, h){ return !!st.done[tkey(t, cellKey(taskK, h))]; }
@@ -4080,6 +4097,8 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.9.6', d:'12-22', n:'计时不再被跑步打断。以前一段计时最多算 8 小时、跨天也会自动停；现在只有一条停止条件——连续 2 小时没有动静（没有心跳），跑步模式期间一律不停，回来照算。' },
+  { v:'v6.9.5', d:'12-22', n:'今日任务再改三处：① 新增早上 6:30 一列，只做英语卷的语法填空 + A篇；② 英语卷篇目整体前移 —— 10 点 B篇、11 点 C篇、12 点 D篇、13 点七选五、14 点完形、15 点应用文写作、16 点读后续写；③ 17:30 那一列整列删除。另外 18 点恢复背诵卡片、单词复习、听说、错句本四行，单词那格下面重新出现「单词记忆方法补全」。今日任务的分母 61 → 62。' },
   { v:'v6.9.4', d:'12-22', n:'今日任务改成「上午任务 + 下午收尾」：15 点起不再排背诵卡片笔记、今日英语单词复习、英语听说训练、中英错句本复习，这四行只在 10–14 点出现；15 点以后只留「英语卷+动笔写作文」和「眼保健操」。原来 18 点单词格下面那句「单词记忆方法补全」跟着一起撤了（那格已经不存在）。今日任务的分母从 77 格变成 61 格。' },
   { v:'v6.9.3', d:'12-22', n:'「随机一首」改成真的从收藏夹全量里抽、当天不重复。① 歌单重抓：收藏夹「流程」现在 73 条，去掉混在里面的眼保健操 = 72 首歌，全部进池；以前那份清单里还留着 3 首早就移出收藏夹的旧歌，现在清掉了。② 当天不重复：每播一首记一笔（只存本机），再点只从没播过的里面抽，按钮上直接写「今天还剩几首」；72 首全放完才重新洗牌，并会告诉你「今天已全部放过一轮」。跨天自动清零，刷新页面、关掉标签页都不会忘。' },
   { v:'v6.9.2', d:'12-22', n:'修两处：① 桌面提醒没开时页面顶部那条提示以前坏着不显示（页面启动时漏了一步），现在会正常出现，设置里的「桌面提醒」状态也会跟着刷新；② 测试门禁修回全绿：625 条断言全部通过，以后改坏了在提交前就能发现。' },
@@ -4319,7 +4338,7 @@ function restCatchUp(t){
 function wakeCheck(){
   var gap = normalizeSess();
   if(gap > 0) toast('离开 ' + Math.max(1, Math.round(gap/60000)) + ' 分钟，已照算 · 多算了用 −' + CFG.adjMin + ' 扣');
-  else if(gap < 0) toast('隔夜未关，计时停在上次心跳');
+  else if(gap < 0) toast('2 小时没有动静 · 计时已停在上次心跳');
   restCatchUp(NOW());
   return gap;
 }
