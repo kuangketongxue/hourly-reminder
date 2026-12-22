@@ -13,7 +13,7 @@ function eq(n, g, w) { ok(n, g === w, 'got=' + JSON.stringify(g) + ' want=' + JS
 const dom = new JSDOM(HTML, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://hourly-reminder.pages.dev/' });
 const w = dom.window, hr = w.__hr4;
 ok('__hr4 存在', !!hr);
-eq('version', hr.CFG.version, '6.9.1');
+eq('version', hr.CFG.version, '6.9.2');
 eq('GRID_HOURS 长度', hr.GRID_HOURS.length, 11);
 eq('GRID_HOURS 首尾', hr.GRID_HOURS[0] + '-' + hr.GRID_HOURS[10], '10-20');
 eq('CELL_TASKS 行数', hr.CELL_TASKS.length, 6);
