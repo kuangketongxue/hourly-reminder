@@ -47,6 +47,7 @@ DOC_FILES = [
     'tools/docs_gate.py', 'tools/scan_offline.py', 'tools/smoke.js',
     'tools/hidden_probe.js', 'tools/publish.py', 'tools/git-hooks/pre-commit',
     'tools/shot.js', 'tools/measure.js', 'tools/bell.js',
+    'tools/fetch_songs.py',
     'tools/prep_bg.js', 'tools/prep_logo.js', 'tools/pxprobe.js',
     'tools/verify_690.js', 'tools/snapshot.js',
 ]
