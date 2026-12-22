@@ -1084,7 +1084,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.9.2',
+  version: '6.9.3',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1219,105 +1219,134 @@ function planTextFor(t){
    10–18 点一律 eye+song；19/20 点只 eye，不做任务。 */
 var EYE_VIDEO = 'https://www.bilibili.com/video/BV14Y4y1N7PW/';
 var SONG_FAV  = 'https://space.bilibili.com/529362421/favlist?fid=3648313921&ftype=create';
-/* 收藏夹「流程」76 首（2026-12-12 从 B 站 API 抓取，media_id 3648313921）。
-   bvid + 短标题；点「随机一首」时本地等概率抽一首直接开播放页。 */
+/* 收藏夹「流程」全量歌单（v6.9.3，2026-12-22 重抓）：72 首，bvid + 短标题。
+   口径 = 收藏夹里**所有**视频（翻页到 has_more=0、按 bvid 去重、剔除失效条目）；
+   眼保健操 BV14Y4y1N7PW 只是恰好被收进收藏夹，不算歌 —— 它另有 EYE_VIDEO。
+   重抓：python fetch_songs.py（ps 上限 20，填 100 会 code:-400）。 */
 var SONGS = [
   ['BV1EgcQzhEcZ', '岑宁儿《追光者（《夏至未至》插曲）》百万豪装录音棚大声听'],
-  ['BV1Bg4y1f7ra', '【4K 60FPS修复】林俊杰&李健合唱《传奇》LIVE JJ20…'],
   ['BV1mG4y1J7Kr', '在百万豪装录音棚大声听吴青峰《起风了》【Hi-res】'],
-  ['BV1Uy4y1V77y', '4K收藏级！《未闻花名》secret base ~君がくれたもの~…'],
+  ['BV1Uy4y1V77y', '4K收藏级！《未闻花名》secret base ~君がくれたもの~ - Silent S…'],
   ['BV1Z84y1476V', '在百万豪装录音棚大声听买辣椒也用券《起风了》【Hi-res】'],
   ['BV15R4y1Y7V1', '在百万豪装录音棚大声听逃跑计划《夜空中最亮的星》【Hi-res】'],
-  ['BV1kW4y117N6', '【 我是如此相信 | 官方MV 】周杰伦 一直与我并肩而行 仰望等…'],
+  ['BV1kW4y117N6', '【 我是如此相信 | 官方MV 】周杰伦 一直与我并肩而行 仰望等太阳升起'],
   ['BV14QhizGEkJ', '五年了 举杯敬聚与分 也敬每个凡人【高端局 凡人修仙传音乐合集】'],
   ['BV1P5411g7BX', '钢琴键落下的一瞬间，夏天和童年都回来了'],
-  ['BV1yY411o7t6', '用百万级豪华装备试听The Weeknd《Die For You》…'],
-  ['BV1ZL411h73x', '【One Last Kiss｜宇多田光】百万级录音棚听《One L…'],
-  ['BV1hv4y1m7uS', '用百万级豪华装备试听The Weeknd《Blinding Lig…'],
-  ['BV1n24y1Y7KZ', '污啊~ 污啊~在百万级录音棚听黄老板ED Sheeran《Shap…'],
+  ['BV1ZL411h73x', '【One Last Kiss｜宇多田光】百万级录音棚听《One Last Kiss》《新…'],
+  ['BV1hv4y1m7uS', '用百万级豪华装备试听The Weeknd《Blinding Lights》【Hi-Res…'],
+  ['BV1n24y1Y7KZ', '污啊~ 污啊~在百万级录音棚听黄老板ED Sheeran《Shape of you》【H…'],
   ['BV1J14y1g7Gh', '【4K珍藏】火爆全球的神曲《Despacito》！你会唱了吗？！'],
-  ['BV1d3411S71p', '【官方LIVE】G.E.M.邓紫棋《天空没有极限》Feat. MA…'],
+  ['BV1d3411S71p', '【官方LIVE】G.E.M.邓紫棋《天空没有极限》Feat. MAYDAY 五月天'],
   ['BV14Baa6JENd', '《原神》六周年主题曲《风的来信》'],
-  ['BV137411j7jF', '我的三体之章北海传'],
   ['BV1TJ411N7x8', '【我的三体】主题曲-【黑暗森林】黑！真TM的黑！'],
-  ['BV1oe4y1u7wi', '百万级装备听《Dusk Till Dawn》- ZAYN/Sia …'],
+  ['BV1oe4y1u7wi', '百万级装备听《Dusk Till Dawn》- ZAYN/Sia 【Hi-Res】'],
   ['BV12z4y1B76K', '百万级装备试听Cheap Thrills - Sia【Hi-Res】'],
   ['BV1wy4y1Q7ag', '百万级装备听《Unstoppable》- Sia【Hi-Res】'],
-  ['BV1SD4y1o7G5', 'On Top Of The World - Imagine Dra…'],
+  ['BV1SD4y1o7G5', 'On Top Of The World - Imagine Dragons'],
   ['BV1S34y1K7uV', '在百万豪装录音棚大声听 许嵩《素颜》【Hi-res】'],
   ['BV1Vb57ztE37', '筷子兄弟《老男孩》百万豪装录音棚大声听'],
-  ['BV1j1XxBAESL', '“油管播放量高达30亿!” 蜘蛛侠之平行宇宙主题曲『SunFlow…'],
-  ['BV1X14y1d7yD', '“有朝一日，我一定要用上这首歌作为我的BGM！”《Welcome …'],
-  ['BV1XD4y1h7tn', '【4K珍藏】第55届格莱美最佳歌曲《We Are Young》！再…'],
-  ['BV18h411C7r1', '【烟鬼组合】我们的单曲《Don’t Let Me Down》发行五…'],
-  ['BV1n341187fx', '【4K60FPS】酷玩Coldplay《The Scientist…'],
-  ['BV1414y1V79Z', '【私藏馆】Koolulam《One Day》三千人大合唱现场！人生…'],
-  ['BV1aB4y1A7ge', '【纪念】A神Avicii《The Nights》纪念万人大合唱现场…'],
-  ['BV11G4y1r7u5', '【4K60FPS】席琳·迪翁《我心永恒》霸气全开！人生一定要看的现…'],
+  ['BV1j1XxBAESL', '“油管播放量高达30亿!” 蜘蛛侠之平行宇宙主题曲『SunFlower』'],
+  ['BV1X14y1d7yD', '“有朝一日，我一定要用上这首歌作为我的BGM！”《Welcome Home》'],
+  ['BV1XD4y1h7tn', '【4K珍藏】第55届格莱美最佳歌曲《We Are Young》！再不疯狂就老了！'],
+  ['BV18h411C7r1', '【烟鬼组合】我们的单曲《Don’t Let Me Down》发行五周年了！一起来看看这首…'],
+  ['BV1n341187fx', '【4K60FPS】酷玩Coldplay《The Scientist》万人大合唱现场！人生…'],
+  ['BV1414y1V79Z', '【私藏馆】Koolulam《One Day》三千人大合唱现场！人生必看的现场'],
+  ['BV1aB4y1A7ge', '【纪念】A神Avicii《The Nights》纪念万人大合唱现场！音乐不朽！'],
+  ['BV11G4y1r7u5', '【4K60FPS】席琳·迪翁《我心永恒》霸气全开！人生一定要看的现场！'],
   ['BV1Bs411B7L1', '【Mr.mo】永久指针【One Piece ED15】'],
-  ['BV1C24y1e7Bn', '百万级装备听《The Other Side Of Paradise…'],
+  ['BV1C24y1e7Bn', '百万级装备听《The Other Side Of Paradise》- Glass An…'],
   ['BV1ur421M7RU', '【4K60FPS】李宗盛《山丘》经典现场！如今听来还是会泪流满面'],
-  ['BV1Af421X7Kg', '【4K60FPS】阿黛尔《Hello》火力全开的现场！大气磅礴的一…'],
+  ['BV1Af421X7Kg', '【4K60FPS】阿黛尔《Hello》火力全开的现场！大气磅礴的一首歌'],
   ['BV1UpehzqEnN', '【凡人重返天南】韩立结婴纪念曲《旅人》上线'],
   ['BV124411F7UF', '龙珠GT剪辑 - 渐渐被你吸引'],
-  ['BV1c4411H72E', '超燃现场！欧冠决赛开幕式震撼开场！Imagine Dragons梦…'],
-  ['BV1ey4y1t7cy', '【4K60FPS】和田光司《Butter-Fly》核爆现场！永远的…'],
+  ['BV1c4411H72E', '超燃现场！欧冠决赛开幕式震撼开场！Imagine Dragons梦龙乐队四首热单大串烧！'],
+  ['BV1ey4y1t7cy', '【4K60FPS】和田光司《Butter-Fly》核爆现场！永远的无限大！'],
   ['BV1KW411t7KH', '《熊出没之过年》片尾曲《终会与你同行》'],
   ['BV1zD4y1576y', '用一首《鹿 be free》剪出熊出没陪我们走过的十年'],
   ['BV1djPzeuEyw', '《我乘着风飞过来》熊出没百人大合唱！！！'],
-  ['BV1ET4y1h7QB', '久等啦，这是不是你想看到的《熊出没》十周年主题曲MV？点击查收十年…'],
-  ['BV1LbDNBiEoU', '【五年内最好现场】YE LIVE AT SOFI DAY 2 | …'],
-  ['BV1zz4y1L7E6', '[高清中英]梦龙Imagine Dragons《Whatever …'],
+  ['BV1ET4y1h7QB', '久等啦，这是不是你想看到的《熊出没》十周年主题曲MV？点击查收十年珍藏回忆！'],
+  ['BV1LbDNBiEoU', '【五年内最好现场】YE LIVE AT SOFI DAY 2 | 04/03/2026'],
+  ['BV1zz4y1L7E6', '[高清中英]梦龙Imagine Dragons《Whatever It Takes》(L…'],
   ['BV1gW42197dD', '“强烈推荐这首歌，真的超好听！！”||《Comeback》'],
   ['BV132FHzhEeE', '【4K珍藏】一口气听7首梦龙乐队神级现场！！！'],
   ['BV1go4y1w7BT', '听了能让你起飞的BGM《Lose Control》'],
-  ['BV1V14y1t7zn', '【4K60FPS】迈克学摇滚《Take Me To Your He…'],
+  ['BV1V14y1t7zn', '【4K60FPS】迈克学摇滚《Take Me To Your Heart》火爆神曲！英语…'],
   ['BV1PqkaBiEAt', '百大共舞！B with U'],
   ['BV1mv4y1u7qR', '2022《伴你成长》毕业季大合唱来了！'],
   ['BV1j6hJz1Eee', '【灵笼第二季】大结局插曲「颂赞」| 碑文之上，不留遗憾'],
-  ['BV1tv4y1973C', '百万级装备听《Runaway》- Kanye West, Push…'],
-  ['BV1BA411N7uK', '【4K60FPS】绿日《Wake Me Up When Septe…'],
-  ['BV19V411n7L3', '【4K60FPS】上杉升、织田哲郎《直到世界的尽头》核爆现场！《灌…'],
-  ['BV1764y1D7fD', '【4K60FPS】Linkin Park林肯公园《Numb》核爆现…'],
-  ['BV1RA411F7pb', '【4k60】神级摇滚现场！《I Was King》ONE OK R…'],
+  ['BV1tv4y1973C', '百万级装备听《Runaway》- Kanye West, Pusha T 【Hi-Res…'],
+  ['BV1BA411N7uK', '【4K60FPS】绿日《Wake Me Up When September Ends》核…'],
+  ['BV19V411n7L3', '【4K60FPS】上杉升、织田哲郎《直到世界的尽头》核爆现场！《灌篮高手》片尾曲！'],
+  ['BV1764y1D7fD', '【4K60FPS】Linkin Park林肯公园《Numb》核爆现场！永远热泪盈眶！'],
+  ['BV1RA411F7pb', '【4k60】神级摇滚现场！《I Was King》ONE OK ROCK'],
   ['BV1ZE41157ND', '【欧美/踩点】Whatever It Takes'],
   ['BV1Ze4y1F7CV', '“一定要在自己所热爱的世界里闪闪发光！”《Monsters》'],
   ['BV1TZ421T797', '与时间赛跑的人(LIVE) - A公馆南京专场'],
   ['BV1LK411g7FM', '这首热歌榜第一的《经济舱》，你可曾被治愈过？'],
   ['BV18X4y1N7Yh', '【原神拜年纪】让风告诉你'],
   ['BV1EM411R7rZ', '“坏了，被这首歌拿捏住了。”《Call of Silence》'],
-  ['BV1RR4y1L76K', '【𝟒𝐊/𝟔𝟎𝐅𝐏𝐒】HDR《冰雪奇缘》主题曲《Let it go》…'],
+  ['BV1RR4y1L76K', '【𝟒𝐊/𝟔𝟎𝐅𝐏𝐒】HDR《冰雪奇缘》主题曲《Let it go》Idina Menze…'],
   ['BV18hFxemEWx', '【凤凰传奇蛇年春晚】中国传统建筑创演秀【栋梁】'],
-  ['BV1cY411L7ws', '【𝟖𝐊/𝟔𝟎𝐅𝐏𝐒】HDR 《疯狂动物城》主题曲 夏奇拉《Try …'],
-  ['BV19s411z7nt', 'A Thousand Years 【暮光之城】插曲 中英字幕 Ch…'],
-  ['BV1Ma41157xd', '【说唱巅峰】又被说唱感动到了，走心改编《飞跃经济舱》GAI周延、K…'],
-  ['BV1Yk4y1w7FV', '21世纪最好的单曲之一 | Runaway - Kanye Wes…'],
+  ['BV1cY411L7ws', '【𝟖𝐊/𝟔𝟎𝐅𝐏𝐒】HDR 《疯狂动物城》主题曲 夏奇拉《Try Everything》…'],
+  ['BV19s411z7nt', 'A Thousand Years 【暮光之城】插曲 中英字幕  Christina Pe…'],
+  ['BV1Ma41157xd', '【说唱巅峰】又被说唱感动到了，走心改编《飞跃经济舱》GAI周延、Kungfu-Pen、布…'],
+  ['BV1Yk4y1w7FV', '21世纪最好的单曲之一 | Runaway - Kanye West 翻译注释及解析！'],
   ['BV12X4FzcECb', 'Shakira《疯狂动物城2》夏奇羊新歌《Zoo》MV'],
   ['BV1tPeazzEjy', '凡人修仙传'],
   ['BV1XmnhzVEby', '《原神》五周年主题曲《回家的路》'],
   ['BV1LEsdevEMc', '《原神》四周年主题曲《经过》【张杰/中岛美嘉/Faouzia】'],
-  ['BV1gDTvzDEGu', '哪首是您心中的凡人歌曲top1！《不凡》《少年不凡》《落英》《归期…'],
-  ['BV14Y4y1N7PW', '第六套中小学眼保健操']
+  ['BV1gDTvzDEGu', '哪首是您心中的凡人歌曲top1！《不凡》《少年不凡》《落英》《归期》《归潮》《沧海飞尘》…'],
 ];
 
-/* 抽一首歌：等概率、不与上一首重复。SONGS 为空时回退打开列表页。 */
-var _lastSong = '';
+/* v6.9.3：随机歌曲 = 收藏夹「流程」全量（72 首），**当天不重复**。
+   记在本机 localStorage：hr10_songday = { day:'YYYY-MM-DD', played:['BV…', …] }。
+   · 只从「今天还没放过」的里面等概率抽，抽到就记一笔；
+   · 今天全放完了 → 这一轮结束，清空 played 重新洗牌（toast 里如实说明）；
+   · 跨天自动清零；刷新 / 关标签页 / 隔几小时再点都不会重复。
+   以前只记「上一首」，刷新一次就忘，所以一天里会反复听到同一首。 */
+var K_SONGDAY = 'hr10_songday';
+var _songDay = null;
+function todayKey(){
+  var d = new Date();
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+function songDay(){
+  var k = todayKey();
+  if(_songDay && _songDay.day === k) return _songDay;
+  var s = lsGet(K_SONGDAY, null);
+  if(!s || s.day !== k || !(s.played instanceof Array)) s = { day: k, played: [] };
+  _songDay = s;
+  return s;
+}
+function songPool(){
+  var s = songDay(), used = {}, out = [], i;
+  for(i = 0; i < s.played.length; i++) used[s.played[i]] = 1;
+  for(i = 0; i < SONGS.length; i++) if(!used[SONGS[i][0]]) out.push(SONGS[i]);
+  return out;
+}
+function songLeft(){
+  return Math.max(0, SONGS.length - songDay().played.length);
+}
 function pickSong(){
   if(!SONGS || !SONGS.length) return null;
-  var i, guard = 0;
-  do {
-    i = Math.floor(Math.random() * SONGS.length);
-    guard++;
-  } while (SONGS[i][0] === _lastSong && SONGS.length > 1 && guard < 30);
-  _lastSong = SONGS[i][0];
-  return { bvid: SONGS[i][0], title: SONGS[i][1],
-           url: 'https://www.bilibili.com/video/' + SONGS[i][0] + '/' };
+  var pool = songPool(), reset = false, s;
+  if(!pool.length){                       /* 今天全放过了：这一轮结束，重新洗牌 */
+    s = songDay(); s.played = []; lsSet(K_SONGDAY, s);
+    pool = SONGS.slice(); reset = true;
+  }
+  var i = Math.floor(Math.random() * pool.length);
+  s = songDay();
+  s.played.push(pool[i][0]);
+  lsSet(K_SONGDAY, s);
+  return { bvid: pool[i][0], title: pool[i][1], reset: reset, left: songLeft(),
+           url: 'https://www.bilibili.com/video/' + pool[i][0] + '/' };
 }
 function playRandomSong(){
   var sg = pickSong();
   if(sg){
     window.open(sg.url, '_blank', 'noopener');
-    toast('随机播：' + sg.title);
+    toast((sg.reset ? '今天已全部放过一轮 · 重新洗牌：' : '随机播：') +
+          sg.title + '（今天还剩 ' + sg.left + ' 首）');
     return true;
   }
   window.open(SONG_FAV, '_blank', 'noopener');
@@ -3996,7 +4025,7 @@ $('planEye').addEventListener('click', function(){
 $('planSong').addEventListener('click', function(){
   playRandomSong();
   var t = $('planSong');
-  if(t) t.textContent = '🎵 换一首';
+  if(t) t.textContent = '🎵 换一首（今天还剩 ' + songLeft() + '）';
 });
 $('planNow').addEventListener('click', function(){
   var atMin = st.planAsk;
@@ -4042,6 +4071,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.9.3', d:'12-22', n:'「随机一首」改成真的从收藏夹全量里抽、当天不重复。① 歌单重抓：收藏夹「流程」现在 73 条，去掉混在里面的眼保健操 = 72 首歌，全部进池；以前那份清单里还留着 3 首早就移出收藏夹的旧歌，现在清掉了。② 当天不重复：每播一首记一笔（只存本机），再点只从没播过的里面抽，按钮上直接写「今天还剩几首」；72 首全放完才重新洗牌，并会告诉你「今天已全部放过一轮」。跨天自动清零，刷新页面、关掉标签页都不会忘。' },
   { v:'v6.9.2', d:'12-22', n:'修两处：① 桌面提醒没开时页面顶部那条提示以前坏着不显示（页面启动时漏了一步），现在会正常出现，设置里的「桌面提醒」状态也会跟着刷新；② 测试门禁修回全绿：625 条断言全部通过，以后改坏了在提交前就能发现。' },
   { v:'v6.9.1', d:'12-21', n:'「今日英语单词复习」18 点那一格下面加了一行小字「单词记忆方法补全」，手机上也有。另外把英语卷那行的篇目名在格子里收成短标签（语法/A篇/B篇…），完整名悬浮可见，不然 11 列挤在一起看不清。' },
   { v:'v6.9.0', d:'12-21', n:'今日任务三处改动：①「老友记」改名「中英错句本复习」，和飞书每日追踪里写的同一个名字；② 新增一行「英语卷+动笔写作文」，每个整点做不同篇目 —— 10 点语法填空、11 点阅读A篇、12 点阅读B篇、13 点C篇、14 点D篇、15 点七选五、16 点完形填空、17:30 应用文+读后续写，18 点那格空着；③ 补上 19 点、20 点两列（以前提醒排到了 20 点，网格里却没有这两列，所以你看不到），这两列只做眼保健操，其他任务显示「—」。周三周六照旧不排常规任务。' },
@@ -4599,6 +4629,9 @@ window.__hr4 = {
   isRunMode: isRunMode, startRun: startRun, endRun: endRun, renderRun: renderRun,
   lastGridSlot: lastGridSlot, addHold: addHold, dropHold: dropHold,
   renderContentBoard: renderContentBoard,
+  /* v6.9.3：歌单与「当天不重复」的读取口（外部核对用，不改数据） */
+  SONGS: SONGS, pickSong: pickSong, playRandomSong: playRandomSong,
+  songDay: songDay, songPool: songPool, songLeft: songLeft,
   heldNow: heldNow,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   totalCount: totalCount,   /* v6.3.7：与 doneCount 同口径的分母，复盘口径 = doneCount/totalCount */
