@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
   <h1>🕰️ Hourly Reminder</h1>
   <p><strong>Time-triggered study reminders + work-hour tracking · one HTML file, zero dependencies, works offline</strong></p>
 </div>
@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v6.9.7 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v6.9.8 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
