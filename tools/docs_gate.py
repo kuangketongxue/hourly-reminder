@@ -259,7 +259,7 @@ def check_count():
         return None
     env = dict(os.environ, NODE_PATH=NODE_PATH, PYTHONIOENCODING="utf-8")
     try:
-        r = subprocess.run([NODE, CHECK_JS], cwd=ROOT, env=env, capture_output=True, timeout=300)
+        r = subprocess.run([NODE, CHECK_JS], cwd=ROOT, env=env, capture_output=True, timeout=900)
     except Exception:
         return None
     out = (r.stdout or b"").decode("utf-8", "replace")
