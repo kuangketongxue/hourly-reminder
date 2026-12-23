@@ -303,30 +303,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .trow.off .tn{color:var(--muted)}
 .trow.off .box{border-color:rgba(198,214,255,.12)}
 
-/* 十二行同一件事：时刻是行的身份，任务名退成安静的说明 */
-.prow .tt{width:56px;flex:0 0 56px;font-family:var(--num);font-size:14.5px;color:#efece3;
-  letter-spacing:.01em}
-.prow .tn{display:flex;align-items:baseline;gap:12px;font-size:11px;color:var(--muted-2);
-  letter-spacing:.18em;overflow:hidden}
-.prow .tn::after{content:"";flex:1;min-width:16px;border-bottom:1px dotted rgba(198,214,255,.14);
-  transform:translateY(-.28em)}
-.prow.done .tt{color:var(--muted-2)}
-.prow .pchk{background:none;border:0;padding:0;margin:0;display:flex;align-items:center;
-  cursor:pointer;flex:0 0 auto}
-.prow .pchk[disabled]{cursor:progress}
-.prow .pchk .box{width:18px;height:18px;flex:0 0 18px;border-radius:1px}
-.prow.wait .pchk .box{border-style:dashed;border-color:rgba(198,214,255,.14)}
-.prow .phold{font-family:var(--sans);font-size:9.5px;line-height:1;color:var(--muted-2);
-  background:none;border:0;border-bottom:1px solid transparent;padding:6px 2px;
-  cursor:pointer;flex:0 0 auto;transition:.16s;letter-spacing:.10em}
-.prow .phold:hover{border-bottom-color:rgba(198,214,255,.35);color:var(--text)}
-.prow .phold[disabled]{opacity:.35;cursor:default;border-color:transparent}
-.prow.done .phold{display:none}
-/* v6.1.1：挂起状态落在这一行自己身上（右栏撤掉后，这里就是唯一的去处） */
-.prow.held .tt{color:var(--iris)}
-.prow.held .wait{display:block;color:var(--iris)}
-.prow.held .phold{color:var(--iris)}
-.prow.held .phold:hover{border-bottom-color:rgba(176,165,255,.6);color:#e2dcff}
+/* v6.9.7：v6.3.0 换成网格后 .prow / .pchk / .phold / .held 这套旧行样式已经没有任何 DOM 用它，
+   连同挂起一起删光（挂起态当年就画在 .prow.held 上）。 */
 
 /* ── 今日任务网格（v6.3.0）───────────────────────────────────────
    行 = 六个小任务，列 = 10…20 点 + 休息20秒。每格一个勾，
@@ -390,7 +368,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
   .gname{font-size:11px;min-width:84px}
   .gcol{font-size:10px}
 }
-.prow.held .box{border-color:rgba(176,165,255,.45)}
 .restday{padding:10px 0 2px}
 .restday .rd-t{font-family:var(--serif);font-size:20px;letter-spacing:.10em}
 .restday .rd-s{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.8}
@@ -515,6 +492,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .alert p{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.9;letter-spacing:.04em}
 .alert .acts{display:flex;flex-direction:column;gap:10px;margin-top:26px}
 .alert .acts .minor{display:flex;gap:10px}
+.alert .acts .minor[hidden]{display:none}
 .alert .acts .btn{height:44px;font-size:12.5px;white-space:nowrap}
 .alert .acts .minor .btn{flex:1;height:38px;font-size:11px;letter-spacing:.14em;
   color:var(--muted-2);background:transparent;border-color:var(--line-2)}
@@ -664,8 +642,6 @@ body.lock{overflow:hidden}
   .dial{flex:0 0 170px;width:170px;height:170px}
   #routineCard{padding-top:28px}
   .log{padding-bottom:32px}
-  /* 任务行在宽屏上更舒展一点，12 行刚好把右栏垫满 */
-  .prow{padding-top:8px;padding-bottom:8px}
 }
 /* 600–1023：单栏但已经不是手机 —— 表盘与读数放大，别让右侧留一大块空 */
 @media (min-width:600px) and (max-width:1023px){
@@ -970,7 +946,9 @@ body.lock{overflow:hidden}
   </div>
 </div>
 
-<!-- 整点常规任务（v5.9.28）：唯一能把事情挂进待办的地方 —— 按「挂起待办」进右侧清单，做完打勾 -->
+<!-- 整点常规任务（v5.9.28 → v6.9.7）：只有三个方向 —— 马上做 / 等 5 分钟后做 / 现在不做。
+     v6.9.7（2026-12-22 用户定）「删除挂起待办的功能，要么马上做要么等待5分钟后做要么现在不做，
+     只有这3个方向」：原来的「挂起待办」按钮与它背后的挂起清单整层删除。 -->
 <div class="alert rs" id="planAsk" role="alertdialog" aria-modal="true"
      aria-labelledby="planTitle" aria-describedby="planDesc" hidden>
   <div class="atime" id="planTime">—</div>
@@ -978,11 +956,14 @@ body.lock{overflow:hidden}
   <p id="planDesc">—</p>
   <div class="rskey" id="planKey">—</div>
   <div class="acts">
-    <button class="btn primary" id="planHold">挂起待办</button>
+    <button class="btn primary" id="planNow">马上做</button>
+    <div class="minor">
+      <button class="btn" id="planLater">等 5 分钟后做</button>
+      <button class="btn" id="planSkip">现在不做</button>
+    </div>
     <div class="minor">
       <button class="btn" id="planEye" hidden>▶ 播眼保健操</button>
       <button class="btn" id="planSong" hidden>🎵 随机一首</button>
-      <button class="btn" id="planNow">现在做</button>
     </div>
   </div>
 </div>
@@ -1085,7 +1066,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.9.6',
+  version: '6.9.7',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1527,7 +1508,7 @@ function $(id){ return document.getElementById(id); }
    「清空数据」这类旧入口不会误伤，也不需要给旧结构写迁移。 */
 var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
           lastRest:'hr4_last_rest', goal:'hr5_goal', run:'hr6_run',
-          hold:'hr7_hold', ans:'hr8_restans', tlog:'hr9_tlog' };
+          ans:'hr8_restans', tlog:'hr9_tlog' };   /* v6.9.7：hr7_hold（挂起待办）已删 */
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -1549,11 +1530,12 @@ var st = {
   cfg: lsGet(K.cfg, { goalH:12, winEndH:CFG.winEnd, restOn:true, step:CFG.restStep, sec:20, sound:false }),
   lastRest: lsGet(K.lastRest, ''),
   runUntil: lsGet(K.run, 0),   /* v5.9.12 跑步模式：到这个时刻自动结束，0 = 没在跑 */
-  hold: lsGet(K.hold, { day: '', items: [] }),   /* v5.9.13 挂起待办（按天有效） */
   restAns: lsGet(K.ans, { day: '', m: {} }),     /* v5.9.24 每档休息的答复（start / later / skip / hold），按天有效 */
   tlog: lsGet(K.tlog, { day: '', prev: null, items: [] }),  /* v6.1.1 计时器：{day, items:[{n,m,at}]}，按天归零 */
   snooze: {},             /* 任务 id → 重新提醒的时刻（不落盘，刷新即失效） */
   restSnoozeAt: 0,
+  /* v6.9.7：整点弹窗「等 5 分钟后做」—— 到点重新 firePlan 这一档（不落盘，刷新即失效） */
+  planSnoozeAt: 0, planSnoozeMin: 0, planSnoozeText: '',
   alertTask: null,
   alertAt: 0,
   nagAt: 0,
@@ -1585,36 +1567,6 @@ var st = {
     sec:    clampInt(c.sec, 10, 60, 20),
     sound:  c.sound === true
   };
-})();
-/* 挂起待办消毒（v5.9.13）：只留结构完整的条目；跨天的整份作废。
-   为什么按天作废：打勾是「日期|任务id」，昨天的待办今天补勾会把今天那条也标成做完。
-   v5.9.28：条目只剩两种 —— 打卡任务（gid 在 TASKS 里，完成态落 done 表）与
-   **整点档**（kind:'plan'，不在 TASKS、没有 done 格，完成态只能存在条目自己身上）。
-   消毒不认 kind / slot / done 三个字段的话，刷新一次页面刚打的勾就退回「没做」。 */
-(function(){
-  var h = st.hold, arr = [], i, it, row;
-  var day = (h && typeof h === 'object' && typeof h.day === 'string') ? h.day : '';
-  if(h && Array.isArray(h.items)){
-    for(i = 0; i < h.items.length; i++){
-      it = h.items[i];
-      if(!it || typeof it.gid !== 'string' || !it.gid) continue;
-      /* v6.1.1：只有「整点档」与「TASKS 里真有的任务」算数。右栏撤掉后清单只画这两种，
-         别的（v5.9.13 的休息档、已下线的打卡任务档）留着就是一条谁也看不见的幽灵条目。 */
-      if(it.kind !== 'plan'){
-        var _live = false, _j;
-        for(_j = 0; _j < TASKS.length; _j++) if(TASKS[_j].gid === it.gid){ _live = true; break; }
-        if(!_live) continue;
-      }
-      row = { gid: it.gid, name: String(it.name || ''), at: Number(it.at) || 0 };
-      if(it.kind === 'plan'){
-        row.kind = 'plan';
-        row.slot = clampInt(it.slot, 0, 1439, 0);
-        row.done = it.done ? 1 : 0;
-      }
-      arr.push(row);
-    }
-  }
-  st.hold = { day: day, items: arr };
 })();
 /* 休息答复消毒（v5.9.24）：只接受当天的 {档位分钟: 牌子}，牌子四个值之外一律丢掉，
    档位分钟必须是 0–1439。按天作废 —— 答复只回答「这一档当时有没有人管」。 */
@@ -2253,7 +2205,7 @@ function checkDue(t){
   /* 弹窗长期不关会堵死后面所有提醒：任务 15 分钟、休息 / 整点 autoAnsSec 秒。 */
   if(st.alertTask && t - st.alertAt > 15*60000) closeAlert();
   if(restAskExpired(t)) autoSkipRest(t);           /* v5.9.28：休息没人理 = 这一档跳过，不进待办 */
-  if(planAskExpired(t)) autoHoldPlan(t);           /* v5.9.28：整点没人理 = 自动挂起，回来打勾 */
+  if(planAskExpired(t)) autoSkipPlan(t);           /* v6.9.7：整点没人理 = 自动跳过（挂起已删） */
 
   var win = restWindow(t), rn = dayMin(t), i, task, ex, h, atMin;
 
@@ -2282,6 +2234,15 @@ function checkDue(t){
      st.restSnoozeAt && t >= st.restSnoozeAt){
     st.restSnoozeAt = 0;
     if(rn >= win.from && rn < win.to) return fireRest(t, dueExtras(t));
+  }
+
+  /* ①b 整点「等 5 分钟后做」到点（v6.9.7）：重新弹这一档。
+     不再动 fired 表 —— 这一档的 hour<min> 早已记过，靠 planSnooze* 单独触发。 */
+  if(!st.alertTask && !st.restAsk && !st.planAsk &&
+     st.planSnoozeAt && t >= st.planSnoozeAt){
+    var sm = st.planSnoozeMin, stx = st.planSnoozeText;
+    st.planSnoozeAt = 0; st.planSnoozeMin = 0; st.planSnoozeText = '';
+    if(sm) return firePlan(t, stx || hourTextFor(t, sm), sm);
   }
 
   /* ② 休息档：墙钟网格从 restWindow(t).from 起算（工作日 09:00 / 专题日 12:00）。
@@ -2514,7 +2475,7 @@ function firePlan(t, text, atMin){
   $('planTitle').textContent = off ? '专题时间到了' : (info ? info.title : '该做常规任务了');
   $('planTime').textContent = mmLabel(atMin) + ' · ' + (off ? '专题日程' : '整点常规任务');
   $('planDesc').textContent = text;
-  $('planKey').textContent = '做完在右侧「挂起待办」里打勾';
+  $('planKey').textContent = '马上做 · 等 5 分钟后再提醒 · 现在不做就跳过这一档';
   /* 「播眼保健操」「随机一首」：浏览器禁止无手势弹新标签，所以放成按钮由人点一下 */
   var be = $('planEye'), bs = $('planSong');
   if(be){
@@ -2523,12 +2484,14 @@ function firePlan(t, text, atMin){
     be.textContent = '▶ 播眼保健操';
   }
   if(bs) bs.hidden = !(info && info.song);
+  /* v6.9.7：工具那行（眼操 / 挑歌）两个都隐藏时整行收起，免得留一条空行 + 10px 缝 */
+  if(be && be.parentNode) be.parentNode.hidden = !!(be.hidden && (!bs || bs.hidden));
   /* 抽屉 / 分段明细开着时先收起来：它们是 140 层，叠在遮罩（120 层）上面会变成「面板浮在雾上」。 */
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
   show('mask'); show('planAsk');
   lockBody(true);
-  try{ $('planHold').focus(); }catch(e){}
+  try{ $('planNow').focus(); }catch(e){}
   notify((off ? '专题提醒 · ' : '整点提醒 · ') + mmLabel(atMin), text, CARD_TAG, true, true);
   if(st.cfg.sound) chime('task');
   vibrate();
@@ -2567,27 +2530,25 @@ function autoSkipRest(t){
 function planAskExpired(t){
   return !!st.planAsk && st.planAskAt && (t - st.planAskAt > CFG.autoAnsSec*1000);
 }
-function autoHoldPlan(t){
-  var atMin = st.planAsk, text = st.planAskText, off = isOffDay(t), added;
+/* v6.9.7：挂起已删 ⇒ 整点窗没人理不再「自动挂起」，与休息同一套：满 autoAnsSec 秒自动跳过。 */
+function autoSkipPlan(t){
+  var atMin = st.planAsk;
   if(!atMin) return;
-  st.planAsk = 0; st.planAskAt = 0; st.planAskText = '';
-  hide('planAsk'); relockBody();
-  added = addHoldPlan(atMin, text, off);
-  toast(added ? ('没人选 · 已自动挂起 ' + mmLabel(atMin) + ' 的' + (off ? '专题日程' : '常规任务'))
-              : (mmLabel(atMin) + ' 已经在待办里了'));
+  closePlanAsk();
+  renderRest(t); renderTimer();
+  toast('没人选 · ' + mmLabel(atMin) + ' 这一档跳过');
 }
-/* 「挂起待办」与「现在做」共用这一处收口；关窗后补上排队的那一档休息。 */
-function closePlanAsk(hold){
-  var atMin = st.planAsk, text = st.planAskText, off = isOffDay(NOW()), added = false;
+/* 整点弹窗的统一收口（v6.9.7）：三个方向（马上做 / 等 5 分钟 / 现在不做）都走这里。
+   不再有「挂起」分支 —— 挂起清单整层已删（用户 2026-12-22：「删除挂起待办的功能」）。
+   关窗后补上排队的那一档休息（同刻休息被整点窗挡住时，关窗后立刻补发）。 */
+function closePlanAsk(){
   st.planAsk = 0; st.planAskAt = 0; st.planAskText = '';
   hide('planAsk');
   relockBody();
-  if(hold && atMin) added = addHoldPlan(atMin, text, off);
   if(st.pendingRestAt && NOW() - st.pendingRestAt < 10*60000){
     var at = st.pendingRestAt; st.pendingRestAt = 0;
     var ex = dueExtras(at); markMerged(at, ex); fireRest(at, ex);
   }
-  return added;
 }
 
 /* ══════════════════════ 六、通知 / 声音 / 轻提示 ══════════════════════ */
@@ -3344,23 +3305,12 @@ function planRowName(t, m){
   return isOffDay(t) ? '专题日程' : '常规任务';
 }
 function planDoneVal(t, m){ return st.done[tkey(t, 'plan@' + m)] || 0; }
-function heldPlan(m){
-  var items = heldNow(NOW()), i;
-  for(i = 0; i < items.length; i++) if(items[i].kind && items[i].gid === 'plan@' + m) return items[i];
-  return null;
-}
-/* 打勾 / 撤销：过点之后才勾的记 2（补做），弹窗与待办栏都从这里改口。 */
+/* 打勾 / 撤销：过点之后才勾的记 2（补做）。v6.9.7 起挂起清单已删，这里只管 done 表。 */
 function togglePlanDone(t, m){
   var k = tkey(t, 'plan@' + m), cur = st.done[k] || 0;
   if(cur) delete st.done[k];
   else st.done[k] = (dayMin(t) >= m + 60) ? 2 : 1;
   saveDone();
-  /* v6.1.1：勾上即从挂起清单里撤掉 —— 右栏撤了，不能留一条谁也看不见的残留。
-     撤销打勾不自动恢复挂起（那就是又挂上了），要挂就再点一次那颗按钮。 */
-  if(!cur){
-    var items = heldNow(t), gid = 'plan@' + m, i;
-    for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); saveHold(); break; }
-  }
   renderRoutine(t);
   return !cur;
 }
@@ -3717,45 +3667,14 @@ function nextRestMin(t){
     ? nextRestSlot(nm + 1, w) : nm;
   return n < 0 ? null : n;
 }
-/* ══════════════════════ 挂起待办（v5.9.13） ══════════════════════
-   用户原话：「点击就可以在这个网站右侧挂起一个待办，什么时候完成就什么时候打勾，
-   而不是稍后 5 分钟，因为 5 分钟根本完不成」。
-   · 数据：st.hold = { day:'YYYY-MM-DD', items:[{gid,name,at}] }，落盘 hr7_hold。
-     按天有效 —— 打勾键是「日期|任务id」，跨天补勾会串到今天的格子上。
-   · 打勾复用清单同一套判定（canFinish 闸门 + 题档时段外记补做 done=2），
-     所以从这条路打勾与从清单打勾结果完全一致，不存在两套真相。
-   · 挂起后不催：任务那条 90 秒催办只在弹窗开着时跑，弹窗一关就停；
-     清单行也不锁，随时可以去点。
-   · v5.9.28：条目只剩两种来源 —— 打卡任务（gid 在 TASKS 里）与**整点档**（kind:'plan'，
-     不在 TASKS、不占分母，完成状态写在条目自己身上）。休息不再进这张清单（用户 2026-12-03）。 */
-function saveHold(){ lsSet(K.hold, st.hold); }
-function heldNow(t){
-  if(st.hold.day !== dayKey(t)){ st.hold = { day: dayKey(t), items: [] }; saveHold(); }
-  return st.hold.items;
-}
-function addHold(task){
-  var t = NOW(), items = heldNow(t), i;
-  for(i = 0; i < items.length; i++) if(items[i].gid === task.gid) return false;
-  items.push({ gid: task.gid, name: task.gname, at: t });
-  saveHold(); renderRoutine(t);
-  return true;
-}
-/* 挂起一档整点（v5.9.28）。gid 按「距午夜分钟」去重：同一档连点两次只会有一条。
-   name 只写「常规任务 / 专题日程」—— 具体内容当天固定，时间列已经说明是哪一档；
-   text 留一份原文，悬停 / 读屏还能读到当时约好要做什么。 */
-function addHoldPlan(atMin, text, off, name){
-  var t = NOW(), items = heldNow(t), gid = 'plan@' + atMin, i;
-  for(i = 0; i < items.length; i++) if(items[i].gid === gid) return false;
-  items.push({ gid: gid, kind: 'plan', name: name || (off ? '专题日程' : '常规任务'),
-               at: t, slot: atMin, done: 0, text: String(text || '') });
-  saveHold(); renderRoutine(t);
-  return true;
-}
+/* v6.9.7：整层「挂起待办」已删（用户 2026-12-22：「删除挂起待办的功能，要么马上做
+   要么等待5分钟后做要么现在不做，只有这3个方向」）⇒ 不再有 hold 清单、也没有地方往里面写。 */
+
 /* ══════════════ 无人应答的归属（v5.9.28 重定） ══════════════
    用户 2026-12-03：「休息20秒不应该挂起待办，而是更重要的整点做常规任务才应该挂起待办，
    并且要打勾确认做完」。
-   · 页面在跑、人不在 → 满 autoAnsSec 秒：整点档自动挂起（autoHoldPlan），
-     休息档自动跳过（autoSkipRest）。归宿不同，因为「值得回头补」的程度不同。
+   · 页面在跑、人不在 → 满 autoAnsSec 秒：整点档自动跳过（autoSkipPlan），
+     休息档自动跳过（autoSkipRest）。（v6.9.7 起挂起已删，两边同一套归宿。）
    · 页面压根没在跑（关机 / 息屏 / 浏览器被杀）→ 那一刻没有任何 JS 能跑：
      整点档下回打开仍在补响窗口内就照常弹（catchMin），休息档由 restCatchUp 问一遍，
      都不再「凭空补一堆条目」。这是能力边界，不是偷懒：浏览器不提供后台闹钟。 */
@@ -3769,15 +3688,6 @@ function restAnswered(slot, t){
   if(st.restAns.day !== dayKey(t)) return '';
   return st.restAns.m[slot] || '';
 }
-function dropHold(gid){
-  var t = NOW(), items = heldNow(t), i;
-  for(i = 0; i < items.length; i++) if(items[i].gid === gid){ items.splice(i, 1); break; }
-  saveHold(); renderRoutine(t);
-  toast('已从待办移除（没打勾）');
-}
-/* v6.1.1：右栏「挂起待办」整块撤掉（用户 2026-12-08：「挂起不需要额外在右下角显示，
-   在今日任务板块显示即可」）。挂起态改由 renderRoutine 直接画在那一行上，
-   所以这里不再有独立的渲染入口 —— 上面那几个 saveHold 之后刷的就是清单本身。 */
 
 function renderRest(t){
   var w = restWindow(t);
@@ -3983,15 +3893,13 @@ $('alertDone').addEventListener('click', function(){
   if(task) toast((task.type === 'quiz' && task.span && !quizInWin(task, NOW())
     ? '已补做 · ' : '已记下 · ') + task.gname);
 });
-/* v5.9.13：这颗按钮从「稍后 5 分钟」改成「挂起」。
-   5 分钟做不完一件事 —— 按下去只是让同一个弹窗 5 分钟后再来一次，人被催两遍还是没做。
-   现在按一下就把这件事放进右侧待办，做完回来打勾；弹窗当场收掉，不再催。 */
+/* v6.9.7：挂起已删 ⇒ 这颗按钮回到文案说的「稍后 5 分钟」：记 st.snooze[gid]，
+   checkDue ③ 到点重新 fireTask。 */
 $('alertLater').addEventListener('click', function(){
-  var task = st.alertTask, added = task ? addHold(task) : false;
+  var task = st.alertTask;
+  if(task) st.snooze[task.gid] = NOW() + CFG.snoozeMin*60000;
   closeAlert();
-  toast(task
-    ? (added ? ('已挂起 · ' + task.gname + ' 在右侧待办里') : (task.gname + ' 已在待办里'))
-    : '已收起');
+  toast(task ? ('等 ' + CFG.snoozeMin + ' 分钟再提醒 · ' + task.gname) : '已收起');
 });
 $('alertSkip').addEventListener('click', function(){
   closeAlert();
@@ -4024,16 +3932,32 @@ $('restSkipBtn').addEventListener('click', function(){
   var n = nextRestMin(NOW());
   toast('这一档跳过' + (n === null ? ' · 今天到这儿了' : ' · 下一档 ' + mmLabel(n)));
 });
-/* v5.9.28：整点弹窗两键。
-   「挂起待办」= 进右侧清单（kind:'plan'），弹窗当场收掉，回来做完打勾——
-   这是全站唯一还能往待办里放东西的入口；「现在做」= 收掉，这一档不再追。 */
-$('planHold').addEventListener('click', function(){
-  var atMin = st.planAsk, added = closePlanAsk(true);
-  renderRest(NOW()); renderTimer();     /* 当场改口：卡上「下次」与标签页标题都别停在这一档 */
-  toast(atMin
-    ? (added ? ('已挂起 · ' + mmLabel(atMin) + ' 在右侧待办里，做完打勾')
-             : (mmLabel(atMin) + ' 已经在待办里了'))
-    : '已收起');
+/* v6.9.7（2026-12-22 用户定）：整点弹窗只有三个方向 ——
+   马上做 / 等 5 分钟后做 / 现在不做。挂起待办整层已删（没有第四种去处）。
+   · 马上做 / 现在不做：当场收掉，这一档不再追；区别只在回执与语义。
+   · 等 5 分钟：关窗后把这一档记进 planSnooze*，CFG.snoozeMin 分钟后 checkDue 重新 firePlan。 */
+$('planNow').addEventListener('click', function(){
+  var atMin = st.planAsk;
+  closePlanAsk();
+  renderRest(NOW()); renderTimer();
+  toast(atMin ? ('马上做 · ' + mmLabel(atMin) + ' 这一档') : '已收起');
+});
+$('planLater').addEventListener('click', function(){
+  var atMin = st.planAsk, text = st.planAskText;
+  closePlanAsk();
+  if(atMin){
+    st.planSnoozeAt = NOW() + CFG.snoozeMin*60000;
+    st.planSnoozeMin = atMin;
+    st.planSnoozeText = text;
+    toast('等 ' + CFG.snoozeMin + ' 分钟 · ' + mmLabel(dayMin(st.planSnoozeAt)) + ' 再提醒');
+  }
+  renderRest(NOW()); renderTimer();
+});
+$('planSkip').addEventListener('click', function(){
+  var atMin = st.planAsk;
+  closePlanAsk();
+  renderRest(NOW()); renderTimer();
+  toast(atMin ? ('现在不做 · ' + mmLabel(atMin) + ' 这一档跳过') : '已收起');
 });
 /* v6.3.4（2026-12-11 用户定）：先眼操、后歌曲，一步一步来。
    点「播眼保健操」→ 开视频 + 按钮变成「眼操做完了 → 挑歌」；
@@ -4055,12 +3979,6 @@ $('planSong').addEventListener('click', function(){
   playRandomSong();
   var t = $('planSong');
   if(t) t.textContent = '🎵 换一首（今天还剩 ' + songLeft() + '）';
-});
-$('planNow').addEventListener('click', function(){
-  var atMin = st.planAsk;
-  closePlanAsk(false);
-  renderRest(NOW()); renderTimer();
-  toast(atMin ? ('现在做 · ' + mmLabel(atMin) + ' 这一档') : '已收起');
 });
 $('pillDone').addEventListener('click', function(){
   st.pillEnd = 0; hide('pill');
@@ -4100,6 +4018,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.9.7', d:'12-22', n:'挂起待办整层删掉。整点弹窗只剩三个方向：马上做 / 等 5 分钟后做 / 现在不做。选「等 5 分钟」会在 5 分钟后重新提醒这一档；没人理满一分钟自动跳过，不再自动挂起。今日任务里不再记「挂起」，内容看板也少了「挂起待办」那一栏。' },
   { v:'v6.9.6', d:'12-22', n:'计时不再被跑步打断。以前一段计时最多算 8 小时、跨天也会自动停；现在只有一条停止条件——连续 2 小时没有动静（没有心跳），跑步模式期间一律不停，回来照算。' },
   { v:'v6.9.5', d:'12-22', n:'今日任务再改三处：① 新增早上 6:30 一列，只做英语卷的语法填空 + A篇；② 英语卷篇目整体前移 —— 10 点 B篇、11 点 C篇、12 点 D篇、13 点七选五、14 点完形、15 点应用文写作、16 点读后续写；③ 17:30 那一列整列删除。另外 18 点恢复背诵卡片、单词复习、听说、错句本四行，单词那格下面重新出现「单词记忆方法补全」。今日任务的分母 61 → 62。' },
   { v:'v6.9.4', d:'12-22', n:'今日任务改成「上午任务 + 下午收尾」：15 点起不再排背诵卡片笔记、今日英语单词复习、英语听说训练、中英错句本复习，这四行只在 10–14 点出现；15 点以后只留「英语卷+动笔写作文」和「眼保健操」。原来 18 点单词格下面那句「单词记忆方法补全」跟着一起撤了（那格已经不存在）。今日任务的分母从 77 格变成 61 格。' },
@@ -4213,8 +4132,9 @@ $('mask').addEventListener('click', function(){
   if(!$('segSheet').hidden){ closeSegSheet(); }
   else if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
-  /* 整点弹窗点遮罩 = 「挂起待办」：这一档是真要做的事，宁可先放进清单，也不许一点就没了。 */
-  else if(!$('planAsk').hidden){ $('planHold').click(); }
+  /* 整点弹窗点遮罩 = 「等 5 分钟后再提醒」（v6.9.7 起没有挂起）：误点一下不许把这一档弄丢，
+     5 分钟后会再问一次；真不做就按「现在不做」或 Esc。 */
+  else if(!$('planAsk').hidden){ $('planLater').click(); }
   /* 休息弹窗点遮罩 = 「开始休息」（默认动作），不是「关掉算了」：
      休息提醒的目的就是让人停下来，点一下空白处也照样进入休息。 */
   else if(!$('restAsk').hidden){ $('restStart').click(); }
@@ -4242,7 +4162,7 @@ document.addEventListener('keydown', function(e){
   if(!$('segSheet').hidden){ closeSegSheet(); }
   else if(!$('sheet').hidden){ closeSheet(); }
   else if(!$('alert').hidden){ $('alertLater').click(); }
-  else if(!$('planAsk').hidden){ $('planHold').click(); }
+  else if(!$('planAsk').hidden){ $('planSkip').click(); }   /* Esc = 现在不做（v6.9.7） */
   else if(!$('restAsk').hidden){ $('restLaterBtn').click(); }
 });
 
@@ -4587,20 +4507,7 @@ function renderContentBoard(){
     }
   }
 
-  /* ④ 挂起待办及原因：hold.items（按天有效），只显示属于该日期的 */
-  var holdRows = [], it;
-  if(st.hold && st.hold.day === day && st.hold.items && st.hold.items.length){
-    for(i=0;i<st.hold.items.length;i++){
-      it = st.hold.items[i];
-      var txt = (it && (it.text || it.name || it.tx)) || '（无标题）';
-      var why = (it && (it.reason || it.why)) || '';
-      var tm = (it && (it.min != null ? fmtHM(it.min) : (it.at ? _bdHM(it.at) : ''))) || '';
-      holdRows.push('<li>' + (tm?tm+' ':'') + _bdEsc(txt) +
-        (why?' <span class="why">— ' + _bdEsc(why) + '</span>':' <span class="why">（未记原因）</span>') + '</li>');
-    }
-  }
-
-  /* ⑤ 休息答复：restAns.m 里该日期每一档的 start/later/skip/hold */
+  /* ④ 休息答复：restAns.m 里该日期每一档的 start/later/skip */
   var restRows = [];
   if(st.restAns && st.restAns.day === day && st.restAns.m){
     for(k in st.restAns.m){
@@ -4620,8 +4527,7 @@ function renderContentBoard(){
     '<div class="bgrep"><div class="k">学习时长</div><div class="v">'+secTxt+'</div></div>'+
     block('计时分段', segRows, '该时段没有计时分段')+
     block('休息档', restRows, '该日期没有休息记录')+
-    block('完成常规任务', doneRows, '该日期没有打勾记录')+
-    block('挂起待办', holdRows, '该日期没有挂起待办');
+    block('完成常规任务', doneRows, '该日期没有打勾记录');
 }
 (function(){
   var g = $('boardGo'), t = $('boardToday'), d = $('boardDate');
@@ -4651,20 +4557,19 @@ window.__hr4 = {
   toggleTimer: toggleTimer, startOfWeek: startOfWeek, startOfMonth: startOfMonth,
   fmtHM: fmtHM, fmtSpan: fmtSpan, isDone: isDone, isOffDay: isOffDay,
   fireTask: fireTask, closeAlert: closeAlert, fireRest: fireRest,
-  addHoldPlan: addHoldPlan, autoHoldPlan: autoHoldPlan, planAskExpired: planAskExpired,
+  autoSkipPlan: autoSkipPlan, planAskExpired: planAskExpired,
   closePlanAsk: closePlanAsk, autoSkipRest: autoSkipRest,
   planRowMins: planRowMins, planDoneVal: planDoneVal, togglePlanDone: togglePlanDone,
-  renderRoutine: renderRoutine, heldPlan: heldPlan,
+  renderRoutine: renderRoutine,
   markRestAns: markRestAns, restAnswered: restAnswered,
   closeRestAsk: closeRestAsk, startRestPill: startRestPill, nextRestMin: nextRestMin,
   restHolds: restHolds, restAskExpired: restAskExpired, notify: notify,
   isRunMode: isRunMode, startRun: startRun, endRun: endRun, renderRun: renderRun,
-  lastGridSlot: lastGridSlot, addHold: addHold, dropHold: dropHold,
+  lastGridSlot: lastGridSlot,
   renderContentBoard: renderContentBoard,
   /* v6.9.3：歌单与「当天不重复」的读取口（外部核对用，不改数据） */
   SONGS: SONGS, pickSong: pickSong, playRandomSong: playRandomSong,
   songDay: songDay, songPool: songPool, songLeft: songLeft,
-  heldNow: heldNow,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   totalCount: totalCount,   /* v6.3.7：与 doneCount 同口径的分母，复盘口径 = doneCount/totalCount */
   restIndex: restIndex, restTotal: restTotal, LOG: LOG,
