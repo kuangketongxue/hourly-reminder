@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
   <h1>🕰️ 复习提醒 · 自习座钟</h1>
   <p><strong>到点提醒 + 工时统计 · 单文件、零依赖、离线可用</strong></p>
 </div>
@@ -30,7 +30,7 @@
 
 | 状态 | 说明 |
 |---|---|
-| 当前版本 | v6.9.7（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
+| 当前版本 | v6.9.8（唯一真源是 `public/index.html` 里的 `CFG.version`；见 [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)） |
 | 开源协议 | MIT |
 | 部署方式 | Cloudflare Pages（GitHub Actions 自动部署） |
 | 数据 | 只存在本机 `localStorage`，没有后端 |
