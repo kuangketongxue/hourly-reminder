@@ -1,15 +1,25 @@
 # CLAUDE.md · 复习提醒 v5（自习座钟 · 核心版）
 
-> **v6.9.8（2026-12-23）本轮改动（用户 2026-12-23 定）**：
-> ① **英语卷「语法填空 + A篇」从 6:30 平移到 9:30**。用户原话：「非周三周六的英语卷语法填空和A篇改为在每天9:30做」。
->    · `GRID_HOURS` 的 `6.5` → `9.5`；`ESSAY_BY_HOUR` / `ESSAY_SHORT` / `ESSAY_HOURS` 三处 `6.5` 键同步改。
->    · `colLabel()` 的 `6.5 ? '6:30'` → `9.5 ? '9:30'`。
->    · `hourHasTask()` 的 `h !== 6.5` → `h !== 9.5`（9:30 仍只做英语卷，不排眼操/四行）。
->    · `restSlotsForHour()` 对 `9.5` 返回空：`h*60+20/40` 会算出 9:50 / 10:10，
->      这两个时刻不在 20 分钟休息网格（09:00 起）上，渲染出来是点不中的假档。
->    · 10–16 点其余篇目（B/C/D 篇、七选五、完形、应用文、读后续写）时刻不动；非周三周六照旧（今日任务网格只在 `isOffDay()` 外渲染）。
-> ② `tools/check.js`：「今日任务板块」一节里 6.5 / 6:30 的断言与注释同步改成 9.5 / 9:30（列数、分母 62 不变）。
-> ③ 文档对账：README / README_zh / CLAUDE 版本号同步 6.9.8 / 644 条断言。
+> **v6.9.9（2026-12-24）本轮改动（用户 2026-12-24 定）**：
+> ① **周三整体提前到晚上**。用户原话：「周三知识点文档时间改成19:00~20:50，并且周三只19点~21点提醒休息」。
+>    · 新增两张按星期覆盖表：`CFG.topicRestByDay = { 3: 1140 }`、`CFG.topicTaskByDay = { 3: { from: 1140, to: 1250 } }`
+>      （键 = 星期，0 周日 … 6 周六）。**周六没写 ⇒ 回落默认值，仍 15:00 起。**
+>    · 新增 `topicTaskWindowFor(dow)` / `topicTaskWindow(t)` / `topicRestFromFor(dow)` / `topicSchedText()`；
+>      `restWindow(t)` 改成按星期取起点。原来 6 处直接读 `CFG.topicTaskFrom` / `CFG.topicRestFrom` 的地方
+>      （`renderNow` / `renderRestDay` / `renderTopic` / `remindTopic` / `renderRoutine` / `syncDerived`）
+>      **全部改走函数** —— 漏一处就是「某一段文案还写 15:00」。
+>    · 档位：周三 19:00–21:00 每 20 分钟 = **6 档**（周六仍 18 档）。
+>    · 专题日横幅改成两天各写各的时刻（`topicSchedText()`），不再拿「今天这一天」代表两天。
+> ② `tools/check.js`：周三休息窗口改 `1140-1260`；「明天见」的起点由 `CFG.topicRestFrom`
+>    改成 `topicRestByDay[3] || topicRestFrom`；新增 3 条（周三 6 档 / 周三任务窗口 19:00–20:50 /
+>    周六任务窗口仍 15:00–20:50）。**647 条全绿。**
+> ③ `tools/docs_gate.py`：新增 **R5c** —— 按星期分流的每个窗口都必须逐条出现在两套 README 里，
+>    只写默认值就红；自检也补了一条「周三专题日休息窗口」，并修掉一条写死 `12:00` 的旧锚点
+>    （v6.7.0 之后它早就失效，自检一直报「没植进去」）。
+> ④ 文档对账：README / README_zh / CLAUDE 版本号同步 6.9.9 / 647 条断言。
+
+> **v6.9.8（2026-12-23，历史）**：英语卷「语法填空 + A篇」从 6:30 平移到 9:30（`GRID_HOURS` / `ESSAY_BY_HOUR` /
+> `ESSAY_SHORT` / `ESSAY_HOURS` 的 `6.5` → `9.5`，`colLabel` / `hourHasTask` / `restSlotsForHour` 同步）。
 
 > **v6.9.6（2026-12-22）本轮改动**：
 > ① 计时自动停止收成**一条**：连续 2 小时没有心跳（`IDLE_STOP_MS = 2*3600000`），
@@ -50,7 +60,7 @@
 >      重新洗牌（`reset:true`，toast 说明「今天已全部放过一轮」）；跨天自动清零。
 >    · 按钮文案带剩余数：「🎵 换一首（今天还剩 N）」。
 > ② `tools/check.js` 新增「歌单全量 + 当天不重复」一节 19 条断言（72 首 / 无眼操 / 无重复 bvid /
->    连抽 20 不重复 / 只剩一首 / 洗牌 / 跨天清零 / 旧 bvid 不污染池子）⇒ **644 条全绿**。
+>    连抽 20 不重复 / 只剩一首 / 洗牌 / 跨天清零 / 旧 bvid 不污染池子）⇒ **647 条全绿**。
 > ③ `tools/docs_gate.py` 对账：README / README_zh / CLAUDE 的版本号与断言数同步 6.9.3 / 642。
 
 > **v6.9.2（2026-12-22）本轮改动**：
@@ -228,7 +238,7 @@
 
 | 字段 | 现值 | 含义 |
 |---|---|---|
-| `version` | `6.9.8` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
+| `version` | `6.9.9` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
 | `winEnd` | `21` | 收工时刻的**默认值**。用户可在设置里调（18–23），实际值在 `st.cfg.winEndH`，
   读点一律走 `winEndH()` —— 直接读 `CFG.winEnd` 会在用户改过之后撒谎。活跃窗口左端点仍由 `restFrom` 表达，**不要写 `winStart`** |
 | `quizMin` | `[]` | v5.9.27：打卡任务整层撤掉（用户原话「原本的今日任务删了」）⇒ 空数组，派生出的 `TASKS` 长度为 0、`TOTAL` 为 0。字段本身必须留着：跨仓脚本按字段名解析（不变量 9）。`quizSpan` 同步为 `[]`，两者必须空对空 |
@@ -239,8 +249,8 @@
 | `planHours` / `planText` | `[]` / `{}` | **v6.2.0（2026-12-11）清空**：周三周六不再排整点任务，只保留休息网格（用户当时的要求）。字段名与形状保留给跨仓读契约与文档派生，值必须为空；派生代码里凡读 `planHours[0]` 的地方都已改成空安全 |
 | `routineHours` / `routineText` | `[10…16,18,19,20]` / 兜底串 | 非周三周六 10–20 点每个整点的**常规任务**（**v6.9.5 删 17 点**：17:30 那档的「应用文+读后续写」已前移到 16 点）（v5.9.25 引入、v5.9.26 从 09 挪到 10）。**v6.2.0 起文案不再取 `routineText` 字符串**，改由纯函数 `routineAt(nm)` 按整点派生（任务名现场从 `tasksForHour(h)` 取），`routineText` 只作没有 atMin 时的兜底。**v6.3.0 起清单从「每整点一行」改成网格**：行 = `CELL_TASKS`（背诵/单词/听说/中英错句本/英语卷/眼保健操），列 = `GRID_HOURS`（10…20）+ 底部休息行（**每个整点列下挂 2 格**：`restSlotsForHour(h)` = :20/:40，与整点列对齐）；每格独立打勾（`done` 表键 `task@<hour>`），一列全打完 `syncHourDone()` 自动写 `plan@<min>=1`，撤销任意一格跟着撤销。`plan@<min>` 仍是待办 / 弹窗 / 分母认的那一份，没有第二套真值。**v6.9.5 列集 = `[6.5, 10…16, 18, 19, 20]`**（6:30 只做英语卷；17:30 整列已删）；列口径走 `ESSAY_HOURS` / `FULL_HOURS` / `hourHasTask(h,k)`：10–14 六行全排、15/16 只英语卷+眼操、18 四行+眼操、19/20 只眼操；6:30 不挂休息格；分母 62。21:00 = 收工，不弹整点提醒 |
 | `restFrom` / `restTo` | `540` / `1260` | 工作日休息窗口 09:00–21:00（v5.9.25：整点摘掉后 **24 档**，原 36 档） |
-| `topicRestFrom` / `topicRestTo` | `900` / `1260` | 专题日休息窗口 **15:00–21:00**（v6.7.0 由 15:00–20:50 改来，用户 2026-12-16 定），每 20 分钟一档、**含整点**（`restWindow().hourly=true`，末档 20:40）。所有网格读点一律走 `restWindow(t)` |
-| `topicTaskDays` / `topicTaskFrom` / `topicTaskTo` / `topicTaskName` | `[3,6]` / `900` / `1250` / `'知识点文档补全'` | **v6.8.0（2026-12-19）**：周三 / 周六 15:00–20:50「知识点文档补全」倒计时进度条。`renderTopic` 画进度条、15:00 `remindTopic` 提醒一次（`fired` 键 `topic@900`）。`topicTaskDays()` 供判定。取代 v6.7.0 的 `readDays/readFrom/readTo`（已删除） |
+| `topicRestFrom` / `topicRestTo` | `900` / `1260` | 专题日休息窗口的**默认值** **15:00–21:00**（v6.7.0 由 15:00–20:50 改来，用户 2026-12-16 定），每 20 分钟一档、**含整点**（`restWindow().hourly=true`）。**v6.9.9 起按星期分流**：`topicRestByDay` 里写到的星期覆盖 `topicRestFrom`（现在只有周三 `3: 1140` ⇒ 19:00–21:00，6 档）。所有网格读点一律走 `restWindow(t)`，不许直接读这两个字段 |
+| `topicTaskDays` / `topicTaskFrom` / `topicTaskTo` / `topicTaskName` | `[3,6]` / `900` / `1250` / `'知识点文档补全'` | **v6.8.0（2026-12-19）**：周三 / 周六「知识点文档补全」倒计时进度条（默认 15:00–20:50）。**v6.9.9 起按星期分流**：`topicTaskByDay` 覆盖默认值（现在只有周三 `3: {from:1140, to:1250}` ⇒ 19:00–20:50，周六仍 15:00–20:50）。`renderTopic` 画进度条、到点 `remindTopic` 提醒一次（`fired` 键 `topic@<起始分钟>`）。读点一律走 `topicTaskWindow(t)` / `topicTaskWindowFor(dow)`，不许直接读 `CFG.topicTaskFrom`。取代 v6.7.0 的 `readDays/readFrom/readTo`（已删除） |
 | `restStep` | `20` | 每 20 分钟一档（墙钟对齐，**整点除外**）。频次读点一律走 `restSlots(w, step)` / `isRestMinute()`，不要再手写 `(rn-from)%step===0`（v5.9.25：整点摘掉后，档数 / 第几档 / 下一档 / 补挂四处各算一遍必然对不上）。**这只是默认值**，用户可在设置里调（5–60），实际值在 `st.cfg.step` —— 与 `winEndH` 同一类坑，见下面那条。v5.7.0 起休息到点是**弹窗**（`#restAsk`），选了「开始」才进 `st.cfg.sec` 秒浮条 |
 | `catchMin` | `30` | 错过提醒的补响窗口 |
 | `snoozeMin` | `5` | 「稍后」按钮延后多久 |
@@ -455,7 +465,7 @@ public/index.html
 ## 4. 门禁（按速度跑，结论要按维度说）
 
 ```bash
-# ① 行为断言（约 2s，jsdom 真跑页面脚本，644 条）
+# ① 行为断言（约 2s，jsdom 真跑页面脚本，647 条）
 NODE_PATH="C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules" \
   "C:/Users/kuang/.workbuddy/binaries/node/versions/22.22.2-6/node.exe" tools/check.js
 
