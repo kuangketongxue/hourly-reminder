@@ -377,7 +377,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(176,165,255,.34) rgba(4,6,12,.8)}
 .rd-chips span{font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--muted);
   border:1px solid var(--line-2);border-radius:1px;padding:3px 7px;font-variant-numeric:tabular-nums}
 .rd-chips span.eye{color:var(--jade);border-color:rgba(140,203,170,.28)}
-/* 专题日任务倒计时进度条（v6.8.0，2026-12-19：周三 / 周六 15:00–20:50 知识点文档补全） */
+/* 专题日任务倒计时进度条。v6.8.0 起有（周三 / 周六「知识点文档补全」）；
+   v6.9.9（2026-12-24 用户定）：周三改 19:00–20:50，周六仍 15:00–20:50。时刻读 topicTaskWindow() */
 .readbar{padding:14px 0 4px;margin-bottom:4px;border-bottom:1px solid rgba(198,214,255,.08)}
 .rb-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .rb-t{font-family:var(--serif);font-size:17px;letter-spacing:.08em;color:var(--text)}
@@ -853,7 +854,7 @@ body.lock{overflow:hidden}
     <div class="pips" id="progBar" aria-hidden="true"></div>
     <div class="tlist" id="taskList"></div>
     <div class="tnote" id="taskNote" hidden></div>
-    <!-- 专题日任务倒计时（v6.8.0，2026-12-19 用户定：周三 / 周六 15:00~20:50 知识点文档补全） -->
+    <!-- 专题日任务倒计时。时刻由 topicTaskWindow(t) 现场派生：v6.9.9 起周三 19:00~20:50、周六 15:00~20:50 -->
     <div class="readbar" id="topicBox" hidden>
       <div class="rb-row">
         <span class="rb-t" id="topicTitle">知识点文档补全</span>
@@ -1067,7 +1068,7 @@ body.lock{overflow:hidden}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.9.8',
+  version: '6.9.9',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1086,9 +1087,11 @@ var CFG = {
   quizName: '每周必刷*1篇',
   eyeMin: [],                                     /* v5.9.27：今日任务撤掉，不再排眼操（原 19:00） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
-  /* 专题日（v6.2.0 清空整点 → v6.6.0 → v6.8.0，2026-12-19 用户定：周三周六只要两个功能）：
-     ① 15:00–21:00 每 20 分钟提醒休息 20 秒（含整点）；② 周三 / 周六 15:00–20:50「知识点文档补全」倒计时进度条。
-     整点列表清空不再排；planHours/planText 保留给文档与跨仓读契约，但值为空。 */
+  /* 专题日（v6.2.0 清空整点 → v6.6.0 → v6.8.0）：周三周六只要两个功能：
+     ① 休息提醒（默认 15:00–21:00，每 20 分钟 20 秒，含整点）；② 15:00–20:50「知识点文档补全」倒计时进度条。
+     v6.9.9（用户 2026-12-24 定）：**周三单独提前到晚上** —— 休息只 19:00–21:00、知识点文档 19:00–20:50；
+     周六仍走默认值。按星期分流的两个表在下面 topicRestByDay / topicTaskByDay，
+     读点一律走 restWindow(t) 与 topicTaskWindow(t)，不许直接读 CFG.topicTaskFrom。 */
   planHours: [],
   planText: {},
   /* 休息网格：工作日 09:00–21:00 每 20 分钟一档、每次 20 秒，**整点除外**（v5.9.25，2026-12-01 用户定）——
@@ -1097,9 +1100,13 @@ var CFG = {
      窗口读点只走 restWindow(t)、排列只走 restSlots()，不在这里抄第二份。 */
   restFrom: 540, restTo: 1260, restStep: 20,
   topicRestFrom: 900, topicRestTo: 1260,
-  /* 专题日任务（v6.8.0，2026-12-19 用户定）：**周三 / 周六** 15:00–20:50 做「知识点文档补全」，
-     15:00 到点提醒一次。v6.7.0 的「周三阅读 4 小时」已整段取消（readDays / readFrom / readTo 一并删除）。 */
+  /* 专题日任务（v6.8.0，2026-12-19 用户定）：**周三 / 周六** 做「知识点文档补全」倒计时，
+     到点提醒一次。v6.7.0 的「周三阅读 4 小时」已整段取消（readDays / readFrom / readTo 一并删除）。 */
   topicTaskDays: [3, 6], topicTaskFrom: 900, topicTaskTo: 1250, topicTaskName: '知识点文档补全',
+  /* v6.9.9：按星期覆盖上面那套默认值（键 = 星期，0 周日 … 6 周六）。目前只写了周三。
+     没写到的星期回落到 topicRestFrom / topicTaskFrom。 */
+  topicRestByDay: { 3: 1140 },
+  topicTaskByDay: { 3: { from: 1140, to: 1250 } },
   /* 整点常规任务提醒（v6.2.0 重排 → v6.6.0 → v6.9.0，2026-12-21 用户定）：
      非周三周六 10–20 点每个整点一次（21 点 = 收工，不排）。
      v6.9.5：**17 点整点删除**（用户 2026-12-22：「删除17:30的所有安排」）——
@@ -1182,15 +1189,37 @@ function mmLabel(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
 function isOffDay(ts){ return CFG.offDays.indexOf(new Date(ts).getDay()) >= 0; }
 /* v6.8.0：专题任务在周三 / 周六（CFG.topicTaskDays）。返回星期数组，供 renderTopic/remindTopic 判定。 */
 function topicTaskDays(){ return CFG.topicTaskDays || [3, 6]; }
+/* v6.9.9（用户 2026-12-24 定）：周三单独提前到晚上。
+   原来周三 / 周六共用一套 topicTaskFrom / topicTaskTo / topicRestFrom，现在按星期各给一份，
+   没写到的星期回落到默认值。⇒ 所有时刻读点一律走下面三个函数。 */
+function topicTaskWindowFor(dow){
+  var ov = CFG.topicTaskByDay && CFG.topicTaskByDay[dow];
+  return ov ? { from: ov.from, to: ov.to } : { from: CFG.topicTaskFrom, to: CFG.topicTaskTo };
+}
+function topicTaskWindow(t){ return topicTaskWindowFor(new Date(t).getDay()); }
+function topicRestFromFor(dow){
+  var v = CFG.topicRestByDay && CFG.topicRestByDay[dow];
+  return v == null ? CFG.topicRestFrom : v;
+}
+/* 设置页与 meta 的作息说明：按星期现场拼，不抄第二份时刻。 */
+function topicSchedText(){
+  var r = [], k = [], i, d, w, days = topicTaskDays();
+  for(i = 0; i < days.length; i++){
+    d = days[i]; w = topicTaskWindowFor(d);
+    r.push(WK_NAME[d] + ' ' + mmLabel(topicRestFromFor(d)) + '–' + mmLabel(CFG.topicRestTo));
+    k.push(WK_NAME[d] + ' ' + mmLabel(w.from) + '–' + mmLabel(w.to));
+  }
+  return { rest: r.join('、'), task: k.join('、') };
+}
 /* 专题日 = 周三 / 周六：不排常规打卡任务，只保留两件事（v6.6.0 → v6.8.0）：
-   15:00–21:00 每 20 分钟休息提醒（含整点）+ 周三 / 周六 15:00–20:50「知识点文档补全」倒计时进度条。
+   休息提醒（含整点）+「知识点文档补全」倒计时进度条。
+   v6.9.9：周三两件事都提前到晚上 —— 休息 19:00 起、知识点文档 19:00–20:50；周六仍 15:00 起。
    isOffDay 这个名字保留（页面、门禁、跨仓库读取都用它），语义从「不推任何提醒」
    变成「不排常规打卡任务」。所有窗口判定只走 restWindow(t)。
    hourly: 专题日休息网格**不摘整点**（没有整点任务可让），工作日仍按 v5.9.25 摘掉。 */
 function restWindow(t){
-  return isOffDay(t)
-    ? { from: CFG.topicRestFrom, to: CFG.topicRestTo, hourly: true }
-    : { from: CFG.restFrom, to: CFG.restTo, hourly: false };
+  if(!isOffDay(t)) return { from: CFG.restFrom, to: CFG.restTo, hourly: false };
+  return { from: topicRestFromFor(new Date(t).getDay()), to: CFG.topicRestTo, hourly: true };
 }
 function planTextFor(t){
   return isOffDay(t) ? (CFG.planText[new Date(t).getDay()] || '') : '';
@@ -2983,10 +3012,10 @@ function renderNow(t){
 
   var box;
   if(isOffDay(t)){
-    var pw = restWindow(t);
+    var pw = restWindow(t), tw = topicTaskWindow(t);
     box = { state:'专题日', cls:'off', name:offDayNames('/') + '专题日程', cd:'',
             next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
-                 ' 分钟休息 · ' + mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) + ' ' + CFG.topicTaskName };
+                 ' 分钟休息 · ' + mmLabel(tw.from) + '–' + mmLabel(tw.to) + ' ' + CFG.topicTaskName };
   }else if(nm >= winEndH()*60){
     /* 收工之后：如实说「今天的整点任务都过了」，不再用「今天排完了」这种把工时也一起
        判死的说法（工时是另一件事，人可能还在学）。明天第一档看真实窗口。 */
@@ -3120,11 +3149,12 @@ function renderTasks(t){
   $('taskList').hidden = off && st.restListShut;
   $('taskCard').hidden = !off;               /* v5.9.27：今日任务卡撤掉，只在专题日露出来显示专题日程 */
   if(off){
-    var pw = restWindow(t);
-    $('restDayNote').textContent = offDayNames('、') + '是专题日：' +
-      mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟提醒休息 ' +
-      st.cfg.sec + ' 秒（含整点）；' + mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) +
-      ' 做「' + CFG.topicTaskName + '」，上面那条进度条倒计时。' +
+    /* v6.9.9：周三与周六的时刻不再相同，横幅必须两天各写各的，
+       不能拿「今天这一天的窗口」去代表两天（原来两天都是 15:00，写一天没出错）。 */
+    var ts = topicSchedText(), tw = topicTaskWindow(t);
+    $('restDayNote').textContent = '今天是专题日。' + offDayNames('、') + '的作息：休息提醒 ' +
+      ts.rest + ' 每 ' + st.cfg.step + ' 分钟一次、' + st.cfg.sec + ' 秒；' + ts.task +
+      ' 做「' + CFG.topicTaskName + '」（今天这段是 ' + mmLabel(tw.from) + '–' + mmLabel(tw.to) + '）。' +
       '今天不排常规打卡任务；清单照常显示、打勾与计时照记 —— 今天学了多久仍算进工时与最近 14 天。';
     var chips = '', seen = {};
     for(var q = 0; q < TASKS.length; q++){
@@ -3140,16 +3170,16 @@ function renderTasks(t){
   }
 }
 /* ══════════ 专题日任务倒计时（v6.8.0，2026-12-19 用户定）══════════
-   周三 / 周六 15:00–20:50 做「知识点文档补全」：一条按真实时间推进的进度条 + 倒计时；
-   15:00 到点提醒一次（st.fired 键 'topic@900' 去重，只写 fired，不写 done）。
-   只在专题日露出；其他日子隐藏。时刻一律读 CFG.topicTaskFrom / CFG.topicTaskTo，不抄第二份。 */
+   周三 / 周六 做「知识点文档补全」：一条按真实时间推进的进度条 + 倒计时；
+   到点提醒一次（st.fired 键 'topic@<起始分钟>' 去重，只写 fired，不写 done）。
+   v6.9.9：周三 19:00–20:50、周六 15:00–20:50，时刻一律读 topicTaskWindow(t)，不抄第二份。 */
 var _topicSig = '';
 function renderTopic(t){
   var box = $('topicBox');
   if(!box) return;
   if(!isOffDay(t) || topicTaskDays().indexOf(new Date(t).getDay()) < 0){ if(!box.hidden) box.hidden = true; _topicSig = ''; return; }
   if(box.hidden) box.hidden = false;
-  var nm = dayMin(t), from = CFG.topicTaskFrom, to = CFG.topicTaskTo;
+  var nm = dayMin(t), tw = topicTaskWindow(t), from = tw.from, to = tw.to;
   var pct = Math.max(0, Math.min(1, (nm - from) / (to - from)));
   var cd, note;
   if(nm < from){
@@ -3175,12 +3205,13 @@ function renderTopic(t){
 function remindTopic(t){
   if(!isOffDay(t) || topicTaskDays().indexOf(new Date(t).getDay()) < 0) return;
   var nm = dayMin(t);
-  if(nm < CFG.topicTaskFrom || nm >= CFG.topicTaskFrom + CFG.catchMin) return;
-  var k = tkey(t, 'topic' + CFG.topicTaskFrom);
+  var tw = topicTaskWindow(t);
+  if(nm < tw.from || nm >= tw.from + CFG.catchMin) return;
+  var k = tkey(t, 'topic' + tw.from);
   if(st.fired[k]) return;
   st.fired[k] = 1; saveFired();
-  toast('该做' + CFG.topicTaskName + '了 · ' + mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo));
-  notify('该做' + CFG.topicTaskName + '了', mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) + ' 倒计时开始', CARD_TAG, true, true);
+  toast('该做' + CFG.topicTaskName + '了 · ' + mmLabel(tw.from) + '–' + mmLabel(tw.to));
+  notify('该做' + CFG.topicTaskName + '了', mmLabel(tw.from) + '–' + mmLabel(tw.to) + ' 倒计时开始', CARD_TAG, true, true);
   if(st.cfg.sound) chime('task');
   vibrate();
 }
@@ -3380,9 +3411,10 @@ function renderRoutine(t){
   var nm = dayMin(t);
   /* 专题日不排网格（周三 / 周六：休息提醒 + 知识点文档补全。v6.8.0） */
   if(isOffDay(t)){
-    host.innerHTML = '<div class="gempty">专题日不排常规任务：' + mmLabel(CFG.topicRestFrom) + '–' +
-      mmLabel(CFG.topicRestTo) + ' 每 ' + st.cfg.step + ' 分钟休息，' + mmLabel(CFG.topicTaskFrom) +
-      '–' + mmLabel(CFG.topicTaskTo) + ' ' + CFG.topicTaskName + '。</div>';
+    var pw = restWindow(t), tw2 = topicTaskWindow(t);
+    host.innerHTML = '<div class="gempty">专题日不排常规任务：' + mmLabel(pw.from) + '–' +
+      mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟休息，' + mmLabel(tw2.from) +
+      '–' + mmLabel(tw2.to) + ' ' + CFG.topicTaskName + '。</div>';
     $('routineProg').textContent = '—';
     return;
   }
@@ -4024,6 +4056,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.9.9', d:'12-24', n:'周三提前到晚上：① 知识点文档补全从 15:00 起改成 19:00–20:50（周六仍 15:00–20:50）；② 周三的休息提醒只在 19:00–21:00 响，15:00–19:00 不再提醒（周六仍 15:00–21:00）。' },
   { v:'v6.9.8', d:'12-23', n:'英语卷的「语法填空 + A篇」从早上 6:30 挪到 9:30，其他篇目（10 点 B 篇、11 点 C 篇、12 点 D 篇、13 点七选五、14 点完形、15 点应用文、16 点读后续写）时刻不变。周三周六照旧不排。' },
   { v:'v6.9.7', d:'12-22', n:'挂起待办整层删掉。整点弹窗只剩三个方向：马上做 / 等 5 分钟后做 / 现在不做。选「等 5 分钟」会在 5 分钟后重新提醒这一档；没人理满一分钟自动跳过，不再自动挂起。今日任务里不再记「挂起」，内容看板也少了「挂起待办」那一栏。' },
   { v:'v6.9.6', d:'12-22', n:'计时不再被跑步打断。以前一段计时最多算 8 小时、跨天也会自动停；现在只有一条停止条件——连续 2 小时没有动静（没有心跳），跑步模式期间一律不停，回来照算。' },
@@ -4404,15 +4437,15 @@ function syncDerived(){
     /* 作息由 routineHours / routineText / planHours / restWindow 现场派生，不引第二份真值。
        v5.9.27：打卡任务（做题档 / 眼操）整层撤掉 —— 用户原话「原本的今日任务删了」，
        所以这里不再拼 quizName / quizMin / eyeMin（它们为空，拼出来是「NaN 点做一组眼保健操」）。 */
+    var ts = topicSchedText();
     var sched = '作息固定：非' + offDayNames('、') + ' ' + CFG.routineHours[0] + '–' +
       CFG.routineHours[CFG.routineHours.length - 1] + ' 点每个整点提醒（' +
       routineAt(CFG.routineHours[0] * 60).desc + '）；' +
       '今日任务卡已撤（不再有打卡清单，计时与休息照常）；' +
       '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
       ' 分钟一次、整点除外。' +
-      offDayNames('、') + '是专题日：' + mmLabel(CFG.topicRestFrom) + '–' + mmLabel(CFG.topicRestTo) +
-      ' 每 ' + st.cfg.step + ' 分钟休息 ' + st.cfg.sec + ' 秒（含整点）；' +
-      mmLabel(CFG.topicTaskFrom) + '–' + mmLabel(CFG.topicTaskTo) + ' 做「' + CFG.topicTaskName + '」倒计时进度条，不排整点任务。' +
+      offDayNames('、') + '是专题日：休息 ' + ts.rest + ' 每 ' + st.cfg.step + ' 分钟一次 ' +
+      st.cfg.sec + ' 秒（含整点）；' + ts.task + ' 做「' + CFG.topicTaskName + '」倒计时进度条，不排整点任务。' +
       '同一分钟撞上多件事只弹一次，桌面上也只留一张卡片。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */
@@ -4555,6 +4588,8 @@ window.__hr4 = {
   tasksForHour: tasksForHour, hourAllDone: hourAllDone, doneCount: doneCount, totalCount: totalCount,
   renderTopic: renderTopic, remindTopic: remindTopic,
   restWindow: restWindow, planTextFor: planTextFor, hourAtMin: hourAtMin,
+  topicTaskWindow: topicTaskWindow, topicTaskWindowFor: topicTaskWindowFor,
+  topicRestFromFor: topicRestFromFor, topicSchedText: topicSchedText,
   hourTextFor: hourTextFor, restSlots: restSlots, isRestMinute: isRestMinute,
   nextRestSlot: nextRestSlot, lastRestSlot: lastRestSlot,
   dueExtras: dueExtras, markMerged: markMerged, firePlan: firePlan, CARD_TAG: CARD_TAG,
