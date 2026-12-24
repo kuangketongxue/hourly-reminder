@@ -1,3 +1,26 @@
+## [6.9.9] - 2026-12-24
+
+主题：**周三整体提前到晚上 —— 知识点文档补全改 19:00–20:50，休息提醒只在 19:00–21:00 响。**
+
+用户原话：「周三知识点文档时间改成19:00~20:50，并且周三只19点~21点提醒休息」。
+
+- **按星期分流**：新增两张覆盖表 `CFG.topicRestByDay = { 3: 1140 }` 与
+  `CFG.topicTaskByDay = { 3: { from: 1140, to: 1250 } }`（键 = 星期，0 周日 … 6 周六）。
+  没写到的星期回落到原来的 `topicRestFrom / topicTaskFrom`，所以**周六仍是 15:00 起**。
+- **三个读点函数**：`topicTaskWindowFor(dow)` / `topicTaskWindow(t)` / `topicRestFromFor(dow)`
+  统一收口；`restWindow(t)` 改成按星期取起点。所有原来直接读 `CFG.topicTaskFrom` /
+  `CFG.topicRestFrom` 的地方（`renderNow` / `renderRestDay` / `renderTopic` / `remindTopic` /
+  `renderRoutine` / `syncDerived` 共 6 处）全部改走函数 —— 漏一处就是「某一段文案还写 15:00」。
+- **`topicSchedText()`**：设置页与 `<meta name="description">` 的作息说明按星期现场拼
+  （「周三 19:00–21:00、周六 15:00–21:00」），不再抄第二份时刻。
+- **档位**：周三 19:00–21:00 每 20 分钟一档 = **6 档**（周六仍 18 档）。
+- **门禁**：`check.js` 改 1 条（周三休息窗口 `1140-1260`）、改 1 条（「明天见」的起点由
+  `CFG.topicRestFrom` 改成 `topicRestByDay[3] || topicRestFrom`）、新增 3 条（周三 6 档、
+  周三任务窗口 19:00–20:50、周六任务窗口仍 15:00–20:50）；`docs_gate.py` 新增 R5c ——
+  按星期分流的每个窗口都必须逐条出现在两套 README 里，只写默认值就红。
+- **文档**：`README.md` / `README_zh.md` 的专题日两行改成两天各写各的时刻；`CLAUDE.md`
+  真值表两条改成「默认值 + 按星期覆盖表」。
+
 ## [6.9.8] - 2026-12-23
 
 主题：**英语卷「语法填空 + A篇」从 6:30 平移到 9:30，其余篇目时刻不动。**
