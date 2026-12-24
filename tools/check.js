@@ -1686,9 +1686,14 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
   const wt = hr.restWindow(THU(10, 0, 0)), ws = hr.restWindow(SAT(13, 0, 0)), ww = hr.restWindow(WED(13, 0, 0));
   eq('工作日休息窗口 09:00–21:00', wt.from + '-' + wt.to, '540-1260');
   eq('周六休息窗口 15:00–21:00', ws.from + '-' + ws.to, '900-1260');
-  eq('周三休息窗口 15:00–21:00', ww.from + '-' + ww.to, '900-1260');
+  eq('周三休息窗口 19:00–21:00（v6.9.9 由 15:00 改来）', ww.from + '-' + ww.to, '1140-1260');
   /* v5.9.25：整点不进休息网格 ⇒ 专题日 27 格去 9 个整点 = 18 档；工作日 36 格去 12 个整点 = 24 档 */
   eq('专题日 18 档休息（整点除外）', hr.restTotal(SAT(13, 0, 0)), 18);
+  eq('周三 6 档休息（19:00–21:00 每 20 分钟）', hr.restTotal(WED(19, 0, 0)), 6);
+  /* v6.9.9：知识点文档按星期各一份 —— 周三 19:00–20:50、周六仍 15:00–20:50 */
+  const _tw = hr.topicTaskWindow(WED(16, 0, 0)), _ts = hr.topicTaskWindow(SAT(16, 0, 0));
+  eq('周三知识点文档窗口 19:00–20:50', _tw.from + '-' + _tw.to, '1140-1250');
+  eq('周六知识点文档窗口仍 15:00–20:50', _ts.from + '-' + _ts.to, '900-1250');
   eq('工作日 24 档休息（整点除外）', hr.restTotal(THU(10, 0, 0)), 24);
 
   /* ③ 专题日真的会响（v5.8.0 及以前是全天静默）；v6.7.0 起窗口 15:00–21:00、含整点 */
@@ -1768,8 +1773,9 @@ section('v5.9.9 扫描修复');
   hr.st.cfg.winEndH = hr.CFG.winEnd;
   /* 明天是专题日时，「明天见」的时刻是明天窗口的起点（12:00），不是今天的 09:00。 */
   hr.setNow(D(10, 13, 21, 30, 0)); hr.tick();   // 周二晚 → 明天周三专题
+  const WED_FROM = (hr.CFG.topicRestByDay && hr.CFG.topicRestByDay[3]) || hr.CFG.topicRestFrom;
   ok('明天是专题日时「明天见」写明天窗口起点',
-     doc.getElementById('nowName').textContent.indexOf(HHMM(hr.CFG.topicRestFrom)) >= 0,
+     doc.getElementById('nowName').textContent.indexOf(HHMM(WED_FROM)) >= 0,
      doc.getElementById('nowName').textContent);
 
   /* ③ 「稍后」到点若已出休息窗口，不挂一个永远不响的约定，当场如实说今天不再提醒。 */
