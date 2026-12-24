@@ -105,6 +105,16 @@ def truth():
     t["topicTaskName"] = m.group(1) if m else ""
     t["topicTaskDays"] = ints(one(r"topicTaskDays:\s*\[([0-9,\s]*)\]", "CFG.topicTaskDays")) \
         if re.search(r"topicTaskDays:\s*\[([0-9,\s]*)\]", src) else []
+    # v6.9.9（2026-12-24）：专题日时刻开始按星期分流（周三单独提前到晚上）。
+    # 门禁必须认这两张表 —— 否则「文档只写默认值、漏掉周三那一档」会一路绿过去。
+    t["topicRestByDay"] = {}
+    m = re.search(r"topicRestByDay:\s*\{([^}]*)\}", src)
+    if m:
+        for d, v in re.findall(r"(\d+)\s*:\s*(\d+)", m.group(1)):
+            t["topicRestByDay"][int(d)] = int(v)
+    t["topicTaskByDay"] = {}
+    for d, f, to in re.findall(r"(\d+)\s*:\s*\{\s*from:\s*(\d+)\s*,\s*to:\s*(\d+)\s*\}", src):
+        t["topicTaskByDay"][int(d)] = (int(f), int(to))
     t["restFrom"] = int(one(r"restFrom:\s*(\d+)", "CFG.restFrom"))
     t["restTo"] = int(one(r"restTo:\s*(\d+)", "CFG.restTo"))
     t["restStep"] = int(one(r"restStep:\s*(\d+)", "CFG.restStep"))
@@ -213,6 +223,20 @@ def check_docs(T, docs):
         bad += fail("README_zh 的专题日休息窗口不是「%s」" % tw)
     if tw not in docs["README.md"]:
         bad += fail("README.md 的专题日休息窗口不是「%s」" % tw)
+    # R5c v6.9.9：按星期分流的专题日时刻必须逐条出现在两套文档里。
+    # 只写默认值（15:00）而漏掉周三（19:00），就是「文档说 15 点、页面 19 点才提醒」。
+    for d, v in sorted(T.get("topicRestByDay", {}).items()):
+        s2 = "%02d:%02d–%02d:%02d" % (v // 60, v % 60, T["topicRestTo"] // 60, T["topicRestTo"] % 60)
+        if s2 not in zh:
+            bad += fail("README_zh 缺星期 %d 的专题日休息窗口「%s」" % (d, s2))
+        if s2 not in docs["README.md"]:
+            bad += fail("README.md 缺星期 %d 的专题日休息窗口「%s」" % (d, s2))
+    for d, (f, to) in sorted(T.get("topicTaskByDay", {}).items()):
+        s2 = "%02d:%02d–%02d:%02d" % (f // 60, f % 60, to // 60, to % 60)
+        if s2 not in zh:
+            bad += fail("README_zh 缺星期 %d 的专题任务窗口「%s」" % (d, s2))
+        if s2 not in docs["README.md"]:
+            bad += fail("README.md 缺星期 %d 的专题任务窗口「%s」" % (d, s2))
     # v6.8.0：专题日整点任务已清空（planHours=[]），改由 topicTask* 承载。
     # 「整点档」与「专题日任务」二者至少有一个，否则才是真的配置丢了。
     if len(T["planHours"]) < 2 and not (T.get("topicTaskName") and T.get("topicTaskDays")):
@@ -286,12 +310,19 @@ def load_docs():
 def selftest(T):
     """🔴 双向验证：故意喂四条假话，门禁必须逐条抓到（写检查器时最容易造出恒真的它）"""
     docs = load_docs()
+    # 专题日休息窗口的默认值与按星期覆盖值都从真源现算（写死 12:00 会在 v6.7.0 之后静默失效 —— 实测踩过）
+    _tw_s = ("%02d:%02d" % (T["topicRestFrom"] // 60, T["topicRestFrom"] % 60)) + "\u2013" + \
+            ("%02d:%02d" % (T["topicRestTo"] // 60, T["topicRestTo"] % 60))
+    _tw_wed = sorted(T.get("topicRestByDay", {}).items())
+    _tw_wed_s = (("%02d:%02d" % (_tw_wed[0][1] // 60, _tw_wed[0][1] % 60)) + "\u2013" +
+                 ("%02d:%02d" % (T["topicRestTo"] // 60, T["topicRestTo"] % 60))) if _tw_wed else _tw_s
     planted = [
         ("README.md", re.compile(r"(\|\s*Version\s*\|\s*v)[0-9.]+"), r"\g<1>0.0.1", "版本号"),
         ("README.md", re.compile(r"Today's tasks\W{0,20}?\d+( rows)"), r"Today's tasks: 42\g<1>", "清单行数"),
         ("README_zh.md", re.compile(r"每 \d+ 分钟"), "每 99 分钟", "休息间隔"),
         ("README.md", re.compile(r"every \d+ min"), "every 99 min", "英文休息间隔"),
-        ("README_zh.md", re.compile(r"12:00–21:00"), "12:00–22:00", "专题日休息窗口"),
+        ("README_zh.md", re.compile(re.escape(_tw_s)), "99:99", "专题日休息窗口"),
+        ("README.md", re.compile(re.escape(_tw_wed_s)), "99:99", "周三专题日休息窗口"),
     ]
     caught = 0
     for name, pat, repl, label in planted:
