@@ -13,7 +13,7 @@ const html = fs.readFileSync(SRC, 'utf8');
 // ── 抽 script 段 ──
 const m = html.match(/<script>([\s\S]*?)<\/script>/g);
 if (!m) { console.error('!! 找不到 script 段'); process.exit(2); }
-const js = m[m.length - 1].replace(/^<script>/, '').replace(/<\/script>$/, '');
+const js = m.map(function(b){ return b.replace(/^<script>/, '').replace(/<\/script>$/, ''); }).join('\n;\n');
 
 // ── 最小 DOM 桩：只提供脚本真正用到的东西 ──
 const listeners = {};
