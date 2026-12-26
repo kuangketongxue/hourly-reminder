@@ -8,7 +8,7 @@
  *   · 静态资源（logo / 背景图）→ 缓存优先，后台顺手更新。
  *     这两张图几乎不变，没必要每次回源。
  */
-const VER = 'v6.5.0';
+const VER = 'v6.10.0';
 const CACHE = 'hr-shell-' + VER;
 const ASSETS = ['./', './index.html', './logo.png', './背景图片.webp'];
 const NAV_TIMEOUT = 2500;
