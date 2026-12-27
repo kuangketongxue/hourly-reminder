@@ -326,9 +326,10 @@ section('休息档数');
   ok('每一档都落在整点上', s.every(m => m % 60 === 0), s.filter(m => m % 60 !== 0).join(','));
   eq('第一档是 09:00', HHMM(s[0]), '09:00');
   eq('最后一档是 20:00', HHMM(s[s.length - 1]), '20:00');
-  /* 专题日：周六 15:00–21:00 ⇒ 6 档；周三 19:00–21:00 ⇒ 2 档 */
+  /* 专题日：周六 15:00–21:00 ⇒ 6 档。v6.12.0 起周三与周六统一（原来周三 19:00 起 ⇒ 2 档） */
   eq('周六 6 档休息（15:00–20:00）', hr.restSlots(hr.restWindow(SAT(13, 0, 0))).length, 6);
-  eq('周三 2 档休息（19:00–20:00）', hr.restSlots(hr.restWindow(D(10, 14, 19, 0, 0))).length, 2);
+  eq('周三 6 档休息（15:00–20:00，v6.12.0 与周六统一）',
+     hr.restSlots(hr.restWindow(D(10, 14, 15, 0, 0))).length, 6);
 })();
 
 /* 休息日：不推 */
@@ -852,7 +853,7 @@ section('休息网格只在整点（v6.11.0）');
   RA('restSkipBtn').click();
   eq('工作日档数 = 12（09:00–20:00）', hr.restTotal(THU(12, 0, 0)), 12);
   eq('周六档数 = 6（15:00–20:00）', hr.restTotal(SAT(13, 0, 0)), 6);
-  eq('周三档数 = 2（19:00–20:00）', hr.restTotal(D(10, 14, 19, 0, 0)), 2);
+  eq('周三档数 = 6（15:00–20:00，v6.12.0）', hr.restTotal(D(10, 14, 15, 0, 0)), 6);
 })();
 
 section('工时数据消毒');
@@ -1670,7 +1671,8 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
   ok('17 点整点不再提醒（v6.9.5 删除）', hr.hourAtMin(THU(17, 0, 0), 17 * 60) === false);
   eq('课间时名字写「下一档 10 点」',
      c96.getElementById('nowName').textContent, '下一档 ' + cfg.routineHours[0] + ' 点');
-  eq('课间时说明写首档任务名', c96.getElementById('nowNext').textContent, '背诵卡片笔记');
+  eq('课间时说明写首档任务名（v6.12.0 行序改成眼操在前）',
+     c96.getElementById('nowNext').textContent, '眼保健操');
   eq('清单 0 行', c96.querySelectorAll('#taskList .trow').length, 0);
   d96.window.close();
   eq('专题日仍是周三 / 周六', cfg.offDays.join(','), '3,6');
@@ -1692,13 +1694,13 @@ section('v5.9.4 时段各一档 + 眼操 19:00（含 v5.9.0 按星期日程与�
   const wt = hr.restWindow(THU(10, 0, 0)), ws = hr.restWindow(SAT(13, 0, 0)), ww = hr.restWindow(WED(13, 0, 0));
   eq('工作日休息窗口 09:00–21:00', wt.from + '-' + wt.to, '540-1260');
   eq('周六休息窗口 15:00–21:00', ws.from + '-' + ws.to, '900-1260');
-  eq('周三休息窗口 19:00–21:00（v6.9.9 由 15:00 改来）', ww.from + '-' + ww.to, '1140-1260');
+  eq('周三休息窗口 15:00–21:00（v6.12.0 与周六统一）', ww.from + '-' + ww.to, '900-1260');
   /* v6.11.0：只在整点 ⇒ 周六 6 档、周三 2 档、工作日 12 档 */
   eq('周六 6 档休息（15:00–20:00）', hr.restTotal(SAT(13, 0, 0)), 6);
-  eq('周三 2 档休息（19:00–20:00）', hr.restTotal(WED(19, 0, 0)), 2);
+  eq('周三 6 档休息（15:00–20:00，v6.12.0）', hr.restTotal(WED(19, 0, 0)), 6);
   /* v6.9.9：知识点文档按星期各一份 —— 周三 19:00–20:50、周六仍 15:00–20:50 */
   const _tw = hr.topicTaskWindow(WED(16, 0, 0)), _ts = hr.topicTaskWindow(SAT(16, 0, 0));
-  eq('周三知识点文档窗口 19:00–20:50', _tw.from + '-' + _tw.to, '1140-1250');
+  eq('周三知识点文档窗口 15:00–20:50（v6.12.0）', _tw.from + '-' + _tw.to, '900-1250');
   eq('周六知识点文档窗口仍 15:00–20:50', _ts.from + '-' + _ts.to, '900-1250');
   eq('工作日 12 档休息（09:00–20:00）', hr.restTotal(THU(10, 0, 0)), 12);
 
@@ -2051,10 +2053,12 @@ section('v5.9.28 休息不再挂待办');
   };
 
   ok('休息弹窗里已经没有「挂起」按钮', !doc.getElementById('restHoldBtn'));
-  eq('休息弹窗只有 3 颗常用按钮 + 2 颗可选工具（眼操 / 挑歌）',
-     doc.querySelectorAll('#restAsk .acts button').length, 5);
-  ok('工具那一行在（眼操 / 挑歌两颗），有没有整点任务由 fireRest 决定显隐',
-     !!doc.getElementById('restTools') && !!doc.getElementById('restEye') && !!doc.getElementById('restSong'));
+  /* v6.12.0：工具行（播眼保健操 / 随机一首）与主流程重复，整行退场 ⇒ 弹窗只剩
+     主按钮 + 稍后 + 跳过 + 看眼操视频（在正文区，不在 .acts 里）。 */
+  eq('休息弹窗 .acts 里只剩 3 颗按钮（眼操做完 / 稍后 / 跳过）',
+     doc.querySelectorAll('#restAsk .acts button').length, 3);
+  ok('工具行已退场（避免与主流程重复）',
+     !doc.getElementById('restTools') && !doc.getElementById('restEye') && !doc.getElementById('restSong'));
   ok('产物里不再引用 restHoldBtn', !/restHoldBtn/.test(HTML), 'HTML 里还残留 restHoldBtn');
 
   /* ① 真实到点入口：休息窗照常弹 */
@@ -2215,7 +2219,10 @@ section('今日任务板块（v6.3.0 网格）');
   ok('① 17:30 那一列已整列删除',
      !Array.from(list.querySelectorAll('.ghead .gcol')).some(c => c.textContent === '17:30') &&
      !list.querySelector('[data-hour="17"]'));
-  eq('① 任务行数 = CELL_TASKS（6 行）', list.querySelectorAll('.grow:not(.ghead):not(.grest)').length, hr.CELL_TASKS.length);
+  eq('① 任务行数 = 6 行（休息单独一行，不算任务）',
+     list.querySelectorAll('.grow:not(.ghead):not(.grest)').length, 6);
+  eq('① CELL_TASKS 里恰有一个 _rest 占位（行序只写这一处）',
+     hr.CELL_TASKS.filter(function (x) { return x.k === '_rest'; }).length, 1);
   eq('① 进度按「已勾 / 总格数」写', doc.getElementById('routineProg').textContent, '0 / ' + hr.totalCount(AT(H0, 0)));
   eq('① 9:30 列只有 1 个任务格（英语卷）', list.querySelectorAll('[data-task][data-hour="9.5"]').length, 1);
   eq('① 9:30 那格是英语卷', list.querySelector('[data-task][data-hour="9.5"]').getAttribute('data-task'), 'essay');
@@ -2260,14 +2267,39 @@ section('今日任务板块（v6.3.0 网格）');
   eq('④b 9:30 列只剩 essay', hr.tasksForHour(9.5).map(x => x.k).join(','), 'essay');
   eq('④b 15 点列只剩 essay + eye',
      hr.tasksForHour(15).map(x => x.k).sort().join(','), 'essay,eye');
-  eq('④b 18 点列 = 四行 + eye（无 essay）',
-     hr.tasksForHour(18).map(x => x.k).join(','), 'recite,words,listen,friends,eye');
+  eq('④b 18 点列 = eye 在前 + 四行（无 essay）',
+     hr.tasksForHour(18).map(x => x.k).join(','), 'eye,recite,words,listen,friends');
   ok('④b 18 点单词格带「单词记忆方法补全」提示',
      cellAt('words', 18).textContent.indexOf('单词记忆方法补全') >= 0, cellAt('words', 18).textContent);
   ok('④b 15 点背诵格是「—」占位', !cellAt('recite', 15));
   ok('④b 18 点背诵 / 单词 / 听说 / 错句本都回来了',
      !!cellAt('recite', 18) && !!cellAt('words', 18) && !!cellAt('listen', 18) && !!cellAt('friends', 18));
   ok('④b 18 点没有英语卷格', !cellAt('essay', 18));
+
+  /* ⑤ v6.12.0（2026-12-27 用户定）：行序与休息格下面的那句话。
+     行序不能只信 CELL_TASKS 的数组顺序 —— 这里直接量渲染出来的 DOM 顺序，
+     插入到错误位置（比如又排到最后）会立刻红。 */
+  const rowSeq = Array.from(list.querySelectorAll('.grow:not(.ghead)')).map(function (r) {
+    if (r.classList.contains('grest')) return '__rest__';
+    const nm = r.querySelector('.gname');
+    return nm ? nm.textContent.trim() : '';
+  });
+  eq('⑤ 行序 = 眼操 → 休息 → 背诵 → 单词 → 听说 → 错句本 → 英语卷', rowSeq.join('|'),
+     '眼保健操（做一组）|__rest__|背诵卡片笔记|今日英语单词复习|英语听说训练|中英错句本复习|英语卷+动笔写作文');
+  const restBtns = Array.from(list.querySelectorAll('.grestcell .rchk'));
+  /* v6.12.0 修：注解放在 button **外面**（.grestcell 的直接子元素），
+     因为 button 的宽度由内容决定（实测只有 24px），把 10 个汉字塞进去会折成 4 行。
+     所以这里按「每列一个 .rtxt」来数，而不是「每个 button 里有一个」。 */
+  const restNotes = Array.from(list.querySelectorAll('.grestcell .rtxt'));
+  eq('⑤ 每列休息格下面都有那条注解（9:30 列不挂，共 10 条）', restNotes.length, 10);
+  ok('⑤ 每条注解都是「站起来拉伸+打水喝水」',
+     restNotes.every(function (t) { return t.textContent === '站起来拉伸+打水喝水'; }),
+     restNotes.map(function (t) { return t.textContent; }).join(' / '));
+  ok('⑤ 休息格的读屏名也带上这句话（不只靠视觉）',
+     restBtns.length === 10 && restBtns.every(function (c) {
+       return (c.getAttribute('aria-label') || '').indexOf('站起来拉伸+打水喝水') >= 0;
+     }),
+     restBtns.length + ' 格');
   ok('④b 14 点六行全在', ['recite', 'words', 'listen', 'friends', 'essay', 'eye']
      .every(k => !!cellAt(k, 14)));
   eq('④b 英语卷篇目逐列对账（9:30→16 点）',
@@ -2335,6 +2367,58 @@ section('内容看板（v6.1.0）');
   hr.st.sess = s0; hr.st.done = {};
 }
 
+/* ══════════ v6.12.0：整点弹窗流程（眼操 → 歌 → 任务）══════════
+   用户 2026-12-27 原话：「先弹出眼保健操 → 做完眼保健操后随机播放一首歌 →
+   在歌曲播放过程中把其他任务都做完」。以前只有两颗小按钮要自己点，等于没流程。
+   这一段专门量：弹窗里能不能直接看眼操、点完主按钮有没有真的开歌、暂停停得掉。 */
+section('v6.12.0 整点弹窗流程');
+(function () {
+  const w = hr.restWindow(THU(12, 0, 0));
+  hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
+  hr.setNow(AT(w.from, 2)); hr.tick();
+  ok('弹窗里有眼操视频区（内嵌，不跳网页）',
+     !!doc.getElementById('restEyeWrap') && !!doc.getElementById('restEyeIf'));
+  const eb = doc.getElementById('restEyeBtn');
+  ok('弹窗里有「看眼保健操视频」的按钮', !!eb);
+  ok('眼操视频区默认不收（先让人看见按钮）', doc.getElementById('restEyeWrap').hidden === true);
+  eb.click();
+  ok('点「看眼保健操视频」⇒ 视频区露出来',
+     doc.getElementById('restEyeWrap').hidden === false);
+  ok('视频地址确实是那一组眼保健操（BV14Y4y1N7PW）',
+     (doc.getElementById('restEyeIf').getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0,
+     doc.getElementById('restEyeIf').getAttribute('src'));
+  ok('主按钮说的是「眼操做完了 · 开始休息」',
+     doc.getElementById('restStart').textContent.indexOf('眼操') >= 0,
+     doc.getElementById('restStart').textContent);
+  ok('弹窗里有一颗「看眼保健操视频」的按钮（工具行已退场）',
+     !!doc.getElementById('restEyeBtn') && !doc.getElementById('restTools'));
+
+  /* 点主按钮：弹窗收、浮条起、同时开歌 */
+  doc.getElementById('restStart').click();
+  ok('点主按钮 ⇒ 弹窗收起', doc.getElementById('restAsk').hidden);
+  ok('点主按钮 ⇒ 20 秒浮条照起', doc.getElementById('pill').hidden === false);
+  ok('点主按钮 ⇒ 播放条出现（歌在右下角小条里放）',
+     doc.getElementById('songBar').hidden === false);
+  const ssrc = doc.getElementById('songIf').getAttribute('src') || '';
+  ok('播放条里放的是 B 站播放器（不是新标签页）',
+     ssrc.indexOf('player.bilibili.com') >= 0 && ssrc.indexOf('autoplay=1') >= 0, ssrc);
+  ok('播放条上写着歌名', !!doc.getElementById('songName').textContent &&
+     doc.getElementById('songName').textContent !== '—',
+     doc.getElementById('songName').textContent);
+  ok('关掉弹窗 ⇒ 眼操视频也停（src 清空、视频区收起）',
+     doc.getElementById('restEyeIf').getAttribute('src') === 'about:blank' &&
+     doc.getElementById('restEyeWrap').hidden === true);
+
+  /* 停止：src 打回 about:blank 才算真停 */
+  doc.getElementById('songStop').click();
+  ok('点「停止」⇒ 播放条收起', doc.getElementById('songBar').hidden === true);
+  ok('点「停止」⇒ 播放器 src 清空（声音当场消失）',
+     doc.getElementById('songIf').getAttribute('src') === 'about:blank',
+     doc.getElementById('songIf').getAttribute('src'));
+  doc.getElementById('pillDone').click();
+  hr.st.lastRest = '';
+})();
+
 /* ══════════ 歌单全量 + 当天不重复（v6.9.3）══════════
    用户 2026-12-22 定：「随机一首」必须真的是收藏夹里所有歌的随机一首，
    而且当天播过的不能再播。两条都要有断言锁住，否则下次改歌单又会退回
@@ -2348,8 +2432,13 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   eq('歌单无重复 bvid', new Set(S.map(x => x[0])).size, S.length);
   ok('每首都有 bvid 与标题', S.every(x => /^BV[0-9A-Za-z]+$/.test(x[0]) && !!x[1]));
 
-  /* 当天不重复：连抽 20 次，bvid 不许重复 */
-  win.localStorage.removeItem('hr10_songday');
+  /* 当天不重复：连抽 20 次，bvid 不许重复。
+     v6.12.0：点「开始休息」现在会自动播一首（playRandomSong → pickSong），所以跑完前面
+     那些弹窗断言后，本机这一天的账本里已经记了若干首 —— 不清就直接抽，条数必然对不上
+     （实测 got=29 / want=20）。清法：把 songDay() 那个对象清空后写回 localStorage，
+     光 removeItem 没用，_songDay 是闭包缓存，不会重读。 */
+  hr.songDay().played.length = 0;
+  win.localStorage.setItem('hr10_songday', JSON.stringify(hr.songDay()));
   const seen = [];
   for (let i = 0; i < 20; i++) seen.push(hr.pickSong().bvid);
   eq('连抽 20 首不重复', new Set(seen).size, 20);
