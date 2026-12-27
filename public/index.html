@@ -355,7 +355,17 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
 /* v6.3.2：休息行与整点列对齐 —— 每个整点列下挂 2 格（:20 / :40），竖排放在同一格里 */
 .grest{border-top:1px solid rgba(214,190,138,.10);margin-top:4px}
 .grest .gname{color:var(--muted-2);font-size:11px}
-.grestcell{display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0}
+/* v6.12.0：休息格下面那行「站起来拉伸+打水喝水」（用户 2026-12-27 定）。
+   列宽只有 32–45px，10 个汉字必须折行 —— 字号 7px、允许任意断行。 */
+.grestcell .box{width:15px;height:15px;flex:0 0 15px;font-size:10px}
+.grestcell .rtxt{display:block;font-family:var(--sans);font-size:7px;line-height:1.14;
+  width:100%;text-align:center;color:#a99e88;word-break:break-all;margin-top:1px}
+/* 列宽只有 45px 上下：7px × 6 字 = 42px，正好两行 ——
+   字号再大一档就会掉成 4 字一行 × 5 行，整行被撑到 87px（v6.12.0 实测）。 */
+.grestcell.done .rtxt{color:var(--jade)}
+.grestcell{display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0;min-width:0}
+/* 注解左右各留 3px：列宽只有 36px 上下，不留白的话相邻两列的小字会连成一片。 */
+.grestcell .rtxt{margin-left:3px;margin-right:3px;width:auto;align-self:stretch}
 .rchk{min-height:14px}
 /* 休息格：沿用 .gchk .box 的边框/底色，只把尺寸和字号改小。
    v6.3.3：这里原本把 width/height 又写了一遍（缺 border 与 color），旧规则被覆盖后
@@ -506,6 +516,30 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
   font-variant-numeric:tabular-nums}
 .alert.rs .rsnum small{font-size:11px;color:var(--muted);letter-spacing:.16em}
 .alert.rs .rskey{font-size:11px;color:var(--jade);margin-top:6px;letter-spacing:.10em}
+
+/* v6.12.0：弹窗里的眼操视频区 + 右下角「正在播放」小条。
+   小条的 z-index 135 夹在遮罩(120) 与浮条(150) 之间 —— 弹窗开着时它压在雾上但不抢焦点。 */
+.rseyevid{margin-top:12px;width:100%}
+.rsvid{margin-top:10px;border:1px solid rgba(214,190,138,.20);border-radius:2px;overflow:hidden;background:#000}
+.rsvid iframe{display:block;width:100%;height:180px;border:0;background:#000}
+.songbar{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:135;
+  width:min(288px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;
+  background:linear-gradient(180deg,rgba(18,24,42,.99),rgba(7,11,21,.995));
+  border:1px solid rgba(214,185,124,.30);border-radius:3px;padding:8px 10px;
+  box-shadow:0 24px 60px -34px #000,inset 0 1px 0 rgba(214,222,255,.06)}
+.songbar[hidden]{display:none}
+.songbar .sbf{flex:0 0 108px;width:108px;height:61px;overflow:hidden;border-radius:2px;background:#000}
+.songbar .sbf iframe{display:block;width:108px;height:61px;border:0}
+.songbar .sbt{flex:1;min-width:0}
+.songbar .sbt b{display:block;font-family:var(--sans);font-size:10px;font-weight:500;
+  color:var(--jade);letter-spacing:.10em}
+.songbar .sbt span{display:block;font-size:9.5px;color:var(--muted);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.songbar .sbstop{flex:0 0 auto;width:28px;height:28px;padding:0;border-radius:1px;
+  border:1px solid var(--line-2);background:transparent;color:var(--muted);font-size:10px;
+  line-height:1;cursor:pointer}
+.songbar .sbstop:hover{color:var(--text);border-color:rgba(214,185,124,.45)}
+@media (max-width:680px){.songbar{right:50%;transform:translateX(50%);top:10px;bottom:auto}}
 
 .pill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
   z-index:150;width:min(420px,calc(100vw - 26px));
@@ -704,6 +738,7 @@ body.lock{overflow:hidden}
   .hcell.wait{opacity:.42}
   .hrest{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}
   .hrest .hcell{flex-direction:row;gap:8px;min-height:40px;background:rgba(255,255,255,.025)}
+.hrest .hcell .hnote{font-size:8px;color:var(--muted-2)}
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -802,6 +837,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 .gcell.essay .etxt{font-size:8.5px;line-height:1.2;color:var(--text);font-weight:500;letter-spacing:0}
 @media (min-width:1200px){.gcell.essay .etxt{white-space:nowrap}}
 .gcell.noted .etxt{font-size:8px;line-height:1.3;width:100%;color:#b7ae9c}
+.grow.grest{min-height:46px}
 .grow.gessay{min-height:58px}
 .grow.gnote{min-height:66px}
 .grestcell{gap:3px;padding:4px 0}
@@ -1107,17 +1143,20 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
   <div class="atime" id="restTime">—</div>
   <h2 id="restTitle">该休息了</h2>
   <div class="rsnum" id="restBig">20<small>秒</small></div>
-  <p id="restDesc">① 站起来拉伸脖子和大腿　② 接水喝水　③ 让眼睛休息 20 秒</p>
+  <!-- v6.12.0（2026-12-27 用户定）：整点提醒的流程固定成「先眼保健操 → 做完随机播一首歌 →
+       歌听着把这一档的任务做完」。眼操视频内嵌在本弹窗里（不再跳新标签页）。 -->
+  <p id="restDesc">① 眼保健操一组　② 站起来拉伸脖子和大腿　③ 接水喝水　④ 让眼睛看远处 20 秒</p>
+  <button class="btn rseyevid" id="restEyeBtn" type="button">▶ 看眼保健操视频</button>
+  <div class="rsvid" id="restEyeWrap" hidden>
+    <iframe id="restEyeIf" title="眼保健操教学视频" allow="autoplay; encrypted-media; picture-in-picture"
+            allowfullscreen referrerpolicy="no-referrer"></iframe>
+  </div>
   <div class="rskey" id="restKey">—</div>
   <div class="acts">
-    <button class="btn primary" id="restStart">开始休息</button>
+    <button class="btn primary" id="restStart">眼操做完了 · 开始休息</button>
     <div class="minor">
       <button class="btn" id="restLaterBtn">稍后 5 分钟</button>
       <button class="btn" id="restSkipBtn">这一档跳过</button>
-    </div>
-    <div class="minor" id="restTools" hidden>
-      <button class="btn" id="restEye">▶ 播眼保健操</button>
-      <button class="btn" id="restSong">🎵 随机一首</button>
     </div>
   </div>
 </div>
@@ -1158,6 +1197,15 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
     <button id="pillLater">延后</button>
     <button id="pillDone">好了</button>
   </div>
+</div>
+
+<!-- v6.12.0：随机歌曲的内嵌播放器。做成页面上的小条，不跳新标签页 ——
+     跳标签页应用管不住它，「听完自动停」就无从谈起。内嵌时移除 / 换 src 即停。 -->
+<div class="songbar" id="songBar" hidden>
+  <div class="sbf"><iframe id="songIf" title="背景音乐" allow="autoplay; encrypted-media"
+            referrerpolicy="no-referrer"></iframe></div>
+  <div class="sbt"><b id="songTag">正在播放</b><span id="songName">—</span></div>
+  <button class="sbstop" id="songStop" type="button" aria-label="停止播放">■</button>
 </div>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1" hidden>
@@ -1242,7 +1290,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.11.0',
+  version: '6.12.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1279,8 +1327,10 @@ var CFG = {
   topicTaskDays: [3, 6], topicTaskFrom: 900, topicTaskTo: 1250, topicTaskName: '知识点文档补全',
   /* v6.9.9：按星期覆盖上面那套默认值（键 = 星期，0 周日 … 6 周六）。目前只写了周三。
      没写到的星期回落到 topicRestFrom / topicTaskFrom。 */
-  topicRestByDay: { 3: 1140 },
-  topicTaskByDay: { 3: { from: 1140, to: 1250 } },
+  /* v6.12.0（2026-12-27 用户定）：周三不再单独提前到晚上 —— 周三与周六统一 15:00–21:00。
+     两张按星期分流的表因此清空；函数保留、回落到默认值（将来若要再分流只改这里）。 */
+  topicRestByDay: {},
+  topicTaskByDay: {},
   /* 整点常规任务提醒（v6.2.0 重排 → v6.6.0 → v6.9.0，2026-12-21 用户定）：
      非周三周六 10–20 点每个整点一次（21 点 = 收工，不排）。
      v6.9.5：**17 点整点删除**（用户 2026-12-22：「删除17:30的所有安排」）——
@@ -1406,6 +1456,8 @@ function planTextFor(t){
      song = true 表示这个整点要配「一首歌的时间」做任务
    10–18 点一律 eye+song；19/20 点只 eye，不做任务。 */
 var EYE_VIDEO = 'https://www.bilibili.com/video/BV14Y4y1N7PW/';
+/* v6.12.0：弹窗里内嵌播放用的地址（autoplay=1 在「用户点了按钮」之后才设 src，手势链有效）。 */
+var EYE_EMBED = 'https://player.bilibili.com/player.html?bvid=BV14Y4y1N7PW&page=1&autoplay=1';
 var SONG_FAV  = 'https://space.bilibili.com/529362421/favlist?fid=3648313921&ftype=create';
 /* 收藏夹「流程」全量歌单（v6.9.3，2026-12-22 重抓）：72 首，bvid + 短标题。
    口径 = 收藏夹里**所有**视频（翻页到 has_more=0、按 bvid 去重、剔除失效条目）；
@@ -1529,17 +1581,51 @@ function pickSong(){
   return { bvid: pool[i][0], title: pool[i][1], reset: reset, left: songLeft(),
            url: 'https://www.bilibili.com/video/' + pool[i][0] + '/' };
 }
+/* v6.12.0（2026-12-27 用户定）：随机歌曲**内嵌**在页面右下角的小条里播放。
+   为什么不再 window.open 新标签页：新标签页不归本页管，「听完后自动停止」做不到，
+   而且每档都弹一个新标签会把浏览器堆满。内嵌 iframe 播完自己停（B 站播放器不自动连播），
+   换歌 / 停止只要换 src。
+   「每首每天只听一次」由 pickSong() 的 hr10_songday 记账保证，这里不动。 */
 function playRandomSong(){
   var sg = pickSong();
-  if(sg){
-    window.open(sg.url, '_blank', 'noopener');
-    toast((sg.reset ? '今天已全部放过一轮 · 重新洗牌：' : '随机播：') +
-          sg.title + '（今天还剩 ' + sg.left + ' 首）');
-    return true;
+  if(!sg){
+    window.open(SONG_FAV, '_blank', 'noopener');
+    toast('今天 72 首全部放过了 · 已打开收藏夹挑一首');
+    return false;
   }
-  window.open(SONG_FAV, '_blank', 'noopener');
-  toast('已打开收藏夹 · 挑一首');
-  return false;
+  var f = $('songIf');
+  if(f) f.src = 'https://player.bilibili.com/player.html?bvid=' + sg.bvid + '&page=1&autoplay=1';
+  if($('songName')) $('songName').textContent = sg.title;
+  if($('songTag')) $('songTag').textContent = sg.reset ? '今天已放过一轮 · 重新洗牌' : '正在播放';
+  show('songBar');
+  toast((sg.reset ? '今天已全部放过一轮 · 重新洗牌：' : '随机播：') +
+        sg.title + '（今天还剩 ' + sg.left + ' 首）');
+  return true;
+}
+/* 停止播放：把 src 打回 about:blank 会立刻让 iframe 里的播放器 unload —— 声音当场消失。 */
+function stopSong(){
+  var f = $('songIf');
+  if(f) f.src = 'about:blank';
+  hide('songBar');
+}
+/* 弹窗里内嵌眼操视频：只在第一次点时设 src（重复点不再重载，避免从头播）。
+   ⚠️ 判「已经在放」用 data-on 标记，不要读 src —— iframe 的 src 在部分环境（含 jsdom）
+   会自报 about:blank，拿它当「没播过」会把已经放着的视频重载一遍。 */
+function playEyeVideo(){
+  var w = $('restEyeWrap'), f = $('restEyeIf'), b = $('restEyeBtn');
+  if(!w || !f) return;
+  w.hidden = false;
+  if(f.getAttribute('data-on') === '1') return;
+  f.setAttribute('data-on', '1');
+  f.src = EYE_EMBED;
+  if(b) b.hidden = true;
+}
+/* 关掉眼操视频（关弹窗 / 收起时）：清 src 才会真的停。 */
+function stopEyeVideo(){
+  var f = $('restEyeIf'), w = $('restEyeWrap'), b = $('restEyeBtn');
+  if(f){ f.removeAttribute('data-on'); f.src = 'about:blank'; }
+  if(w) w.hidden = true;
+  if(b) b.hidden = false;
 }
 function routineAt(nm){
   var h = Math.floor(nm / 60);
@@ -2653,11 +2739,8 @@ function fireRest(t, ex){
   /* v6.11.0：休息只在整点，而整点本来就有常规任务提醒 —— 两者按「同刻只弹一次」并进这一个
      弹窗，整点弹窗不再单独出现。原来只长在整点弹窗上的「播眼保健操 / 随机一首」跟着搬过来，
      否则这两件事会随着整点弹窗一起消失（这一档没有整点任务时两颗都藏起来）。 */
-  var mergedInfo = (ex && ex.plan) ? routineAt(dayMin(t)) : null;
-  var rEye = $('restEye'), rSong = $('restSong'), rTools = $('restTools');
-  if(rEye) rEye.hidden = !(mergedInfo && mergedInfo.eye);
-  if(rSong) rSong.hidden = !(mergedInfo && mergedInfo.song);
-  if(rTools) rTools.hidden = !!(rEye.hidden && rSong.hidden);
+  /* v6.12.0：原来那颗「播眼保健操」与主流程重复（弹窗里已经有「看眼保健操视频」），
+     「随机一首」也已经被主按钮的自动播歌取代 —— 两颗一起退场，弹窗只剩三步。 */
   /* v5.9.28：休息弹窗不再有「挂起」。一天 24 档都往待办里堆，那条栏就从
      「还剩什么事要做」变成「今天没休息够」，真正要紧的整点任务反而被淹掉。
      同刻合并进来的内容仍写进副行（一次到点只说一次），但休息本身只有开始 / 稍后 / 跳过。 */
@@ -2722,6 +2805,7 @@ function closeRestAsk(start){
   st.restAsk = 0;
   st.restAskAt = 0;
   hide('restAsk');
+  stopEyeVideo();          /* v6.12.0：关窗就把眼操视频停掉，别让它在背后继续响 */
   relockBody();
   if(start && t) startRestPill(t);
 }
@@ -3425,13 +3509,17 @@ function planRowMins(){
    ② 新增「英语卷+动笔写作文」一行，每列做不同篇目（见 ESSAY_BY_HOUR）。
    ⚠️ 键名 friends 不动 —— 历史打勾存在 friends@<h> 上，改键等于把旧勾全丢。 */
 var CELL_TASKS = [
+  { k:'eye',    n:'眼保健操（做一组）', s:'眼操', sub:'跟视频做完整一组' },
+  { k:'_rest',  n:'休息', s:'休息', sub:'站起来拉伸 + 打水喝水' },
   { k:'recite', n:'背诵卡片笔记', s:'背诵', sub:'背今天该背的卡片' },
   { k:'words',  n:'今日英语单词复习', s:'单词', sub:'过一遍今天的新词' },
   { k:'listen', n:'英语听说训练', s:'听说', sub:'跟读 + 听写一段' },
   { k:'friends', n:'中英错句本复习', s:'错句本', sub:'过一遍中英错句本' },
-  { k:'essay',  n:'英语卷+动笔写作文', s:'英语卷', sub:'按列做对应篇目' },
-  { k:'eye',    n:'眼保健操（做一组）', s:'眼操', sub:'跟视频做完整一组' }
+  { k:'essay',  n:'英语卷+动笔写作文', s:'英语卷', sub:'按列做对应篇目' }
 ];
+/* v6.12.0（2026-12-27 用户定）：休息每一格下面都要写这句话。
+   只写这一处，桌面与窄屏两处渲染都读它。 */
+var REST_NOTE = '站起来拉伸+打水喝水';
 /* v6.9.5：英语卷这一行「每列做什么」（用户 2026-12-22 定，原话：
    「新增一个早上6:30时间点，只做英语卷语法填空和A篇，10点B篇、11点C篇、12点D篇、
      13点七选五、14点完型、15点应用文写作、16点读后续写写作。删除17:30的所有安排」）。
@@ -3480,6 +3568,7 @@ function tasksForHour(h){
   var out = [], i, tk;
   for(i = 0; i < CELL_TASKS.length; i++){
     tk = CELL_TASKS[i];
+    if(tk.k === '_rest') continue;     /* 休息行由渲染层每列单独挂，不算任务 */
     if(!hourHasTask(h, tk.k)) continue;
     if(tk.k === 'essay'){
       out.push({ k: tk.k, n: tk.n, s: ESSAY_BY_HOUR[h], sub: tk.sub, ess: ESSAY_BY_HOUR[h] });
@@ -3495,6 +3584,36 @@ function tasksForHour(h){
    v6.11.0：改成**每个整点列挂 1 格**（这一小时的 :00），格数从 20 降到 10。
    9:30 那列仍不挂 —— 9:30 不是整点，h*60 会算出 570 这个不在休息网格上的假档。 */
 function restSlotsForHour(h){ return h === 9.5 ? [] : [h * 60]; }
+/* v6.12.0：休息行抽成函数 —— 行序由 CELL_TASKS 里那个 _rest 占位项决定（现在排第二，
+   紧跟眼保健操）。每格下面写 REST_NOTE。acc 负责把格数与已勾数回传给调用方，
+   页脚的 doneCells / totalCells 因此不用改口径。 */
+function restRowHtml(t, cols, nm, acc){
+  var html = '<div class="grow grest"><span class="gname">休息</span>', i, r, rsList, rs, ron, rfuture;
+  for(i = 0; i < cols.length; i++){
+    rsList = restSlotsForHour(cols[i]);
+    html += '<span class="grestcell' + (st.done[tkey(t, 'rest@' + rsList[0])] ? ' done' : '') + '">';
+    for(r = 0; r < rsList.length; r++){
+      rs = rsList[r];
+      acc.total++;
+      ron = !!st.done[tkey(t, 'rest@' + rs)];
+      /* v6.3.5：过去未勾的档也要能勾（补记），只有「还没到」的才锁。 */
+      rfuture = !ron && nm < rs;
+      if(ron) acc.done++;
+      html += '<button class="gcell gchk rchk rnote' + (ron ? ' done' : '') + (rfuture ? ' wait' : '') + '"' +
+              ' type="button" data-rest="' + rs + '"' + (rfuture ? ' disabled' : '') +
+              ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
+              ' aria-label="' + mmLabel(rs) + ' 休息 · ' + REST_NOTE +
+              (ron ? '，已打勾，再点撤销' : (rfuture ? '，未到点' : '，补记打勾')) + '">' +
+              '<span class="box" aria-hidden="true">\u2713</span></button>' +
+              /* 注解放在 button **外面**（.grestcell 的直接子元素）：button 的宽度由内容
+                 决定（v6.12.0 实测只有 24px），把 10 个汉字塞进 button 里会折成 4 行、
+                 把整行顶到 87px。放出来以后它的宽度 = 列宽（约 36px），正好两行。 */
+              '<span class="rtxt" aria-hidden="true">' + REST_NOTE + '</span>';
+    }
+    html += '</span>';
+  }
+  return html + '</div>';
+}
 var CELL_REST = 'rest';        /* 休息20秒那一行的键（不是整点，不参与整点自动打勾） */
 function cellKey(taskK, h){ return taskK + '@' + h; }
 function cellDone(t, taskK, h){ return !!st.done[tkey(t, cellKey(taskK, h))]; }
@@ -3574,12 +3693,13 @@ function renderRoutineNarrow(t, host){
       totalCells++;
       var ron = !!st.done[tkey(t, 'rest@' + rs)], rfu = !ron && nm < rs;
       if(ron) doneCells++;
-      html += '<button class="hcell rchk' + (ron ? ' done' : '') + (rfu ? ' wait' : '') + '"' +
+      html += '<button class="hcell rchk rnote' + (ron ? ' done' : '') + (rfu ? ' wait' : '') + '"' +
               ' type="button" data-rest="' + rs + '"' + (rfu ? ' disabled' : '') +
               ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
-              ' aria-label="' + (r === 0 ? '歇1' : '歇2') + ' ' + mmLabel(rs) + ' 休息20秒' + (ron ? ' 已打勾 再点撤销' : ' 补记打勾') + '">' +
+              ' aria-label="' + mmLabel(rs) + ' 休息 · ' + REST_NOTE + (ron ? ' 已打勾 再点撤销' : ' 补记打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span>' +
-              '<span class="hlab">' + (r === 0 ? '歇1' : '歇2') + '</span></button>';
+              '<span class="hlab">休息</span>' +
+              '<span class="hnote">' + REST_NOTE + '</span></button>';
     }
     html += '</div></div>';
   }
@@ -3617,6 +3737,13 @@ function renderRoutine(t){
      19/20 点只留眼保健操，其余行同样是「—」。 */
   for(j = 0; j < CELL_TASKS.length; j++){
     var tk0 = CELL_TASKS[j];
+    /* v6.12.0：休息行是一个占位项，渲染走 restRowHtml —— 行序只写 CELL_TASKS 一处。 */
+    if(tk0.k === '_rest'){
+      var racc = { total: 0, done: 0 };
+      html += restRowHtml(t, cols, nm, racc);
+      totalCells += racc.total; doneCells += racc.done;
+      continue;
+    }
     var isEssay = (tk0.k === 'essay');
     var rowNote = CELL_NOTE[tk0.k];      /* v6.9.1：这一行有没有「格子下面加一句话」的格 */
     html += '<div class="grow' + (isEssay ? ' gessay' : '') + (rowNote ? ' gnote' : '') + '"><span class="gname" title="' +
@@ -3644,30 +3771,6 @@ function renderRoutine(t){
     }
     html += '</div>';
   }
-
-  /* 休息 20 秒：每个整点列下挂 2 格（:20 / :40），与上面六行共用同一套列网格 */
-  html += '<div class="grow grest"><span class="gname">休息</span>';
-  for(i = 0; i < cols.length; i++){
-    var rsList = restSlotsForHour(cols[i]);
-    html += '<span class="grestcell">';
-    for(var r = 0; r < rsList.length; r++){
-      var rs = rsList[r];
-      totalCells++;
-      var ron = !!st.done[tkey(t, 'rest@' + rs)];
-      /* v6.3.5：过去未勾的档也要能勾（补记），只有「还没到」的才锁。
-         原来一律 rfuture=nm<rs 直接 disabled ⇒ 15:00 时 18 格里 8 格锁死，
-         而真正该补的那几档恰好就是过去的那些，于是「点了没反应」。 */
-      var rfuture = !ron && nm < rs;
-      if(ron) doneCells++;
-      html += '<button class="gcell gchk rchk' + (ron ? ' done' : '') + (rfuture ? ' wait' : '') + '"' +
-              ' type="button" data-rest="' + rs + '"' + (rfuture ? ' disabled' : '') +
-              ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
-              ' aria-label="' + mmLabel(rs) + ' 休息（拉伸·喝水·眼睛20秒）' + (ron ? '，已打勾，再点撤销' : (rfuture ? '，未到点' : '，补记打勾')) + '">' +
-              '<span class="box" aria-hidden="true">\u2713</span></button>';
-    }
-    html += '</span>';
-  }
-  html += '</div>';
 
   host.innerHTML = html;
   $('routineProg').textContent = doneCells + ' / ' + totalCells;
@@ -4136,6 +4239,9 @@ $('restStart').addEventListener('click', function(){
   if(t) markRestAns(dayMin(t), 'start');
   closeRestAsk(true);
   if(t) toast('休息 ' + st.cfg.sec + ' 秒 · 站起来');
+  /* v6.12.0：做完眼操就随机播一首（当天没放过的那一首），歌在右下角小条里放，
+     人回主界面去勾这一档的任务 —— 「歌曲播放过程中把其他任务都做完」。 */
+  playRandomSong();
 });
 $('restLaterBtn').addEventListener('click', function(){
   var t = st.restAsk;
@@ -4178,14 +4284,13 @@ $('planSkip').addEventListener('click', function(){
   renderRest(NOW()); renderTimer();
   toast(atMin ? ('现在不做 · ' + mmLabel(atMin) + ' 这一档跳过') : '已收起');
 });
-/* v6.3.4（2026-12-11 用户定）：先眼操、后歌曲，一步一步来。
-   点「播眼保健操」→ 开视频 + 按钮变成「眼操做完了 → 挑歌」；
-   点第二次 → 开收藏夹。不自动开新标签（会被浏览器拦），但把下一步直接摆在手边。 */
-$('restEye').addEventListener('click', function(){
-  window.open(EYE_VIDEO, '_blank', 'noopener');
-  toast('眼保健操已打开 · 做完接着挑歌');
+/* v6.12.0：眼操视频与随机歌曲都并进了主流程（弹窗里的「看眼保健操视频」+ 主按钮的自动播歌），
+   原来那两颗「播眼保健操 / 随机一首」随之退场。 */
+$('restEyeBtn').addEventListener('click', function(){ playEyeVideo(); });
+$('songStop').addEventListener('click', function(){
+  stopSong();
+  toast('已停止播放');
 });
-$('restSong').addEventListener('click', function(){ playRandomSong(); });
 $('planEye').addEventListener('click', function(){
   var btn = $('planEye');
   window.open(EYE_VIDEO, '_blank', 'noopener');
@@ -4242,6 +4347,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.12.0', d:'12-27', n:'整点提醒改成固定流程，今日任务的行序也重排。① 流程：每个整点先弹眼保健操（视频直接内嵌在弹窗里，不用跳网页），做完点主按钮就随机播一首歌，歌一边放你一边把这一档的任务做完 —— 原来是两颗小按钮「播眼保健操 / 随机一首」要自己点。② 歌：从你 B 站收藏夹「流程」的 72 首里随机挑，同一天同一首只放一次（放完一轮才重新洗牌），改成页面右下角的小条内嵌播放，不再弹新标签页，所以播完会自己停，也能一键停掉。③ 今日任务的行序按你说的改成：眼保健操、休息、背诵卡片笔记、今日英语单词复习、英语听说训练、中英错句本复习、英语卷。④ 休息每一格下面都写上「站起来拉伸+打水喝水」。⑤ 周三不再提前到晚上 —— 周三和周六统一 15:00–21:00 整点提醒（知识点文档补全也跟着回到 15:00–20:50）。⑥ 弹窗里原来那两颗「播眼保健操 / 随机一首」和上面这套主流程重复，整行删掉。' },
   { v:'v6.11.0', d:'12-27', n:'休息改成只在整点，内容固定成三件事。① 节奏：原来是工作日 09:00–21:00 每 20 分钟一档、整点除外（一天 24 档），现在改成**每个整点一档**（09:00–20:00 共 12 档）；专题日同样每整点（周六 15:00–20:00 六档、周三 19:00–20:00 两档）。设置里的「提醒间隔」整条删除 —— 间隔不再可调，CFG 里也不再有 restStep。② 内容：休息只做三件事 —— 站起来拉伸脖子和大腿、接水喝水、闭眼或看远处 20 秒；弹窗正文、20 秒浮条、桌面卡片、今日任务那一行全部换成这套说法，「休息20秒」行改名为「休息」。③ 同刻合并：整点本来就有常规任务提醒，现在休息也落在整点，两者按既有「同刻只弹一次」的规则并进同一个弹窗，整点弹窗不再单独弹；原来只长在整点弹窗上的「播眼保健操 / 随机一首」两颗按钮搬到休息弹窗（这一档有整点任务时才显示），不然这两件事会跟着整点弹窗一起消失。④ 今日任务的休息行改成每小时一格，格数 20 → 10。计时、工时、打卡、表盘弧、补响窗口一条没动。' },
   { v:'v6.10.0', d:'12-25', n:'视觉升级「校时机芯」：统一香槟黄铜刻线与表圈、象牙读数与蓝钢秒针；桌面今日任务与最近14天重新分栏，消除右下空白；运行中的开始/暂停按钮改为清晰的描边状态，休息勾选格放大到24px，英语卷短标签与单词提示更清楚，按钮读屏名称与可见短标签一致。作息与提醒逻辑不变。' },
   { v:'v6.9.9', d:'12-24', n:'周三提前到晚上：① 知识点文档补全从 15:00 起改成 19:00–20:50（周六仍 15:00–20:50）；② 周三的休息提醒只在 19:00–21:00 响，15:00–19:00 不再提醒（周六仍 15:00–21:00）。' },
@@ -4611,7 +4717,9 @@ function syncDerived(){
   $('alertLater').textContent = '挂起';
   /* v5.7.0：休息弹窗上的秒数与「稍后」分钟数同样只能现场派生 ——
      设置里改完「每次休息」立刻重算，不在 HTML 里写死一份。 */
-  $('restStart').textContent = '开始 ' + st.cfg.sec + ' 秒休息';
+  /* v6.12.0：每档的固定流程是「先眼操 → 做完放歌 → 听着歌做任务」，主按钮说的是这一步，
+     不再是干巴巴的「开始 20 秒休息」（秒数在 #restBig 上，不重复）。 */
+  $('restStart').textContent = '眼操做完 · 开始休息';
   $('restBig').innerHTML = st.cfg.sec + '<small>秒</small>';
   $('restLaterBtn').textContent = '稍后 ' + CFG.snoozeMin + ' 分钟';
   /* 品牌名同理：页头这一处也由 CFG.brand 现场写，名字只有一份真源。 */
@@ -4796,6 +4904,7 @@ window.__hr4 = {
   renderContentBoard: renderContentBoard,
   /* v6.9.3：歌单与「当天不重复」的读取口（外部核对用，不改数据） */
   SONGS: SONGS, pickSong: pickSong, playRandomSong: playRandomSong,
+  stopSong: stopSong, playEyeVideo: playEyeVideo, stopEyeVideo: stopEyeVideo,
   songDay: songDay, songPool: songPool, songLeft: songLeft,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   totalCount: totalCount,   /* v6.3.7：与 doneCount 同口径的分母，复盘口径 = doneCount/totalCount */
