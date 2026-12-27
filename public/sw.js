@@ -8,7 +8,10 @@
  *   · 静态资源（logo / 背景图）→ 缓存优先，后台顺手更新。
  *     这两张图几乎不变，没必要每次回源。
  */
-const VER = 'v6.10.0';
+/* ⚠️ 每次发版都必须同步改这一行：缓存名跟着版本走，activate 才会把上一个版本的
+ * hr-shell-* 删掉。v6.11.0 漏改过一次（VER 停在 v6.10.0）—— 网络慢到 2.5 秒导航超时，
+ * 用户拿到的就是上一版的整页缓存，看起来跟「改了没生效」一模一样。 */
+const VER = 'v6.12.0';
 const CACHE = 'hr-shell-' + VER;
 const ASSETS = ['./', './index.html', './logo.png', './背景图片.webp'];
 const NAV_TIMEOUT = 2500;
