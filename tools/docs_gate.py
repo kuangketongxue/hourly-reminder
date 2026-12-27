@@ -54,8 +54,10 @@ NODE = _find_node()
 NODE_PATH = os.environ.get("NODE_PATH") or "C:/Users/kuang/.workbuddy/binaries/node/workspace/node_modules"
 
 # 退役层：这些词在「讲现状」的文档里出现就是撒谎
+# v6.12.0 从退役词里拿掉「听说」：现行任务表 CELL_TASKS 里就有一行「英语听说训练」
+# （v3.15.0 曾整层换成英语卷，v6.9.0 起又回到四行里），把它当退役词会误报引用。
 RETIRED = ["CYCLE_START", "SLOTS_BY_HOUR", "KIND_SEQ", "onlyDay", "BIG_TIPS", "YIFU",
-           "听说", "突围", "默写", "错题精炼", "科目写作", "知识清单",
+           "突围", "默写", "错题精炼", "科目写作", "知识清单",
            "导出全部数据", "JSON 导出", "export 按钮", ".ics", "整点桶", "账本",
            "政治卷", "polMin", "polName", "Politics paper"]
 # 讲「曾经」的行允许出现退役词：那是信息不是假话
