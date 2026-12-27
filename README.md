@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v6.11.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v6.12.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -43,15 +43,15 @@ No framework, no build step, no external requests — it runs offline.
 |---|---|---|
 | Weekly quiz | **— · 0 slots** (no checklist at all since v5.9.27: the daily task card was removed) | The `quizMin` / `eyeMin` fields stay in `CFG` because other scripts read them by name, but they are empty, so no task, no checkbox, no dial arc is derived from them |
 | Eye exercises | **19:00** (1 slot) | Same, green |
-| Break reminder | **every hour on the hour — xx:00 only** — 09:00–21:00 on normal days; 15:00–21:00 on Saturday and 19:00–21:00 on Wednesday; 20 s each (stand up and stretch neck & thighs · fetch water and drink · 20 s with your eyes off the screen) | **A dialog pops up** (not a 20-second pill that disappears while you are in another window): it says which slot this is, how many are left, and offers “start the 20 s break” / “+5 min” / “skip this one”. A break lands on the hour, and the routine-hour nudge lands there too — the two merge into **one dialog** (its sub-line lists that hour's tasks) instead of firing back to back; the “play eye exercise / pick a song” tools moved into the break dialog. All reminders share one notification tag, so there is never more than one card on the desktop. |
+| Break reminder | **every hour on the hour — xx:00 only** — 09:00–21:00 on normal days; **15:00–21:00 on both Wednesday and Saturday** (v6.12.0: Wednesday used to start at 19:00); 20 s each (eye exercises · stand up and stretch neck & thighs · fetch water and drink · 20 s with your eyes off the screen) | **A dialog pops up** (not a 20-second pill that disappears while you are in another window) and it now runs a fixed three-step flow: **① eye exercises** (the video plays *inside* the dialog, no tab switch) → **② a random song** the moment you tap “eye exercises done · start the break” → **③ do this hour's tasks while the song plays**. The song comes from your Bilibili favourites (72 tracks), **each track plays at most once per day** (the list reshuffles only after the whole round is played), and it plays in a small **in-page player at the bottom-right** instead of a new tab — so it stops by itself when the track ends and you can stop it with one tap. A break lands on the hour, and the routine-hour nudge lands there too — the two merge into **one dialog** (its sub-line lists that hour's tasks). All reminders share one notification tag, so there is never more than one card on the desktop. |
 | Routine hours | **10:00–20:00, every full hour** | v5.9.25: at the top of each hour a desktop card plus an in-page nudge say **背诵卡片笔记 · 英语听说训练 · 今日英语单词复习**. It is a pure reminder layer — it never enters the checklist, the denominator or the dial arc, and there is nothing to tick. 21:00 is treated as clock-out, so the last nudge is 20:00. If a task slot lands on the same full hour (10:00 weekly paper, 19:00 eye exercise), only the task dialog opens and the hour nudge is marked as delivered then and there — closing the task dialog does not fire a second popup. |
-| Topic days | **Wednesday / Saturday** | Only two things, each with its own clock: **Wednesday** — breaks hourly 19:00–21:00 (2 slots) and a countdown progress bar 19:00–20:50 for "知识点文档补全"; **Saturday** — breaks hourly 15:00–20:50 (6 slots) and the same progress bar 15:00–20:50 (one reminder at the window start). Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
+| Topic days | **Wednesday / Saturday** | Only two things, and since v6.12.0 **both days share one clock**: breaks hourly **15:00–20:00 (6 slots)**, plus a countdown progress bar **15:00–20:50** for "知识点文档补全" (one reminder at the window start). Wednesday no longer runs 19:00–21:00. Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
 | Catch-up window | 30 min | Opening the page late still fires the slot you just missed |
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
-- **Today's tasks**: 0 rows — nothing to tick any more (v5.9.27). Breaks and work-hour tracking are untouched; the 10:00–20:00 routine reminders are pure nudges. (v5.9.29 adds a separate **ROUTINE** checklist for 10:00–21:00 with its own ticks, makeup marks and hold-to-todo buttons — it does not feed the work-hour denominator.)
+- **Today's tasks**: **0 rows** — no quiz / eye-exercise checklist (v5.9.27). The separate **ROUTINE** grid (v5.9.29, 10:00–21:00) keeps its own ticks and does not feed the work-hour denominator. Since **v6.12.0** its rows run in this order, top to bottom: **眼保健操 → 休息 → 背诵卡片笔记 → 今日英语单词复习 → 英语听说训练 → 中英错句本复习 → 英语卷+动笔写作文**, and every break cell carries the note 「站起来拉伸+打水喝水」 under its checkbox. Ticks, makeup marks and hour-level auto-tick are unchanged.
 - **Last 14 days** bar chart: dashed target line, bars above it turn gold, today is outlined.
 - Tap the version in the footer to open the changelog.
 
@@ -103,7 +103,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 655 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 675 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
