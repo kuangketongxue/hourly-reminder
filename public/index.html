@@ -1012,7 +1012,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
       <span class="eb tnum" id="routineProg">—</span>
     </div>
     <div class="tlist gridwrap" id="routineList"></div>
-    <div class="tnote" id="routineNote">每个整点该做的几项都勾上，这个整点才算做完。休息20秒每 20 分钟一档、整点跳过，也照样打勾。</div>
+    <div class="tnote" id="routineNote">每个整点该做的几项都勾上，这个整点才算做完。休息每整点一档，也照样打勾。</div>
   </section>
 
   <!-- 今日任务 -->
@@ -1107,13 +1107,17 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
   <div class="atime" id="restTime">—</div>
   <h2 id="restTitle">该休息了</h2>
   <div class="rsnum" id="restBig">20<small>秒</small></div>
-  <p id="restDesc">站起来 · 看远处 · 喝水</p>
+  <p id="restDesc">① 站起来拉伸脖子和大腿　② 接水喝水　③ 让眼睛休息 20 秒</p>
   <div class="rskey" id="restKey">—</div>
   <div class="acts">
     <button class="btn primary" id="restStart">开始休息</button>
     <div class="minor">
       <button class="btn" id="restLaterBtn">稍后 5 分钟</button>
       <button class="btn" id="restSkipBtn">这一档跳过</button>
+    </div>
+    <div class="minor" id="restTools" hidden>
+      <button class="btn" id="restEye">▶ 播眼保健操</button>
+      <button class="btn" id="restSong">🎵 随机一首</button>
     </div>
   </div>
 </div>
@@ -1149,7 +1153,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
     </svg>
     <div class="pnum" id="pillNum">20</div>
   </div>
-  <div class="ptxt"><b>休息一下</b><span>站起来 · 看远处 · 喝水</span></div>
+  <div class="ptxt"><b>休息一下</b><span>拉伸 · 喝水 · 看远处</span></div>
   <div class="pact">
     <button id="pillLater">延后</button>
     <button id="pillDone">好了</button>
@@ -1172,10 +1176,10 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
     <div class="eb">休息 <span class="cjk">REST</span></div>
     <div class="srow"><span class="sname">休息提醒</span>
       <button class="sw" id="sRest" role="switch" aria-checked="true" aria-label="休息提醒开关"></button></div>
-    <div class="srow"><span class="sname">提醒间隔</span>
-      <div class="stepper"><button id="stepDown" aria-label="减少间隔">−</button><b id="stepVal">20 分钟</b><button id="stepUp" aria-label="增加间隔">+</button></div></div>
-    <div class="srow"><span class="sname">每次休息</span>
-      <div class="stepper"><button id="secDown" aria-label="减少休息秒数">−</button><b id="secVal">20 秒</b><button id="secUp" aria-label="增加休息秒数">+</button></div></div>
+    <div class="srow"><span class="sname">休息节奏</span><span class="sval">每整点一次</span></div>
+    <div class="srow"><span class="sname">眼睛休息</span>
+      <div class="stepper"><button id="secDown" aria-label="减少眼睛休息秒数">−</button><b id="secVal">20 秒</b><button id="secUp" aria-label="增加眼睛休息秒数">+</button></div></div>
+    <div class="small-note">每档休息只做三件事：站起来拉伸脖子和大腿、接水喝水、闭眼或看远处 20 秒。</div>
   </div>
 
   <div class="sgrp">
@@ -1238,7 +1242,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.10.0',
+  version: '6.11.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1258,17 +1262,17 @@ var CFG = {
   eyeMin: [],                                     /* v5.9.27：今日任务撤掉，不再排眼操（原 19:00） */
   offDays: [3, 6],          /* 周三 / 周六 = 专题日：按专题日程提醒，不再全天静默 */
   /* 专题日（v6.2.0 清空整点 → v6.6.0 → v6.8.0）：周三周六只要两个功能：
-     ① 休息提醒（默认 15:00–21:00，每 20 分钟 20 秒，含整点）；② 15:00–20:50「知识点文档补全」倒计时进度条。
+     ① 休息提醒（默认 15:00–21:00，每整点一档、20 秒）；② 15:00–20:50「知识点文档补全」倒计时进度条。
      v6.9.9（用户 2026-12-24 定）：**周三单独提前到晚上** —— 休息只 19:00–21:00、知识点文档 19:00–20:50；
      周六仍走默认值。按星期分流的两个表在下面 topicRestByDay / topicTaskByDay，
      读点一律走 restWindow(t) 与 topicTaskWindow(t)，不许直接读 CFG.topicTaskFrom。 */
   planHours: [],
   planText: {},
-  /* 休息网格：工作日 09:00–21:00 每 20 分钟一档、每次 20 秒，**整点除外**（v5.9.25，2026-12-01 用户定）——
-     整点让给「常规任务」提醒，休息只在 :20 / :40 响。
-     专题日（v6.7.0，2026-12-16 用户定）15:00–21:00 每 20 分钟一档、**含整点**（专题日没有整点任务可让）。
+  /* 休息网格（v6.11.0，2026-12-27 用户定）：**只在整点**。工作日 09:00–21:00 每个整点一档，
+     专题日 15:00–21:00（周三 19:00 起）同样每整点一档；每档 20 秒（眼睛休息）。
+     旧版「每 20 分钟一档、整点除外」整层取消 —— 间隔不再可调，CFG 里也不再有 restStep。
      窗口读点只走 restWindow(t)、排列只走 restSlots()，不在这里抄第二份。 */
-  restFrom: 540, restTo: 1260, restStep: 20,
+  restFrom: 540, restTo: 1260,
   topicRestFrom: 900, topicRestTo: 1260,
   /* 专题日任务（v6.8.0，2026-12-19 用户定）：**周三 / 周六** 做「知识点文档补全」倒计时，
      到点提醒一次。v6.7.0 的「周三阅读 4 小时」已整段取消（readDays / readFrom / readTo 一并删除）。 */
@@ -1386,10 +1390,10 @@ function topicSchedText(){
    v6.9.9：周三两件事都提前到晚上 —— 休息 19:00 起、知识点文档 19:00–20:50；周六仍 15:00 起。
    isOffDay 这个名字保留（页面、门禁、跨仓库读取都用它），语义从「不推任何提醒」
    变成「不排常规打卡任务」。所有窗口判定只走 restWindow(t)。
-   hourly: 专题日休息网格**不摘整点**（没有整点任务可让），工作日仍按 v5.9.25 摘掉。 */
+   v6.11.0：工作日与专题日的网格规则统一成「只在整点」，hourly 这个分叉字段随之删除。 */
 function restWindow(t){
-  if(!isOffDay(t)) return { from: CFG.restFrom, to: CFG.restTo, hourly: false };
-  return { from: topicRestFromFor(new Date(t).getDay()), to: CFG.topicRestTo, hourly: true };
+  if(!isOffDay(t)) return { from: CFG.restFrom, to: CFG.restTo };
+  return { from: topicRestFromFor(new Date(t).getDay()), to: CFG.topicRestTo };
 }
 function planTextFor(t){
   return isOffDay(t) ? (CFG.planText[new Date(t).getDay()] || '') : '';
@@ -1562,30 +1566,28 @@ function routineAt(nm){
   if(song) desc += ' ｜ 用一首歌的时间做完';
   return { title: title, desc: desc, eye: eye, song: song };
 }
-/* 休息档的真源（v5.9.25）：窗口内按 step 排，工作日把整点一律摘掉。
-   v6.7.0：专题日（w.hourly）不摘整点 —— 15:00–21:00 每 20 分钟一档，从 15:00 起算。
-   写成数组而不是「(rn-from)%step===0」那条算式，是为了「档数 / 第几档 / 下一档 /
-   补挂」四处不再各算一遍、也不会有人再漏掉「整点除外」。 */
-function restSlots(w, step){
+/* 休息档的真源（v6.11.0）：**窗口内每个整点一档**，工作日与专题日同一规则。
+   写成数组而不是「rn % 60 === 0」那条算式，是为了「档数 / 第几档 / 下一档 / 补挂」
+   四处共用一份真值，不会各算一遍。窗口端点若不是整点（专题日窗口都是整点），从下一个
+   整点起算。 */
+function restSlots(w){
   var out = [], m;
-  for(m = w.from; m < w.to; m += step) if(w.hourly || m % 60 !== 0) out.push(m);
+  for(m = Math.ceil(w.from / 60) * 60; m < w.to; m += 60) out.push(m);
   return out;
 }
-function isRestMinute(rn, w, step){
-  if(rn < w.from || rn >= w.to) return false;
-  if((rn - w.from) % step !== 0) return false;
-  return w.hourly || rn % 60 !== 0;
+function isRestMinute(rn, w){
+  return rn >= w.from && rn < w.to && rn % 60 === 0;
 }
 /* 最近一档（含 rn 本身）；窗口内没有则 -1 */
 function lastRestSlot(rn, w){
   var m;
-  for(m = Math.min(rn, w.to - 1); m >= w.from; m--) if(isRestMinute(m, w, st.cfg.step)) return m;
+  for(m = Math.min(rn, w.to - 1); m >= w.from; m--) if(isRestMinute(m, w)) return m;
   return -1;
 }
 /* 下一个 >= rn 的档；窗口内没有则 -1 */
 function nextRestSlot(rn, w){
   var m;
-  for(m = Math.max(rn, w.from); m < w.to; m++) if(isRestMinute(m, w, st.cfg.step)) return m;
+  for(m = Math.max(rn, w.from); m < w.to; m++) if(isRestMinute(m, w)) return m;
   return -1;
 }
 /* 整点提醒的列表与文案：非专题日 = 常规任务，专题日 = 专题日程（13–21 点）。
@@ -1625,7 +1627,10 @@ function dueExtras(t){
   }
   /* 整点那一条单独判：撞上打卡任务时让任务弹窗做那次打断，这里不抢。 */
   if(!out.task && hourAtMin(t, nm) && !isFired('hour' + nm, t)){
-    out.plan = hourTextFor(t);
+    /* v6.11.0：必须把 nm 传下去。原来这里不传，hourTextFor 会回落到 routineHours[0]（10 点），
+       于是 15 点那一档合并进休息弹窗时，副行写的还是 10 点的任务 —— 休息改成只在整点之后
+       这条路径每档都会走到，不修就是每档都撒谎。 */
+    out.plan = hourTextFor(t, nm);
   }
   if(out.task) out.text = '顺带 · 到点了 ' + out.task.gname;
   else if(out.plan) out.text = '顺带 · ' + out.plan;
@@ -1727,7 +1732,7 @@ var st = {
   done: lsGet(K.done, {}),
   fired: lsGet(K.fired, {}),
   sess: lsGet(K.sess, []),
-  cfg: lsGet(K.cfg, { goalH:12, winEndH:CFG.winEnd, restOn:true, step:CFG.restStep, sec:20, sound:false }),
+  cfg: lsGet(K.cfg, { goalH:12, winEndH:CFG.winEnd, restOn:true, sec:20, sound:false }),
   lastRest: lsGet(K.lastRest, ''),
   runUntil: lsGet(K.run, 0),   /* v5.9.12 跑步模式：到这个时刻自动结束，0 = 没在跑 */
   restAns: lsGet(K.ans, { day: '', m: {} }),     /* v5.9.24 每档休息的答复（start / later / skip / hold），按天有效 */
@@ -1763,7 +1768,6 @@ var st = {
     goalH:  clampInt(c.goalH, 1, 20, 12),
     winEndH: clampInt(c.winEndH, 18, 23, CFG.winEnd),   /* 默认值只有一个来源：CFG.winEnd */
     restOn: c.restOn !== false,
-    step:   clampInt(c.step, 5, 60, CFG.restStep),
     sec:    clampInt(c.sec, 10, 60, 20),
     sound:  c.sound === true
   };
@@ -2398,7 +2402,7 @@ function restHolds(t){
   if(st.restSnoozeAt && t < st.restSnoozeAt) return true;
   if(st.pillEnd > t) return true;                            /* 浮条还开着：等它收 */
   var win = restWindow(t), rn = dayMin(t);
-  if(!isRestMinute(rn, win, st.cfg.step)) return false;
+  if(!isRestMinute(rn, win)) return false;
   return st.lastRest !== dayKey(t) + '|' + rn;               /* 本分钟这档还没响 ⇒ 轮到它 */
 }
 function checkDue(t){
@@ -2449,7 +2453,7 @@ function checkDue(t){
      🔴 同刻合并（2026-11-05）：这一分钟若还有任务或专题整点内容，一起写进**这一个**
         弹窗与**这一张**桌面卡，并把它们记成 fired —— 关闭休息弹窗后不再接力弹第二次。
         旧实现是「先弹休息、处理完下一拍再弹任务」，一天 9 次到点变 18 个窗口 + 三种 tag 的卡片。 */
-  if(!isRunMode(t) && st.cfg.restOn && isRestMinute(rn, win, st.cfg.step) &&
+  if(!isRunMode(t) && st.cfg.restOn && isRestMinute(rn, win) &&
      st.lastRest !== dayKey(t) + '|' + rn){
     if(st.alertTask || st.planAsk){ st.pendingRestAt = t; }   /* 别的模态开着：排队，不叠模态 */
     else if(!st.restAsk){
@@ -2646,6 +2650,14 @@ function fireRest(t, ex){
   st.restAskAt = NOW();
   $('restTime').textContent = mmLabel(dayMin(t)) + ' · 第 ' + restIndex(t) + '/' + restTotal(t) + ' 档';
   $('restKey').textContent = restKeyText(t, ex);
+  /* v6.11.0：休息只在整点，而整点本来就有常规任务提醒 —— 两者按「同刻只弹一次」并进这一个
+     弹窗，整点弹窗不再单独出现。原来只长在整点弹窗上的「播眼保健操 / 随机一首」跟着搬过来，
+     否则这两件事会随着整点弹窗一起消失（这一档没有整点任务时两颗都藏起来）。 */
+  var mergedInfo = (ex && ex.plan) ? routineAt(dayMin(t)) : null;
+  var rEye = $('restEye'), rSong = $('restSong'), rTools = $('restTools');
+  if(rEye) rEye.hidden = !(mergedInfo && mergedInfo.eye);
+  if(rSong) rSong.hidden = !(mergedInfo && mergedInfo.song);
+  if(rTools) rTools.hidden = !!(rEye.hidden && rSong.hidden);
   /* v5.9.28：休息弹窗不再有「挂起」。一天 24 档都往待办里堆，那条栏就从
      「还剩什么事要做」变成「今天没休息够」，真正要紧的整点任务反而被淹掉。
      同刻合并进来的内容仍写进副行（一次到点只说一次），但休息本身只有开始 / 稍后 / 跳过。 */
@@ -2842,9 +2854,9 @@ function totalCount(t){
   for(i = 0; i < GRID_HOURS.length; i++) n += restSlotsForHour(GRID_HOURS[i]).length;
   return n;
 }
-function restTotal(t){ return restSlots(restWindow(t || NOW()), st.cfg.step).length; }
+function restTotal(t){ return restSlots(restWindow(t || NOW())).length; }
 function restIndex(t){
-  var w = restWindow(t || NOW()), rn = dayMin(t || NOW()), s = restSlots(w, st.cfg.step), i;
+  var w = restWindow(t || NOW()), rn = dayMin(t || NOW()), s = restSlots(w), i;
   for(i = 0; i < s.length; i++) if(rn <= s[i]) return i + 1;
   return s.length;
 }
@@ -3184,8 +3196,8 @@ function renderNow(t){
   if(isOffDay(t)){
     var pw = restWindow(t), tw = topicTaskWindow(t);
     box = { state:'专题日', cls:'off', name:offDayNames('/') + '专题日程', cd:'',
-            next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每 ' + st.cfg.step +
-                 ' 分钟休息 · ' + mmLabel(tw.from) + '–' + mmLabel(tw.to) + ' ' + CFG.topicTaskName };
+            next:mmLabel(pw.from) + '–' + mmLabel(pw.to) + ' 每整点休息 · ' +
+                 mmLabel(tw.from) + '–' + mmLabel(tw.to) + ' ' + CFG.topicTaskName };
   }else if(nm >= winEndH()*60){
     /* 收工之后：如实说「今天的整点任务都过了」，不再用「今天排完了」这种把工时也一起
        判死的说法（工时是另一件事，人可能还在学）。明天第一档看真实窗口。 */
@@ -3323,7 +3335,7 @@ function renderTasks(t){
        不能拿「今天这一天的窗口」去代表两天（原来两天都是 15:00，写一天没出错）。 */
     var ts = topicSchedText(), tw = topicTaskWindow(t);
     $('restDayNote').textContent = '今天是专题日。' + offDayNames('、') + '的作息：休息提醒 ' +
-      ts.rest + ' 每 ' + st.cfg.step + ' 分钟一次、' + st.cfg.sec + ' 秒；' + ts.task +
+      ts.rest + ' 每整点一次、' + st.cfg.sec + ' 秒；' + ts.task +
       ' 做「' + CFG.topicTaskName + '」（今天这段是 ' + mmLabel(tw.from) + '–' + mmLabel(tw.to) + '）。' +
       '今天不排常规打卡任务；清单照常显示、打勾与计时照记 —— 今天学了多久仍算进工时与最近 14 天。';
     var chips = '', seen = {};
@@ -3480,10 +3492,9 @@ function tasksForHour(h){
    用户原话「休息空格要对应10点、11点……，比如10点到11点要2个休息空格」
    ⇒ 不再是横排 18 格，而是**每个整点列下挂 2 格**（该小时内 :20 / :40 两档），
      与上面六个任务行共用同一套列网格，一眼就能看出哪个小时还没歇。
-   v6.9.5：6:30 那列不挂休息格（休息窗口 09:00 起，6:50/7:10 不在窗口内）。
-   v6.9.8：早读档平移到 9:30 后同样不挂休息格 —— 9:30 不是整点，h*60+20/40 会算出
-   9:50 / 10:10 两个不在 20 分钟休息网格上的假档，必须与 6:30 一样返回空。 */
-function restSlotsForHour(h){ return h === 9.5 ? [] : [h * 60 + 20, h * 60 + 40]; }
+   v6.11.0：改成**每个整点列挂 1 格**（这一小时的 :00），格数从 20 降到 10。
+   9:30 那列仍不挂 —— 9:30 不是整点，h*60 会算出 570 这个不在休息网格上的假档。 */
+function restSlotsForHour(h){ return h === 9.5 ? [] : [h * 60]; }
 var CELL_REST = 'rest';        /* 休息20秒那一行的键（不是整点，不参与整点自动打勾） */
 function cellKey(taskK, h){ return taskK + '@' + h; }
 function cellDone(t, taskK, h){ return !!st.done[tkey(t, cellKey(taskK, h))]; }
@@ -3583,7 +3594,7 @@ function renderRoutine(t){
   if(isOffDay(t)){
     var pw = restWindow(t), tw2 = topicTaskWindow(t);
     host.innerHTML = '<div class="gempty">专题日不排常规任务：' + mmLabel(pw.from) + '–' +
-      mmLabel(pw.to) + ' 每 ' + st.cfg.step + ' 分钟休息，' + mmLabel(tw2.from) +
+      mmLabel(pw.to) + ' 每整点休息，' + mmLabel(tw2.from) +
       '–' + mmLabel(tw2.to) + ' ' + CFG.topicTaskName + '。</div>';
     $('routineProg').textContent = '—';
     return;
@@ -3635,7 +3646,7 @@ function renderRoutine(t){
   }
 
   /* 休息 20 秒：每个整点列下挂 2 格（:20 / :40），与上面六行共用同一套列网格 */
-  html += '<div class="grow grest"><span class="gname">休息20秒</span>';
+  html += '<div class="grow grest"><span class="gname">休息</span>';
   for(i = 0; i < cols.length; i++){
     var rsList = restSlotsForHour(cols[i]);
     html += '<span class="grestcell">';
@@ -3651,7 +3662,7 @@ function renderRoutine(t){
       html += '<button class="gcell gchk rchk' + (ron ? ' done' : '') + (rfuture ? ' wait' : '') + '"' +
               ' type="button" data-rest="' + rs + '"' + (rfuture ? ' disabled' : '') +
               ' aria-pressed="' + (ron ? 'true' : 'false') + '"' +
-              ' aria-label="' + mmLabel(rs) + ' 休息20秒' + (ron ? '，已打勾，再点撤销' : (rfuture ? '，未到点' : '，补记打勾')) + '">' +
+              ' aria-label="' + mmLabel(rs) + ' 休息（拉伸·喝水·眼睛20秒）' + (ron ? '，已打勾，再点撤销' : (rfuture ? '，未到点' : '，补记打勾')) + '">' +
               '<span class="box" aria-hidden="true">\u2713</span></button>';
     }
     html += '</span>';
@@ -3695,7 +3706,7 @@ $('routineList').addEventListener('click', function(e){
     return;
   }
 
-  /* 休息格：每 20 分钟一档，打勾记一笔 */
+  /* 休息格：每整点一档，打勾记一笔 */
   var rc = el.closest ? el.closest('.rchk') : null;
   if(rc && !rc.disabled){
     var rs = Number(rc.getAttribute('data-rest'));
@@ -3703,7 +3714,7 @@ $('routineList').addEventListener('click', function(e){
     var ron = !st.done[rk];
     if(ron) st.done[rk] = 1; else delete st.done[rk];
     saveDone();
-    toast(ron ? ('已打勾 · ' + mmLabel(rs) + ' 休息20秒') : ('已撤销 · ' + mmLabel(rs) + ' 休息20秒'));
+    toast(ron ? ('已打勾 · ' + mmLabel(rs) + ' 休息') : ('已撤销 · ' + mmLabel(rs) + ' 休息'));
     renderRoutine(t);
     return;
   }
@@ -3871,7 +3882,7 @@ function nextRestMin(t){
   var nm = dayMin(t), n, w = restWindow(t);
   if(nm < w.from) return w.from;
   if(nm >= w.to) return null;
-  n = (!isRestMinute(nm, w, st.cfg.step) || st.lastRest === dayKey(t) + '|' + nm)
+  n = (!isRestMinute(nm, w) || st.lastRest === dayKey(t) + '|' + nm)
     ? nextRestSlot(nm + 1, w) : nm;
   return n < 0 ? null : n;
 }
@@ -3926,14 +3937,14 @@ function renderRest(t){
       var snLeft = Math.max(0, Math.round((snz - t)/60000));
       $('restNext').innerHTML = '已延后 · ' + mmLabel(snMin) +
         '<span>' + (snLeft <= 0 ? '就是现在' : '还有 ' + snLeft + ' 分钟') + '</span>';
-      $('restNote').textContent = mmLabel(w.from) + '–' + mmLabel(w.to) + ' · 每 ' + st.cfg.step + ' 分钟（整点除外）';
+      $('restNote').textContent = mmLabel(w.from) + '–' + mmLabel(w.to) + ' · 每整点一次';
       return;
     }
   }
   var leftMin = nextMin - nm;
   $('restNext').innerHTML = (leftMin === 0 ? '就是现在' : '下次 ' + mmLabel(nextMin)) +
     '<span>' + (leftMin === 0 ? '' : '还有 ' + leftMin + ' 分钟') + '</span>';
-  $('restNote').textContent = mmLabel(w.from) + '–' + mmLabel(w.to) + ' · 每 ' + st.cfg.step + ' 分钟（整点除外）';
+  $('restNote').textContent = mmLabel(w.from) + '–' + mmLabel(w.to) + ' · 每整点一次';
 }
 function renderPill(){
   if(!st.pillEnd) return;
@@ -4170,6 +4181,11 @@ $('planSkip').addEventListener('click', function(){
 /* v6.3.4（2026-12-11 用户定）：先眼操、后歌曲，一步一步来。
    点「播眼保健操」→ 开视频 + 按钮变成「眼操做完了 → 挑歌」；
    点第二次 → 开收藏夹。不自动开新标签（会被浏览器拦），但把下一步直接摆在手边。 */
+$('restEye').addEventListener('click', function(){
+  window.open(EYE_VIDEO, '_blank', 'noopener');
+  toast('眼保健操已打开 · 做完接着挑歌');
+});
+$('restSong').addEventListener('click', function(){ playRandomSong(); });
 $('planEye').addEventListener('click', function(){
   var btn = $('planEye');
   window.open(EYE_VIDEO, '_blank', 'noopener');
@@ -4226,6 +4242,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.11.0', d:'12-27', n:'休息改成只在整点，内容固定成三件事。① 节奏：原来是工作日 09:00–21:00 每 20 分钟一档、整点除外（一天 24 档），现在改成**每个整点一档**（09:00–20:00 共 12 档）；专题日同样每整点（周六 15:00–20:00 六档、周三 19:00–20:00 两档）。设置里的「提醒间隔」整条删除 —— 间隔不再可调，CFG 里也不再有 restStep。② 内容：休息只做三件事 —— 站起来拉伸脖子和大腿、接水喝水、闭眼或看远处 20 秒；弹窗正文、20 秒浮条、桌面卡片、今日任务那一行全部换成这套说法，「休息20秒」行改名为「休息」。③ 同刻合并：整点本来就有常规任务提醒，现在休息也落在整点，两者按既有「同刻只弹一次」的规则并进同一个弹窗，整点弹窗不再单独弹；原来只长在整点弹窗上的「播眼保健操 / 随机一首」两颗按钮搬到休息弹窗（这一档有整点任务时才显示），不然这两件事会跟着整点弹窗一起消失。④ 今日任务的休息行改成每小时一格，格数 20 → 10。计时、工时、打卡、表盘弧、补响窗口一条没动。' },
   { v:'v6.10.0', d:'12-25', n:'视觉升级「校时机芯」：统一香槟黄铜刻线与表圈、象牙读数与蓝钢秒针；桌面今日任务与最近14天重新分栏，消除右下空白；运行中的开始/暂停按钮改为清晰的描边状态，休息勾选格放大到24px，英语卷短标签与单词提示更清楚，按钮读屏名称与可见短标签一致。作息与提醒逻辑不变。' },
   { v:'v6.9.9', d:'12-24', n:'周三提前到晚上：① 知识点文档补全从 15:00 起改成 19:00–20:50（周六仍 15:00–20:50）；② 周三的休息提醒只在 19:00–21:00 响，15:00–19:00 不再提醒（周六仍 15:00–21:00）。' },
   { v:'v6.9.8', d:'12-23', n:'英语卷的「语法填空 + A篇」从早上 6:30 挪到 9:30，其他篇目（10 点 B 篇、11 点 C 篇、12 点 D 篇、13 点七选五、14 点完形、15 点应用文、16 点读后续写）时刻不变。周三周六照旧不排。' },
@@ -4392,7 +4409,6 @@ function syncSettings(){
   syncNotifUI();
   $('sRest').setAttribute('aria-checked', st.cfg.restOn ? 'true' : 'false');
   $('sSound').setAttribute('aria-checked', st.cfg.sound ? 'true' : 'false');
-  $('stepVal').textContent = st.cfg.step + ' 分钟';
   $('secVal').textContent = st.cfg.sec + ' 秒';
   $('goalVal').textContent = st.cfg.goalH + 'h';
   $('winVal').textContent = mmLabel(winEndH()*60);
@@ -4414,8 +4430,6 @@ function bump(key, delta, lo, hi){
   /* 收工时刻变了：分段条的冷色段与收工参考线、以及「已收工」那一格都要重画 */
   _stripSig = ''; renderDayStrip(NOW()); renderNow(NOW());
 }
-$('stepDown').addEventListener('click', function(){ bump('step', -5, 5, 60); });
-$('stepUp').addEventListener('click',   function(){ bump('step', +5, 5, 60); });
 $('secDown').addEventListener('click',  function(){ bump('sec', -5, 10, 60); });
 $('secUp').addEventListener('click',    function(){ bump('sec', +5, 10, 60); });
 $('goalDown').addEventListener('click', function(){ bump('goalH', -1, 1, 20); });
@@ -4613,10 +4627,10 @@ function syncDerived(){
       CFG.routineHours[CFG.routineHours.length - 1] + ' 点每个整点提醒（' +
       routineAt(CFG.routineHours[0] * 60).desc + '）；' +
       '今日任务卡已撤（不再有打卡清单，计时与休息照常）；' +
-      '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 每 ' + st.cfg.step +
-      ' 分钟一次、整点除外。' +
-      offDayNames('、') + '是专题日：休息 ' + ts.rest + ' 每 ' + st.cfg.step + ' 分钟一次 ' +
-      st.cfg.sec + ' 秒（含整点）；' + ts.task + ' 做「' + CFG.topicTaskName + '」倒计时进度条，不排整点任务。' +
+      '休息 ' + mmLabel(CFG.restFrom) + '–' + mmLabel(CFG.restTo) + ' 只在整点、每次 ' +
+      st.cfg.sec + ' 秒（站起来拉伸脖子和大腿 · 接水喝水 · 闭眼或看远处）。' +
+      offDayNames('、') + '是专题日：休息 ' + ts.rest + ' 每整点一次 ' +
+      st.cfg.sec + ' 秒；' + ts.task + ' 做「' + CFG.topicTaskName + '」倒计时进度条，不排整点任务。' +
       '同一分钟撞上多件事只弹一次，桌面上也只留一张卡片。';
     el.textContent = sched;
     /* <meta name="description"> 不能把同一份时刻抄死在 <head> 里。 */

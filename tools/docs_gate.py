@@ -117,7 +117,6 @@ def truth():
         t["topicTaskByDay"][int(d)] = (int(f), int(to))
     t["restFrom"] = int(one(r"restFrom:\s*(\d+)", "CFG.restFrom"))
     t["restTo"] = int(one(r"restTo:\s*(\d+)", "CFG.restTo"))
-    t["restStep"] = int(one(r"restStep:\s*(\d+)", "CFG.restStep"))
     t["catchMin"] = int(one(r"catchMin:\s*(\d+)", "CFG.catchMin"))
     t["winEnd"] = int(one(r"winEnd:\s*(\d+)", "CFG.winEnd"))
     m = re.search(r"quizName:\s*'([^']*)'", src)
@@ -210,10 +209,11 @@ def check_docs(T, docs):
                                    T["restTo"] // 60, T["restTo"] % 60)
     if win not in zh:
         bad += fail("README_zh 的休息窗口不是「%s」" % win)
-    if "every %d min" % T["restStep"] not in docs["README.md"]:
-        bad += fail("README.md 的休息间隔不是「every %d min」" % T["restStep"])
-    if ("每 %d 分钟" % T["restStep"]) not in zh:
-        bad += fail("README_zh 的休息间隔不是「每 %d 分钟」" % T["restStep"])
+    # v6.11.0：间隔不再是可调的分钟数，改成「每整点一次」
+    if "every hour on the hour" not in docs["README.md"]:
+        bad += fail("README.md 的休息节奏不是「every hour on the hour」")
+    if "每个整点" not in zh:
+        bad += fail("README_zh 的休息节奏不是「每个整点」")
     if "%d min" % T["catchMin"] not in docs["README.md"]:
         bad += fail("README.md 的补响窗口不是「%d min」" % T["catchMin"])
     # R5b 专题日休息窗口：和工作日窗口是两个数，文档只写一个就是漏了半天日程
@@ -319,8 +319,8 @@ def selftest(T):
     planted = [
         ("README.md", re.compile(r"(\|\s*Version\s*\|\s*v)[0-9.]+"), r"\g<1>0.0.1", "版本号"),
         ("README.md", re.compile(r"Today's tasks\W{0,20}?\d+( rows)"), r"Today's tasks: 42\g<1>", "清单行数"),
-        ("README_zh.md", re.compile(r"每 \d+ 分钟"), "每 99 分钟", "休息间隔"),
-        ("README.md", re.compile(r"every \d+ min"), "every 99 min", "英文休息间隔"),
+        ("README_zh.md", re.compile(r"每个整点"), "每 99 分钟", "休息节奏（每整点）"),
+        ("README.md", re.compile(r"every hour on the hour"), "every 99 min", "英文休息节奏"),
         ("README_zh.md", re.compile(re.escape(_tw_s)), "99:99", "专题日休息窗口"),
         ("README.md", re.compile(re.escape(_tw_wed_s)), "99:99", "周三专题日休息窗口"),
     ]
@@ -352,9 +352,9 @@ def main():
         sys.exit(0 if ok else 1)
     docs = load_docs()
     bad, n = check_docs(T, docs)
-    print("真源：v%s · 每周必刷 %d 档 · 清单 %d 行 · 工作日休息 %s–%s / 专题日 %s–%s 每 %d 分钟 · 补响 %d 分钟 · check.js %s 条"
+    print("真源：v%s · 每周必刷 %d 档 · 清单 %d 行 · 工作日休息 %s–%s / 专题日 %s–%s 每整点 · 补响 %d 分钟 · check.js %s 条"
           % (T["version"], len(T["quizMin"]), T["total"], hhmm(T["restFrom"]), hhmm(T["restTo"]),
-             hhmm(T["topicRestFrom"]), hhmm(T["topicRestTo"]), T["restStep"], T["catchMin"], n))
+             hhmm(T["topicRestFrom"]), hhmm(T["topicRestTo"]), T["catchMin"], n))
     if bad:
         print("查出 %d 项文档漂移" % bad)
         sys.exit(1)
