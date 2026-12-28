@@ -47,7 +47,8 @@ No framework, no build step, no external requests — it runs offline.
 | Routine hours | **10:00–20:00, every full hour** | v5.9.25: at the top of each hour a desktop card plus an in-page nudge say **背诵卡片笔记 · 英语听说训练 · 今日英语单词复习**. It is a pure reminder layer — it never enters the checklist, the denominator or the dial arc, and there is nothing to tick. 21:00 is treated as clock-out, so the last nudge is 20:00. If a task slot lands on the same full hour (10:00 weekly paper, 19:00 eye exercise), only the task dialog opens and the hour nudge is marked as delivered then and there — closing the task dialog does not fire a second popup. |
 | Topic days | **Wednesday / Saturday** | Only two things, and since v6.12.0 **both days share one clock**: breaks hourly **15:00–20:00 (6 slots)**, plus a countdown progress bar **15:00–20:50** for "知识点文档补全" (one reminder at the window start). Wednesday no longer runs 19:00–21:00. Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
-| Catch-up window | 30 min | Opening the page late still fires the slot you just missed |
+
+| Efficiency log | **v6.13.0** | A notebook for “what I did between what time and what time, and how much”. Pick a category (高考 / 赚钱 / 投资), add a second and a third level, a start and an end time down to the second, the amount and its unit — the page computes **efficiency = amount ÷ minutes** as you type (e.g. 4 pages ÷ 90 min = 0.0444 pages/min). Kept per day in `hr4_eff`, last 60 days; every day starts blank and yesterday never leaks in, while history stays for the “previous day” button. The daily-review script reads it through `window.__hr4.effSummary()`. |
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
@@ -92,6 +93,7 @@ cd hourly-reminder
 | `hr4_cfg` | `{goalH, winEndH, restOn, step, sec, sound}` |
 | `hr4_last_rest` | `'2026-10-15|600'` last break |
 | `hr4_permooff` | `1` = the user dismissed the “enable notifications” banner |
+| `hr4_eff` | `{ '2026-12-28': [ {id, st, en, c1, c2, c3, txt, amt, unit, min, eff} ] }` — the efficiency log, one array per day, `efPrune()` keeps the last 60 days |
 
 Timing uses a **session-interval model**: every statistic is Σ(session ∩ range), so crossing midnight,
 a week or a month is automatically correct. While running, a heartbeat is persisted every 10 s.
