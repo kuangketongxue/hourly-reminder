@@ -2480,7 +2480,7 @@ section('歌单全量 + 当天不重复（v6.9.3）');
 })();
 
 
-/* ── v6.13.0 效率本（用户 2026-12-28 需求：精确时间 / 内容 / 三级分类 / 任务量与效率 / 每日重置） ──
+/* ── v6.13.0 / v6.14.0 效率本（v6.14 起按飞书「时间负债」Base 的三层分类 + 时长÷工作量口径） ──
    判据分两套：状态（数据层）与界面（渲染层）分开断言 —— 只查一套会漏掉另一套（§3h3）。 */
 (function(){
   const dom = mkDom({});
@@ -2495,11 +2495,11 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   ok('② 空态有提示文案', doc.getElementById('efList').innerHTML.indexOf('还没有记录') >= 0);
 
   const r = E.effAdd({ day: D, st: D + 'T18:00:00', en: D + 'T19:30:00',
-                       c1: '高考', c2: '英语', c3: '一轮',
+                       dim: '时间管理', c1: '学习', c2: '阅读',
                        txt: '英语一轮 P12-15', amt: 4, unit: '页' });
   eq('③ 时长算成 90 分钟', r.min, 90);
-  eq('③ 效率分 = 4÷90', r.eff, 0.0444);
-  eq('③ 三条分类都存下', [r.c1, r.c2, r.c3].join('/'), '高考/英语/一轮');
+  eq('③ 效率 = 90÷4（每页 22.5 分钟）', r.eff, 22.5);
+  eq('③ 三层分类都存下', [r.dim, r.c1, r.c2].join('/'), '时间管理/学习/阅读');
   eq('③ 存进当天', E.effToday().length, 1);
 
   E.efRender();
@@ -2511,13 +2511,13 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   eq('⑤ 昨天不加进来', E.effSummary(Y).count, 0);
   eq('⑤ 今天还是 1 条', E.effSummary(D).count, 1);
 
-  const bad = E.effAdd({ day: D, st: D + 'T19:00:00', en: D + 'T18:00:00', c1: '高考', amt: 4, unit: '页' });
+  const bad = E.effAdd({ day: D, st: D + 'T19:00:00', en: D + 'T18:00:00', dim: '时间管理', c1: '学习', amt: 4, unit: '页' });
   eq('⑥ 结束早于开始 → 时长 0', bad.min, 0);
   eq('⑥ 时长 0 → 不给效率分', bad.eff, null);
 
   const s = E.effStats(D);
   eq('⑦ 共 2 条', s.n, 2);
-  eq('⑦ 大类只有高考', Object.keys(s.by).join(','), '高考');
+  eq('⑦ 大类只有学习', Object.keys(s.by).join(','), '学习');
   eq('⑦ 累计 90 分钟', s.min, 90);
 
   eq('⑧ 清空当天返回条数', E.effClearDay(D), 2);
@@ -2538,6 +2538,25 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   eq('⑩ 点按钮后面板开了', W3.document.getElementById('effSheet').hidden, false);
   W3.document.getElementById('efClose').click();
   eq('⑩ 点关闭后面板关了', W3.document.getElementById('effSheet').hidden, true);
+
+  /* ⑫ v6.14.0：维度联动与效率方向 */
+  const W5 = mkDom({}).window;
+  W5.document.getElementById('effBtn').click();
+  const dims = W5.document.getElementById('efDim');
+  ok('⑫ 维度下拉已填充', !!dims && dims.options.length === 3);
+  const c1sel = W5.document.getElementById('efC1');
+  const timeMgmt = Array.from(c1sel.options).map(o => o.value).join(',');
+  ok('⑫ 时间管理下才出工作/生活/学习/娱乐/休息/运动', timeMgmt.indexOf('工作') >= 0 && timeMgmt.indexOf('项目收入') < 0);
+  W5.document.getElementById('efDim').value = '收入管理';
+  W5.document.getElementById('efDim').dispatchEvent(new W5.Event('change'));
+  const incMgmt = Array.from(W5.document.getElementById('efC1').options).map(o => o.value).join(',');
+  ok('⑫ 收入管理下换成收入四类', incMgmt.indexOf('项目收入') >= 0 && incMgmt.indexOf('工作') < 0);
+  eq('⑫ 二级项目 17 项', W5.document.getElementById('efC2').options.length, 17);
+
+  /* ⑬ 工作量 0 不给效率分 */
+  const E6 = mkDom({}).window.__hr4;
+  const z = E6.effAdd({ day: D, st: D + 'T10:00:00', en: D + 'T11:00:00', dim: '时间管理', c1: '学习', amt: 0, unit: '页' });
+  eq('⑬ 工作量为 0 → 不给效率分', z.eff, null);
 
   /* ⑪ 脏数据不许把渲染打崩：非数组 / 缺字段 / 超长文本 */
   const dirty = {};
