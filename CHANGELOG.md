@@ -9,7 +9,7 @@
 - **每日重置**：界面每天从空白的「记一条」开始，列表只显示当天（`efViewDay` 默认今天），昨天的不混进来；「前一天 / 后一天」可翻历史，「清空这一天」可删。**数据本身按天留着** —— 用户说的是「每天从空白开始」，不是「把历史删掉」，保留趋势能力。
 - **给每日复盘的读取口**：`window.__hr4` 新增 `effToday()` / `effAll()` / `effSummary(day)` / `effStats(day)` / `effAdd(rec)` / `effClearDay(day)` / `efDayKey()` / `efPrune()` / `efRender()`。`effSummary` 返回 `{day, count, minutes, byCat, best}`，全是基本类型，JSON 化安全。
 - **跨仓库契约**：`feishu-daily-review/scripts/hr_today.js` 已加 `eff` / `effRows` 两个输出字段（`eff` 来自 `H.effSummary(DAY)`）。老版本站点没有这个口时取到 `null`，调用方须降级，不许当成「当天没记录」。
-- **门禁**：`smoke` ✓ · `check.js` **701 条**全绿（新增 26 条效率本断言：入口 / 空态 / 效率分算对 / 三级分类 / 按天隔离 / 时间填错不给分 / 汇总 / 清空 / prune / 面板开关 / 脏数据不崩）· `axe --gate` 见本轮实测 · `docs_gate` R1–R8 全过 + 自检通过。
+- **门禁**：`smoke` ✓ · `check.js` **701 条**全绿（新增 26 条效率本断言：入口 / 空态 / 效率分算对 / 三级分类 / 按天隔离 / 时间填错不给分 / 汇总 / 清空 / prune / 面板开关 / 脏数据不崩）· `axe --gate` **26 状态 0 违规**（跳 3；新增「效率本面板」状态，1280 / 430 双档）· `docs_gate` R1–R8 全过 + 自检通过。
 
 ## [6.12.0] - 2026-12-27
 
