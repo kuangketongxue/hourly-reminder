@@ -217,6 +217,16 @@ const STATES = [
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
+  ['效率本面板（v6.13.0）', `(function(){
+      var b=document.getElementById('effBtn');
+      if(!b) return {ok:false,why:'no #effBtn'};
+      b.click();
+      var d=document.getElementById('effSheet');
+      if(!d || d.hidden) return {ok:false,why:'effSheet 没打开'};
+      var cs=getComputedStyle(d), r=d.getBoundingClientRect();
+      return {ok: cs.visibility==='visible' && r.width>200 && r.height>120 && r.top>=0,
+              why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
   ['更新记录展开', `(function(){
       var s=document.getElementById('sheet'), l=document.getElementById('logList');
       if(!s || !l) return {ok:false,why:'no #sheet / #logList'};
