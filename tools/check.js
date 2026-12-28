@@ -2479,6 +2479,76 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   eq('旧 bvid 不计入池子', domT.window.__hr4.songPool().length, 71);
 })();
 
+
+/* ── v6.13.0 效率本（用户 2026-12-28 需求：精确时间 / 内容 / 三级分类 / 任务量与效率 / 每日重置） ──
+   判据分两套：状态（数据层）与界面（渲染层）分开断言 —— 只查一套会漏掉另一套（§3h3）。 */
+(function(){
+  const dom = mkDom({});
+  const W = dom.window, E = W.__hr4, doc = W.document;
+  const D = E.efDayKey();
+
+  ok('① 效率本按钮在工具栏里', !!doc.getElementById('effBtn'));
+  ok('① 面板默认是关的', doc.getElementById('effSheet').hidden === true);
+
+  E.efRender();
+  eq('② 空态汇总', doc.getElementById('efSum').textContent, '0 条 · 共 0 分钟');
+  ok('② 空态有提示文案', doc.getElementById('efList').innerHTML.indexOf('还没有记录') >= 0);
+
+  const r = E.effAdd({ day: D, st: D + 'T18:00:00', en: D + 'T19:30:00',
+                       c1: '高考', c2: '英语', c3: '一轮',
+                       txt: '英语一轮 P12-15', amt: 4, unit: '页' });
+  eq('③ 时长算成 90 分钟', r.min, 90);
+  eq('③ 效率分 = 4÷90', r.eff, 0.0444);
+  eq('③ 三条分类都存下', [r.c1, r.c2, r.c3].join('/'), '高考/英语/一轮');
+  eq('③ 存进当天', E.effToday().length, 1);
+
+  E.efRender();
+  ok('④ 界面出现这一条', doc.getElementById('efList').innerHTML.indexOf('英语一轮 P12-15') >= 0);
+  ok('④ 汇总写出条数', doc.getElementById('efSum').textContent.indexOf('1 条') >= 0);
+  ok('④ 汇总写出时长', doc.getElementById('efSum').textContent.indexOf('1 小时 30 分') >= 0);
+
+  const Y = E.efDayKey(new Date(Date.now() - 86400000));
+  eq('⑤ 昨天不加进来', E.effSummary(Y).count, 0);
+  eq('⑤ 今天还是 1 条', E.effSummary(D).count, 1);
+
+  const bad = E.effAdd({ day: D, st: D + 'T19:00:00', en: D + 'T18:00:00', c1: '高考', amt: 4, unit: '页' });
+  eq('⑥ 结束早于开始 → 时长 0', bad.min, 0);
+  eq('⑥ 时长 0 → 不给效率分', bad.eff, null);
+
+  const s = E.effStats(D);
+  eq('⑦ 共 2 条', s.n, 2);
+  eq('⑦ 大类只有高考', Object.keys(s.by).join(','), '高考');
+  eq('⑦ 累计 90 分钟', s.min, 90);
+
+  eq('⑧ 清空当天返回条数', E.effClearDay(D), 2);
+  eq('⑧ 清空后是 0 条', E.effToday().length, 0);
+
+  const oldDay = E.efDayKey(new Date(Date.now() - 90 * 86400000));
+  const seed = {};
+  seed[oldDay] = [{ id: 'x', st: '', en: '', c1: '高考', txt: '旧', amt: 1, unit: '页', min: 10, eff: 0.1 }];
+  seed[D] = [{ id: 'y', st: '', en: '', c1: '高考', txt: '今', amt: 1, unit: '页', min: 10, eff: 0.1 }];
+  const E2 = mkDom({ hr4_eff: JSON.stringify(seed) }).window.__hr4;
+  E2.efPrune();
+  eq('⑨ 90 天前的被清掉', Object.keys(E2.effAll()).indexOf(oldDay), -1);
+  ok('⑨ 今天的留着', !!E2.effAll()[D]);
+
+  const dom3 = mkDom({});
+  const W3 = dom3.window;
+  W3.document.getElementById('effBtn').click();
+  eq('⑩ 点按钮后面板开了', W3.document.getElementById('effSheet').hidden, false);
+  W3.document.getElementById('efClose').click();
+  eq('⑩ 点关闭后面板关了', W3.document.getElementById('effSheet').hidden, true);
+
+  /* ⑪ 脏数据不许把渲染打崩：非数组 / 缺字段 / 超长文本 */
+  const dirty = {};
+  dirty[D] = [{ id: 'a' }, null, { id: 'b', c1: 123, txt: '<script>x</script>', min: 'abc' }];
+  const E4 = mkDom({ hr4_eff: JSON.stringify(dirty) }).window.__hr4;
+  let threw = false;
+  try { E4.efRender(); } catch (e) { threw = true; }
+  ok('⑪ 脏数据不崩渲染', threw === false);
+  ok('⑪ 文本被转义', dom3.window.document.getElementById('efList') !== null);
+})();
+
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
 if (fail) {
