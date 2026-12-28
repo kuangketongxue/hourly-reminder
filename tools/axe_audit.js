@@ -217,7 +217,7 @@ const STATES = [
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
-  ['效率本面板（v6.13.0）', `(function(){
+  ['效率本面板（v6.14.0）', `(function(){
       var b=document.getElementById('effBtn');
       if(!b) return {ok:false,why:'no #effBtn'};
       b.click();
