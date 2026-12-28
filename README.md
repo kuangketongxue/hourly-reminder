@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v6.14.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v6.14.1 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -48,7 +48,7 @@ No framework, no build step, no external requests — it runs offline.
 | Topic days | **Wednesday / Saturday** | Only two things, and since v6.12.0 **both days share one clock**: breaks hourly **15:00–20:00 (6 slots)**, plus a countdown progress bar **15:00–20:50** for "知识点文档补全" (one reminder at the window start). Wednesday no longer runs 19:00–21:00. Regular checklist slots are not scheduled, but the list stays visible and **ticks still count** |
 | Work timer | 12 h daily target | Manual start / pause, session-interval model. The wind-down hour is adjustable (18–23); segments after it are drawn in a cool colour beside a wind-down marker — that is "longer than planned", not a violation |
 | Catch-up window | 30 min | Opening the page late still fires the slot you just missed |
-| Efficiency log | **v6.14.0** | A notebook for “what I did between what time and what time, and how much”. Three category levels mirroring the Feishu 「时间负债」 Base: **management dimension** (收入管理 / 时间管理 / 项目管理) → **level-1 category**, which filters by dimension (时间管理 gives 工作 / 生活 / 学习 / 娱乐 / 休息 / 运动; 收入管理 gives the four income types; 项目管理 gives 生产型 / 学习型项目) → **level-2 project** (17 fixed items such as 日常工作 / 吃饭 / 通勤 / 跑步 / 阅读 / AI 学习). Add start and end times down to the second, the amount and its unit — the page computes **efficiency = minutes ÷ amount**, i.e. minutes per unit (e.g. 4 pages in 90 min = 22.5 min/page, lower is better), matching all 46 real records in that Base. Kept per day in `hr4_eff`, last 60 days; every day starts blank and yesterday never leaks in. The daily-review script reads it through `window.__hr4.effSummary()`. |
+| Efficiency log | **v6.14.0** | A notebook for “what I did between what time and what time, and how much”. Three category levels mirroring the Feishu 「时间负债」 Base: **management dimension** (收入管理 / 时间管理 / 项目管理) → **level-1 category**, which filters by dimension (时间管理 gives 工作 / 生活 / 学习 / 娱乐 / 休息 / 运动; 收入管理 gives the four income types; 项目管理 gives 生产型 / 学习型项目) → **level-2 project** (7 fixed items: 日常学习 / 通勤 / 跑步 / 阅读 / 健身 / 睡觉 / 人情活动). Add start and end times down to the second, the amount and its unit — the page computes **efficiency = minutes ÷ amount**, i.e. minutes per unit (e.g. 4 pages in 90 min = 22.5 min/page, lower is better), matching all 46 real records in that Base. Kept per day in `hr4_eff`, last 60 days; every day starts blank and yesterday never leaks in. The daily-review script reads it through `window.__hr4.effSummary()`. |
 
 - The brass dial on top marks every busy hour; the second hand runs, and the readout below shows
   “now / countdown / next slot”.
