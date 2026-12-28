@@ -1250,25 +1250,18 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
     <div class="eb">记一条 <span class="cjk">NEW</span></div>
     <div class="eff-grid">
       <label class="eff-f"><span>日期</span><input type="date" id="efDate"></label>
-      <label class="eff-f"><span>大类</span>
-        <select id="efC1">
-          <option value="高考">高考</option>
-          <option value="赚钱">赚钱</option>
-          <option value="投资">投资</option>
-        </select></label>
+      <label class="eff-f"><span>第一大类 · 管理维度</span><select id="efDim"></select></label>
       <label class="eff-f"><span>开始（年-月-日 时:分:秒）</span><input type="datetime-local" id="efStart" step="1"></label>
       <label class="eff-f"><span>结束（年-月-日 时:分:秒）</span><input type="datetime-local" id="efEnd" step="1"></label>
-      <label class="eff-f"><span>二级分类</span><input id="efC2" list="efC2List" placeholder="如 物理 / 英语"></label>
-      <label class="eff-f"><span>三级分类</span><input id="efC3" list="efC3List" placeholder="如 一轮 / 卷子"></label>
+      <label class="eff-f"><span>第二大类 · 一级分类</span><select id="efC1"></select></label>
+      <label class="eff-f"><span>第三大类 · 二级项目</span><select id="efC2"></select></label>
     </div>
-    <datalist id="efC2List"></datalist>
-    <datalist id="efC3List"></datalist>
-    <label class="eff-f eff-wide"><span>做了什么</span><textarea id="efTxt" rows="2" placeholder="如 英语一轮 P12-15，四页"></textarea></label>
+    <label class="eff-f eff-wide"><span>结果记录（做了什么）</span><textarea id="efTxt" rows="2" placeholder="如 四级后缀 to 735 / 英语一轮 P12-15"></textarea></label>
     <div class="eff-grid eff-wide">
-      <label class="eff-f"><span>任务量</span><input type="number" id="efAmt" step="any" min="0" placeholder="4"></label>
-      <label class="eff-f"><span>单位</span><input id="efUnit" list="efUnitList" placeholder="页 / 篇 / 套"><datalist id="efUnitList"></datalist></label>
+      <label class="eff-f"><span>工作量</span><input type="number" id="efAmt" step="any" min="0" placeholder="4"></label>
+      <label class="eff-f"><span>工作量单位</span><input id="efUnit" list="efUnitList" placeholder="页 / 个 / 篇"><datalist id="efUnitList"></datalist></label>
     </div>
-    <div class="eff-calc" id="efCalc">填好开始和结束时间、任务量，这里自动算效率</div>
+    <div class="eff-calc" id="efCalc">填好开始和结束时间、工作量，这里自动算效率</div>
     <button class="btn primary" id="efAdd">记下这一条</button>
   </div>
 
@@ -1368,7 +1361,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.13.0',
+  version: '6.14.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -4426,6 +4419,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.14.0', d:'12-28', n:'效率本按你的「时间负债」表重做。① 分类改成三层，和你飞书里那张「项目总分类表」一一对应：第一大类是管理维度（收入管理 / 时间管理 / 项目管理），第二大类是一级分类（跟着维度变 —— 选时间管理才出工作、生活、学习、娱乐、休息、运动），第三大类是二级项目（日常工作、吃饭、通勤、跑步、阅读、AI 学习这些，共 17 项）。② 效率算法反过来：原来是「工作量 ÷ 时间」，现在按你表里 46 条真实记录的算法改成「时间 ÷ 工作量」，也就是每单位花几分钟，数字越小越好，显示成「0.24 min / 个」。③ 字段名也照着改：结果记录、工作量、工作量单位。' },
   { v:'v6.13.0', d:'12-28', n:'新增「效率本」。① 入口：右上角多一颗按钮，点开是一张记事情的表。② 记什么：日期、大类（高考 / 赚钱 / 投资）、二级三级分类、做了什么、任务量、单位，还有开始和结束时间（精确到秒）。③ 效率分：任务量除以分钟数，填完当场显示，比如 4 页 90 分钟 = 每分钟 0.044 页、每小时 2.67 页。④ 存哪：存在这台电脑的浏览器里，按天分开，默认留最近 60 天。⑤ 每天打开都是空白的「记一条」，昨天的不混进来；想看历史点「前一天」。⑥ 每日复盘会把这个本子当效率笔记读。' },
   { v:'v6.12.0', d:'12-27', n:'整点提醒改成固定流程，今日任务的行序也重排。① 流程：每个整点先弹眼保健操（视频直接内嵌在弹窗里，不用跳网页），做完点主按钮就随机播一首歌，歌一边放你一边把这一档的任务做完 —— 原来是两颗小按钮「播眼保健操 / 随机一首」要自己点。② 歌：从你 B 站收藏夹「流程」的 72 首里随机挑，同一天同一首只放一次（放完一轮才重新洗牌），改成页面右下角的小条内嵌播放，不再弹新标签页，所以播完会自己停，也能一键停掉。③ 今日任务的行序按你说的改成：眼保健操、休息、背诵卡片笔记、今日英语单词复习、英语听说训练、中英错句本复习、英语卷。④ 休息每一格下面都写上「站起来拉伸+打水喝水」。⑤ 周三不再提前到晚上 —— 周三和周六统一 15:00–21:00 整点提醒（知识点文档补全也跟着回到 15:00–20:50）。⑥ 弹窗里原来那两颗「播眼保健操 / 随机一首」和上面这套主流程重复，整行删掉。' },
   { v:'v6.11.0', d:'12-27', n:'休息改成只在整点，内容固定成三件事。① 节奏：原来是工作日 09:00–21:00 每 20 分钟一档、整点除外（一天 24 档），现在改成**每个整点一档**（09:00–20:00 共 12 档）；专题日同样每整点（周六 15:00–20:00 六档、周三 19:00–20:00 两档）。设置里的「提醒间隔」整条删除 —— 间隔不再可调，CFG 里也不再有 restStep。② 内容：休息只做三件事 —— 站起来拉伸脖子和大腿、接水喝水、闭眼或看远处 20 秒；弹窗正文、20 秒浮条、桌面卡片、今日任务那一行全部换成这套说法，「休息20秒」行改名为「休息」。③ 同刻合并：整点本来就有常规任务提醒，现在休息也落在整点，两者按既有「同刻只弹一次」的规则并进同一个弹窗，整点弹窗不再单独弹；原来只长在整点弹窗上的「播眼保健操 / 随机一首」两颗按钮搬到休息弹窗（这一档有整点任务时才显示），不然这两件事会跟着整点弹窗一起消失。④ 今日任务的休息行改成每小时一格，格数 20 → 10。计时、工时、打卡、表盘弧、补响窗口一条没动。' },
@@ -4964,6 +4958,40 @@ function renderContentBoard(){
    读取口（给每日复盘脚本用）：__hr4.effToday() / effAll() / effSummary(day)
    写入口：__hr4.effAdd(rec) / __hr4.effClearDay(day)
    「每日重置」= 界面每天从空白的「记一条」开始、列表只显示当天；历史按天留着（默认 60 天）。 */
+
+/* ══════════════════════ v6.14.0 分类体系 ══════════════════════
+   对齐飞书 Base XAaGbYGCaae0nosU1tCck6FPnsf 的「时间负债」口径：
+   第一大类 = 管理维度（3）→ 第二大类 = 一级分类（随维度过滤）→ 第三大类 = 二级项目（17）。
+   映射取自「附件」项目总分类表 tblYOOQVPcOKN7uU 的 30 条真实配置。 */
+var EF_DIM = ['收入管理', '时间管理', '项目管理'];
+var EF_C1 = {
+  '收入管理': ['其他收入', '系统收入', '金融收入', '项目收入'],
+  '时间管理': ['工作', '生活', '学习', '娱乐', '休息', '运动'],
+  '项目管理': ['生产型项目', '学习型项目']
+};
+var EF_C2 = ['日常工作', '单词突围考研版', '2025 浪前前哨站', '交易学习', '财税学习', 'AI 学习',
+             '单词突围老友记 S4', '稳定理财管理', '阅读', '吃饭', '通勤', '洗澡', '人情活动',
+             '上厕所', '散步', '睡觉', '跑步'];
+
+function efFillDim(){
+  var s = $('efDim'), cur = s.value || '时间管理', h = '', i;
+  for(i = 0; i < EF_DIM.length; i++) h += '<option value="' + EF_DIM[i] + '">' + EF_DIM[i] + '</option>';
+  s.innerHTML = h; s.value = cur;
+  efFillC1();
+}
+function efFillC1(){
+  var dim = $('efDim').value, list = EF_C1[dim] || [], s = $('efC1'),
+      cur = s.value, h = '', i;
+  for(i = 0; i < list.length; i++) h += '<option value="' + list[i] + '">' + list[i] + '</option>';
+  s.innerHTML = h;
+  s.value = (list.indexOf(cur) >= 0) ? cur : list[0];
+}
+function efFillC2(){
+  var s = $('efC2'), cur = s.value || '日常工作', h = '', i;
+  for(i = 0; i < EF_C2.length; i++) h += '<option value="' + EF_C2[i] + '">' + EF_C2[i] + '</option>';
+  s.innerHTML = h; s.value = (EF_C2.indexOf(cur) >= 0) ? cur : EF_C2[0];
+}
+
 var EF_KEEP_DAYS = 60;
 var efViewDay = '';
 var effReturn = null;
@@ -5027,15 +5055,17 @@ function efAdd(rec){
     id: 'e' + Date.now().toString(36) + Math.floor(Math.random() * 10000).toString(36),
     st: String(rec.st || '').slice(0, 25),
     en: String(rec.en || '').slice(0, 25),
+    dim: String(rec.dim || '').slice(0, 12),
     c1: String(rec.c1 || '').slice(0, 12),
     c2: String(rec.c2 || '').slice(0, 20),
-    c3: String(rec.c3 || '').slice(0, 20),
     txt: String(rec.txt || '').slice(0, 200),
     amt: amt,
     unit: String(rec.unit || '').slice(0, 8),
     min: min
   };
-  r.eff = (amt != null && min > 0) ? +((amt / min).toFixed(4)) : null;
+  /* v6.14.0：对齐 Base 口径 —— 工作效率 = 持续时长(min) ÷ 工作量，即「每单位花几分钟」，越小越好。
+     用户最初说的是「工作量 ÷ 时间」，与 Base 里 46 条真实记录的方向相反；按他「按这里面的来」执行。 */
+  r.eff = (amt != null && amt > 0 && min > 0) ? +((min / amt).toFixed(3)) : null;
   st.eff[day].push(r);
   st.eff[day].sort(function(a, b){ return String(a.st).localeCompare(String(b.st)); });
   lsSet(K.eff, st.eff);
@@ -5093,7 +5123,7 @@ function efRender(){
   var parts = [];
   for(c in s.by){ parts.push(c + ' ' + efFmtMin(s.by[c])); }
   if(parts.length) sum += ' · ' + parts.join(' / ');
-  if(s.best && isFinite(efNum(s.best.eff))) sum += ' · 最高 ' + efNum(s.best.eff) + (s.best.unit || '') + '/分';
+  if(s.best && isFinite(efNum(s.best.eff))) sum += ' · 最快 ' + efNum(s.best.eff).toFixed(2) + ' min/' + (s.best.unit || '单位');
   $('efSum').textContent = sum;
 
   var box = $('efList');
@@ -5103,9 +5133,9 @@ function efRender(){
     var h = '', i, r;
     for(i = 0; i < rows.length; i++){
       r = rows[i];
-      var cat = [r.c1, r.c2, r.c3].filter(function(x){ return x; }).join(' › ') || '未分类';
+      var cat = [r.dim, r.c1, r.c2].filter(function(x){ return x; }).join(' › ') || '未分类';
       var val = (r.amt != null) ? (r.amt + (r.unit || '') + ' · ' + efFmtMin(r.min)) : efFmtMin(r.min);
-      if(r.eff != null && isFinite(efNum(r.eff))) val += '<br>' + efNum(r.eff) + (r.unit || '') + '/分';
+      if(r.eff != null && isFinite(efNum(r.eff))) val += '<br>' + efNum(r.eff).toFixed(2) + ' min/' + (r.unit || '单位');
       h += '<div class="eff-row"><div class="eff-who"><div class="eff-txt">' + efEsc(r.txt || cat) +
            '</div><div class="eff-when">' + efEsc(cat) + ' · ' + efEsc(efWhen(r)) + '</div></div>' +
            '<div class="eff-val">' + efEsc(val).replace(/&lt;br&gt;/g, '<br>') + '</div>' +
@@ -5113,17 +5143,13 @@ function efRender(){
     }
     box.innerHTML = h;
   }
-  var s2 = {}, s3 = {}, su = {}, d, rs, j;
+  var su = {}, d, rs, j;
   for(d in st.eff){
     rs = efRows(d);
     for(j = 0; j < rs.length; j++){
-      if(rs[j].c2) s2[rs[j].c2] = 1;
-      if(rs[j].c3) s3[rs[j].c3] = 1;
       if(rs[j].unit) su[rs[j].unit] = 1;
     }
   }
-  $('efC2List').innerHTML = efOpts(s2);
-  $('efC3List').innerHTML = efOpts(s3);
   $('efUnitList').innerHTML = efOpts(su);
 }
 function efOpts(o){
@@ -5133,15 +5159,15 @@ function efOpts(o){
 }
 
 function efCalc(){
-  var box = $('efCalc'), a = $('efAmt').value, u = $('efUnit').value,
+  var box = $('efCalc'), a = $('efAmt').value, u = $('efUnit').value || '单位',
       m = efMinOf($('efStart').value, $('efEnd').value);
-  if(!a || a === ''){ box.textContent = m ? '填任务量，自动算效率' : '填开始和结束时间，自动算时长'; return; }
+  if(!a || a === ''){ box.textContent = m ? '填工作量，自动算效率' : '填开始和结束时间，自动算时长'; return; }
   var v = parseFloat(a);
-  if(!isFinite(v)){ box.textContent = '任务量要填数字'; return; }
+  if(!isFinite(v) || v <= 0){ box.textContent = '工作量要填大于 0 的数字'; return; }
   if(!m){ box.textContent = '开始和结束时间要填对（结束必须晚于开始，且不超过 24 小时）'; return; }
-  var per = v / m;
-  box.textContent = efFmtMin(m) + ' · ' + v + (u || '') + ' ÷ ' + m + ' 分钟 = ' +
-    per.toFixed(4) + (u || '') + '/分钟（每小时 ' + (per * 60).toFixed(2) + (u || '') + '）';
+  var per = m / v;
+  box.textContent = efFmtMin(m) + ' · 做了 ' + v + u + ' → 每' + u + ' ' + per.toFixed(2) + ' 分钟（' +
+    (60 / per).toFixed(2) + u + '/小时）';
 }
 
 function openEffSheet(trigger){
@@ -5150,6 +5176,7 @@ function openEffSheet(trigger){
   efViewDay = efDayKey();
   var d = efViewDay;
   $('efDate').value = d;
+  efFillDim(); efFillC2();
   if(!$('efStart').value){
     var n = new Date(), t = efPad(n.getHours()) + ':' + efPad(n.getMinutes()) + ':' + efPad(n.getSeconds());
     $('efStart').value = d + 'T' + t;
@@ -5172,7 +5199,7 @@ $('efClose').addEventListener('click', function(){ closeEffSheet(); });
 $('efAdd').addEventListener('click', function(){
   var day = $('efDate').value || efDayKey();
   efAdd({ day: day, st: $('efStart').value, en: $('efEnd').value,
-        c1: $('efC1').value, c2: $('efC2').value, c3: $('efC3').value,
+        dim: $('efDim').value, c1: $('efC1').value, c2: $('efC2').value,
         txt: $('efTxt').value, amt: $('efAmt').value, unit: $('efUnit').value });
   efViewDay = day;
   $('efTxt').value = ''; $('efAmt').value = '';
@@ -5193,6 +5220,7 @@ $('efClearDay').addEventListener('click', function(){
   if(!confirm('清空 ' + d + ' 的 ' + n + ' 条记录？')) return;
   efClearDay(d); efRender();
 });
+$('efDim').addEventListener('change', efFillC1);
 ['efAmt', 'efStart', 'efEnd', 'efUnit'].forEach(function(id){
   $(id).addEventListener('input', efCalc);
   $(id).addEventListener('change', efCalc);
