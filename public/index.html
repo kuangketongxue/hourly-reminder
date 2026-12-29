@@ -608,6 +608,20 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
 .eff-f input:focus,.eff-f select:focus,.eff-f textarea:focus{outline:none;border-color:rgba(214,190,138,.55)}
 .eff-wide{margin-top:9px}
 .eff-calc{font-size:11.5px;color:var(--iris-2);margin:10px 0;min-height:16px;line-height:1.7;font-family:var(--sans)}
+/* v6.15.0：时间块竖排 + 「此刻」一键填当前时刻。
+   flex 布局下 .eff-f input 的 width:100% 会被 flex-basis:0 顶掉，不会把按钮挤出容器；
+   按钮 min-height:34px 是触控地板（audit_v4 会量真实矩形）。 */
+.eff-tm{margin:9px 0;display:flex;flex-direction:column;gap:9px}
+.eff-ib{display:flex;gap:6px;align-items:stretch}
+.eff-ib input{flex:1 1 0;min-width:0}
+.eff-now{flex:0 0 auto;font-family:var(--sans);font-size:11px;letter-spacing:.12em;
+  color:#15110a;background:linear-gradient(180deg,#f7f2e6 0%,#e9dfc9 55%,#d8ccb2 100%);
+  border:1px solid rgba(214,190,138,.55);border-radius:4px;padding:0 14px;
+  min-height:34px;cursor:pointer;white-space:nowrap}
+.eff-now:hover{filter:brightness(1.04)}
+.eff-now:active{transform:translateY(1px)}
+.eff-hint{font-size:10px;color:var(--iris-2);line-height:1.8;font-family:var(--sans);
+  border-left:2px solid rgba(214,190,138,.45);padding-left:8px}
 .eff-sum{font-size:12px;color:var(--text);margin-bottom:9px;line-height:1.7;font-family:var(--sans)}
 .eff-list{max-height:260px;overflow:auto}
 .eff-row{display:flex;align-items:flex-start;gap:8px;padding:8px 0;
@@ -1251,8 +1265,21 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
     <div class="eff-grid">
       <label class="eff-f"><span>日期</span><input type="date" id="efDate"></label>
       <label class="eff-f"><span>第一大类 · 管理维度</span><select id="efDim"></select></label>
-      <label class="eff-f"><span>开始（年-月-日 时:分:秒）</span><input type="datetime-local" id="efStart" step="1"></label>
-      <label class="eff-f"><span>结束（年-月-日 时:分:秒）</span><input type="datetime-local" id="efEnd" step="1"></label>
+    </div>
+
+    <!-- v6.15.0：时间块单独竖排，开始/结束各一颗「此刻」—— 点一下就是当前时刻，不用手填到秒。
+         没填完的半成品落 hr4_effdraft，关掉面板再打开还能接着填（同一条分两次填）。 -->
+    <div class="eff-tm">
+      <div class="eff-f"><span>开始 · 开工时点一下</span>
+        <span class="eff-ib"><input type="datetime-local" id="efStart" step="1" aria-label="开始时间"><button class="eff-now" id="efStartNow" type="button" aria-label="此刻 · 把开始时间填成当前时刻">此刻</button></span>
+      </div>
+      <div class="eff-f"><span>结束 · 做完再点一下</span>
+        <span class="eff-ib"><input type="datetime-local" id="efEnd" step="1" aria-label="结束时间"><button class="eff-now" id="efEndNow" type="button" aria-label="此刻 · 把结束时间填成当前时刻">此刻</button></span>
+      </div>
+      <div class="eff-hint" id="efDraftHint" hidden></div>
+    </div>
+
+    <div class="eff-grid">
       <label class="eff-f"><span>第二大类 · 一级分类</span><select id="efC1"></select></label>
       <label class="eff-f"><span>第三大类 · 二级项目</span><select id="efC2"></select></label>
     </div>
@@ -1361,7 +1388,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.14.1',
+  version: '6.15.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1870,7 +1897,8 @@ function $(id){ return document.getElementById(id); }
    「清空数据」这类旧入口不会误伤，也不需要给旧结构写迁移。 */
 var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
           lastRest:'hr4_last_rest', goal:'hr5_goal', run:'hr6_run',
-          ans:'hr8_restans', tlog:'hr9_tlog', eff:'hr4_eff' };   /* v6.13.0：hr4_eff = 效率本，按天分组 */
+          ans:'hr8_restans', tlog:'hr9_tlog', eff:'hr4_eff',
+          effDraft:'hr4_effdraft' };   /* v6.13.0：hr4_eff = 效率本，按天分组；v6.15.0：hr4_effdraft = 没填完的那一条 */
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -4419,6 +4447,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.15.0', d:'12-29', n:'效率本的时间不用手填了。① 开始、结束各多一颗「此刻」：点一下就是把这一刻（精确到秒）填进去，开工点一下、做完点一下就行。② 没填完的那一条会自动存住：关掉面板、刷新页面都还在，第二次点开能接着填 —— 先点「此刻」记开始，做完关掉，回头再点「此刻」记结束，时长自己算出来。③ 时间块改成竖着排，开始和结束各占一行，按钮就在输入框右边。④ 已经开始但还没结束的时候，下面会写「已开始 · 到现在 3 小时 20 分」。⑤ 草稿放 12 小时没人管就自动作废，不会几天前的一条又跳回来。⑥ 没点结束时间就点「记下这一条」，会提示你先去点「此刻」，不会记下一条 0 分钟的。' },
   { v:'v6.14.1', d:'12-28', n:'第三大类（二级项目）缩到 7 项：日常学习 / 通勤 / 跑步 / 阅读 / 健身 / 睡觉 / 人情活动。' },
   { v:'v6.14.0', d:'12-28', n:'效率本按你的「时间负债」表重做。① 分类改成三层，和你飞书里那张「项目总分类表」一一对应：第一大类是管理维度（收入管理 / 时间管理 / 项目管理），第二大类是一级分类（跟着维度变 —— 选时间管理才出工作、生活、学习、娱乐、休息、运动），第三大类是二级项目（日常工作、吃饭、通勤、跑步、阅读、AI 学习这些，共 17 项）。② 效率算法反过来：原来是「工作量 ÷ 时间」，现在按你表里 46 条真实记录的算法改成「时间 ÷ 工作量」，也就是每单位花几分钟，数字越小越好，显示成「0.24 min / 个」。③ 字段名也照着改：结果记录、工作量、工作量单位。' },
   { v:'v6.13.0', d:'12-28', n:'新增「效率本」。① 入口：右上角多一颗按钮，点开是一张记事情的表。② 记什么：日期、大类（高考 / 赚钱 / 投资）、二级三级分类、做了什么、任务量、单位，还有开始和结束时间（精确到秒）。③ 效率分：任务量除以分钟数，填完当场显示，比如 4 页 90 分钟 = 每分钟 0.044 页、每小时 2.67 页。④ 存哪：存在这台电脑的浏览器里，按天分开，默认留最近 60 天。⑤ 每天打开都是空白的「记一条」，昨天的不混进来；想看历史点「前一天」。⑥ 每日复盘会把这个本子当效率笔记读。' },
@@ -5169,40 +5198,139 @@ function efCalc(){
     (60 / per).toFixed(2) + u + '/小时）';
 }
 
+/* ── v6.15.0：一键此刻 + 草稿续记 ─────────────────────────────
+   用户原话：「开始和结束可以一键直接记录当下时间」「先记录开始时间，做完之后可以关闭，
+   然后再点开，第二次点开时，还能在基础上继续记录」。
+   所以：① 开始 / 结束各一颗「此刻」，点一下就是当前时刻（精确到秒）；
+   ② 没填完的那一条落 hr4_effdraft，关掉面板、刷新页面都还在，回来接着填；
+   ③ 草稿超过 EF_DRAFT_HOURS 小时没人管就自动作废，免得几天前的半成品又跳回来。 */
+var EF_DRAFT_HOURS = 12;
+var efTick = 0;
+
+function efNowStr(){
+  var n = new Date();
+  return efDayKey(n) + 'T' + efPad(n.getHours()) + ':' + efPad(n.getMinutes()) + ':' + efPad(n.getSeconds());
+}
+function efCollect(){
+  return {
+    day: $('efDate').value || efDayKey(),
+    st: $('efStart').value || '', en: $('efEnd').value || '',
+    dim: $('efDim').value || '', c1: $('efC1').value || '', c2: $('efC2').value || '',
+    txt: $('efTxt').value || '', amt: $('efAmt').value || '', unit: $('efUnit').value || ''
+  };
+}
+function efDraftSave(){
+  var d = efCollect();
+  d.at = Date.now();
+  lsSet(K.effDraft, d);
+}
+function efDraftGet(){
+  var d = lsGet(K.effDraft, null);
+  if(!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  if(typeof d.st !== 'string' || !d.st) return null;            /* 没记开始的草稿不算数 */
+  if(!d.at || (Date.now() - efNum(d.at)) > EF_DRAFT_HOURS * 3600000){ efDraftClear(); return null; }
+  return d;
+}
+function efDraftClear(){ lsSet(K.effDraft, null); }
+function efStopTick(){ if(efTick){ clearInterval(efTick); efTick = 0; } }
+
+function efApplyDraft(d){
+  $('efDate').value = /^\d{4}-\d{2}-\d{2}$/.test(d.day || '') ? d.day : efDayKey();
+  efFillDim();
+  if(d.dim && EF_DIM.indexOf(d.dim) >= 0){ $('efDim').value = d.dim; efFillC1(); }
+  if(d.c1) $('efC1').value = d.c1;
+  efFillC2();
+  if(d.c2 && EF_C2.indexOf(d.c2) >= 0) $('efC2').value = d.c2;
+  $('efStart').value = d.st || '';
+  $('efEnd').value = d.en || '';
+  $('efTxt').value = d.txt || '';
+  $('efAmt').value = (d.amt == null || d.amt === '') ? '' : d.amt;
+  $('efUnit').value = d.unit || '';
+}
+
+/* 提示行：草稿在不在、已经跑了多久。开面板时起一个 30 秒的滴答，关掉就停。 */
+function efDraftHint(){
+  var el = $('efDraftHint'), a = $('efStart').value, b = $('efEnd').value, m;
+  if(!el) return;
+  if(!a){ el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false;
+  if(!b){
+    m = Math.max(0, Math.round((Date.now() - new Date(a).getTime()) / 60000));
+    el.textContent = '已开始 · 到现在 ' + efFmtMin(m) + '。做完点「此刻」填结束；也可以关掉面板，回头再点一下。';
+    return;
+  }
+  if(isNaN(new Date(b).getTime())){ el.textContent = '结束时间看不清，重新点一下「此刻」。'; return; }
+  m = efMinOf(a, b);
+  el.textContent = m > 0
+    ? '这一段 ' + efFmtMin(m) + '，填完工作量和结果记录就能「记下这一条」。'
+    : '结束得晚于开始，或者直接点「此刻」。';
+}
+
 function openEffSheet(trigger){
   if(!$('sheet').hidden) closeSheet(true);
   if(!$('segSheet').hidden) closeSegSheet(true);
-  efViewDay = efDayKey();
-  var d = efViewDay;
-  $('efDate').value = d;
-  efFillDim(); efFillC2();
-  if(!$('efStart').value){
-    var n = new Date(), t = efPad(n.getHours()) + ':' + efPad(n.getMinutes()) + ':' + efPad(n.getSeconds());
-    $('efStart').value = d + 'T' + t;
-    $('efEnd').value = d + 'T' + t;
+  var d = efDraftGet();
+  if(d){
+    efApplyDraft(d);
+  } else {
+    efFillDim(); efFillC2();
+    $('efDate').value = efDayKey();
+    $('efStart').value = efNowStr();
+    $('efEnd').value = '';
+    $('efTxt').value = ''; $('efAmt').value = ''; $('efUnit').value = '';
   }
+  efViewDay = $('efDate').value || efDayKey();
   efRender();
+  efCalc();
+  efDraftHint();
   show('mask'); show('effSheet');
   lockBody(true);
   effReturn = trigger || null;
+  efStopTick();
+  efTick = setInterval(efDraftHint, 30000);
   try{ $('effSheet').focus(); }catch(e){}
 }
 function closeEffSheet(){
   hide('effSheet');
+  efStopTick();
   relockBody();
   if(effReturn){ try{ effReturn.focus(); }catch(e){} effReturn = null; }
 }
 
 $('effBtn').addEventListener('click', function(){ openEffSheet(this); });
 $('efClose').addEventListener('click', function(){ closeEffSheet(); });
+/* v6.15.0：两颗「此刻」—— 点一下就是当前时刻，不用手填到秒。 */
+$('efStartNow').addEventListener('click', function(){
+  $('efStart').value = efNowStr();
+  efDraftSave(); efCalc(); efDraftHint();
+});
+$('efEndNow').addEventListener('click', function(){
+  $('efEnd').value = efNowStr();
+  efDraftSave(); efCalc(); efDraftHint();
+});
 $('efAdd').addEventListener('click', function(){
-  var day = $('efDate').value || efDayKey();
-  efAdd({ day: day, st: $('efStart').value, en: $('efEnd').value,
-        dim: $('efDim').value, c1: $('efC1').value, c2: $('efC2').value,
-        txt: $('efTxt').value, amt: $('efAmt').value, unit: $('efUnit').value });
-  efViewDay = day;
+  var v = efCollect();
+  if(!v.st || !v.en){
+    efDraftSave();
+    $('efCalc').textContent = '先点两下「此刻」：开工一下、做完一下。';
+    efDraftHint();
+    return;
+  }
+  if(efMinOf(v.st, v.en) <= 0){
+    efDraftSave();
+    $('efCalc').textContent = '结束得晚于开始。结束时间直接点「此刻」就行。';
+    efDraftHint();
+    return;
+  }
+  efAdd({ day: v.day, st: v.st, en: v.en, dim: v.dim, c1: v.c1, c2: v.c2,
+          txt: v.txt, amt: v.amt, unit: v.unit });
+  efViewDay = v.day;
   $('efTxt').value = ''; $('efAmt').value = '';
+  $('efStart').value = efNowStr(); $('efEnd').value = '';
+  efDraftSave();
+  efCalc();
   $('efCalc').textContent = '已记下，接着记下一条';
+  efDraftHint();
   efRender();
 });
 $('efList').addEventListener('click', function(e){
@@ -5223,6 +5351,11 @@ $('efDim').addEventListener('change', efFillC1);
 ['efAmt', 'efStart', 'efEnd', 'efUnit'].forEach(function(id){
   $(id).addEventListener('input', efCalc);
   $(id).addEventListener('change', efCalc);
+});
+/* v6.15.0：任何一处改动都立刻落草稿 —— 关掉再打开才能「在基础上继续记录」。 */
+['efDate', 'efStart', 'efEnd', 'efTxt', 'efAmt', 'efUnit', 'efDim', 'efC1', 'efC2'].forEach(function(id){
+  $(id).addEventListener('input', efDraftSave);
+  $(id).addEventListener('change', efDraftSave);
 });
 
 window.__hr4 = {
@@ -5278,7 +5411,11 @@ window.__hr4 = {
   bkLocalTime: bkLocalTime, topicTaskDays: topicTaskDays,
   /* v6.13.0 效率本：给每日复盘脚本的读取口（与 sumRange/doneCount 同一契约层） */
   effToday: effToday, effAll: effAll, effSummary: effSummary, efDayKey: efDayKey,
-  effAdd: efAdd, effClearDay: efClearDay, effStats: efStats, efRender: efRender, efPrune: efPrune
+  effAdd: efAdd, effClearDay: efClearDay, effStats: efStats, efRender: efRender, efPrune: efPrune,
+  /* v6.15.0：一键此刻 + 草稿续记的读取口（check.js 靠它断言，别删） */
+  EF_DRAFT_HOURS: EF_DRAFT_HOURS, efNowStr: efNowStr, efCollect: efCollect,
+  efDraftSave: efDraftSave, efDraftGet: efDraftGet, efDraftClear: efDraftClear,
+  efApplyDraft: efApplyDraft, efDraftHint: efDraftHint
 };
 })();
 </script>
