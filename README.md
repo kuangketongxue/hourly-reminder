@@ -32,7 +32,7 @@ No framework, no build step, no external requests — it runs offline.
 
 | Status | Notes |
 |---|---|
-| Version | v6.15.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
+| Version | v6.16.0 — the only source of truth is `CFG.version` in `public/index.html` (see [Releases](https://github.com/kuangketongxue/hourly-reminder/releases)) |
 | License | MIT |
 | Deployment | Cloudflare Pages (auto-deploy via GitHub Actions) |
 | Data | `localStorage` only — there is no backend |
@@ -73,6 +73,23 @@ cd hourly-reminder
    which is a hard limit of a front-end-only app;
 3. On iOS, notifications only work after “Add to Home Screen”.
 
+### The eye-exercise clip, docked on the right
+
+The eye-exercise clip used to be embedded **inside** the break dialog, in a 180 px-high iframe.
+That squeezed the Bilibili player's own controls (progress, volume, full screen) out of reach, and
+closing the dialog — by hand or by the 60-second auto-skip — stopped the video mid-routine. It now
+lives in a panel docked to the right edge of the page (`#eyeDock`), completely independent of any
+dialog:
+
+- three widths (300 / 380 / 480 px, remembered across visits), full screen, replay, close;
+- the eye button in the header opens it and starts playing right away; pressing it again closes it;
+- **every time you start it, it plays from the beginning** — the eye routine is one sequence of
+  movements, so resuming from where you stopped would be pointless. `playEyeVideo()` unloads the
+  iframe (`about:blank`) before re-pointing it; merely re-assigning the same URL would leave the
+  picture where it was;
+- while it is playing, the break dialog no longer auto-dismisses after 60 s (up to 8 minutes);
+- if the player cannot load, the panel footer links straight to the video on Bilibili.
+
 ## Settings
 
 `≡` in the top-right corner opens the settings drawer:
@@ -105,7 +122,7 @@ really kept studying — dropping it would throw the work away; a toast explains
 ## Development
 
 ```bash
-# Behaviour assertions (jsdom runs the real page script, 726 checks, ~2 s)
+# Behaviour assertions (jsdom runs the real page script, 760 checks, ~2 s)
 NODE_PATH=<your node_modules> node tools/check.js
 
 # Accessibility (axe-core, 2 viewports × 9 states, ~110 s)
