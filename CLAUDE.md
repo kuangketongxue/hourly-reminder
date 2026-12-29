@@ -4,9 +4,11 @@
 > 「先弹出眼保健操。做完眼保健操后，随机播放一首歌。在歌曲播放过程中，把其他任务都做完」、
 > 「从上到下左边依次应该是眼保健操、休息、背诵卡片笔记、今日英语单词复习、英语听说训练、
 > 中英错句本复习、英语卷」、「休息每个格下面都要写上站起来拉伸+打水喝水」、「周三、周六：15:00 到 21:00」）：
-> ① **弹窗流程**：`#restAsk` 里新增内嵌眼操视频区（`#restEyeBtn` → `#restEyeWrap`/`#restEyeIf`，
-> 地址 `EYE_EMBED`）。主按钮 `#restStart` 文案改成「眼操做完 · 开始休息」（真源在 `syncDerived`，
+> ① **弹窗流程**：主按钮 `#restStart` 文案改成「眼操做完 · 开始休息」（真源在 `syncDerived`，
 > HTML 里那份会被它覆盖），点击时除起 20 秒浮条外**同时调 `playRandomSong()`**。
+> ⚠️ 本条原来写的是「`#restAsk` 里内嵌眼操视频区」—— **v6.16.0 已把视频搬出弹窗**，住进右侧
+> 常驻面板 `#eyeDock`（理由与约束见 §3 不变量「眼操视频住在页面右侧」那条）。
+> `#restEyeWrap` / `#restEyeIf` 两个 id 已从产物里删除，`check.js` 有反向断言钉着。
 > ⚠️ 原来那两颗「播眼保健操 / 随机一首」（`#restTools`）与这条主流程完全重复 ⇒ **整行退场**
 > （`#restTools`/`#restEye`/`#restSong` 三个 id 都不该再出现在产物里，check.js 有反向断言钉着）。
 > ② **歌改成页内播放**：`playRandomSong()` 不再 `window.open` 新标签页（应用管不住，也就没法
@@ -22,8 +24,9 @@
 > 函数保留、回落默认值。专题任务（知识点文档补全）跟着从周三 19:00 回到 15:00。
 > ⑥ ⚠️ **`taskAtMin()` / `taskAtMin` 那类「整点有没有任务」的判据与「这一档要不要眼操和歌」现在是两件事**
 > —— 后者由 `routineAt()` 的 `eye`/`song` 决定，而工具键已经不读它了。
-> ⑦ `check.js` 新增「v6.12.0 整点弹窗流程」一节（15 条：弹窗里有眼操区 / 点开能播 / 点主按钮起歌 /
->    停止后 src 清空 / 工具行常驻）；行序有 DOM 级断言（量渲染出来的顺序，不只信数组）。
+> ⑦ `check.js` 有「v6.12.0 整点弹窗流程」一节（v6.16.0 已按新设计改写：弹窗不再内嵌视频 /
+>    点按钮把视频放到右侧 / **关弹窗视频不停** —— 最后一条是**反转**的，见 §3）；
+>    行序有 DOM 级断言（量渲染出来的顺序，不只信数组）。
 
 > **v6.11.0（2026-12-27）休息改成只在整点 + 三项休息内容**（用户 2026-12-27 原话：
 > 「全面优化休息提醒。改成只整点提醒休息，休息是只做站起来拉伸脖子和大腿+接水喝水+20秒休息眼睛」）：
@@ -571,7 +574,7 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 \
 
 | 脚本 | 干什么 | 为什么 |
 |---|---|---|
-| `shot.js <url> <out.png> [w h dpr scene]` | CDP 截图，scene = live/empty/sheet/seg/alert/pill/week | `chrome --headless --screenshot` 在这台机器上会得到「布局 504 / 截图 430」的半张图（DPI 125%） |
+| `shot.js <url> <out.png> [w h dpr scene]` | CDP 截图，scene = live/empty/sheet/seg/alert/pill/week/**eyedock**（面板 + 休息弹窗同框）/**eyedockonly**/**eyedockplain**（只有面板与页头）/**eyedockfull**（全屏态） | `chrome --headless --screenshot` 在这台机器上会得到「布局 504 / 截图 430」的半张图（DPI 125%） |
 | `measure.js <url> <w h> [expr]` | 量关键元素盒子 + 近似对比度 | 截图看不出「差 8px」和「4.6:1 vs 4.4:1」 |
 | `bell.js --check / --wav out.wav task\|rest` | 提示音离线渲染、测量峰值/余音、可导出 WAV | 页面里是运行时合成，这里用同一套数学离线验 |
 | `prep_bg.js <src.png> <out.jpg> [w h q 裁底]` | 生成图裁水印 + 降采样 + 压 JPEG | 本机没有 ImageMagick / Pillow，浏览器 canvas 是现成编码器 |
