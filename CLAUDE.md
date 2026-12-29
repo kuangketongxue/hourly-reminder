@@ -283,7 +283,7 @@
 
 | 字段 | 现值 | 含义 |
 |---|---|---|
-| `version` | `6.16.0` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
+| `version` | `6.17.0` | 四处交叉对账（CFG / 页脚 / 设置里那一行 / LOG 首条），别写死字面量。⚠️ 本行是**第五份抄本**，发版时必须跟着改；`tools/docs_gate.py` 现在会把它和两份 README 一起对账（v5.6.0 重写：v4.0.0 起它解析的是 v3 符号，一直是「死但会叫」的状态） |
 | `winEnd` | `21` | 收工时刻的**默认值**。用户可在设置里调（18–23），实际值在 `st.cfg.winEndH`，
   读点一律走 `winEndH()` —— 直接读 `CFG.winEnd` 会在用户改过之后撒谎。活跃窗口左端点仍由 `restFrom` 表达，**不要写 `winStart`** |
 | `quizMin` | `[]` | v5.9.27：打卡任务整层撤掉（用户原话「原本的今日任务删了」）⇒ 空数组，派生出的 `TASKS` 长度为 0、`TOTAL` 为 0。字段本身必须留着：跨仓脚本按字段名解析（不变量 9）。`quizSpan` 同步为 `[]`，两者必须空对空 |
@@ -525,9 +525,22 @@ public/index.html
         画面会停在上次的位置。判据也只能量赋值顺序（两次 `src` 变更、第二次的旧值是
         `about:blank`），断言「最终 src 是眼操地址」是假绿（接着放也满足）。
       · 顶栏那颗眼睛按钮：关着 ⇒ 打开并直接开演；开着 ⇒ 关掉（`toggleEyeDock`）。
+      · 面板上还有一颗 `♪`（`#eyeSong`）→ `playRandomSong()`。**歌曲也必须每次从头播**，
+        做法与眼操视频相同（先 `about:blank` 再设回真地址）。
+        「播完自动停」是结构上成立的：一次只放一首（`player.html?bvid=…`），B 站放完即停。
       · 看眼操只有**一条路**：休息弹窗 / 整点弹窗 / 顶栏三处都走 `playEyeVideo()`。
         整点弹窗那颗原来 `window.open(EYE_VIDEO)` 跳新标签页，与 v6.12.0 的定版矛盾，已收编。
         bvid 只有 `EYE_BVID` 一份真源，`EYE_VIDEO` / `EYE_EMBED` 由它派生。
+
+    - 🔴 **效率本的列序 = 飞书《「时间负债」时间日志记录》的表格视图**（v6.17.0，用户原话
+      「效率笔记本改成这样……现在这样不好记录」）：
+      `时间花销 / 一级分类 / 二级项目 / 开始时间 / 结束时间 / 持续时长（min）/ 工作量 / 工作量单位`。
+      · 「时间花销」**复用既有 `#efTxt`**（不新增字段）；「管理维度」飞书这个视图里没有，
+        收进**隐藏的** `#efDim` —— **数据模型一个字不动**，否则 `hr4_eff` 里 46 条 `dim` 要迁移。
+      · `#effSheet` 宽 1120px、`.eff-new` `min-width:980px` 横向滚。⚠️ 开始/结束两列**必须**给到
+        1.5fr：`datetime-local` 带秒要 ~150px 才把「2026/12/29 10:00:00」显示全，压到 110px
+        就只剩日期、时间看不见（本轮实测 #efStart=160px 才够）。改列宽前先 `tools/measure.js` 量。
+      · 「持续时长」是只读的，由 `efCalc()` 写 `#efDur`（与飞书那张表的 formula 列同义）。
 
 ## 4. 门禁（按速度跑，结论要按维度说）
 
@@ -574,7 +587,7 @@ PYTHONIOENCODING=utf-8 PYTHONUTF8=1 \
 
 | 脚本 | 干什么 | 为什么 |
 |---|---|---|
-| `shot.js <url> <out.png> [w h dpr scene]` | CDP 截图，scene = live/empty/sheet/seg/alert/pill/week/**eyedock**（面板 + 休息弹窗同框）/**eyedockonly**/**eyedockplain**（只有面板与页头）/**eyedockfull**（全屏态） | `chrome --headless --screenshot` 在这台机器上会得到「布局 504 / 截图 430」的半张图（DPI 125%） |
+| `shot.js <url> <out.png> [w h dpr scene]` | CDP 截图，scene = live/empty/sheet/seg/alert/pill/week/**effsheet**（效率本一行八列）/**eyedock**（面板 + 休息弹窗同框）/**eyedockonly**/**eyedockplain**（只有面板与页头）/**eyedockfull**（全屏态） | `chrome --headless --screenshot` 在这台机器上会得到「布局 504 / 截图 430」的半张图（DPI 125%） |
 | `measure.js <url> <w h> [expr]` | 量关键元素盒子 + 近似对比度 | 截图看不出「差 8px」和「4.6:1 vs 4.4:1」 |
 | `bell.js --check / --wav out.wav task\|rest` | 提示音离线渲染、测量峰值/余音、可导出 WAV | 页面里是运行时合成，这里用同一套数学离线验 |
 | `prep_bg.js <src.png> <out.jpg> [w h q 裁底]` | 生成图裁水印 + 降采样 + 压 JPEG | 本机没有 ImageMagick / Pillow，浏览器 canvas 是现成编码器 |
