@@ -94,6 +94,18 @@ const STATES = [
                     r.top>=0 && r.bottom<=window.innerHeight+1,
               why:'visibility='+cs.visibility+' '+Math.round(r.width)+'x'+Math.round(r.height)};
     })()`, false],
+  /* v6.16.0：眼操面板（常驻右侧）。只开面板不开播 —— 跨域 iframe 里的东西 axe 扫不到，
+     这里要量的是面板自己的标题 / 五颗按钮 / 底部兜底链接。 */
+  ['眼操视频面板（v6.16.0）', `(function(){
+      var h=window.__hr4, d=document.getElementById('eyeDock');
+      if(!h) return {ok:false,why:'no __hr4'};
+      if(!d) return {ok:false,why:'no #eyeDock'};
+      h.showEyeDock();
+      var r=d.getBoundingClientRect();
+      return {ok: !d.hidden && r.width>200 && r.height>150 &&
+                    r.top>=0 && r.bottom<=window.innerHeight+1,
+              why:(d.hidden?'hidden':'visible')+' '+Math.round(r.width)+'x'+Math.round(r.height)};
+    })()`, false],
   ['全部收起来（五层浮层都不在）', `(function(){
       var ids = ['sheet','segSheet','alert','pill','mask','restAsk'];
       ids.forEach(function(i){
