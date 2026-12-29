@@ -45,6 +45,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     s.textContent='*{transition:none!important;animation:none!important}';
     document.head.appendChild(s);
     ['alert','mask','pill','sheet'].forEach(function(i){var e=document.getElementById(i); if(e) e.hidden=true;});
+    /* v6.16.0：眼操面板是**常驻**的交互面，默认 hidden 会让它整块从「触控目标」这项里消失
+       —— 那正是本仓反复踩过的「0 问题 = 什么都没量到」。这里主动把它打开再量。 */
+    var ed=document.getElementById('eyeDock'); if(ed) ed.hidden=false;
     document.body.classList.remove('lock');
     return 1;})()`;
 
@@ -52,7 +55,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const WIDTHS = [320, 341, 360, 380, 390, 412, 430, 460, 480, 768, 1024, 1280];
   const SEL = ['.wrap', '.console', '.card', '.now', '.now-txt', '.work', '.wact', '.adj', '.wrow',
     '.daystrip', '.tasks', '.tlist', '.trow', '.log', '.chart-bars', '.chart-labels', '.rows', '.row',
-    '.detail', '.drow', '.hdr', '.foot', '.pill', '.alert', '.sheet', '.toast', '.permbar'];
+    '.detail', '.drow', '.hdr', '.foot', '.pill', '.alert', '.sheet', '.toast', '.permbar',
+    '.eyedock', '.eyedock .edhd', '.eyedock .edacts', '.eyedock .edft'];
   const overflowAll = [];
   for (const w of WIDTHS) {
     await send('Page.navigate', { url }); await sleep(1600);
