@@ -173,6 +173,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     eyedockonly: `(function(){ var h=window.__hr4;
       h.setNow(new Date(2026,9,29,15,0,0).getTime());
       h.playEyeVideo(); return 1; })()`,
+    /* v6.17.0：效率本面板（一行八列，对齐飞书《「时间负债」时间日志记录》） */
+    effsheet: `(function(){ var h=window.__hr4;
+      var b=document.getElementById('effBtn'); if(b) b.click();
+      var s=document.getElementById('efStart'), e=document.getElementById('efEnd');
+      if(s) s.value='2026-12-29T10:00:00';
+      if(e) e.value='2026-12-29T11:30:00';
+      if(h && h.effCalc) h.effCalc();
+      /* 把页面自己 tick 弹出来的整点弹窗按住，否则它盖在效率本正中间 */
+      function hide(){
+        Array.prototype.forEach.call(document.querySelectorAll('.mask,.alert,.pill,[role="alertdialog"]'),
+          function(el){ if(!el.hidden) el.hidden = true; });
+        document.body.classList.remove('lock');
+      }
+      hide();
+      new MutationObserver(hide).observe(document.body, {subtree:true, attributes:true, attributeFilter:['hidden'], childList:true});
+      return 1; })()`,
     /* v6.16.0：只有面板 + 页头（把弹窗全按住）—— 用来看顶栏那颗眼睛按钮有没有被挤掉 */
     eyedockplain: `(function(){ var h=window.__hr4;
       h.setNow(new Date(2026,9,29,15,0,0).getTime());
