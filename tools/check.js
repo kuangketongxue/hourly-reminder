@@ -2489,19 +2489,26 @@ section('v6.16.0 眼操视频常驻右侧');
   const src1 = RA('eyeIf').getAttribute('src') || '';
   ok('点顶栏眼睛 ⇒ iframe 指向眼操视频', src1.indexOf('BV14Y4y1N7PW') >= 0, src1);
 
-  const ifr = RA('eyeIf');
-  const mo = new win.MutationObserver(function () {});
-  mo.observe(ifr, { attributes: true, attributeFilter: ['src'], attributeOldValue: true });
+  /* v6.17.1：判据从「src 被赋值两次」改成「**iframe 元素被换掉**」。
+     v6.16.1 那版先 about:blank 再设回真地址，看着对，实际被浏览器合并成一次同址导航，
+     播放位置照样被继承（用户 2026-12-29 实测复报）。唯一可靠的信号是：新元素 ≠ 旧元素。 */
+  const ifr1 = RA('eyeIf');
+  const host1 = ifr1.parentNode;
   RA('eyeAgain').click();
-  const recs = mo.takeRecords();
-  mo.disconnect();
-  ok('点「重播」⇒ 先把 src 打回 about:blank 再设回真地址（两次变更，不是一次）',
-     recs.length === 2 && recs[1].oldValue === 'about:blank',
-     recs.map(function (r) { return String(r.oldValue); }).join(' → '));
-  ok('点「重播」⇒ 最终地址仍是眼操视频',
-     (RA('eyeIf').getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0,
-     RA('eyeIf').getAttribute('src'));
+  const ifr2 = RA('eyeIf');
+  ok('点「重播」⇒ 换了一个新的 iframe（全新 browsing context，不继承上次播放位置）',
+     !!ifr2 && ifr2 !== ifr1);
+  ok('旧 iframe 真的被摘掉了（不是另挂一个、留两个播放器在后台放）',
+     !!host1 && ifr1.parentNode !== host1);
+  ok('新 iframe 的地址仍是眼操视频，且显式带 t=0（从第一节开始）',
+     (ifr2.getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0 &&
+     (ifr2.getAttribute('src') || '').indexOf('t=0') >= 0,
+     ifr2.getAttribute('src'));
   ok('点「重播」⇒ 面板一定开着', dock().hidden === false);
+  /* 连点两次也必须换两次 —— 这才是「每次打开都从头」的机制证明 */
+  const ifr3 = (hr.playEyeVideo(), RA('eyeIf'));
+  ok('再播一次 ⇒ 又换一个新 iframe（每次使用都是全新上下文）',
+     !!ifr3 && ifr3 !== ifr2);
 
   /* 关闭：停 + 收起 + 退全屏 */
   doc.getElementById('eyeFull').click();
@@ -2591,24 +2598,27 @@ section('v6.17.0 效率本对齐飞书表 + 歌曲从头播');
   /* ── ③ 歌曲：每次从头播 ── */
   win.localStorage.removeItem('hr10_songday');   /* 清掉「今天已放过」的记账，否则会走兜底分支 */
   hr.stopSong();
-  const sif = doc.getElementById('songIf');
-  const smo = new win.MutationObserver(function () {});
-  smo.observe(sif, { attributes: true, attributeFilter: ['src'], attributeOldValue: true });
+  /* v6.17.1：歌曲也换成「重建 iframe」了（同眼操那套）。判据同理 —— 量元素有没有被换掉。 */
+  const sif1 = doc.getElementById('songIf');
   const played = hr.playRandomSong();
-  const srecs = smo.takeRecords();
-  smo.disconnect();
+  const sif2 = doc.getElementById('songIf');
   ok('随机播歌返回 true（今天还有没放过的歌）', played === true);
-  ok('播歌 ⇒ 先把 src 打回 about:blank 再设回真地址（从头播，不是接着上次）',
-     srecs.length === 2 && srecs[1].oldValue === 'about:blank',
-     srecs.map(function (r) { return String(r.oldValue); }).join(' → '));
-  ok('歌曲地址是 B 站播放器', (sif.getAttribute('src') || '').indexOf('player.bilibili.com') >= 0,
-     sif.getAttribute('src'));
+  ok('播歌 ⇒ 换了一个新的歌曲 iframe（不继承上次播放位置）', !!sif2 && sif2 !== sif1);
+  ok('歌曲地址是 B 站播放器且带 t=0',
+     (sif2.getAttribute('src') || '').indexOf('player.bilibili.com') >= 0 &&
+     (sif2.getAttribute('src') || '').indexOf('t=0') >= 0,
+     sif2.getAttribute('src'));
 
-  /* ── ④ 面板上的 ♪ ── */
-  ok('眼操面板上有「随机一首歌」按钮', !!doc.getElementById('eyeSong'));
+  /* ── ④ 顶栏那颗 ♪（v6.17.2：音乐是**独立入口**，不再塞在眼操面板里）──
+     用户原话：「应该眼睛图标是眼保健操即可，再在眼睛图标旁边放 🎵 图标……
+     而不是现在 2 个都放到眼睛图标里面，我只要听音乐的时候就很麻烦」。 */
+  ok('顶栏有独立的「随机播一首歌」按钮（跟眼睛并排，不藏在面板里）',
+     !!doc.getElementById('songBtn'));
+  ok('眼操面板里**不再**有 ♪（只想听歌时不该被迫先开眼操面板）',
+     !doc.getElementById('eyeSong'));
   hr.stopSong();
-  doc.getElementById('eyeSong').click();
-  ok('点面板上的 ♪ ⇒ 播放条出现', doc.getElementById('songBar').hidden === false);
+  doc.getElementById('songBtn').click();
+  ok('点顶栏 ♪ ⇒ 播放条出现', doc.getElementById('songBar').hidden === false);
   hr.stopSong();
   ok('点「停止」⇒ 播放条收起', doc.getElementById('songBar').hidden === true);
 })();
