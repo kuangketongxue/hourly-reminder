@@ -2551,7 +2551,8 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   W5.document.getElementById('efDim').dispatchEvent(new W5.Event('change'));
   const incMgmt = Array.from(W5.document.getElementById('efC1').options).map(o => o.value).join(',');
   ok('⑫ 收入管理下换成收入四类', incMgmt.indexOf('项目收入') >= 0 && incMgmt.indexOf('工作') < 0);
-  eq('⑫ 二级项目 17 项', W5.document.getElementById('efC2').options.length, 17);
+  /* v6.14.1 起二级项目缩到 7 项（用户原话）；这条旧断言一直写 17，属于断言过期，不是应用坏了 */
+  eq('⑫ 二级项目 7 项（v6.14.1 缩到 7）', W5.document.getElementById('efC2').options.length, 7);
 
   /* ⑬ 工作量 0 不给效率分 */
   const E6 = mkDom({}).window.__hr4;
@@ -2567,6 +2568,91 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   ok('⑪ 脏数据不崩渲染', threw === false);
   ok('⑪ 文本被转义', dom3.window.document.getElementById('efList') !== null);
 })();
+
+/* ── v6.15.0 一键此刻 + 草稿续记 ─────────────────────────────
+   三层判据：按钮在不在（DOM）→ 点了填对没有（交互）→ 关掉再开还在不在（持久化）。
+   只查一层会漏：按钮在但没绑事件、草稿落了盘但恢复不回去，都是真出过的事。
+   ⚠️ 每条都做空值自保：拿不到元素就退到 stub，红成「可读的失败」而不是抛 TypeError
+      把整套打哑（§ 断言必须自保）。负对照跑 v6.14.1 时必须能报出具体哪几条红。 */
+(function(){
+  const pad2 = n => (n < 10 ? '0' + n : '' + n);
+  const fmt = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  const W = mkDom({}).window, doc = W.document, E = W.__hr4;
+  const stub = { click(){}, addEventListener(){}, dispatchEvent(){}, value: '', textContent: '', hidden: true, options: [] };
+  const $g = id => doc.getElementById(id) || stub;
+  $g('effBtn').click();
+
+  const sBtn = $g('efStartNow'), eBtn = $g('efEndNow');
+  ok('⑭ 开始旁边有「此刻」', sBtn !== stub);
+  ok('⑭ 结束旁边有「此刻」', eBtn !== stub);
+
+  /* 先清空再点：证明是按钮填进去的，不是打开面板时自带的默认值 */
+  $g('efStart').value = '';
+  sBtn.click();
+  const sv = $g('efStart').value;
+  ok('⑭ 点开始「此刻」填成日期时间', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(sv));
+  /* 不写死字符串：比的是「是不是当下」—— 写死会随时间失效（§3zl 断言不许抄界面文案） */
+  ok('⑭ 填的就是当下这一刻（±5 秒）', Math.abs(new Date(sv).getTime() - Date.now()) <= 5000);
+
+  $g('efEnd').value = '';
+  eBtn.click();
+  ok('⑭ 点结束「此刻」也填进去了', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test($g('efEnd').value));
+
+  /* ⑮ 草稿落盘：写了 hr4_effdraft，且和输入框一致 */
+  const raw = W.localStorage.getItem('hr4_effdraft');
+  ok('⑮ 草稿真的写了盘', !!raw);
+  eq('⑮ 草稿里的开始 = 输入框里的开始', raw ? JSON.parse(raw).st : '', sv);
+
+  /* ⑯ 关掉再打开：开始时间和结果记录都接上（这就是「第二次点开能继续记录」） */
+  const txt = $g('efTxt');
+  txt.value = '英语一轮 P12-15';
+  txt.dispatchEvent(new W.Event('input'));
+  $g('efClose').click();
+  eq('⑯ 关掉后面板关了', $g('effSheet').hidden, true);
+  $g('effBtn').click();
+  eq('⑯ 再打开，开始时间接上了', $g('efStart').value, sv);
+  eq('⑯ 再打开，结果记录也接上了', $g('efTxt').value, '英语一轮 P12-15');
+  eq('⑯ 再打开，续记提示是露出来的', $g('efDraftHint').hidden, false);
+
+  /* ⑰ 没点结束就点「记下这一条」：不许记成 0 分钟的一条 */
+  $g('efEnd').value = '';
+  $g('efEnd').dispatchEvent(new W.Event('input'));
+  const before = E.effToday().length;
+  $g('efAdd').click();
+  eq('⑰ 缺结束时间一条都不记', E.effToday().length, before);
+  ok('⑰ 缺结束时间会提示去点「此刻」', $g('efCalc').textContent.indexOf('此刻') >= 0);
+
+  /* ⑱ 补齐结束时间就能记；记完把结束清空、开始重新指向当下 */
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(sv)){
+    const d2 = new Date(sv); d2.setMinutes(d2.getMinutes() + 60);
+    $g('efEnd').value = fmt(d2);
+    $g('efEnd').dispatchEvent(new W.Event('input'));
+    $g('efAdd').click();
+    eq('⑱ 补齐结束时间就记进去了', E.effToday().length, before + 1);
+    eq('⑱ 记完把结束清空，下一条重新点', $g('efEnd').value, '');
+    eq('⑱ 记完结果记录也清空', $g('efTxt').value, '');
+  } else {
+    ok('⑱ 补齐结束时间就记进去了', false, '开始时间不合法，无从补齐');
+    ok('⑱ 记完把结束清空，下一条重新点', false, '开始时间不合法');
+    ok('⑱ 记完结果记录也清空', false, '开始时间不合法');
+  }
+
+  /* ⑲ 草稿过期 / 没记开始：都不许复活（拿不到接口就记成 red，别抛） */
+  const draftOf = seed => {
+    const w = mkDom({ hr4_effdraft: JSON.stringify(seed) }).window;
+    return (w.__hr4 && typeof w.__hr4.efDraftGet === 'function') ? w.__hr4.efDraftGet() : '__no_efDraftGet__';
+  };
+  const dayOf = sv.slice(0, 10);
+  eq('⑲ 超过 12 小时的草稿不算数', draftOf({ day: dayOf, st: sv, en: '', at: Date.now() - 13 * 3600000 }), null);
+  ok('⑲ 12 小时内的草稿还认', !!draftOf({ day: dayOf, st: sv, en: '', at: Date.now() - 60000 }));
+  eq('⑳ 没记开始的草稿不算数', draftOf({ day: dayOf, st: '', en: '', at: Date.now() }), null);
+
+  /* ㉑ 脏草稿（不是对象）不许把面板打崩 */
+  let threw = false;
+  try { mkDom({ hr4_effdraft: '"不是对象"' }).window.document.getElementById('effBtn').click(); } catch (e) { threw = true; }
+  ok('㉑ 脏草稿不崩面板', threw === false);
+})();
+
 
 /* ── 结果 ───────────────────────────────────────────────── */
 console.log('\n');
