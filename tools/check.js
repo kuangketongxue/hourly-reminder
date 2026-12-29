@@ -2376,17 +2376,20 @@ section('v6.12.0 整点弹窗流程');
   const w = hr.restWindow(THU(12, 0, 0));
   hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
   hr.setNow(AT(w.from, 2)); hr.tick();
-  ok('弹窗里有眼操视频区（内嵌，不跳网页）',
-     !!doc.getElementById('restEyeWrap') && !!doc.getElementById('restEyeIf'));
-  const eb = doc.getElementById('restEyeBtn');
-  ok('弹窗里有「看眼保健操视频」的按钮', !!eb);
-  ok('眼操视频区默认不收（先让人看见按钮）', doc.getElementById('restEyeWrap').hidden === true);
+  /* v6.16.0：视频从弹窗里搬出去了 —— 弹窗只留一颗按钮，视频住进右侧常驻面板。
+     旧的内嵌视频区必须**真的不在了**（它和「新面板在」是同一件事的两面）。 */
+  ok('弹窗里不再内嵌眼操视频（那块 180px 高的 iframe 已整块退场）',
+     !doc.getElementById('restEyeWrap') && !doc.getElementById('restEyeIf'));
+  ok('页面里有右侧常驻的眼操面板', !!doc.getElementById('eyeDock') && !!doc.getElementById('eyeIf'));
+  const eb = RA('restEyeBtn');
+  ok('弹窗里留着「在右边看眼保健操」的按钮', !!doc.getElementById('restEyeBtn'));
   eb.click();
-  ok('点「看眼保健操视频」⇒ 视频区露出来',
-     doc.getElementById('restEyeWrap').hidden === false);
+  ok('点它 ⇒ 右侧面板露出来（不是在弹窗里展开）', RA('eyeDock').hidden === false);
+  ok('点它 ⇒ 弹窗本身不动（人看完再点主按钮）',
+     doc.getElementById('restAsk').hidden === false);
   ok('视频地址确实是那一组眼保健操（BV14Y4y1N7PW）',
-     (doc.getElementById('restEyeIf').getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0,
-     doc.getElementById('restEyeIf').getAttribute('src'));
+     (RA('eyeIf').getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0,
+     RA('eyeIf').getAttribute('src'));
   ok('主按钮说的是「眼操做完了 · 开始休息」',
      doc.getElementById('restStart').textContent.indexOf('眼操') >= 0,
      doc.getElementById('restStart').textContent);
@@ -2405,9 +2408,13 @@ section('v6.12.0 整点弹窗流程');
   ok('播放条上写着歌名', !!doc.getElementById('songName').textContent &&
      doc.getElementById('songName').textContent !== '—',
      doc.getElementById('songName').textContent);
-  ok('关掉弹窗 ⇒ 眼操视频也停（src 清空、视频区收起）',
-     doc.getElementById('restEyeIf').getAttribute('src') === 'about:blank' &&
-     doc.getElementById('restEyeWrap').hidden === true);
+  /* v6.16.0：这条**反过来**了。用户 2026-12-29 报的就是它 ——
+     「点击这个卡片就消失了」：closeRestAsk 里原来有一句 stopEyeVideo()，
+     卡片一收视频就没了。现在视频住在面板里，卡片收不收与它无关。 */
+  ok('关掉弹窗 ⇒ 视频照常在放（卡片不再是视频的宿主）',
+     RA('eyeDock').hidden === false &&
+     (RA('eyeIf').getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0,
+     'dock.hidden=' + RA('eyeDock').hidden + ' src=' + RA('eyeIf').getAttribute('src'));
 
   /* 停止：src 打回 about:blank 才算真停 */
   doc.getElementById('songStop').click();
@@ -2416,6 +2423,138 @@ section('v6.12.0 整点弹窗流程');
      doc.getElementById('songIf').getAttribute('src') === 'about:blank',
      doc.getElementById('songIf').getAttribute('src'));
   doc.getElementById('pillDone').click();
+  hr.st.lastRest = '';
+})();
+
+/* ══════════ v6.16.0：眼操视频常驻右侧面板 ══════════
+   用户 2026-12-29 原话：「修复无法在这里调节眼保健操视频的问题，并且点击这个卡片就消失了，
+   那我怎么做呢，应该常驻网站右侧。」
+   三段判据：面板在不在（DOM）→ 五个按钮各自干了什么（交互）→ 自动跳过还收不收卡片（行为）。
+   ⚠️ 每条都走 RA()（缺元素退 stub）：负对照跑 v6.15.0 时要红成可读的失败，不是抛 TypeError。 */
+section('v6.16.0 眼操视频常驻右侧');
+(function () {
+  const dock = () => RA('eyeDock');
+  /* 每段开头把面板收干净：上一段留下的「开着」会让「默认收着」这类断言假红 */
+  hr.closeEyeDock();
+  const w = hr.restWindow(THU(12, 0, 0));
+  hr.setNow(AT(w.from, 0));
+
+  ok('面板默认收着（不许一进站就占住右边）', dock().hidden === true);
+  ok('顶栏有常驻入口，aria-expanded 说「关着」',
+     !!doc.getElementById('eyeBtn') &&
+     doc.getElementById('eyeBtn').getAttribute('aria-expanded') === 'false');
+
+  doc.getElementById('eyeBtn').click();
+  ok('点顶栏眼睛 ⇒ 面板开', dock().hidden === false);
+  ok('开了之后 aria-expanded 跟着说「开着」',
+     doc.getElementById('eyeBtn').getAttribute('aria-expanded') === 'true');
+  doc.getElementById('eyeBtn').click();
+  ok('再点一下 ⇒ 面板关', dock().hidden === true);
+
+  /* 尺寸三档：默认 m，− 到 s，+ 回到 m，再 + 到 l，再 + 不许越界 */
+  doc.getElementById('eyeBtn').click();
+  eq('尺寸默认 m（380px）', dock().getAttribute('data-size'), 'm');
+  doc.getElementById('eyeLess').click();
+  eq('点「缩小」⇒ s（300px）', dock().getAttribute('data-size'), 's');
+  doc.getElementById('eyeLess').click();
+  eq('已经在最小档，再缩小不许越界', dock().getAttribute('data-size'), 's');
+  doc.getElementById('eyeMore').click();
+  doc.getElementById('eyeMore').click();
+  eq('点两下「放大」⇒ l（480px）', dock().getAttribute('data-size'), 'l');
+  doc.getElementById('eyeMore').click();
+  eq('已经在最大档，再放大不许越界', dock().getAttribute('data-size'), 'l');
+  ok('档位真的落盘了（下次打开还是这个大小）',
+     win.localStorage.getItem('hr4_eyedock') === JSON.stringify('l'),
+     String(win.localStorage.getItem('hr4_eyedock')));
+  hr.setEyeSize(1);
+  eq('能把档位设回 m', dock().getAttribute('data-size'), 'm');
+
+  /* 全屏：面板盖住整屏，再点一下退回来 */
+  doc.getElementById('eyeFull').click();
+  ok('点「全屏」⇒ 面板进全屏态', dock().classList.contains('is-full'));
+  ok('全屏态 aria-pressed 说 true',
+     doc.getElementById('eyeFull').getAttribute('aria-pressed') === 'true');
+  doc.getElementById('eyeFull').click();
+  ok('再点一下 ⇒ 退回窗口态', !dock().classList.contains('is-full'));
+
+  /* ── 播放 = 每次使用都从头开始（v6.16.1，用户 2026-12-29 追加）──
+     判据**不能**只写「最终 src 等于眼操地址」：接着上次放也满足这个读数。
+     真正的判据是**赋值顺序** —— 必须先把 src 打回 about:blank 卸载，再设回真地址；
+     光把同一个 URL 再赋一次，浏览器认为地址没变，画面会停在上次的位置。 */
+  /* 上一段（全屏）结束时面板还开着 —— 先关掉，否则这一下点的是「关掉」而不是「打开」。
+     这正是「状态断言别读上一段留下的中间态」那条纪律的现场。 */
+  hr.closeEyeDock();
+  RA('eyeBtn').click();                       /* 顶栏：关着 ⇒ 打开并直接开演 */
+  ok('点顶栏眼睛 ⇒ 面板开且直接开演（不用再点一次播放）', dock().hidden === false);
+  const src1 = RA('eyeIf').getAttribute('src') || '';
+  ok('点顶栏眼睛 ⇒ iframe 指向眼操视频', src1.indexOf('BV14Y4y1N7PW') >= 0, src1);
+
+  const ifr = RA('eyeIf');
+  const mo = new win.MutationObserver(function () {});
+  mo.observe(ifr, { attributes: true, attributeFilter: ['src'], attributeOldValue: true });
+  RA('eyeAgain').click();
+  const recs = mo.takeRecords();
+  mo.disconnect();
+  ok('点「重播」⇒ 先把 src 打回 about:blank 再设回真地址（两次变更，不是一次）',
+     recs.length === 2 && recs[1].oldValue === 'about:blank',
+     recs.map(function (r) { return String(r.oldValue); }).join(' → '));
+  ok('点「重播」⇒ 最终地址仍是眼操视频',
+     (RA('eyeIf').getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0,
+     RA('eyeIf').getAttribute('src'));
+  ok('点「重播」⇒ 面板一定开着', dock().hidden === false);
+
+  /* 关闭：停 + 收起 + 退全屏 */
+  doc.getElementById('eyeFull').click();
+  doc.getElementById('eyeClose').click();
+  ok('点「×」⇒ 面板收起来', dock().hidden === true);
+  ok('点「×」⇒ 视频真的停了（src 打回 about:blank）',
+     RA('eyeIf').getAttribute('src') === 'about:blank', RA('eyeIf').getAttribute('src'));
+  ok('点「×」⇒ 全屏态一并退掉（下次打开不会还是盖屏）',
+     !dock().classList.contains('is-full') &&
+     doc.getElementById('eyeFull').getAttribute('aria-pressed') === 'false');
+
+  /* ── 自动跳过：人正在跟做眼操时不许收卡片 ── */
+  hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
+  hr.closeEyeDock();
+  hr.setNow(AT(w.from, 0)); hr.tick();
+  ok('到点 ⇒ 休息弹窗弹出来', doc.getElementById('restAsk').hidden === false);
+  const t0 = hr.now();
+  ok('没开视频 ⇒ 61 秒后算「没人理」（原来的门槛不许变）',
+     hr.restAskExpired(t0 + 61000) === true);
+  hr.playEyeVideo();
+  ok('开着视频 ⇒ 61 秒不算「没人理」（卡片不许自己消失）',
+     hr.restAskExpired(t0 + 61000) === false);
+  ok('开着视频 ⇒ 但也不能无限宽限：超过 eyeHoldMax 分钟仍要收',
+     hr.restAskExpired(t0 + hr.CFG.eyeHoldMax * 60000 + 1000) === true,
+     'eyeHoldMax=' + hr.CFG.eyeHoldMax);
+  hr.closeEyeDock();
+  ok('关掉视频 ⇒ 立刻回到 60 秒那条门槛', hr.restAskExpired(t0 + 61000) === true);
+  hr.closeRestAsk(false);
+
+  /* ── 三条「看眼操」的路径收成一条：整点弹窗那颗不许再跳新标签页 ──
+     v6.16.0 之前它是 `window.open(EYE_VIDEO)`，与 v6.12.0「不再跳标签页」的定版自相矛盾。
+     用「拦住 window.open 数次数」来量，而不是断言文案 —— 跳没跳才是这件事本身。 */
+  hr.st.lastRest = ''; hr.st.fired = {}; hr.st.alertTask = null;
+  hr.closeEyeDock();
+  hr.setNow(AT(600, 0));
+  hr.firePlan(hr.now(), hr.CFG.routineText, 600);
+  ok('整点弹窗里那颗眼操按钮说的是「在右边看」',
+     (RA('planEye').textContent || '').indexOf('右边') >= 0, RA('planEye').textContent);
+  let opened = 0;
+  const _open = win.open;
+  win.open = function () { opened++; return null; };
+  RA('planEye').click();
+  win.open = _open;
+  ok('点它不开新标签页（v6.16.0 把这条路收进面板）', opened === 0, 'window.open 被调 ' + opened + ' 次');
+  ok('点它 ⇒ 视频进右侧面板', dock().hidden === false);
+  ok('面板里的地址就是那一组眼操',
+     (RA('eyeIf').getAttribute('src') || '').indexOf(hr.EYE_BVID) >= 0,
+     RA('eyeIf').getAttribute('src'));
+  ok('bvid 只有一份真源：EYE_VIDEO 与 EYE_EMBED 都由它派生',
+     hr.EYE_VIDEO.indexOf(hr.EYE_BVID) >= 0 && hr.EYE_EMBED.indexOf(hr.EYE_BVID) >= 0,
+     hr.EYE_VIDEO + ' | ' + hr.EYE_EMBED);
+  hr.closePlanAsk(false);
+  hr.closeEyeDock();
   hr.st.lastRest = '';
 })();
 
@@ -2551,8 +2690,10 @@ section('歌单全量 + 当天不重复（v6.9.3）');
   W5.document.getElementById('efDim').dispatchEvent(new W5.Event('change'));
   const incMgmt = Array.from(W5.document.getElementById('efC1').options).map(o => o.value).join(',');
   ok('⑫ 收入管理下换成收入四类', incMgmt.indexOf('项目收入') >= 0 && incMgmt.indexOf('工作') < 0);
-  /* v6.14.1 起二级项目缩到 7 项（用户原话）；这条旧断言一直写 17，属于断言过期，不是应用坏了 */
-  eq('⑫ 二级项目 7 项（v6.14.1 缩到 7）', W5.document.getElementById('efC2').options.length, 7);
+  /* v6.14.1 起二级项目缩到 7 项（用户原话）；这条旧断言一直写 17，属于断言过期，不是应用坏了。
+     v6.16.0：期望值改成**现场从真源 EF_C2 取** —— 写死数字就是下一个 stale 点（§3zl）。 */
+  eq('⑫ 二级项目条数 = 真源 EF_C2 的长度',
+     W5.document.getElementById('efC2').options.length, hr.EF_C2.length);
 
   /* ⑬ 工作量 0 不给效率分 */
   const E6 = mkDom({}).window.__hr4;
