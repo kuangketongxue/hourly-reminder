@@ -653,6 +653,22 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
 
 /* v6.13.0：效率本。字段两列，窄屏收一列；输入框用与 board-ctl 同源的黄铜淡底。 */
 .eff-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+/* v6.17.0：一行八列 = 飞书表格的一行。窄屏不挤，横向滚（min-width 兜底，
+   否则 8 个 datetime-local 会被压成 30px 宽的残废输入框）。 */
+.eff-newwrap{overflow-x:auto;margin:9px 0 4px;padding-bottom:4px}
+/* ⚠️ 开始/结束这两列必须够宽：`datetime-local` 带秒要 ~150px 才把「2026/12/29 10:00:00」
+   显示全，被压到 110px 就只剩日期、时间看不见（本轮实测）。所以它们给了 1.5fr，
+   「此刻」按钮也收紧到 padding 0 7px。改列宽前先 `tools/measure.js` 量 #efStart 的真实宽度。 */
+.eff-new{display:grid;min-width:980px;align-items:end;gap:8px;
+  grid-template-columns:1.3fr .75fr .85fr 1.5fr 1.5fr .7fr .55fr .6fr}
+.eff-new .eff-f{min-width:0}
+.eff-new .eff-f input,.eff-new .eff-f select{padding:6px 7px;font-size:11.5px}
+.eff-new .eff-ib input{padding:6px 4px;font-size:11px}
+.eff-new .eff-now{padding:0 7px;font-size:10.5px;min-height:32px}
+.eff-tip{font-family:var(--sans);font-size:10px;color:var(--muted-2);letter-spacing:.05em;margin-left:6px}
+.eff-sub{margin-top:9px}
+/* 持续时长是算出来的，只读：底色区分一下，别让人以为要手填。 */
+#efDur{color:var(--iris-2);background:rgba(214,190,138,.10)}
 .eff-f{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--muted-2);letter-spacing:.06em}
 .eff-f input,.eff-f select,.eff-f textarea{font-family:var(--mono);font-size:12px;color:var(--text);
   background:rgba(214,190,138,.05);border:1px solid var(--line);border-radius:4px;
@@ -660,12 +676,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
 .eff-f select{font-family:var(--sans);font-size:12px}
 .eff-f textarea{font-family:var(--sans);font-size:12.5px;line-height:1.6;resize:vertical}
 .eff-f input:focus,.eff-f select:focus,.eff-f textarea:focus{outline:none;border-color:rgba(214,190,138,.55)}
-.eff-wide{margin-top:9px}
 .eff-calc{font-size:11.5px;color:var(--iris-2);margin:10px 0;min-height:16px;line-height:1.7;font-family:var(--sans)}
-/* v6.15.0：时间块竖排 + 「此刻」一键填当前时刻。
+/* 「此刻」一键填当前时刻（v6.15.0 引入）。⚠️ v6.17.0 把「时间块竖排」整块拆了
+   （改成一行八列，对齐飞书那张表），`.eff-tm` / `.eff-wide` 两条随之退场 ——
+   留着就是 scan_offline 报的死类名。
    flex 布局下 .eff-f input 的 width:100% 会被 flex-basis:0 顶掉，不会把按钮挤出容器；
    按钮 min-height:34px 是触控地板（audit_v4 会量真实矩形）。 */
-.eff-tm{margin:9px 0;display:flex;flex-direction:column;gap:9px}
 .eff-ib{display:flex;gap:6px;align-items:stretch}
 .eff-ib input{flex:1 1 0;min-width:0}
 .eff-now{flex:0 0 auto;font-family:var(--sans);font-size:11px;letter-spacing:.12em;
@@ -997,7 +1013,10 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
   .dial{flex:0 0 178px;width:178px;height:178px}
   .now{gap:20px}
   #boardCard .board-ctl{gap:8px 8px}
-  #boardCard .board-ctl input[type=date]{width:124px;min-width:0;padding:5px 6px}
+  /* v6.17.0：效率本要横着铺 8 列（对齐飞书表格），抽屉从 540 加到 1000。
+   只提 #effSheet —— 设置抽屉 / 分段明细还是原来的窄抽屉。 */
+#effSheet{width:min(1120px,100vw)}
+#boardCard .board-ctl input[type=date]{width:124px;min-width:0;padding:5px 6px}
   #boardCard .board-ctl input[type=time]{width:78px;min-width:0;padding:5px 5px}
   #boardCard .board-ctl .btn{width:auto;min-width:104px;flex:0 0 auto;height:36px;margin-top:0;padding:6px 18px}
   .board-out{max-width:none}
@@ -1330,6 +1349,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
       <button class="edbtn" id="eyeMore" type="button" aria-label="放大视频">＋</button>
       <button class="edbtn" id="eyeFull" type="button" aria-label="全屏播放" aria-pressed="false">⤢</button>
       <button class="edbtn" id="eyeAgain" type="button" aria-label="从头重播">↻</button>
+      <button class="edbtn" id="eyeSong" type="button" aria-label="随机播一首歌（每次从头播，播完自动停）">♪</button>
       <button class="edbtn edclose" id="eyeClose" type="button" aria-label="关闭眼操视频">×</button>
     </div>
   </div>
@@ -1348,33 +1368,38 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
   <div class="sdesc">记下几点到几点做了什么、做了多少，自动算出每分钟多少。填完点「记下这一条」。</div>
 
   <div class="sgrp">
-    <div class="eb">记一条 <span class="cjk">NEW</span></div>
-    <div class="eff-grid">
+    <div class="eb">记一条 <span class="cjk">NEW</span><span class="eff-tip">一行就是一条 · 从左往右填</span></div>
+
+    <!-- v6.17.0：列与列序**逐字对齐**飞书《「时间负债」时间日志记录》的表格视图 ——
+         时间花销 / 一级分类 / 二级项目 / 开始时间 / 结束时间 / 持续时长（min）/ 工作量 / 工作量单位。
+         用户原话：「效率笔记本改成这样……现在这样不好记录」—— 原来是 9 个字段竖着排成一长条
+         （要滚屏、要一路往下点），横过来之后一条记录就是一行，和飞书那张表同一个手感。
+         ⚠️ 「管理维度」飞书这个视图里不显示，收进**隐藏的** #efDim：数据模型一个字不动
+         （`hr4_eff` 里已有的 `dim` 字段照旧写 '时间管理'），否则 46 条历史记录要迁移。 -->
+    <div class="eff-newwrap">
+      <div class="eff-new">
+        <label class="eff-f eff-what"><span>时间花销</span><input id="efTxt" placeholder="做了什么，一句话"></label>
+        <label class="eff-f"><span>一级分类</span><select id="efC1"></select></label>
+        <label class="eff-f"><span>二级项目</span><select id="efC2"></select></label>
+        <div class="eff-f"><span>开始时间</span>
+          <span class="eff-ib"><input type="datetime-local" id="efStart" step="1" aria-label="开始时间"><button class="eff-now" id="efStartNow" type="button" aria-label="此刻 · 把开始时间填成当前时刻">此刻</button></span>
+        </div>
+        <div class="eff-f"><span>结束时间</span>
+          <span class="eff-ib"><input type="datetime-local" id="efEnd" step="1" aria-label="结束时间"><button class="eff-now" id="efEndNow" type="button" aria-label="此刻 · 把结束时间填成当前时刻">此刻</button></span>
+        </div>
+        <div class="eff-f"><span>持续时长（min）</span><input id="efDur" readonly tabindex="-1" aria-label="持续时长（分钟），自动算出"></div>
+        <label class="eff-f"><span>工作量</span><input type="number" id="efAmt" step="any" min="0" placeholder="4"></label>
+        <label class="eff-f"><span>工作量单位</span><input id="efUnit" list="efUnitList" placeholder="页 / 个 / 篇"><datalist id="efUnitList"></datalist></label>
+      </div>
+    </div>
+
+    <!-- 日期与「管理维度」都不在飞书那个视图的列里，但都得留着：
+         日期决定这条记到哪一天；维度是 hr4_eff 的既有字段（efFillC1 靠它取一级分类）。 -->
+    <div class="eff-grid eff-sub">
       <label class="eff-f"><span>日期</span><input type="date" id="efDate"></label>
-      <label class="eff-f"><span>第一大类 · 管理维度</span><select id="efDim"></select></label>
+      <label class="eff-f" hidden><span>管理维度</span><select id="efDim"></select></label>
     </div>
-
-    <!-- v6.15.0：时间块单独竖排，开始/结束各一颗「此刻」—— 点一下就是当前时刻，不用手填到秒。
-         没填完的半成品落 hr4_effdraft，关掉面板再打开还能接着填（同一条分两次填）。 -->
-    <div class="eff-tm">
-      <div class="eff-f"><span>开始 · 开工时点一下</span>
-        <span class="eff-ib"><input type="datetime-local" id="efStart" step="1" aria-label="开始时间"><button class="eff-now" id="efStartNow" type="button" aria-label="此刻 · 把开始时间填成当前时刻">此刻</button></span>
-      </div>
-      <div class="eff-f"><span>结束 · 做完再点一下</span>
-        <span class="eff-ib"><input type="datetime-local" id="efEnd" step="1" aria-label="结束时间"><button class="eff-now" id="efEndNow" type="button" aria-label="此刻 · 把结束时间填成当前时刻">此刻</button></span>
-      </div>
-      <div class="eff-hint" id="efDraftHint" hidden></div>
-    </div>
-
-    <div class="eff-grid">
-      <label class="eff-f"><span>第二大类 · 一级分类</span><select id="efC1"></select></label>
-      <label class="eff-f"><span>第三大类 · 二级项目</span><select id="efC2"></select></label>
-    </div>
-    <label class="eff-f eff-wide"><span>结果记录（做了什么）</span><textarea id="efTxt" rows="2" placeholder="如 四级后缀 to 735 / 英语一轮 P12-15"></textarea></label>
-    <div class="eff-grid eff-wide">
-      <label class="eff-f"><span>工作量</span><input type="number" id="efAmt" step="any" min="0" placeholder="4"></label>
-      <label class="eff-f"><span>工作量单位</span><input id="efUnit" list="efUnitList" placeholder="页 / 个 / 篇"><datalist id="efUnitList"></datalist></label>
-    </div>
+    <div class="eff-hint" id="efDraftHint" hidden></div>
     <div class="eff-calc" id="efCalc">填好开始和结束时间、工作量，这里自动算效率</div>
     <button class="btn primary" id="efAdd">记下这一条</button>
   </div>
@@ -1475,7 +1500,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.16.0',
+  version: '6.17.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1787,7 +1812,14 @@ function playRandomSong(){
     return false;
   }
   var f = $('songIf');
-  if(f) f.src = 'https://player.bilibili.com/player.html?bvid=' + sg.bvid + '&page=1&autoplay=1';
+  if(f){
+    /* v6.17.0：先打回 about:blank 卸载、再设回真地址 —— 光赋同一个 URL 浏览器认为地址没变，
+       会从上次停下的位置接着放（用户：「每次都从头播放」）。
+       ⚠️ 播完自动停是**结构上成立的**：这里一次只放一首（player.html?bvid=…），
+       B 站播放器放完这一首就停，不会自动接下一首。 */
+    f.src = 'about:blank';
+    f.src = 'https://player.bilibili.com/player.html?bvid=' + sg.bvid + '&page=1&autoplay=1';
+  }
   if($('songName')) $('songName').textContent = sg.title;
   if($('songTag')) $('songTag').textContent = sg.reset ? '今天已放过一轮 · 重新洗牌' : '正在播放';
   show('songBar');
@@ -4572,6 +4604,9 @@ $('eyeLess').addEventListener('click', function(){ eyeSizeStep(-1); });
 $('eyeMore').addEventListener('click', function(){ eyeSizeStep(1); });
 $('eyeFull').addEventListener('click', function(){ toggleEyeFull(); });
 $('eyeAgain').addEventListener('click', function(){ replayEyeVideo(); });
+/* v6.17.0：面板上直接放一首随机歌曲（用户：「点击右上角那个眼睛还要可以听随机歌曲」）。
+   眼操和歌在同一块面板里 —— 做完眼操顺手点一下，不用再去别处找入口。 */
+$('eyeSong').addEventListener('click', function(){ playRandomSong(); });
 $('songStop').addEventListener('click', function(){
   stopSong();
   toast('已停止播放');
@@ -4640,6 +4675,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.17.0', d:'12-29', n:'效率本改成飞书那张表的样子。① 列与列序一一对齐《「时间负债」时间日志记录》：时间花销 / 一级分类 / 二级项目 / 开始时间 / 结束时间 / 持续时长（min）/ 工作量 / 工作量单位。② 原来是 9 个字段竖着排成一长条，要滚屏、要一路往下点，所以「不好记录」；现在一条记录就是一行，从左往右填完点「记下这一条」。③ 抽屉加宽到 1000px 让八列铺得开，窄屏横向滚不挤。④ 持续时长那一格只读，由开始和结束时间自动算。⑤ 面板上加一颗 ♪：随机播一首歌，每次都从头播、播完自动停（一次只放一首）。' },
   { v:'v6.16.0', d:'12-29', n:'眼保健操视频搬到页面右边常驻。① 以前视频塞在休息弹窗里，那块只有 180 像素高，B 站播放器的进度、音量、全屏全被挤没了，根本调不了 —— 现在改成 16:9 的正常比例。② 点「在右边看眼保健操」后视频就待在页面右侧，弹窗收掉、超时自动跳过都跟它无关，不会再「看着看着卡片就没了」。③ 面板自己带五个按钮：缩小 / 放大（三档宽度，记住你上次选的）/ 全屏（盖住整屏）/ 重播（从头再来）/ 关闭。④ 右上角多一颗眼睛按钮，随时开或关这块面板。⑤ 跟视频做的时候，休息弹窗不会再 60 秒就自己收走（最多宽限 8 分钟）。' },
   { v:'v6.15.0', d:'12-29', n:'效率本的时间不用手填了。① 开始、结束各多一颗「此刻」：点一下就是把这一刻（精确到秒）填进去，开工点一下、做完点一下就行。② 没填完的那一条会自动存住：关掉面板、刷新页面都还在，第二次点开能接着填 —— 先点「此刻」记开始，做完关掉，回头再点「此刻」记结束，时长自己算出来。③ 时间块改成竖着排，开始和结束各占一行，按钮就在输入框右边。④ 已经开始但还没结束的时候，下面会写「已开始 · 到现在 3 小时 20 分」。⑤ 草稿放 12 小时没人管就自动作废，不会几天前的一条又跳回来。⑥ 没点结束时间就点「记下这一条」，会提示你先去点「此刻」，不会记下一条 0 分钟的。' },
   { v:'v6.14.1', d:'12-28', n:'第三大类（二级项目）缩到 7 项：日常学习 / 通勤 / 跑步 / 阅读 / 健身 / 睡觉 / 人情活动。' },
@@ -5391,6 +5427,9 @@ function efOpts(o){
 function efCalc(){
   var box = $('efCalc'), a = $('efAmt').value, u = $('efUnit').value || '单位',
       m = efMinOf($('efStart').value, $('efEnd').value);
+  /* v6.17.0：「持续时长（min）」是飞书表里的 formula 列，这里同样只读、只由时间算。 */
+  var dur = $('efDur');
+  if(dur) dur.value = m ? String(m) : '';
   if(!a || a === ''){ box.textContent = m ? '填工作量，自动算效率' : '填开始和结束时间，自动算时长'; return; }
   var v = parseFloat(a);
   if(!isFinite(v) || v <= 0){ box.textContent = '工作量要填大于 0 的数字'; return; }
@@ -5620,6 +5659,7 @@ window.__hr4 = {
   /* v6.13.0 效率本：给每日复盘脚本的读取口（与 sumRange/doneCount 同一契约层） */
   effToday: effToday, effAll: effAll, effSummary: effSummary, efDayKey: efDayKey,
   effAdd: efAdd, effClearDay: efClearDay, effStats: efStats, efRender: efRender, efPrune: efPrune,
+  effCalc: efCalc,
   /* v6.15.0：一键此刻 + 草稿续记的读取口（check.js 靠它断言，别删） */
   EF_DRAFT_HOURS: EF_DRAFT_HOURS, efNowStr: efNowStr, efCollect: efCollect,
   efDraftSave: efDraftSave, efDraftGet: efDraftGet, efDraftClear: efDraftClear,
