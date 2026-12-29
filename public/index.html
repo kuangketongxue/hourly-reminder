@@ -517,11 +517,9 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
 .alert.rs .rsnum small{font-size:11px;color:var(--muted);letter-spacing:.16em}
 .alert.rs .rskey{font-size:11px;color:var(--jade);margin-top:6px;letter-spacing:.10em}
 
-/* v6.12.0：弹窗里的眼操视频区 + 右下角「正在播放」小条。
-   小条的 z-index 135 夹在遮罩(120) 与浮条(150) 之间 —— 弹窗开着时它压在雾上但不抢焦点。 */
+/* v6.12.0 的「弹窗内嵌眼操视频」在 v6.16.0 整块退场 —— 原因写在 #eyeDock 那段 CSS 上。
+   弹窗里只留一颗按钮（.rseyevid），视频住到页面右侧。 */
 .rseyevid{margin-top:12px;width:100%}
-.rsvid{margin-top:10px;border:1px solid rgba(214,190,138,.20);border-radius:2px;overflow:hidden;background:#000}
-.rsvid iframe{display:block;width:100%;height:180px;border:0;background:#000}
 .songbar{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:135;
   width:min(288px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;
   background:linear-gradient(180deg,rgba(18,24,42,.99),rgba(7,11,21,.995));
@@ -540,6 +538,62 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
   line-height:1;cursor:pointer}
 .songbar .sbstop:hover{color:var(--text);border-color:rgba(214,185,124,.45)}
 @media (max-width:680px){.songbar{right:50%;transform:translateX(50%);top:10px;bottom:auto}}
+
+/* ════════ v6.16.0 眼操视频常驻面板（用户 2026-12-29 定）════════
+   为什么搬出弹窗：弹窗里那块 iframe 只有 180px 高，B 站播放器的控件（进度 / 音量 / 全屏）
+   全被挤没了 —— 用户原话「无法在这里调节眼保健操视频」；而弹窗一收（点遮罩 / 60 秒无人应答）
+   视频就跟着停，用户原话「点击这个卡片就消失了」。
+   现在视频住在页面右侧：弹窗收不收、自动跳过不跳过，它都在；自己带 缩小 / 放大 / 全屏 / 重播 / 关闭。
+   层级 155：压在遮罩(120) 之上（弹窗开着时视频照样看得清），低于弹窗(160) 与浮条(150) 之上 ——
+   窄屏真撞上了以弹窗为先。全屏态 400 压过一切。 */
+.eyedock{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:155;
+  /* 宽度用自定义属性走，再由下面 @media 里的 `width` 收口 —— ⚠️ 不能把宽度直接写在
+     .eyedock[data-size="…"] 上：那条是两条类选择器，特异性压过媒体查询里的 .eyedock，
+     媒体查询写了也白写（本轮实测：430 宽下面板仍是 380px，媒体查询明明命中了）。 */
+  --edw:380px;
+  /* 宽度 = min(档位宽度, 居中弹窗两侧剩下的空间)，且不小于 240px。
+     为什么要按弹窗算：面板是常驻的，不能因为它把弹窗压住 —— 1024 宽时弹窗右沿在 x=717，
+     面板按 380 排就会盖住弹窗左边、把「眼保健操」标题切掉（实测）。 */
+  width:clamp(240px, min(var(--edw), calc((100vw - 444px) / 2)), var(--edw));
+  display:flex;flex-direction:column;overflow:hidden;border-radius:3px;
+  background:linear-gradient(180deg,rgba(18,24,42,.99),rgba(7,11,21,.995));
+  border:1px solid rgba(214,185,124,.34);
+  box-shadow:0 34px 90px -40px #000,inset 0 1px 0 rgba(214,222,255,.07)}
+/* ⚠️ 必须有这一条：.eyedock 自己写了 display:flex，会把 UA 的 [hidden]{display:none} 顶掉
+   （本仓已踩过两次同类坑：.alert .acts .minor[hidden] / .drawer）。 */
+.eyedock[hidden]{display:none}
+.eyedock[data-size="s"]{--edw:300px}
+.eyedock[data-size="m"]{--edw:380px}
+.eyedock[data-size="l"]{--edw:480px}
+.eyedock .edhd{display:flex;align-items:center;gap:8px;padding:7px 9px;
+  border-bottom:1px solid rgba(214,190,138,.14)}
+.eyedock .edt{flex:1;min-width:0;font-family:var(--serif);font-size:12px;letter-spacing:.14em;
+  color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eyedock .edacts{display:flex;gap:4px;flex:0 0 auto}
+.eyedock .edbtn{width:26px;height:26px;padding:0;border-radius:1px;border:1px solid var(--line-2);
+  background:transparent;color:var(--muted);font-family:var(--sans);font-size:13px;
+  line-height:1;cursor:pointer}
+.eyedock .edbtn:hover{color:var(--text);border-color:rgba(214,185,124,.45)}
+.eyedock .edbtn[aria-pressed="true"]{color:#f0e2c2;border-color:rgba(214,185,124,.55)}
+.eyedock .edclose:hover{color:#e08b7d;border-color:rgba(193,68,56,.55)}
+.eyedock .edbody{position:relative;background:#000;aspect-ratio:16/9}
+.eyedock .edbody iframe{display:block;width:100%;height:100%;border:0;background:#000}
+.eyedock .edft{margin:0;padding:7px 10px 8px;font-size:10px;line-height:1.65;
+  color:var(--muted-2);letter-spacing:.05em}
+/* 字号跟着面板的小字走（10px）。触控高度不另写 —— .lnk 自带 min-height:26px，
+   audit_v4 量的是真实矩形，26px 已经过了 WCAG 2.5.8 的 24px 地板。
+   ⚠️ 别在这里再写一遍 min-height：同一件事写两处，改一处就会漂。 */
+.eyedock .edft .lnk{font-size:10px}
+/* 全屏态：盖住整屏（B 站播放器自己也带全屏，这里是「先把它放大」的那一步）。
+   两条类选择器，特异性压过下面媒体查询里的单类选择器。 */
+.eyedock.is-full{inset:0;width:auto;height:auto;border-radius:0;z-index:400;transform:none}
+.eyedock.is-full .edbody{flex:1 1 auto;aspect-ratio:auto}
+/* 垂直居中而不是贴顶：贴顶会盖住页头右上角那排按钮（日期 / 眼操 / 效率本 / 设置）——
+   面板是常驻的，把「关掉它」的入口本身盖住是说不通的。 */
+@media (max-width:920px){.eyedock{right:12px}}
+@media (max-width:680px){.eyedock{top:auto;bottom:calc(104px + env(safe-area-inset-bottom));transform:none;
+  width:min(var(--edw),340px,calc(100vw - 24px))}}
+
 
 .pill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
   z-index:150;width:min(420px,calc(100vw - 26px));
@@ -968,6 +1022,14 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
     </div>
     <div class="hdr-r">
       <span class="date" id="dayLabel">—</span>
+      <!-- v6.16.0：眼操视频常驻入口。以前只有休息弹窗里那一颗按钮能开车，
+           弹窗一收就再也找不回来 —— 现在顶栏随时能开 / 关。 -->
+      <button class="icon-btn" id="eyeBtn" aria-label="眼保健操视频" aria-controls="eyeDock" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2.6 12S6.2 5.9 12 5.9 21.4 12 21.4 12 17.8 18.1 12 18.1 2.6 12 2.6 12z"/>
+          <circle cx="12" cy="12" r="3.1"/>
+        </svg>
+      </button>
       <button class="icon-btn" id="effBtn" aria-label="效率本" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 3.5h8.5L19 9v11.5H5z"/><path d="M13.5 3.5V9H19"/><path d="M8.2 13h7.6M8.2 16.6h4.8"/>
@@ -1192,11 +1254,10 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
   <!-- v6.12.0（2026-12-27 用户定）：整点提醒的流程固定成「先眼保健操 → 做完随机播一首歌 →
        歌听着把这一档的任务做完」。眼操视频内嵌在本弹窗里（不再跳新标签页）。 -->
   <p id="restDesc">① 眼保健操一组　② 站起来拉伸脖子和大腿　③ 接水喝水　④ 让眼睛看远处 20 秒</p>
-  <button class="btn rseyevid" id="restEyeBtn" type="button">▶ 看眼保健操视频</button>
-  <div class="rsvid" id="restEyeWrap" hidden>
-    <iframe id="restEyeIf" title="眼保健操教学视频" allow="autoplay; encrypted-media; picture-in-picture"
-            allowfullscreen referrerpolicy="no-referrer"></iframe>
-  </div>
+  <!-- v6.16.0：视频不再内嵌在弹窗里（那块 180px 高的 iframe 把 B 站播放器的控件全挤没了，
+       而且弹窗一收视频就停）。这颗按钮只负责「把视频放到页面右边并开始播」，
+       视频住进 #eyeDock，弹窗收不收、自动跳过不跳过，它都在。 -->
+  <button class="btn rseyevid" id="restEyeBtn" type="button">▶ 在右边看眼保健操</button>
   <div class="rskey" id="restKey">—</div>
   <div class="acts">
     <button class="btn primary" id="restStart">眼操做完了 · 开始休息</button>
@@ -1252,6 +1313,32 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
             referrerpolicy="no-referrer"></iframe></div>
   <div class="sbt"><b id="songTag">正在播放</b><span id="songName">—</span></div>
   <button class="sbstop" id="songStop" type="button" aria-label="停止播放">■</button>
+</div>
+
+<!-- v6.16.0：眼操视频常驻右侧面板（用户 2026-12-29 原话：「无法在这里调节眼保健操视频」+
+     「点击这个卡片就消失了」+「应该常驻网站右侧」）。
+     · 它独立于休息弹窗：弹窗收掉、60 秒无人应答自动跳过，视频都不受影响。
+     · 「调节」= 缩小 / 放大（三档宽度）/ 全屏（盖住整屏）/ 重播（从头）——
+       跨域 iframe 没法用脚本控制 B 站播放器内部，所以把「能调的」做成面板自己的能力，
+       播放器自带的进度 / 音量 / 全屏控件在 16:9 的正确比例下才是点得到的。
+     · 尺寸记在 hr4_eyedock，下次打开还是你上次那个大小。 -->
+<div class="eyedock" id="eyeDock" role="region" aria-label="眼保健操视频" data-size="m" hidden>
+  <div class="edhd">
+    <span class="edt" id="eyeTitle">眼保健操 <span class="cjk">EYE</span></span>
+    <div class="edacts">
+      <button class="edbtn" id="eyeLess" type="button" aria-label="缩小视频">−</button>
+      <button class="edbtn" id="eyeMore" type="button" aria-label="放大视频">＋</button>
+      <button class="edbtn" id="eyeFull" type="button" aria-label="全屏播放" aria-pressed="false">⤢</button>
+      <button class="edbtn" id="eyeAgain" type="button" aria-label="从头重播">↻</button>
+      <button class="edbtn edclose" id="eyeClose" type="button" aria-label="关闭眼操视频">×</button>
+    </div>
+  </div>
+  <div class="edbody">
+    <iframe id="eyeIf" title="眼保健操教学视频" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowfullscreen referrerpolicy="no-referrer"></iframe>
+  </div>
+  <p class="edft" id="eyeHint">每次打开都从第一节开始 · 跟做完整一组后点「眼操做完 · 开始休息」 ·
+    <button class="lnk" id="eyeOpen" type="button">看不了？在 B 站打开</button></p>
 </div>
 
 <!-- v6.13.0 效率本：记「几点到几点做了什么 + 多少量」，自动算效率分。
@@ -1388,7 +1475,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.15.0',
+  version: '6.16.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1450,6 +1537,11 @@ var CFG = {
      回来还能打勾）；休息弹窗 ⇒ 自动跳过（休息不是打卡项，不值得补记、也不值得留条目）。
      关机 / 息屏时页面根本没在跑，那一刻没有任何 JS 能替人做决定 ⇒ 不补记、不猜。 */
   autoAnsSec: 60,
+  /* v6.16.0：眼操视频「正在用」的宽限（分钟）。
+     为什么必须有：视频在放 = 人正跟着做，不是「没人理」。60 秒一到就把弹窗收掉，
+     用户看到的就是「看着看着卡片没了」（2026-12-29 原话）。但也不能无限宽限 ——
+     视频停着没人点时这一档总得有个上限，否则后面每一档休息都被它堵住。 */
+  eyeHoldMax: 8,
   adjMin: 15,              /* ±补记的步长（分钟） */
   doMin: 10,               /* 到点后必须真的去做满这么多分钟才允许打勾 */
   nagMs: 90000,
@@ -1553,9 +1645,12 @@ function planTextFor(t){
      eye  = true 表示这个整点要弹眼保健操视频
      song = true 表示这个整点要配「一首歌的时间」做任务
    10–18 点一律 eye+song；19/20 点只 eye，不做任务。 */
-var EYE_VIDEO = 'https://www.bilibili.com/video/BV14Y4y1N7PW/';
-/* v6.12.0：弹窗里内嵌播放用的地址（autoplay=1 在「用户点了按钮」之后才设 src，手势链有效）。 */
-var EYE_EMBED = 'https://player.bilibili.com/player.html?bvid=BV14Y4y1N7PW&page=1&autoplay=1';
+/* v6.16.0：bvid 只写这一份。原来 EYE_VIDEO 与 EYE_EMBED 各抄一遍同一个 BV 号 ——
+   两处字符串迟早会漂（本仓为「第二份真值」付过太多次代价），现在由它派生。 */
+var EYE_BVID = 'BV14Y4y1N7PW';
+var EYE_VIDEO = 'https://www.bilibili.com/video/' + EYE_BVID + '/';
+/* 面板里内嵌播放用的地址（autoplay=1 在「用户点了按钮」之后才设 src，手势链有效）。 */
+var EYE_EMBED = 'https://player.bilibili.com/player.html?bvid=' + EYE_BVID + '&page=1&autoplay=1';
 var SONG_FAV  = 'https://space.bilibili.com/529362421/favlist?fid=3648313921&ftype=create';
 /* 收藏夹「流程」全量歌单（v6.9.3，2026-12-22 重抓）：72 首，bvid + 短标题。
    口径 = 收藏夹里**所有**视频（翻页到 has_more=0、按 bvid 去重、剔除失效条目）；
@@ -1706,24 +1801,98 @@ function stopSong(){
   if(f) f.src = 'about:blank';
   hide('songBar');
 }
-/* 弹窗里内嵌眼操视频：只在第一次点时设 src（重复点不再重载，避免从头播）。
-   ⚠️ 判「已经在放」用 data-on 标记，不要读 src —— iframe 的 src 在部分环境（含 jsdom）
-   会自报 about:blank，拿它当「没播过」会把已经放着的视频重载一遍。 */
-function playEyeVideo(){
-  var w = $('restEyeWrap'), f = $('restEyeIf'), b = $('restEyeBtn');
-  if(!w || !f) return;
-  w.hidden = false;
-  if(f.getAttribute('data-on') === '1') return;
-  f.setAttribute('data-on', '1');
-  f.src = EYE_EMBED;
-  if(b) b.hidden = true;
+/* ════════ v6.16.0：眼操视频常驻右侧面板 ════════
+   为什么不是「弹窗里放视频」：跨域 iframe 里放 B 站播放器，弹窗只有 180px 高时
+   播放器控件全被挤没（用户：「无法在这里调节眼保健操视频」），而弹窗一收视频就停
+   （用户：「点击这个卡片就消失了」）。现在视频独立于弹窗，收不收都跟着人走。
+
+   ⚠️ 跨域事实（写清楚免得下次又踩）：拿不到 B 站播放器内部的播放 / 暂停 / 进度 ——
+   没有 postMessage 接口。所以「调节」落在面板自己身上：尺寸三档 / 全屏 / 重播。
+   播放器自带的进度条与音量在 16:9 的比例下才点得到。
+
+   用户 2026-12-29 又追加一条：「眼保健操视频能不能每次使用都自动从头开始播放」——
+   能，而且必须：**每次点「播放」都先卸载再重载**，不做「接着上次放」这件事。
+   眼操是跟着节拍做的一组动作，从半截开始等于白做。 */
+
+var eyePlayAt = 0;          /* 最近一次点「播放」的时刻：用来判「人正在跟做」（不落盘） */
+var EYE_SIZES = ['s', 'm', 'l'];
+
+function eyeDockOpen(){ var d = $('eyeDock'); return !!d && !d.hidden; }
+
+/* 「人正在跟做眼操」：点过播放之后 eyeHoldMax 分钟内都算。
+   休息弹窗的自动跳过读它（restAskExpired），免得视频看到一半卡片被收走。 */
+function eyeInUse(t){
+  if(!eyePlayAt) return false;
+  return ((t || NOW()) - eyePlayAt) < CFG.eyeHoldMax * 60000;
 }
-/* 关掉眼操视频（关弹窗 / 收起时）：清 src 才会真的停。 */
+
+/* 只把面板露出来（不播放）。顶栏那颗按钮走这里 —— 先看见，再决定要不要播。 */
+function showEyeDock(){
+  var d = $('eyeDock');
+  if(!d) return;
+  d.hidden = false;
+  var b = $('eyeBtn');
+  if(b) b.setAttribute('aria-expanded', 'true');
+}
+
+/* 播放 = **每次使用都从头开始**。
+   ⚠️ 关键在「先 about:blank 再设回真地址」：光把同一个 URL 再赋一次，浏览器认为
+   地址没变，画面停在上次的位置 —— 那就不是「从头」了。
+   必须由用户手势触发（手势链有效时 autoplay=1 才出得来声），所以入口都是按钮。 */
+function playEyeVideo(){
+  var f = $('eyeIf');
+  showEyeDock();
+  eyePlayAt = NOW();
+  if(!f) return;
+  f.src = 'about:blank';
+  f.src = EYE_EMBED;
+}
+
+/* 「↻ 重播」就是同一件事：眼操每一遍都该从第一节开始。 */
+function replayEyeVideo(){ playEyeVideo(); }
+
+/* 停：清 src 才会真的停（光藏起来，B 站播放器还在后台放）。 */
 function stopEyeVideo(){
-  var f = $('restEyeIf'), w = $('restEyeWrap'), b = $('restEyeBtn');
-  if(f){ f.removeAttribute('data-on'); f.src = 'about:blank'; }
-  if(w) w.hidden = true;
-  if(b) b.hidden = false;
+  var f = $('eyeIf');
+  if(f) f.src = 'about:blank';
+  eyePlayAt = 0;
+}
+
+/* 关面板 = 停 + 收起。全屏态一并退掉，否则下次打开还是盖住整屏。 */
+function closeEyeDock(){
+  stopEyeVideo();
+  var d = $('eyeDock');
+  if(d){ d.hidden = true; d.classList.remove('is-full'); }
+  var b = $('eyeBtn'), f = $('eyeFull');
+  if(b) b.setAttribute('aria-expanded', 'false');
+  if(f) f.setAttribute('aria-pressed', 'false');
+}
+
+/* 顶栏那颗：关着 → 打开并从头播（点一下就是一次「使用」）；开着 → 关掉。 */
+function toggleEyeDock(){ if(eyeDockOpen()) closeEyeDock(); else playEyeVideo(); }
+
+/* 尺寸三档：s 300 / m 380 / l 480（CSS 里的 .eyedock[data-size=…]）。记住上次的选择。 */
+function eyeSizeIdx(){
+  var d = $('eyeDock'), i = d ? EYE_SIZES.indexOf(d.getAttribute('data-size')) : -1;
+  return i < 0 ? 1 : i;
+}
+function setEyeSize(i){
+  i = Math.max(0, Math.min(EYE_SIZES.length - 1, i));
+  var d = $('eyeDock');
+  if(!d) return;
+  d.setAttribute('data-size', EYE_SIZES[i]);
+  lsSet(K.eyeSize, EYE_SIZES[i]);
+}
+function eyeSizeStep(n){ setEyeSize(eyeSizeIdx() + n); }
+
+/* 全屏 = 面板盖住整屏（不是 B 站播放器自己的全屏）。再点一下或按 Esc 退回来。 */
+function toggleEyeFull(){
+  var d = $('eyeDock'), b = $('eyeFull');
+  if(!d) return;
+  showEyeDock();
+  var on = !d.classList.contains('is-full');
+  if(on) d.classList.add('is-full'); else d.classList.remove('is-full');
+  if(b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
 function routineAt(nm){
   var h = Math.floor(nm / 60);
@@ -1898,7 +2067,8 @@ function $(id){ return document.getElementById(id); }
 var K = { done:'hr4_done', fired:'hr4_fired', sess:'hr4_sess', cfg:'hr4_cfg',
           lastRest:'hr4_last_rest', goal:'hr5_goal', run:'hr6_run',
           ans:'hr8_restans', tlog:'hr9_tlog', eff:'hr4_eff',
-          effDraft:'hr4_effdraft' };   /* v6.13.0：hr4_eff = 效率本，按天分组；v6.15.0：hr4_effdraft = 没填完的那一条 */
+          effDraft:'hr4_effdraft',      /* v6.13.0：hr4_eff = 效率本，按天分组；v6.15.0：hr4_effdraft = 没填完的那一条 */
+          eyeSize:'hr4_eyedock' };      /* v6.16.0：眼操面板的宽度档位（s / m / l） */
 function lsGet(k, dv){
   try{ var v = localStorage.getItem(k); return v === null ? dv : JSON.parse(v); }
   catch(e){ return dv; }
@@ -2876,7 +3046,7 @@ function firePlan(t, text, atMin){
   if(be){
     be.hidden = !(info && info.eye);
     be.removeAttribute('data-step');
-    be.textContent = '▶ 播眼保健操';
+    be.textContent = '▶ 在右边看眼保健操';
   }
   if(bs) bs.hidden = !(info && info.song);
   /* v6.9.7：工具那行（眼操 / 挑歌）两个都隐藏时整行收起，免得留一条空行 + 10px 缝 */
@@ -2905,7 +3075,8 @@ function closeRestAsk(start){
   st.restAsk = 0;
   st.restAskAt = 0;
   hide('restAsk');
-  stopEyeVideo();          /* v6.12.0：关窗就把眼操视频停掉，别让它在背后继续响 */
+  /* v6.16.0：这里**不再**停眼操视频 —— 视频住在 #eyeDock 里，弹窗收掉跟它没关系
+     （用户 2026-12-29：「点击这个卡片就消失了」）。只有面板上那颗「×」才停。 */
   relockBody();
   if(start && t) startRestPill(t);
 }
@@ -2913,7 +3084,11 @@ function closeRestAsk(start){
    为什么不再补记：休息不是打卡项，「休息过了」没有可验收的产物；
    而一天 24 条待办会把真正要紧的那一条挤出视野（用户 2026-12-03 点名）。 */
 function restAskExpired(t){
-  return !!st.restAsk && st.restAskAt && (t - st.restAskAt > CFG.autoAnsSec*1000);
+  if(!st.restAsk || !st.restAskAt) return false;
+  /* v6.16.0：人正在跟做眼操 = 不是「没人理」。视频在放时把门槛放宽到 eyeHoldMax 分钟，
+     否则 60 秒一到弹窗自己收走，看着就像「卡片凭空消失」。 */
+  var lim = eyeInUse(t) ? CFG.eyeHoldMax*60000 : CFG.autoAnsSec*1000;
+  return (t - st.restAskAt) > lim;
 }
 function autoSkipRest(t){
   if(!st.restAsk) return;
@@ -4386,23 +4561,39 @@ $('planSkip').addEventListener('click', function(){
 });
 /* v6.12.0：眼操视频与随机歌曲都并进了主流程（弹窗里的「看眼保健操视频」+ 主按钮的自动播歌），
    原来那两颗「播眼保健操 / 随机一首」随之退场。 */
+/* v6.16.0：弹窗里这颗只负责「把视频放到右边并开播」，不动弹窗本身 ——
+   人看完再点主按钮「眼操做完 · 开始休息」。 */
 $('restEyeBtn').addEventListener('click', function(){ playEyeVideo(); });
+$('eyeBtn').addEventListener('click', function(){ toggleEyeDock(); });
+$('eyeClose').addEventListener('click', function(){ closeEyeDock(); });
+$('eyeLess').addEventListener('click', function(){ eyeSizeStep(-1); });
+$('eyeMore').addEventListener('click', function(){ eyeSizeStep(1); });
+$('eyeFull').addEventListener('click', function(){ toggleEyeFull(); });
+$('eyeAgain').addEventListener('click', function(){ replayEyeVideo(); });
 $('songStop').addEventListener('click', function(){
   stopSong();
   toast('已停止播放');
 });
+/* v6.16.0：这颗原来 `window.open(EYE_VIDEO)` **跳新标签页** —— 与 v6.12.0「不再跳标签页」的
+   定版自相矛盾，也正是用户抱怨的那类「视频一跑掉就抓不住」。现在三条看眼操的路径
+   （休息弹窗 / 整点弹窗 / 顶栏）统一收进右侧常驻面板。 */
 $('planEye').addEventListener('click', function(){
   var btn = $('planEye');
-  window.open(EYE_VIDEO, '_blank', 'noopener');
+  playEyeVideo();
   if(btn.getAttribute('data-step') !== 'done'){
     btn.setAttribute('data-step', 'done');
-    btn.textContent = '✓ 眼操做完了 → 挑歌';
-    toast('眼保健操已打开 · 做完点这颗按钮挑歌');
+    btn.textContent = '✓ 眼操在右边放着 → 挑歌';
+    toast('眼操已经在右边放着了 · 做完点这颗按钮挑歌');
     var bs = $('planSong');
     if(bs) bs.hidden = false;   /* 眼操开始后把「挑歌」也亮出来，不用等 */
   }else{
     playRandomSong();
   }
+});
+/* 面板底部的兜底：播放器万一加载不出来（B 站对某些环境会回落成一张海报），
+   给一条能真正看到视频的路 —— 而不是「按钮点了没反应」。 */
+$('eyeOpen').addEventListener('click', function(){
+  window.open(EYE_VIDEO, '_blank', 'noopener');
 });
 $('planSong').addEventListener('click', function(){
   playRandomSong();
@@ -4447,6 +4638,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.16.0', d:'12-29', n:'眼保健操视频搬到页面右边常驻。① 以前视频塞在休息弹窗里，那块只有 180 像素高，B 站播放器的进度、音量、全屏全被挤没了，根本调不了 —— 现在改成 16:9 的正常比例。② 点「在右边看眼保健操」后视频就待在页面右侧，弹窗收掉、超时自动跳过都跟它无关，不会再「看着看着卡片就没了」。③ 面板自己带五个按钮：缩小 / 放大（三档宽度，记住你上次选的）/ 全屏（盖住整屏）/ 重播（从头再来）/ 关闭。④ 右上角多一颗眼睛按钮，随时开或关这块面板。⑤ 跟视频做的时候，休息弹窗不会再 60 秒就自己收走（最多宽限 8 分钟）。' },
   { v:'v6.15.0', d:'12-29', n:'效率本的时间不用手填了。① 开始、结束各多一颗「此刻」：点一下就是把这一刻（精确到秒）填进去，开工点一下、做完点一下就行。② 没填完的那一条会自动存住：关掉面板、刷新页面都还在，第二次点开能接着填 —— 先点「此刻」记开始，做完关掉，回头再点「此刻」记结束，时长自己算出来。③ 时间块改成竖着排，开始和结束各占一行，按钮就在输入框右边。④ 已经开始但还没结束的时候，下面会写「已开始 · 到现在 3 小时 20 分」。⑤ 草稿放 12 小时没人管就自动作废，不会几天前的一条又跳回来。⑥ 没点结束时间就点「记下这一条」，会提示你先去点「此刻」，不会记下一条 0 分钟的。' },
   { v:'v6.14.1', d:'12-28', n:'第三大类（二级项目）缩到 7 项：日常学习 / 通勤 / 跑步 / 阅读 / 健身 / 睡觉 / 人情活动。' },
   { v:'v6.14.0', d:'12-28', n:'效率本按你的「时间负债」表重做。① 分类改成三层，和你飞书里那张「项目总分类表」一一对应：第一大类是管理维度（收入管理 / 时间管理 / 项目管理），第二大类是一级分类（跟着维度变 —— 选时间管理才出工作、生活、学习、娱乐、休息、运动），第三大类是二级项目（日常工作、吃饭、通勤、跑步、阅读、AI 学习这些，共 17 项）。② 效率算法反过来：原来是「工作量 ÷ 时间」，现在按你表里 46 条真实记录的算法改成「时间 ÷ 工作量」，也就是每单位花几分钟，数字越小越好，显示成「0.24 min / 个」。③ 字段名也照着改：结果记录、工作量、工作量单位。' },
@@ -4599,6 +4791,9 @@ document.addEventListener('keydown', function(e){
     return;
   }
   if(e.key !== 'Escape') return;
+  /* v6.16.0：面板在全屏态时，Esc 先退全屏（不关面板）—— 全屏是临时放大，不是「不要了」。 */
+  var ed = $('eyeDock');
+  if(ed && !ed.hidden && ed.classList.contains('is-full')){ toggleEyeFull(); return; }
   if(!$('effSheet').hidden){ closeEffSheet(); }
   else if(!$('segSheet').hidden){ closeSegSheet(); }
   else if(!$('sheet').hidden){ closeSheet(); }
@@ -4813,6 +5008,11 @@ wakeCheck();
 prune();
 watchPerm();
 $('verBtn').textContent = 'v' + CFG.version;
+/* v6.16.0：眼操面板的宽度档位记在 hr4_eyedock —— 上次调到多大，下次打开还是多大。 */
+(function(){
+  var v = lsGet(K.eyeSize, 'm'), i = EYE_SIZES.indexOf(v);
+  setEyeSize(i < 0 ? 1 : i);
+})();
 /* 文案里的时刻 / 分钟数一律现场派生：CFG 一改，界面必须跟着变。
    写死第二份真值是这个仓库历史上错过四次的同一类坑。
    ⚠️ 抽成函数而不是一次性 IIFE：这样「改配置 → 界面跟着变」是可重放、可断言的。 */
@@ -5389,6 +5589,12 @@ window.__hr4 = {
   /* v6.9.3：歌单与「当天不重复」的读取口（外部核对用，不改数据） */
   SONGS: SONGS, pickSong: pickSong, playRandomSong: playRandomSong,
   stopSong: stopSong, playEyeVideo: playEyeVideo, stopEyeVideo: stopEyeVideo,
+  /* v6.16.0 眼操面板：给套件与外部探针的读取口 */
+  eyeDockOpen: eyeDockOpen, showEyeDock: showEyeDock, closeEyeDock: closeEyeDock,
+  toggleEyeDock: toggleEyeDock, replayEyeVideo: replayEyeVideo, eyeInUse: eyeInUse,
+  toggleEyeFull: toggleEyeFull, eyeSizeStep: eyeSizeStep, setEyeSize: setEyeSize,
+  eyeSizeIdx: eyeSizeIdx, EYE_SIZES: EYE_SIZES, EF_C2: EF_C2,
+  EYE_BVID: EYE_BVID, EYE_VIDEO: EYE_VIDEO, EYE_EMBED: EYE_EMBED,
   songDay: songDay, songPool: songPool, songLeft: songLeft,
   checkDue: checkDue, renderChart: renderChart, doneCount: doneCount,
   totalCount: totalCount,   /* v6.3.7：与 doneCount 同口径的分母，复盘口径 = doneCount/totalCount */
