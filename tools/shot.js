@@ -157,6 +157,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       hide();
       new MutationObserver(hide).observe(document.body, {subtree:true, attributes:true, attributeFilter:['hidden'], childList:true});
       return 1; })()`,
+    /* v6.16.0：眼操视频常驻右侧 —— 面板在放 + 休息弹窗同时开着。
+       为什么要两个一起拍：这一版的核心主张就是「视频不再依赖弹窗」，截图必须能同时看到两者。 */
+    eyedock: `(function(){ var h=window.__hr4;
+      h.setNow(new Date(2026,9,29,15,0,0).getTime());
+      /* 先把页面自己 tick 弹出来的整点弹窗收掉，否则两张 .alert 叠在一起，
+         拍出来像「产品会同时开两个弹窗」—— 那是场景的错，不是应用的错。 */
+      try{ h.closePlanAsk(false); }catch(e){}
+      try{ h.closeAlert(); }catch(e){}
+      try{ h.closeRestAsk(false); }catch(e){}
+      h.playEyeVideo();
+      h.fireRest(h.now());
+      return 1; })()`,
+    /* v6.16.0：只有面板、没有弹窗（证明它自己站得住） */
+    eyedockonly: `(function(){ var h=window.__hr4;
+      h.setNow(new Date(2026,9,29,15,0,0).getTime());
+      h.playEyeVideo(); return 1; })()`,
+    /* v6.16.0：只有面板 + 页头（把弹窗全按住）—— 用来看顶栏那颗眼睛按钮有没有被挤掉 */
+    eyedockplain: `(function(){ var h=window.__hr4;
+      h.setNow(new Date(2026,9,29,15,0,0).getTime());
+      h.playEyeVideo();
+      function hide(){
+        Array.prototype.forEach.call(document.querySelectorAll('.mask,.alert,.pill,[role="alertdialog"]'),
+          function(el){ if(!el.hidden) el.hidden = true; });
+        document.body.classList.remove('lock');
+      }
+      hide();
+      new MutationObserver(hide).observe(document.body, {subtree:true, attributes:true, attributeFilter:['hidden'], childList:true});
+      return 1; })()`,
+    /* v6.16.0：全屏态（⤢ 那一颗按下去之后） */
+    eyedockfull: `(function(){ var h=window.__hr4;
+      h.playEyeVideo(); h.toggleEyeFull(); return 1; })()`,
     /* v5.9.13：挂起待办栏（一条已打勾 + 一条未做，两种行样式一起看） */
     hold: `(function(){ var h=window.__hr4;
       h.st.done={}; h.st.fired={}; h.st.hold={day:'',items:[]};
@@ -180,7 +211,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     if (scene !== 'live' && scene !== 'empty') {
       await send('Runtime.evaluate', { expression: SEED[scene] || '1' });
-      await sleep(800);
+      /* v6.16.0：眼操面板里是 B 站播放器，首帧要等它自己拉流 —— 800ms 只会拍到一片黑。 */
+      await sleep(scene.indexOf('eyedock') === 0 ? 6000 : 800);
     }
   }
   await sleep(500);
