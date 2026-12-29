@@ -2558,6 +2558,61 @@ section('v6.16.0 眼操视频常驻右侧');
   hr.st.lastRest = '';
 })();
 
+/* ══════════ v6.17.0：效率本对齐飞书表 + 歌曲每次从头播 ══════════
+   用户原话：「效率笔记本改成这样……现在这样不好记录」+「点击右上角那个眼睛还要可以听随机歌曲，
+   每次都从头播放播完自动停止」。
+   判据：① 列序逐字对齐飞书那张表的视图；② 持续时长只读且由时间算；
+        ③ 歌曲每次从头（量 src 赋值顺序，同眼操视频的判据）；④ 面板上有 ♪ 且能开歌。 */
+section('v6.17.0 效率本对齐飞书表 + 歌曲从头播');
+(function () {
+  /* ── ① 列序 ── */
+  const row = doc.querySelector('#effSheet .eff-new');
+  ok('效率本有一条横向输入行（对齐飞书表格的一行）', !!row);
+  const ids = row ? Array.prototype.map.call(
+    row.querySelectorAll('input,select'), function (e) { return e.id; }) : [];
+  eq('列序 = 时间花销 / 一级分类 / 二级项目 / 开始时间 / 结束时间 / 持续时长 / 工作量 / 工作量单位',
+     ids.join(','), 'efTxt,efC1,efC2,efStart,efEnd,efDur,efAmt,efUnit');
+  ok('「时间花销」复用既有 #efTxt（不新增字段、不动 hr4_eff 的数据结构）',
+     !!doc.getElementById('efTxt'));
+  ok('「管理维度」收进隐藏项（飞书这个视图里没有这一列，但数据模型不动）',
+     !!doc.getElementById('efDim') &&
+     doc.getElementById('efDim').closest('.eff-f').hidden === true);
+  ok('「持续时长」只读（由开始/结束算，不许手填）', RA('efDur').readOnly === true);
+
+  /* ── ② 持续时长跟着时间算 ── */
+  RA('efStart').value = '2026-12-29T10:00:00';
+  RA('efEnd').value = '2026-12-29T11:30:00';
+  hr.effCalc();
+  eq('90 分钟的两点 ⇒ 持续时长显示 90', String(parseInt(RA('efDur').value, 10)), '90');
+  RA('efStart').value = ''; RA('efEnd').value = '';
+  hr.effCalc();
+  eq('时间不填 ⇒ 持续时长留空（不写 0 冒充）', RA('efDur').value, '');
+
+  /* ── ③ 歌曲：每次从头播 ── */
+  win.localStorage.removeItem('hr10_songday');   /* 清掉「今天已放过」的记账，否则会走兜底分支 */
+  hr.stopSong();
+  const sif = doc.getElementById('songIf');
+  const smo = new win.MutationObserver(function () {});
+  smo.observe(sif, { attributes: true, attributeFilter: ['src'], attributeOldValue: true });
+  const played = hr.playRandomSong();
+  const srecs = smo.takeRecords();
+  smo.disconnect();
+  ok('随机播歌返回 true（今天还有没放过的歌）', played === true);
+  ok('播歌 ⇒ 先把 src 打回 about:blank 再设回真地址（从头播，不是接着上次）',
+     srecs.length === 2 && srecs[1].oldValue === 'about:blank',
+     srecs.map(function (r) { return String(r.oldValue); }).join(' → '));
+  ok('歌曲地址是 B 站播放器', (sif.getAttribute('src') || '').indexOf('player.bilibili.com') >= 0,
+     sif.getAttribute('src'));
+
+  /* ── ④ 面板上的 ♪ ── */
+  ok('眼操面板上有「随机一首歌」按钮', !!doc.getElementById('eyeSong'));
+  hr.stopSong();
+  doc.getElementById('eyeSong').click();
+  ok('点面板上的 ♪ ⇒ 播放条出现', doc.getElementById('songBar').hidden === false);
+  hr.stopSong();
+  ok('点「停止」⇒ 播放条收起', doc.getElementById('songBar').hidden === true);
+})();
+
 /* ══════════ 歌单全量 + 当天不重复（v6.9.3）══════════
    用户 2026-12-22 定：「随机一首」必须真的是收藏夹里所有歌的随机一首，
    而且当天播过的不能再播。两条都要有断言锁住，否则下次改歌单又会退回
