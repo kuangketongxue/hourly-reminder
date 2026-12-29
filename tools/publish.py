@@ -42,6 +42,8 @@ DEPLOY_FILES = [
 ]
 # 仓库对齐集：不参与部署，但仓库不该在说谎（门禁脚本 / 文档 / 工具）
 DOC_FILES = [
+    # v6.17.0：.gitignore 也钉进对齐集 —— 只改本地不改远端，下个机器上照样是 git status 噪音。
+    '.gitignore',
     'CHANGELOG.md', 'CLAUDE.md', 'README.md', 'README_zh.md',
     'tools/check.js', 'tools/axe_audit.js', 'tools/audit_v4.js',
     'tools/docs_gate.py', 'tools/scan_offline.py', 'tools/smoke.js',
