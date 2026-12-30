@@ -2500,10 +2500,18 @@ section('v6.16.0 眼操视频常驻右侧');
      !!ifr2 && ifr2 !== ifr1);
   ok('旧 iframe 真的被摘掉了（不是另挂一个、留两个播放器在后台放）',
      !!host1 && ifr1.parentNode !== host1);
-  ok('新 iframe 的地址仍是眼操视频，且显式带 t=0（从第一节开始）',
-     (ifr2.getAttribute('src') || '').indexOf('BV14Y4y1N7PW') >= 0 &&
-     (ifr2.getAttribute('src') || '').indexOf('t=0') >= 0,
-     ifr2.getAttribute('src'));
+  /* v6.17.3：判据从「带 t=0」改成「t 是 0~3 秒之间的正数」。
+     ⚠️ 为什么 t=0 是错的（写成 0 会回归，必须钉住）：B 站播放器 `gotoFirstTime()` 写的是
+       i > 0 && i < duration ? seek(i) : (a && seek(a))
+     `t=0` 不满足 `i > 0`，于是掉进 else 分支去跳 `lastWatchSecond`（账号历史进度）——
+     表现为「每次打开都停在上次那一秒」，正是用户 2026-12-29 两次复报的现象。
+     所以这里**不许**再出现 `t=0` 这种断言；要量真实数值。 */
+  const eyeSrc = ifr2.getAttribute('src') || '';
+  const eyeT = parseFloat((eyeSrc.match(/[?&]t=([0-9.]+)/) || [])[1]);
+  ok('新 iframe 的地址仍是眼操视频', eyeSrc.indexOf('BV14Y4y1N7PW') >= 0, eyeSrc);
+  ok('起点 t 是正数且小于 3 秒（t=0 会让播放器去跳历史进度）',
+     !isNaN(eyeT) && eyeT > 0 && eyeT < 3, 't=' + eyeT + ' 来自 ' + eyeSrc.slice(-40));
+  eq('眼操用的起点就是唯一的常量 V_START', eyeT, hr.V_START);
   ok('点「重播」⇒ 面板一定开着', dock().hidden === false);
   /* 连点两次也必须换两次 —— 这才是「每次打开都从头」的机制证明 */
   const ifr3 = (hr.playEyeVideo(), RA('eyeIf'));
@@ -2604,10 +2612,10 @@ section('v6.17.0 效率本对齐飞书表 + 歌曲从头播');
   const sif2 = doc.getElementById('songIf');
   ok('随机播歌返回 true（今天还有没放过的歌）', played === true);
   ok('播歌 ⇒ 换了一个新的歌曲 iframe（不继承上次播放位置）', !!sif2 && sif2 !== sif1);
-  ok('歌曲地址是 B 站播放器且带 t=0',
-     (sif2.getAttribute('src') || '').indexOf('player.bilibili.com') >= 0 &&
-     (sif2.getAttribute('src') || '').indexOf('t=0') >= 0,
-     sif2.getAttribute('src'));
+  const songSrc = sif2.getAttribute('src') || '';
+  const songT = parseFloat((songSrc.match(/[?&]t=([0-9.]+)/) || [])[1]);
+  ok('歌曲地址是 B 站播放器', songSrc.indexOf('player.bilibili.com') >= 0, songSrc);
+  eq('歌曲也用同一个 V_START（不许一处 0 一处 0.1）', songT, hr.V_START);
 
   /* ── ④ 顶栏那颗 ♪（v6.17.2：音乐是**独立入口**，不再塞在眼操面板里）──
      用户原话：「应该眼睛图标是眼保健操即可，再在眼睛图标旁边放 🎵 图标……
