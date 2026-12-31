@@ -336,19 +336,14 @@ html{scrollbar-width:thin;scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.8
 .gchk.done .box{background:var(--jade);border-color:var(--jade);color:#07120c}
 .gchk[disabled]{cursor:progress}
 .gchk.wait .box{border-style:dashed;border-color:rgba(214,190,138,.14)}
-/* v6.9.0：英语卷行 —— 每格写该时段的篇目名。
-   v6.9.5 改口径（用户 2026-12-22 定）：10 点 B篇 / 11 点 C篇 / 12 点 D篇 /
-   13 点七选五 / 14 点完形 / 15 点应用文写作 / 16 点读后续写；17:30 整列已删。
-   v6.9.8（用户 2026-12-23 定）：语法填空+A篇 从 6:30 平移到 9:30。
-   真源在 ESSAY_BY_HOUR，这里只描述样式，不再抄第二份篇目表。
-   格子比别的行高一点，勾在上、篇目名在下，9px 小字不压列宽。 */
-.grow.gessay{min-height:54px}
-.gcell.essay,.gcell.noted{flex-direction:column;gap:2px;padding:3px 1px}
-.gcell.essay .box,.gcell.noted .box{width:16px;height:16px;flex:0 0 16px;font-size:10px}
-.gcell.essay .etxt,.gcell.noted .etxt{font-family:var(--sans);font-size:8.5px;line-height:1.15;
+/* 带注解的格子（v6.9.1：note 格勾在上、注在下；v6.18.0 起唯一的注 = 单词行 18 点）。
+   v6.18.0：.gcell.essay / .grow.gessay 随英语卷行删除，noted 样式保留。 */
+.gcell.noted{flex-direction:column;gap:2px;padding:3px 1px}
+.gcell.noted .box{width:16px;height:16px;flex:0 0 16px;font-size:10px}
+.gcell.noted .etxt{font-family:var(--sans);font-size:8.5px;line-height:1.15;
   color:var(--muted-2);letter-spacing:0;text-align:center;
   white-space:normal;word-break:break-all}
-.gcell.essay.done .etxt,.gcell.noted.done .etxt{color:var(--jade)}
+.gcell.noted.done .etxt{color:var(--jade)}
 /* v6.9.1：单词行 18 点那格下面要提示「单词记忆方法补全」（用户 2026-12-21 定）。
    这行整体加高，否则 7 个字挤在 30px 宽的格子里会把行高顶歪。 */
 .grow.gnote{min-height:56px}
@@ -949,12 +944,9 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 .gchk{width:100%;min-height:34px}
 .gchk .box,.trow .box{border-color:rgba(214,190,138,.46);border-radius:2px}
 .gchk:hover .box,.trow:hover .box{border-color:var(--iris);background:rgba(214,185,124,.10)}
-.gcell.essay,.gcell.noted{justify-content:center;gap:4px;padding:5px 1px}
-.gcell.essay .etxt{font-size:8.5px;line-height:1.2;color:var(--text);font-weight:500;letter-spacing:0}
-@media (min-width:1200px){.gcell.essay .etxt{white-space:nowrap}}
+.gcell.noted{justify-content:center;gap:4px;padding:5px 1px}
 .gcell.noted .etxt{font-size:8px;line-height:1.3;width:100%;color:#b7ae9c}
 .grow.grest{min-height:46px}
-.grow.gessay{min-height:58px}
 .grow.gnote{min-height:66px}
 .grestcell{gap:3px;padding:4px 0}
 .grestcell .rchk{width:24px;min-width:24px;height:24px;min-height:24px}
@@ -1512,7 +1504,7 @@ html{scrollbar-color:rgba(214,185,124,.34) rgba(12,13,16,.85)}
 
 /* ══════════════════════ 一、作息真源（改这里就够了） ══════════════════════ */
 var CFG = {
-  version: '6.17.3',
+  version: '6.18.0',
   /* 品牌名。三处读它：页头（syncDerived 现场写）、标签页标题（renderText 拼计时读数）、
      meta description（syncDerived 与作息一起拼）。<head> 里那份静态 <title> / meta
      是 JS 跑之前的兜底（爬虫、首帧），改名字时两处都要改 —— check.js 会交叉对账。 */
@@ -1558,12 +1550,12 @@ var CFG = {
      v6.9.5：**17 点整点删除**（用户 2026-12-22：「删除17:30的所有安排」）——
      原来 17:30 那档的「应用文+读后续写」已前移到 16 点，17 点不再有任何安排。
      文案按整点分档由 hourTextFor() 现场派生，不再用单条字符串：
-       各档任务名现场从 tasksForHour(h) 取（9:30 只做英语卷；10–14 六行；15/16 英语卷+眼操；
+       各档任务名现场从 tasksForHour(h) 取（v6.18.0 起无英语卷行：10–14 五行；15/16 只眼操；
        18 四行+眼操；19/20 只眼操）
        10–18 点：每个整点都配「一首歌的时间」做该点的任务
      纯提醒层：不进 TASKS / 分母 / 表盘弧，也不打卡。专题日的整点已清空（见 planHours）。 */
   routineHours: [10,11,12,13,14,15,16,18,19,20],
-  routineText: '背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 中英错句本复习 · 英语卷 · 眼保健操',
+  routineText: '背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 中英错句本复习 · 眼保健操',
   catchMin: 30,             /* 错过提醒的补响窗口（分钟） */
   snoozeMin: 5,
   /* v5.9.28（用户 2026-12-03 原话：「休息20秒不应该挂起待办，而是更重要的整点做常规任务
@@ -1992,14 +1984,14 @@ function routineAt(nm){
   var title = '该做常规任务了', task, i;
   /* v6.6.0：10–18 点 = 网格里的那一列，任务名现场从 CELL_TASKS 取，
      不在文案里另抄一份清单。
-     v6.9.0：改走 tasksForHour(h) —— 19/20 点只剩眼保健操，英语卷带上该列篇目名。 */
+     v6.18.0：改走 tasksForHour(h)，essay 篇目分支随行删除。 */
   if(h >= 19){
     task = '眼保健操';
     title = '放松一下眼睛';
   }else if(h >= GRID_HOURS[0]){
     var names = [], list = tasksForHour(h);
     for(i = 0; i < list.length; i++){
-      names.push(list[i].ess ? ('英语卷·' + list[i].ess) : list[i].n);
+      names.push(list[i].n);
     }
     task = names.join(' · ');
   }else{
@@ -3297,7 +3289,7 @@ function doneCount(t){
   return n;
 }
 /* 今日「总项数」：与 doneCount 同一口径的分母（v6.9.0：按每列实际排的行数算，
-   19/20 点只算眼保健操 1 格、18 点不算英语卷；休息格按 restSlotsForHour 实际档数算，
+   v6.18.0 起无英语卷行（9.5 列已删）；休息格按 restSlotsForHour 实际档数算，
    v6.9.8 起 9:30 那列不挂休息格 ⇒ 不能再写「列数 × 2」）。 */
 function totalCount(t){
   if(isOffDay(t)) return 0;
@@ -3865,7 +3857,7 @@ function planRowMins(){
 /* ── 今日任务网格（v6.3.0，2026-12-11 用户定）────────────────────────
    用户原话：「比如10点的时候只有背诵、遗复、错复、听说、单词全部做完了这个整点的
    常规任务才自动打勾」→ 从「每个整点一个勾」改成「每个整点多个小任务」（v6.6.0 起五行）：
-     行 = CELL_TASKS（背诵 / 单词 / 听说 / 中英错句本复习 / 英语卷 / 眼保健操）
+     行 = CELL_TASKS（背诵 / 单词 / 听说 / 中英错句本复习 / 眼保健操；v6.18.0 起无英语卷行）
      列 = GRID_HOURS（10…20 点 + 休息20秒那一栏）
    每格独立打勾；一列全部打完 ⇒ 该整点的 plan@<min> 自动记 1（等于「这个整点做完了」），
    撤销任意一格 ⇒ 整点勾跟着撤销。plan@ 仍是待办 / 弹窗 / 分母认的那一份，没有第二套真值。
@@ -3882,65 +3874,46 @@ var CELL_TASKS = [
   { k:'recite', n:'背诵卡片笔记', s:'背诵', sub:'背今天该背的卡片' },
   { k:'words',  n:'今日英语单词复习', s:'单词', sub:'过一遍今天的新词' },
   { k:'listen', n:'英语听说训练', s:'听说', sub:'跟读 + 听写一段' },
-  { k:'friends', n:'中英错句本复习', s:'错句本', sub:'过一遍中英错句本' },
-  { k:'essay',  n:'英语卷+动笔写作文', s:'英语卷', sub:'按列做对应篇目' }
+  { k:'friends', n:'中英错句本复习', s:'错句本', sub:'过一遍中英错句本' }
 ];
+/* v6.18.0（2026-12-31 用户定：「删除英语卷的安排，其他保持不变」）：
+   「英语卷+动笔写作文」整行删除（v6.9.0 引入，原键名 essay）。历史打勾存在 essay@<h> 上，
+   行删掉后不再渲染、也不再计入分母；旧勾留在存储里不读。 */
 /* v6.12.0（2026-12-27 用户定）：休息每一格下面都要写这句话。
    只写这一处，桌面与窄屏两处渲染都读它。 */
 var REST_NOTE = '站起来拉伸+打水喝水';
-/* v6.9.5：英语卷这一行「每列做什么」（用户 2026-12-22 定，原话：
-   「新增一个早上6:30时间点，只做英语卷语法填空和A篇，10点B篇、11点C篇、12点D篇、
-     13点七选五、14点完型、15点应用文写作、16点读后续写写作。删除17:30的所有安排」）。
-   18 点及以后不排英语卷（18 点改排背诵/单词/听说/错句本）。
-   v6.9.8（用户 2026-12-23 定）：「非周三周六的英语卷语法填空和A篇改为在每天9:30做」
-   ⇒ 语法填空 + A篇 整列从 6:30 平移到 9:30，其余篇目时刻不动。 */
-var ESSAY_BY_HOUR = {
-  9.5: '语法填空+A篇', 10: '阅读B篇', 11: '阅读C篇', 12: '阅读D篇',
-  13: '七选五', 14: '完形填空', 15: '应用文写作', 16: '读后续写'
-};
-/* 桌面格子里只放得下 2~3 个字（列宽约 30~40px），全名会挤成一团看不清。
-   ⇒ 格里显示短标签，完整名放在 title / aria-label（悬浮与读屏都能拿到全名）。
-   窄屏每格 54px 起，直接显示全名，不用这套短标签。 */
-var ESSAY_SHORT = {
-  9.5: '语法+A篇', 10: 'B篇', 11: 'C篇', 12: 'D篇',
-  13: '七选五', 14: '完形', 15: '应用文', 16: '续写'
-};
-/* v6.9.1：格子下面要额外提示一句话（用户 2026-12-21 定：
-   「“今日英语单词复习”的18点的框下面也要提示“单词记忆方法补全”」）。
-   结构 = { 任务键: { 列: 提示文字 } }，没有的格子不渲染这一行。
+/* v6.18.0：ESSAY_BY_HOUR / ESSAY_SHORT / ESSAY_HOURS 随「英语卷+动笔写作文」行一起删除
+   （v6.9.5 引入的每列篇目表，唯一消费者就是那一行）。
+   v6.9.1 曾要求：格子下面额外提示一句话（结构 = { 任务键: { 列: 提示文字 } }）。
    v6.9.5：18 点恢复排单词行（用户 2026-12-22：「18点要有背诵卡片、单词复习、听说和错句本复习」）
-   ⇒ 这条提示也跟着回到 18 点那格。 */
+   ⇒ 这条提示留在 18 点那格。 */
 var CELL_NOTE = { words: { 18: '单词记忆方法补全' } };
 /* v6.9.5：列集。17:30 整列删除（用户 2026-12-22 定）。
-   v6.9.8：早读档从 6:30 平移到 9:30（用户 2026-12-23 定）。
-   ⚠️ 9.5 是小数钟点，所有读点一律走 tasksForHour / restSlotsForHour，不要手写 h*60+… */
-var GRID_HOURS = [9.5, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20];
-/* 列口径（v6.9.5 / v6.9.8 改时刻）：哪一列排哪几行。比「上午/下午」的粗规则更直白，改这里就等于改表。
-   · 9:30 只做英语卷（语法填空 + A篇），不排眼操、不排四行；
-   · 10–14 六行全排；
-   · 15/16 只排英语卷 + 眼保健操；
-   · 18 排背诵/单词/听说/错句本 + 眼保健操（无英语卷）；
+   v6.18.0：9:30 整列删除 —— 那一列只为英语卷存在（眼操/休息/四行都不排 9.5），
+   行删掉后留着只会渲染一列「—」。历史 plan@570 只是旧数据，不再渲染。
+   所有读点一律走 tasksForHour / restSlotsForHour，不要手写 h*60+… */
+var GRID_HOURS = [10, 11, 12, 13, 14, 15, 16, 18, 19, 20];
+/* 列口径：哪一列排哪几行。比「上午/下午」的粗规则更直白，改这里就等于改表。
+   v6.18.0 起无英语卷行：
+   · 10–14 五行全排（四行 + 眼操）；
+   · 15/16 只排眼保健操；
+   · 18 排背诵/单词/听说/错句本 + 眼保健操；
    · 19/20 只排眼保健操。 */
-var ESSAY_HOURS = { 9.5:1, 10:1, 11:1, 12:1, 13:1, 14:1, 15:1, 16:1 };
 var FULL_HOURS  = { 10:1, 11:1, 12:1, 13:1, 14:1, 18:1 };   /* 四行 + 眼操 */
 function hourHasTask(h, k){
-  if(k === 'essay') return !!ESSAY_HOURS[h];
-  if(k === 'eye')   return h !== 9.5;      /* 9:30 只做英语卷 */
+  if(k === 'eye')   return true;           /* v6.18.0：9.5 列已删，每列都排眼操 */
   return !!FULL_HOURS[h];                  /* 背诵 / 单词 / 听说 / 错句本 */
 }
-/* 列标签：9:30 写「9:30」，其余写「N点」。
-   v6.9.5 起 17:30 整列已删，不再保留 17 的兼容分支（历史 plan@1020 只是旧数据，不再渲染）。 */
-function colLabel(h){ return h === 9.5 ? '9:30' : (h + '点'); }
-/* v6.9.5：这一列该排哪几行（返回「该列的显示对象」，essay 的 s 换成该列篇目名）。 */
+/* 列标签：写「N点」。v6.18.0 起 9.5 列已删，不再有小数钟点分支。 */
+function colLabel(h){ return h + '点'; }
+/* 这一列该排哪几行。v6.18.0：essay 特判随行删除。 */
 function tasksForHour(h){
   var out = [], i, tk;
   for(i = 0; i < CELL_TASKS.length; i++){
     tk = CELL_TASKS[i];
     if(tk.k === '_rest') continue;     /* 休息行由渲染层每列单独挂，不算任务 */
     if(!hourHasTask(h, tk.k)) continue;
-    if(tk.k === 'essay'){
-      out.push({ k: tk.k, n: tk.n, s: ESSAY_BY_HOUR[h], sub: tk.sub, ess: ESSAY_BY_HOUR[h] });
-    } else out.push(tk);
+    out.push(tk);
   }
   return out;
 }
@@ -3951,7 +3924,7 @@ function tasksForHour(h){
      与上面六个任务行共用同一套列网格，一眼就能看出哪个小时还没歇。
    v6.11.0：改成**每个整点列挂 1 格**（这一小时的 :00），格数从 20 降到 10。
    9:30 那列仍不挂 —— 9:30 不是整点，h*60 会算出 570 这个不在休息网格上的假档。 */
-function restSlotsForHour(h){ return h === 9.5 ? [] : [h * 60]; }
+function restSlotsForHour(h){ return [h * 60]; }
 /* v6.12.0：休息行抽成函数 —— 行序由 CELL_TASKS 里那个 _rest 占位项决定（现在排第二，
    紧跟眼保健操）。每格下面写 REST_NOTE。acc 负责把格数与已勾数回传给调用方，
    页脚的 doneCells / totalCells 因此不用改口径。 */
@@ -4100,9 +4073,10 @@ function renderRoutine(t){
   }
   html += '</div>';
 
-  /* 任务行（v6.9.0：每列排哪几行由 tasksForHour 定）。
-     该列没有这一行时渲染「—」不可点 —— 用户 2026-12-21 定：18 点英语卷那格留空；
-     19/20 点只留眼保健操，其余行同样是「—」。 */
+  /* 任务行（每列排哪几行由 tasksForHour 定）。
+     该列没有这一行时渲染「—」不可点 —— 用户 2026-12-21 定；
+     19/20 点只留眼保健操，其余行同样是「—」。
+     v6.18.0：essay 行删除，相关 isEssay / gessay / etxt 篇目分支一并拆掉。 */
   for(j = 0; j < CELL_TASKS.length; j++){
     var tk0 = CELL_TASKS[j];
     /* v6.12.0：休息行是一个占位项，渲染走 restRowHtml —— 行序只写 CELL_TASKS 一处。 */
@@ -4112,9 +4086,8 @@ function renderRoutine(t){
       totalCells += racc.total; doneCells += racc.done;
       continue;
     }
-    var isEssay = (tk0.k === 'essay');
     var rowNote = CELL_NOTE[tk0.k];      /* v6.9.1：这一行有没有「格子下面加一句话」的格 */
-    html += '<div class="grow' + (isEssay ? ' gessay' : '') + (rowNote ? ' gnote' : '') + '"><span class="gname" title="' +
+    html += '<div class="grow' + (rowNote ? ' gnote' : '') + '"><span class="gname" title="' +
             tk0.sub + '">' + tk0.n + '</span>';
     for(i = 0; i < cols.length; i++){
       var hh = cols[i], m = hh * 60, tk = null, list = tasksForHour(hh), qi;
@@ -4125,15 +4098,13 @@ function renderRoutine(t){
       var future = !on && nm < m;
       if(on) doneCells++;
       var note = (rowNote && rowNote[hh]) || '';
-      var etxt = note
-        ? '<span class="etxt">' + note + '</span>'
-        : ((isEssay && tk.ess) ? '<span class="etxt">' + (ESSAY_SHORT[hh] || tk.ess) + '</span>' : '');
-      html += '<button class="gcell gchk' + (isEssay ? ' essay' : '') + (note ? ' noted' : '') + (on ? ' done' : '') + (future ? ' wait' : '') + '"' +
+      var etxt = note ? '<span class="etxt">' + note + '</span>' : '';
+      html += '<button class="gcell gchk' + (note ? ' noted' : '') + (on ? ' done' : '') + (future ? ' wait' : '') + '"' +
               ' type="button" data-task="' + tk0.k + '" data-hour="' + hh + '"' +
               (future ? ' disabled' : '') +
-              (tk.ess ? ' title="' + tk0.n + ' · ' + tk.ess + '"' : (note ? ' title="' + tk0.n + ' · ' + note + '"' : '')) +
+              (note ? ' title="' + tk0.n + ' · ' + note + '"' : '') +
               ' aria-pressed="' + (on ? 'true' : 'false') + '"' +
-              ' aria-label="' + ((note || (isEssay && tk.ess) ? (note || ESSAY_SHORT[hh] || tk.ess) + ' ' : '') + colLabel(hh) + ' ' + tk0.n + (tk.ess ? ' ' + tk.ess : '')) +
+              ' aria-label="' + (note ? note + ' ' : '') + colLabel(hh) + ' ' + tk0.n +
               (on ? ' 已打勾，再点撤销' : ' 打勾') + '">' +
               '<span class="box" aria-hidden="true">\u2713</span>' + etxt + '</button>';
     }
@@ -4151,7 +4122,7 @@ window.addEventListener('resize', function(){
 $('routineList').addEventListener('click', function(e){
   var t = NOW(), el = e.target;
 
-  /* 任务格：背诵 / 单词 / 听说 / 中英错句本复习 / 英语卷 / 眼保健操。
+  /* 任务格：背诵 / 单词 / 听说 / 中英错句本复习 / 眼保健操（v6.18.0 起无英语卷）。
      v6.3.5 二次修正：休息格同时带 gcell/gchk/rchk 三个类，el.closest('.gchk') 会命中它，
      走任务分支后 data-task 为 null、写入静默无效，于是「点了没反应」。
      上一版写 `if(是休息格) return;` —— 那是错的：return 会退出整个监听函数，
@@ -4168,7 +4139,6 @@ $('routineList').addEventListener('click', function(e){
     syncHourDone(t, hour);
     var tname = '', tq;
     for(tq = 0; tq < CELL_TASKS.length; tq++) if(CELL_TASKS[tq].k === task) tname = CELL_TASKS[tq].n;
-    if(task === 'essay' && ESSAY_BY_HOUR[hour]) tname += '（' + ESSAY_BY_HOUR[hour] + '）';
     var all = hourAllDone(t, hour);
     toast(on ? ('已打勾 · ' + hour + '点 ' + tname + (all ? ' ｜ 这一整点做完了' : ''))
              : ('已撤销 · ' + hour + '点 ' + tname));
@@ -4732,6 +4702,7 @@ function toggleDetail(which){
 
 /* 更新记录：只留「对使用者有意义的形态变化」，不抄仓库 CHANGELOG 的实现细节 */
 var LOG = [
+  { v:'v6.18.0', d:'12-31', n:'今日任务删掉「英语卷+动笔写作文」整行（其他保持不变）。① 网格从 11 列变 10 列 —— 9:30 那一列只为英语卷存在，行删了它也跟着删；② 剩下眼保健操、休息、背诵卡片笔记、今日英语单词复习、英语听说训练、中英错句本五行，10–14 点五行全排，15/16 点只剩眼操，18 点四行+眼操，19/20 点只眼操；③ 分母从 87 格降到 77 格（英语卷行原来占 10 格）；④ 整点提醒、休息弹窗、计时、工时逻辑一条没动；⑤ 历史英语卷的打勾留在本地存储里，不再显示也不再计数。' },
   { v:'v6.17.3', d:'12-29', n:'修「眼操还是一点进去就停在上次那一秒」。① 根因不在 iframe：续播位置是 B 站服务端按你账号记的 last_play_time，每次加载都随播放地址下发，换多少个新播放器都会被它带走。② 播放器源码里那句判据是 t 必须 > 0 才按 t 定位，我们传的 t=0 正好不满足，于是每次都掉进「跳历史进度」那条分支 —— t=0 反而把续播打开了。③ 改成 t=0.1（等同于从头），眼操和歌曲共用这一个数，不会再有一处写成 0。' },
   { v:'v6.17.2', d:'12-29', n:'眼操和音乐分成两个入口。① 顶栏眼睛旁边多一颗 ♪，点一下直接随机播一首歌 —— 只想听歌的时候不用先把眼操面板开出来（你原话：「我只要听音乐的时候就很麻烦」）。② 眼操面板里那颗 ♪ 撤了，眼睛只管眼操。③ 歌还是每次从头播、播完自动停。' },
   { v:'v6.17.1', d:'12-29', n:'修「眼操视频不是每次都从头播」。① 上一版的做法（先把播放器地址打回空白、再设回真地址）**实际不生效** —— 两条赋值在同一次里被浏览器合并掉，最后剩下的还是同一个播放器页面，于是接着上次那一秒放。② 改成每次点播放都**换一个新的播放器**（重建 iframe）：新播放器没有任何能继承的状态，所以一定从第一节开始。③ 地址上再显式带 t=0 保险一道。④ 面板上那颗 ↻ 重播走的是同一条路。' },
@@ -5661,8 +5632,7 @@ $('efDim').addEventListener('change', efFillC1);
 
 window.__hr4 = {
   CFG: CFG, TASKS: TASKS, TOTAL: TOTAL, st: st, isRunning: isRunning,
-  CELL_TASKS: CELL_TASKS, GRID_HOURS: GRID_HOURS, ESSAY_BY_HOUR: ESSAY_BY_HOUR,
-  ESSAY_SHORT: ESSAY_SHORT, CELL_NOTE: CELL_NOTE,
+  CELL_TASKS: CELL_TASKS, GRID_HOURS: GRID_HOURS, CELL_NOTE: CELL_NOTE,
   tasksForHour: tasksForHour, hourAllDone: hourAllDone, doneCount: doneCount, totalCount: totalCount,
   renderTopic: renderTopic, remindTopic: remindTopic,
   restWindow: restWindow, planTextFor: planTextFor, hourAtMin: hourAtMin,
