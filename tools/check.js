@@ -158,8 +158,8 @@ section('整点常规任务（v5.9.26）');
 (function () {
   const cfg = hr.CFG;
   eq('整点提醒 10–20 点共 10 档（v6.9.5 删 17 点）', cfg.routineHours.join(','), '10,11,12,13,14,15,16,18,19,20');
-  ok('常规任务文案与 CELL_TASKS 同名（v6.9.1：六项含英语卷）',
-     cfg.routineText === '背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 中英错句本复习 · 英语卷 · 眼保健操', cfg.routineText);
+  ok('常规任务文案与 CELL_TASKS 同名（v6.18.0：五项，无英语卷）',
+     cfg.routineText === '背诵卡片笔记 · 今日英语单词复习 · 英语听说训练 · 中英错句本复习 · 眼保健操', cfg.routineText);
   ok('整点列表不含 9 点（v5.9.26 挪到 10 点起）', cfg.routineHours.indexOf(9) < 0);
   ok('整点列表不含 21 点（收工）', cfg.routineHours.indexOf(21) < 0);
   ok('整点列表严格递增', cfg.routineHours.every((h, i) => !i || h > cfg.routineHours[i - 1]));
@@ -186,11 +186,11 @@ section('整点常规任务（v5.9.26）');
        Object.keys(h.st.fired).some(k => k.indexOf('hour' + H * 60) >= 0),
        JSON.stringify(Object.keys(h.st.fired)));
     ok(label + ' 不再单独弹整点窗（同刻合并）', dm.getElementById('planAsk').hidden);
-    /* v6.9.1：文案按该整点实际排的行派生（19/20 点只眼保健操；18 点没英语卷；
-       英语卷带该列篇目名；10–18 点追加「用一首歌的时间做完」）。 */
+    /* v6.9.1：文案按该整点实际排的行派生（v6.18.0 起无英语卷行：
+       19/20 点只眼保健操；10–18 点追加「用一首歌的时间做完」）。 */
     var expDesc = (function () {
       if (H >= 19) return '眼保健操';
-      return h.tasksForHour(H).map(function (t) { return t.ess ? ('英语卷·' + t.ess) : t.n; }).join(' · ') +
+      return h.tasksForHour(H).map(function (t) { return t.n; }).join(' · ') +
         ' ｜ 用一首歌的时间做完';
     })();
     ok(label + ' 该档任务写进休息窗副行', dm.getElementById('restKey').textContent.indexOf(expDesc) >= 0,
@@ -749,9 +749,9 @@ section('桌面提醒卡片');
   h4.setNow(AT_MIN(h4.CFG.routineHours[0] * 60, 0) + 2000); h4.tick();
   eq('一次到点只发一张桌面卡', notes.length, 1);
   eq('卡片 tag 是全局唯一的 CARD_TAG', (notes[0] || {}).tag, h4.CARD_TAG);
-  ok('整点卡正文写该档的任务（背诵卡片 + 英语卷篇目）',
+  ok('整点卡正文写该档的任务（背诵卡片等，v6.18.0 起无英语卷）',
      String((notes[0] || {}).body).indexOf('背诵卡片笔记') >= 0 &&
-     String((notes[0] || {}).body).indexOf('英语卷·阅读B篇') >= 0, (notes[0] || {}).body);
+     String((notes[0] || {}).body).indexOf('英语卷') < 0, (notes[0] || {}).body);
   ok('整点卡标题写「该休息了 · N 秒」（v6.11.0 整点即休息档）',
      String((notes[0] || {}).title).indexOf('该休息了') === 0, (notes[0] || {}).title);
   eq('卡片常驻（requireInteraction）', (notes[0] || {}).sticky, true);
@@ -1916,7 +1916,7 @@ section('v5.9.12 跑步模式');
   ok('跑步中整点窗照常弹出（只停休息）',
      doc.getElementById('planAsk').hidden === false &&
      doc.getElementById('planDesc').textContent.indexOf('背诵卡片笔记') >= 0 &&
-     doc.getElementById('planDesc').textContent.indexOf('英语卷·阅读C篇') >= 0,
+     doc.getElementById('planDesc').textContent.indexOf('英语卷') < 0,
      doc.getElementById('planDesc').textContent);
   ok('跑步中整点提醒仍不弹任务窗 / 不弹休息窗', alertEl.hidden && restAsk.hidden);
   hr.closePlanAsk(false);                                  /* 收掉 11:00 那一下，别影响 ⑧ 的 toast */
@@ -2195,7 +2195,8 @@ section('整点弹窗内容（v6.9.7）');
    v6.9.0 列补到 10–20 点（19/20 点只眼保健操）、任务行 6 行（含英语卷）；
    v6.9.4 背诵/单词/听说/错句本只排 10–14 点 ⇒ 分母 77 → 61；
    v6.9.5 加 6:30 列、删 17:30 列、18 点恢复四行 ⇒ 分母 62；
-   v6.9.8 早读档 6:30 → 9:30（列数与分母不变，只换时刻）。
+   v6.9.8 早读档 6:30 → 9:30（列数与分母不变，只换时刻）；
+   v6.18.0 删英语卷行 + 9:30 整列（只为英语卷存在）⇒ 10 列 / 5 任务行 / 分母 77。
    原 v5.9.29 的 `.prow` 行结构在 v6.1.1/v6.3.0 已经不存在 —— 本节断言按新网格重写。 */
 section('今日任务板块（v6.3.0 网格）');
 (function () {
@@ -2210,28 +2211,28 @@ section('今日任务板块（v6.3.0 网格）');
   const cellAt = (task, h) => list.querySelector('[data-task="' + task + '"][data-hour="' + h + '"]');
   const cellAtMin = (rest) => list.querySelector('.rchk[data-rest="' + rest + '"]');
 
-  /* ① 网格结构（v6.9.5 / v6.9.8）：表头 11 列（9:30 + 10–16 + 18–20，17:30 整列删除）、
-     6 个任务行 + 休息行，进度分母 = 62（9:30 只 1 格且不挂休息格）。 */
+  /* ① 网格结构（v6.18.0）：表头 10 列（10–16 + 18–20；9:30 与 17:30 整列均已删）、
+     5 个任务行 + 休息行，进度分母 = totalCount 现算。 */
   reset();
   hr.setNow(AT(H0, 0)); hr.renderRoutine(AT(H0, 0));
-  eq('① 表头列数 = GRID_HOURS（11 列）', list.querySelectorAll('.ghead .gcol').length, hr.GRID_HOURS.length);
-  eq('① 第一列标签写 9:30', list.querySelector('.ghead .gcol').textContent, '9:30');
-  ok('① 17:30 那一列已整列删除',
-     !Array.from(list.querySelectorAll('.ghead .gcol')).some(c => c.textContent === '17:30') &&
-     !list.querySelector('[data-hour="17"]'));
-  eq('① 任务行数 = 6 行（休息单独一行，不算任务）',
-     list.querySelectorAll('.grow:not(.ghead):not(.grest)').length, 6);
+  eq('① 表头列数 = GRID_HOURS（10 列）', list.querySelectorAll('.ghead .gcol').length, hr.GRID_HOURS.length);
+  eq('① 第一列标签写 10点', list.querySelector('.ghead .gcol').textContent, '10点');
+  ok('① 17:30 与 9:30 那两列已整列删除（v6.9.5 / v6.18.0）',
+     !Array.from(list.querySelectorAll('.ghead .gcol')).some(c => c.textContent === '17:30' || c.textContent === '9:30') &&
+     !list.querySelector('[data-hour="17"]') && !list.querySelector('[data-hour="9.5"]'));
+  eq('① 任务行数 = 5 行（休息单独一行，不算任务；v6.18.0 起无英语卷行）',
+     list.querySelectorAll('.grow:not(.ghead):not(.grest)').length, 5);
   eq('① CELL_TASKS 里恰有一个 _rest 占位（行序只写这一处）',
      hr.CELL_TASKS.filter(function (x) { return x.k === '_rest'; }).length, 1);
   eq('① 进度按「已勾 / 总格数」写', doc.getElementById('routineProg').textContent, '0 / ' + hr.totalCount(AT(H0, 0)));
-  eq('① 9:30 列只有 1 个任务格（英语卷）', list.querySelectorAll('[data-task][data-hour="9.5"]').length, 1);
-  eq('① 9:30 那格是英语卷', list.querySelector('[data-task][data-hour="9.5"]').getAttribute('data-task'), 'essay');
-  eq('① 9:30 列不挂休息格', list.querySelectorAll('.grestcell .rchk').length, hr.GRID_HOURS.length - 1);
+  ok('① 9:30 列不挂休息格（v6.18.0：9.5 列已删，每整点列各挂 1 格）',
+     list.querySelectorAll('.grestcell .rchk').length === hr.GRID_HOURS.length,
+     list.querySelectorAll('.grestcell .rchk').length + ' / ' + hr.GRID_HOURS.length);
   eq('① 10 点列任务格数 = tasksForHour(10)', list.querySelectorAll('[data-task][data-hour="10"]').length,
      hr.tasksForHour(10).length);
-  eq('① 18 点列 5 个任务格（四行 + 眼操，无英语卷）', list.querySelectorAll('[data-task][data-hour="18"]').length, 5);
-  eq('① 15 点列 2 个任务格（英语卷 + 眼保健操）', list.querySelectorAll('[data-task][data-hour="15"]').length, 2);
-  eq('① 14 点列仍是 6 个任务格', list.querySelectorAll('[data-task][data-hour="14"]').length, 6);
+  eq('① 18 点列 5 个任务格（四行 + 眼操）', list.querySelectorAll('[data-task][data-hour="18"]').length, 5);
+  eq('① 15 点列 1 个任务格（只眼保健操；v6.18.0 删英语卷）', list.querySelectorAll('[data-task][data-hour="15"]').length, 1);
+  eq('① 14 点列 5 个任务格（v6.18.0 删英语卷）', list.querySelectorAll('[data-task][data-hour="14"]').length, 5);
   eq('① 19 点列 1 个任务格（只有眼保健操）', list.querySelectorAll('[data-task][data-hour="19"]').length, 1);
   eq('① 19 点那 1 格是眼保健操', list.querySelectorAll('[data-task][data-hour="19"]')[0].getAttribute('data-task'), 'eye');
   eq('① 休息格数 = 10 列 × 1 格（9:30 不挂）', list.querySelectorAll('.rchk[data-rest]').length, 10);
@@ -2249,32 +2250,28 @@ section('今日任务板块（v6.3.0 网格）');
   cellAt('recite', H0).click();
   eq('③ 单格打勾写 done 表', !!hr.st.done[DAY + '|recite@' + H0], true);
   eq('③ 单格未打满一列 ⇒ plan@ 还没记', hr.planDoneVal(AT(M0, 0), M0), 0);
-  ['words', 'listen', 'friends', 'essay', 'eye'].forEach(function (k) { cellAt(k, H0).click(); });
+  ['words', 'listen', 'friends', 'eye'].forEach(function (k) { cellAt(k, H0).click(); });
   eq('③ 整列打满 ⇒ plan@<h*60> 记 1', hr.planDoneVal(AT(M0, 0), M0), 1);
-  eq('③ 进度跟着走', doc.getElementById('routineProg').textContent, '6 / ' + hr.totalCount(AT(M0, 0)));
+  eq('③ 进度跟着走', doc.getElementById('routineProg').textContent, '5 / ' + hr.totalCount(AT(M0, 0)));
   cellAt('recite', H0).click();
   eq('③ 撤销任一格 ⇒ 整点勾跟着撤销', hr.planDoneVal(AT(M0, 0), M0), 0);
 
-  /* ④ 英语卷行：每列显示该时段篇目短标签（9:30=语法+A篇），没有篇目的列是「—」 */
-  ok('④ 9:30 英语卷格带「语法+A篇」',
-     cellAt('essay', 9.5).textContent.indexOf('语法+A篇') >= 0, cellAt('essay', 9.5).textContent);
-  ok('④ 10 点英语卷格带「B篇」', cellAt('essay', 10).textContent.indexOf('B篇') >= 0,
-     cellAt('essay', 10).textContent);
-  eq('④ 「—」占位数 = 9:30 五个 + 15/16 各四个 + 18 一个 + 19/20 各五个',
-     list.querySelectorAll('.gcell.na').length, 24);
+  /* ④ v6.18.0：英语卷行删除 —— 全网格不再出现 essay 格；「—」占位重算：
+     eye 全 10 列排（0 个）；四行只在 10–14、18 排（15/16/19/20 各 1 个「—」= 4 行 × 4 = 16）。 */
+  ok('④ 英语卷格已全部消失（行删 + 9:30 列删）', !list.querySelector('[data-task="essay"]'));
+  eq('④ 「—」占位数 = 四行 × (15/16/19/20) = 16',
+     list.querySelectorAll('.gcell.na').length, 16);
 
-  /* ④b v6.9.5 列口径（v6.9.8 改时刻）：9:30 只英语卷；15/16 只英语卷+眼操；18 四行+眼操；19/20 只眼操 */
-  eq('④b 9:30 列只剩 essay', hr.tasksForHour(9.5).map(x => x.k).join(','), 'essay');
-  eq('④b 15 点列只剩 essay + eye',
-     hr.tasksForHour(15).map(x => x.k).sort().join(','), 'essay,eye');
-  eq('④b 18 点列 = eye 在前 + 四行（无 essay）',
+  /* ④b v6.18.0 列口径：10–14 五行；15/16 只眼操；18 四行+眼操；19/20 只眼操 */
+  eq('④b 15 点列只剩 eye', hr.tasksForHour(15).map(x => x.k).join(','), 'eye');
+  eq('④b 18 点列 = eye 在前 + 四行',
      hr.tasksForHour(18).map(x => x.k).join(','), 'eye,recite,words,listen,friends');
   ok('④b 18 点单词格带「单词记忆方法补全」提示',
      cellAt('words', 18).textContent.indexOf('单词记忆方法补全') >= 0, cellAt('words', 18).textContent);
   ok('④b 15 点背诵格是「—」占位', !cellAt('recite', 15));
   ok('④b 18 点背诵 / 单词 / 听说 / 错句本都回来了',
      !!cellAt('recite', 18) && !!cellAt('words', 18) && !!cellAt('listen', 18) && !!cellAt('friends', 18));
-  ok('④b 18 点没有英语卷格', !cellAt('essay', 18));
+  ok('④b 任何列都没有英语卷格', !cellAt('essay', 18) && !cellAt('essay', 10) && !cellAt('essay', 16));
 
   /* ⑤ v6.12.0（2026-12-27 用户定）：行序与休息格下面的那句话。
      行序不能只信 CELL_TASKS 的数组顺序 —— 这里直接量渲染出来的 DOM 顺序，
@@ -2284,8 +2281,8 @@ section('今日任务板块（v6.3.0 网格）');
     const nm = r.querySelector('.gname');
     return nm ? nm.textContent.trim() : '';
   });
-  eq('⑤ 行序 = 眼操 → 休息 → 背诵 → 单词 → 听说 → 错句本 → 英语卷', rowSeq.join('|'),
-     '眼保健操（做一组）|__rest__|背诵卡片笔记|今日英语单词复习|英语听说训练|中英错句本复习|英语卷+动笔写作文');
+  eq('⑤ 行序 = 眼操 → 休息 → 背诵 → 单词 → 听说 → 错句本（v6.18.0 无英语卷）', rowSeq.join('|'),
+     '眼保健操（做一组）|__rest__|背诵卡片笔记|今日英语单词复习|英语听说训练|中英错句本复习');
   const restBtns = Array.from(list.querySelectorAll('.grestcell .rchk'));
   /* v6.12.0 修：注解放在 button **外面**（.grestcell 的直接子元素），
      因为 button 的宽度由内容决定（实测只有 24px），把 10 个汉字塞进去会折成 4 行。
@@ -2300,12 +2297,8 @@ section('今日任务板块（v6.3.0 网格）');
        return (c.getAttribute('aria-label') || '').indexOf('站起来拉伸+打水喝水') >= 0;
      }),
      restBtns.length + ' 格');
-  ok('④b 14 点六行全在', ['recite', 'words', 'listen', 'friends', 'essay', 'eye']
+  ok('④b 14 点五行全在（v6.18.0 删 essay）', ['recite', 'words', 'listen', 'friends', 'eye']
      .every(k => !!cellAt(k, 14)));
-  eq('④b 英语卷篇目逐列对账（9:30→16 点）',
-     [9.5, 10, 11, 12, 13, 14, 15, 16].map(h => hr.tasksForHour(h).filter(x => x.k === 'essay')[0].ess)
-       .join('|'),
-     '语法填空+A篇|阅读B篇|阅读C篇|阅读D篇|七选五|完形填空|应用文写作|读后续写');
 
   /* ⑤ 休息格：到点后才可打勾（未到点禁用），写 rest@<min> */
   reset();
